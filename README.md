@@ -38,6 +38,7 @@ npm run build      # 类型检查 + 打包
   - **`CompactTable`**：要读的记录（运行历史、发票），放在 Card 里；行上下各 8，单元格用主文字色。
   - **`NameCell`**：可选的类型图标（16）或 36 方块（`LogoTile`）/ 头像，加名称和下面一行说明。
   - **`RowMenu`**：每行的 ⋯ 菜单（DropdownMenu + ghost 图标按钮），点它不会触发整行的点击。
+  - **`ListToolbar`** + **`NoMatch`**：目录页（集成、MCP、技能）的统一形式。上面一条：左边分段筛选（每段带数量），右边搜索框（按 / 聚焦，手机上换行占满）；下面一个 ListTable，四列固定为「名称 / 一个数量列 / 状态 / ⋯」，数量列在 md 以下隐藏；还没接入的行，状态列换成一个带文字的描边按钮（连接 / 安装）；搜不到时是 `NoMatch` 空状态。
 - `components/brand.tsx`：Stevin 标志，从 Figma「🔺 Brand」（节点 2003:6，Logo/Stevin/Mark/Black）原样导出，`currentColor` 着色。浏览器标签图标是 `public/favicon.svg`（Icon/Stevin/Avatar Dark）。
 - `components/status.tsx`：状态 = 彩色圆点 + 文字（无边框），进行中的点会呼吸。
 - `components/detail.tsx`：二级页面的三件套，只用 `Card` 拼：`DetailHead`（48 方块、名称 + 状态、meta 行、说明，右侧放开关 / ⋯ / 主操作）、`DetailGrid`（主栏 + 300 宽侧栏，lg 以下单列）、`FactsCard`（侧栏的「标签 / 值」行）。
@@ -89,9 +90,9 @@ npm run build      # 类型检查 + 打包
 | 实时对话 | `pages/live.tsx` | 「语音会话」卡片铺满内容列，右上分段切换「语音 / 文字记录」 |
 | 自动化 | `pages/automations.tsx` | ListTable：名称（触发方式图标 + 规则）/ 近 30 天（每天一根小柱）/ 上次触发 / ⋯（查看详情、立即运行、启用/停用） |
 | 资料库 | `pages/library.tsx` | ListTable：名称 / 类型 / 大小 / 创建时间 / ⋯（文件多一个「下载」） |
-| 集成 | `pages/integrations.tsx` | 分段「已接入 / 可接入」；按类型分组（聊天渠道、工具），每组一个标题加数量，下面是 ListTable：集成（36 方块 + 说明）/ 状态 / 连接 + / ⋯（断开连接走 AlertDialog） |
-| MCP | `pages/mcps.tsx` | 分段「已接入 / 可接入」，两边都是 ListTable；「添加自定义 MCP」在顶栏的 + |
-| 技能 | `pages/skills.tsx` | ListTable：技能 / 权限 / 状态（开关）/ ⋯；详情用 Sheet |
+| 集成 | `pages/integrations.tsx` | 目录页统一形式（见下）：分段「已接入 / 可接入」；列：名称（36 方块 + 说明）/ 能力 / 状态 / ⋯（查看详情、重新连接、断开连接走 AlertDialog）；可接入的行状态列是「连接」按钮 |
+| MCP | `pages/mcps.tsx` | 目录页统一形式：分段「已接入 / 可接入」；列：名称（说明前带来源）/ 工具（已允许/总数）/ 状态 / ⋯；可接入的行状态列是「安装」按钮；「添加自定义 MCP」在顶栏的 + |
+| 技能 | `pages/skills.tsx` | 目录页统一形式：分段「全部 / 已启用 / 已关闭」；列：名称 / 权限 / 状态 / ⋯（查看详情、启用或关闭）。开关只在二级页面的页头 |
 | 成员 | `pages/people.tsx` | 分段「全部 / 可登录 / 仅通讯录」、角色下拉、右侧搜索；ListTable：成员（灰色头像 + 邮箱）/ 状态 / 角色 / 渠道身份 / ⋯（第一项是复制邮箱） |
 | 用量 | `pages/usage.tsx` | 「本计费周期」加蓝色套餐徽标，日期在右；额度条用信息蓝；下面两张卡：每日用量、按模型分解 |
 | 权限 | `pages/permissions.tsx` | 搜索、「自定义权限」切换、帮助；一个框里的表格：每个角色一列（旁边的笔编辑这一列），权限分三组可折叠，组行显示每个角色有几项；格子里是勾、范围或确认档位。手机上表格在框内横向滚动 |

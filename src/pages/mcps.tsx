@@ -1,5 +1,5 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ListTable, LogoTile, NameCell, RowMenu } from "@/components/page-table"
+import { ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ChevronDown, Ellipsis, ExternalLink, Plus, Search, Server } from "lucide-react"
 import { toast } from "sonner"
@@ -12,7 +12,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
 import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,6 +25,7 @@ import { mcpCatalog, mcpInstalled } from "@/data"
 export function McpsPage({ sub }: { sub?: string }) {
   const [installed, setInstalled] = useState(mcpInstalled)
   const [q, setQ] = useState("")
+  const [view, setView] = useState("yours")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
   useEffect(() => {
@@ -53,91 +54,62 @@ export function McpsPage({ sub }: { sub?: string }) {
       </AlertDialog>
     </>
   )
-  const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id) && (m.name + m.desc).toLowerCase().includes(q.toLowerCase()))
+  const match = (m: { name: string; desc: string }) => (m.name + m.desc).toLowerCase().includes(q.toLowerCase())
+  const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
+  const rows = view === "yours" ? installed.filter(match) : catalog.filter(match)
 
   return (
-    <Tabs defaultValue="yours" className="gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <TabsList>
-          <TabsTrigger value="yours" className="gap-1.5 px-3">已接入<span className="text-muted-foreground tabular-nums">{installed.length}</span></TabsTrigger>
-          <TabsTrigger value="catalog" className="px-3">可接入</TabsTrigger>
-        </TabsList>
-      </div>
-
-      <TabsContent value="yours" className="flex flex-col gap-4">
-        {installed.length === 0 ? (
-          <Empty className="border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon"><Server /></EmptyMedia>
-              <EmptyTitle>还没有安装 MCP</EmptyTitle>
-              <EmptyDescription>去「可接入」里找一个。</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <ListTable>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-full">服务</TableHead>
-                <TableHead className="hidden md:table-cell">来源</TableHead>
-                <TableHead className="hidden sm:table-cell">状态</TableHead>
-                <TableHead className="w-8" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {installed.map((m) => (
-                <TableRow key={m.id} className="cursor-pointer" onClick={() => openDetail("mcps", m.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{m.name.slice(0, 1)}</LogoTile>} title={m.name} sub={m.desc} /></TableCell>
-                  <TableCell className="hidden md:table-cell">{m.source}</TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    <div className="flex items-center gap-1">
-                      {m.connected ? <StatusBadge tone="ok">已连接</StatusBadge> : <StatusBadge tone="warn">未连接</StatusBadge>}
-                      <Badge variant="secondary" className="tabular-nums">{m.enabled}/{m.tools} 工具</Badge>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <RowMenu items={[
-                      { label: "查看详情", onSelect: () => openDetail("mcps", m.id) },
-                      { label: "选择工具" },
-                      { label: m.connected ? "重新连接" : "连接" },
-                      "separator",
-                      { label: "卸载", destructive: true, onSelect: () => setRemoving(m) },
-                    ]} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </ListTable>
-        )}
-      </TabsContent>
-
-      <TabsContent value="catalog" className="flex flex-col gap-4">
-        <InputGroup className="w-full sm:w-72">
-          <InputGroupInput data-search value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索 MCP 服务" />
-          <InputGroupAddon><Search /></InputGroupAddon>
-        </InputGroup>
+    <div className="flex flex-col gap-4">
+      <ListToolbar value={view} onValueChange={setView} query={q} onQueryChange={setQ} placeholder="搜索 MCP 服务" tabs={[
+        { value: "yours", label: "已接入", count: installed.length },
+        { value: "discover", label: "可接入", count: catalog.length },
+      ]} />
+      {view === "yours" && installed.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><Server /></EmptyMedia>
+            <EmptyTitle>还没有安装 MCP</EmptyTitle>
+            <EmptyDescription>去「可接入」里找一个。</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-full">服务</TableHead>
+              <TableHead className="w-full">名称</TableHead>
               <TableHead className="hidden md:table-cell">工具</TableHead>
-              <TableHead />
+              <TableHead>状态</TableHead>
               <TableHead className="w-8" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {catalog.map((m) => (
-              <TableRow key={m.id} className="cursor-pointer" onClick={() => openDetail("mcps", m.id)}>
-                <TableCell className="max-w-0"><NameCell media={<LogoTile>{m.name.slice(0, 1)}</LogoTile>} title={m.name} sub={m.desc} /></TableCell>
-                <TableCell className="hidden md:table-cell tabular-nums">{m.tools} 个</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  <Button size="icon" variant="outline" aria-label={`安装 ${m.name}`} onClick={() => install(m)}><Plus /></Button>
-                </TableCell>
-                <TableCell><RowMenu items={[{ label: "查看详情", onSelect: () => openDetail("mcps", m.id) }]} /></TableCell>
-              </TableRow>
-            ))}
+            {rows.map((m) => {
+              const mine = installed.find((i) => i.id === m.id)
+              return (
+                <TableRow key={m.id} className="cursor-pointer" onClick={() => openDetail("mcps", m.id)}>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{m.name.slice(0, 1)}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
+                  <TableCell className="hidden md:table-cell tabular-nums">{mine ? `${mine.enabled}/${m.tools} 个` : `${m.tools} 个`}</TableCell>
+                  <TableCell onClick={(e) => mine || e.stopPropagation()}>
+                    {mine ? (mine.connected ? <StatusBadge tone="ok">已连接</StatusBadge> : <StatusBadge tone="warn">未连接</StatusBadge>)
+                      : <Button size="sm" variant="outline" onClick={() => install(m as (typeof mcpCatalog)[number])}>安装</Button>}
+                  </TableCell>
+                  <TableCell>
+                    <RowMenu items={mine ? [
+                      { label: "查看详情", onSelect: () => openDetail("mcps", m.id) },
+                      { label: mine.connected ? "重新连接" : "连接" },
+                      "separator",
+                      { label: "卸载", destructive: true, onSelect: () => setRemoving(mine) },
+                    ] : [
+                      { label: "查看详情", onSelect: () => openDetail("mcps", m.id) },
+                      { label: "安装", onSelect: () => install(m as (typeof mcpCatalog)[number]) },
+                    ]} />
+                  </TableCell>
+                </TableRow>
+              )
+            })}
           </TableBody>
         </ListTable>
-      </TabsContent>
+      ) : <NoMatch onClear={() => setQ("")} />}
 
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>
@@ -175,7 +147,7 @@ export function McpsPage({ sub }: { sub?: string }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Tabs>
+    </div>
   )
 }
 

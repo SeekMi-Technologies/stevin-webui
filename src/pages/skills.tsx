@@ -2,7 +2,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import type React from "react"
-import { ListTable, LogoTile, NameCell, RowMenu } from "@/components/page-table"
+import { ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronDown, Lightbulb, ShieldCheck } from "lucide-react"
 
@@ -17,40 +17,50 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 
 export function SkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(seed)
+  const [view, setView] = useState("all")
+  const [q, setQ] = useState("")
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
   const shown = sub ? items.find((s) => s.id === sub) : undefined
   if (shown) return <SkillDetail s={shown} onToggle={(on) => toggle(shown.id, on)} />
 
+  const rows = items.filter((s) => (view === "all" || (view === "on") === s.on) && (s.name + s.what).toLowerCase().includes(q.toLowerCase()))
+
   return (
     <div className="flex flex-col gap-4">
-      <ListTable>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="w-full">技能</TableHead>
-            <TableHead className="hidden md:table-cell">权限</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead className="w-8" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((s) => (
-            <TableRow key={s.id} className="cursor-pointer" onClick={() => openDetail("skills", s.id)}>
-              <TableCell className="max-w-0">
-                <NameCell media={<LogoTile className={s.on ? "" : "text-muted-foreground"}><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
-              </TableCell>
-              <TableCell className="hidden md:table-cell">{s.perms > 0 ? `${s.perms} 项权限` : "—"}</TableCell>
-              <TableCell onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-2">
-                  <span className="w-12">{s.on ? "已启用" : "已关闭"}</span>
-                  <Switch checked={s.on} onCheckedChange={(v) => toggle(s.id, v)} aria-label={`启用或关闭 ${s.name}`} />
-                </div>
-              </TableCell>
-              <TableCell><RowMenu items={[{ label: "查看详情", onSelect: () => openDetail("skills", s.id) }]} /></TableCell>
+      <ListToolbar value={view} onValueChange={setView} query={q} onQueryChange={setQ} placeholder="搜索技能" tabs={[
+        { value: "all", label: "全部", count: items.length },
+        { value: "on", label: "已启用", count: items.filter((s) => s.on).length },
+        { value: "off", label: "已关闭", count: items.filter((s) => !s.on).length },
+      ]} />
+      {rows.length ? (
+        <ListTable>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-full">名称</TableHead>
+              <TableHead className="hidden md:table-cell">权限</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead className="w-8" />
             </TableRow>
-          ))}
-        </TableBody>
-      </ListTable>
-
+          </TableHeader>
+          <TableBody>
+            {rows.map((s) => (
+              <TableRow key={s.id} className="cursor-pointer" onClick={() => openDetail("skills", s.id)}>
+                <TableCell className="max-w-0">
+                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
+                </TableCell>
+                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? `${s.perms} 项` : "—"}</TableCell>
+                <TableCell>{s.on ? <StatusBadge tone="ok">已启用</StatusBadge> : <StatusBadge tone="idle">已关闭</StatusBadge>}</TableCell>
+                <TableCell>
+                  <RowMenu items={[
+                    { label: "查看详情", onSelect: () => openDetail("skills", s.id) },
+                    { label: s.on ? "关闭" : "启用", onSelect: () => toggle(s.id, !s.on) },
+                  ]} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </ListTable>
+      ) : <NoMatch onClear={() => { setQ(""); setView("all") }} />}
     </div>
   )
 }

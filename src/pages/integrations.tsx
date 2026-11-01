@@ -1,9 +1,8 @@
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { ListTable, LogoTile, NameCell, RowMenu } from "@/components/page-table"
+import { ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu } from "@/components/page-table"
 import { useState } from "react"
-import { BookOpen, ChartColumn, Code, Ellipsis, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plus } from "lucide-react"
+import { BookOpen, ChartColumn, Code, Ellipsis, ExternalLink, GitBranch, Globe, MessageSquare, Package } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -27,18 +26,12 @@ const STATUS = {
   deprecated: { tone: "warn", label: "已弃用" },
 } as const
 
-// The kinds the console groups integrations by: chat channels, then tools.
-const KINDS = [
-  { id: "chat", label: "聊天渠道" },
-  { id: "tools", label: "工具" },
-]
-const kindOf = (id: string) => (id === "feishu" || id === "lark" ? "chat" : "tools")
-
 export function IntegrationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(seed)
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const [disconnecting, setDisconnecting] = useState<Integration | null>(null)
   const [view, setView] = useState("yours")
+  const [q, setQ] = useState("")
   const set = (id: string, status: Integration["status"]) => setItems((all) => all.map((i) => (i.id === id ? { ...i, status } : i)))
   const shown = sub ? items.find((i) => i.id === sub) : undefined
 
@@ -93,64 +86,48 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
   )
   if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(`${shown.name} 已连接`) }} onConnect={() => setConnecting(shown)} onDisconnect={() => setDisconnecting(shown)} />{dialogs}</>
 
+  const yours = (i: Integration) => i.status !== "off"
+  const rows = items.filter((i) => (view === "yours") === yours(i) && (i.name + i.desc).toLowerCase().includes(q.toLowerCase()))
+
   return (
     <div className="flex flex-col gap-4">
-      {/* Yours (connected) and Discover, then each kind of integration under its heading. */}
-      <Tabs value={view} onValueChange={setView}>
-        <TabsList>
-          <TabsTrigger value="yours" className="gap-1.5 px-3">已接入<span className="text-muted-foreground tabular-nums">{items.filter((i) => i.status !== "off").length}</span></TabsTrigger>
-          <TabsTrigger value="discover" className="gap-1.5 px-3">可接入<span className="text-muted-foreground tabular-nums">{items.filter((i) => i.status === "off").length}</span></TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {KINDS.map((k) => {
-        const rows = items.filter((i) => kindOf(i.id) === k.id && (view === "yours" ? i.status !== "off" : i.status === "off"))
-        if (!rows.length) return null
-        return (
-          <section key={k.id} className="flex flex-col gap-2">
-            <h2 className="flex items-center gap-2 text-base font-medium">{k.label}<Badge variant="secondary" className="rounded-full tabular-nums">{rows.length}</Badge></h2>
-            <ListTable>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-full">集成</TableHead>
-                  <TableHead className="hidden sm:table-cell">状态</TableHead>
-                  <TableHead />
-                  <TableHead className="w-8" />
+      <ListToolbar value={view} onValueChange={setView} query={q} onQueryChange={setQ} placeholder="搜索集成" tabs={[
+        { value: "yours", label: "已接入", count: items.filter(yours).length },
+        { value: "discover", label: "可接入", count: items.filter((i) => !yours(i)).length },
+      ]} />
+      {rows.length ? (
+        <ListTable>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-full">名称</TableHead>
+              <TableHead className="hidden md:table-cell">能力</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead className="w-8" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((i) => {
+              const Icon = ICON[i.icon]
+              const s = STATUS[i.status]
+              return (
+                <TableRow key={i.id} className="cursor-pointer" onClick={() => openDetail("integrations", i.id)}>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={i.name} sub={i.desc} /></TableCell>
+                  <TableCell className="hidden md:table-cell tabular-nums">{i.caps} 项</TableCell>
+                  <TableCell onClick={(e) => yours(i) || e.stopPropagation()}>
+                    {yours(i) ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" onClick={() => setConnecting(i)}>连接</Button>}
+                  </TableCell>
+                  <TableCell>
+                    <RowMenu items={[
+                      { label: "查看详情", onSelect: () => openDetail("integrations", i.id) },
+                      ...(yours(i) ? [{ label: "重新连接", onSelect: () => setConnecting(i) }, "separator" as const, { label: "断开连接", destructive: true, onSelect: () => setDisconnecting(i) }] : [{ label: "连接", onSelect: () => setConnecting(i) }]),
+                    ]} />
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((i) => {
-                  const Icon = ICON[i.icon]
-                  const s = STATUS[i.status]
-                  return (
-                    <TableRow key={i.id} className="cursor-pointer" onClick={() => openDetail("integrations", i.id)}>
-                      <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={i.name} sub={i.desc} /></TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        <div className="flex items-center gap-1">
-                          <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
-                          {i.status === "connected" && <Badge variant="secondary">{i.caps} 项能力</Badge>}
-                        </div>
-                      </TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        {i.status === "off" ? (
-                          <Button size="icon" variant="outline" aria-label={`连接 ${i.name}`} onClick={() => setConnecting(i)}><Plus /></Button>
-                        ) : i.status === "error" ? (
-                          <Button size="sm" variant="outline" onClick={() => setConnecting(i)}>重新连接</Button>
-                        ) : null}
-                      </TableCell>
-                      <TableCell>
-                        <RowMenu items={[
-                          { label: "查看详情", onSelect: () => openDetail("integrations", i.id) },
-                          ...(i.status === "connected" ? ["separator" as const, { label: "断开连接", destructive: true, onSelect: () => setDisconnecting(i) }] : []),
-                        ]} />
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </ListTable>
-          </section>
-        )
-      })}
+              )
+            })}
+          </TableBody>
+        </ListTable>
+      ) : <NoMatch onClear={() => setQ("")} />}
 
       {dialogs}
     </div>

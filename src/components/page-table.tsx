@@ -8,7 +8,7 @@
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
 import * as React from "react"
-import { Ellipsis } from "lucide-react"
+import { Ellipsis, Inbox, Search } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -18,7 +18,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Kbd } from "@/components/ui/kbd"
 import { Table } from "@/components/ui/table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
 export function ListTable({ className, ...props }: React.ComponentProps<typeof Table>) {
@@ -110,5 +114,47 @@ export function RowMenu({ items, label = "更多操作" }: { items: RowMenuItem[
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  )
+}
+
+// The bar over a catalogue's ListTable (integrations, MCP, skills): the segmented filter with a
+// count on each segment at the left, the search (focused with /) at the right.
+export function ListToolbar({ tabs, value, onValueChange, query, onQueryChange, placeholder }: {
+  tabs: { value: string; label: string; count: number }[]
+  value: string
+  onValueChange: (v: string) => void
+  query: string
+  onQueryChange: (q: string) => void
+  placeholder: string
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Tabs value={value} onValueChange={onValueChange}>
+        <TabsList>
+          {tabs.map((t) => (
+            <TabsTrigger key={t.value} value={t.value} className="gap-1.5 px-3">{t.label}<span className="text-muted-foreground tabular-nums">{t.count}</span></TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <InputGroup className="w-full sm:ml-auto sm:w-64">
+        <InputGroupInput data-search value={query} onChange={(e) => onQueryChange(e.target.value)} placeholder={placeholder} />
+        <InputGroupAddon><Search /></InputGroupAddon>
+        <InputGroupAddon align="inline-end"><Kbd>/</Kbd></InputGroupAddon>
+      </InputGroup>
+    </div>
+  )
+}
+
+// What a catalogue shows when the search or the filter leaves nothing.
+export function NoMatch({ onClear }: { onClear: () => void }) {
+  return (
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
+        <EmptyTitle>没有匹配的内容</EmptyTitle>
+        <EmptyDescription>换个关键词，或者清除搜索再试。</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent><Button variant="outline" size="sm" onClick={onClear}>清除搜索</Button></EmptyContent>
+    </Empty>
   )
 }
