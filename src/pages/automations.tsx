@@ -229,7 +229,7 @@ function AutomationDetail({ a, onToggle, onCancel }: { a: Automation; onToggle: 
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>运行历史</CardTitle><CardAction className="flex h-[1lh] items-center leading-snug"><span className="text-xs text-muted-foreground">最近 {runs.length} 次</span></CardAction></CardHeader>
+          <CardHeader><CardTitle>运行历史</CardTitle><CardAction className="flex h-5.5 items-center"><span className="text-xs text-muted-foreground">最近 {runs.length} 次</span></CardAction></CardHeader>
           <CardContent>
             <CompactTable>
               <TableHeader>

@@ -19,7 +19,7 @@ export function UsagePage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">本计费周期<Badge variant="info">Pro 套餐</Badge></CardTitle>
-          <CardAction className="flex h-[1lh] items-center leading-snug text-sm text-text-secondary">2026年10月1日 – 10月31日</CardAction>
+          <CardAction className="flex h-5.5 items-center text-sm text-text-secondary">2026年10月1日 – 10月31日</CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">

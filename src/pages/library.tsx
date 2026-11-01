@@ -105,7 +105,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
       {isRec ? (
         <DetailGrid aside={<>
           <Card>
-            <CardHeader><CardTitle>章节</CardTitle><CardAction className="flex h-[1lh] items-center leading-snug"><span className="text-xs text-muted-foreground tabular-nums">{l.parts} 段</span></CardAction></CardHeader>
+            <CardHeader><CardTitle>章节</CardTitle><CardAction className="flex h-5.5 items-center"><span className="text-xs text-muted-foreground tabular-nums">{l.parts} 段</span></CardAction></CardHeader>
             <CardContent>
               <ItemGroup>
                 {Array.from({ length: l.parts ?? 1 }, (_, i) => (
