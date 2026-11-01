@@ -124,7 +124,7 @@ function SkillDetail({ s, onToggle }: { s: Skill; onToggle: (on: boolean) => voi
       }>
         <section className="flex flex-col gap-1.5">
           <h3 className="text-xs text-muted-foreground">做什么</h3>
-          <p>{s.what}</p>
+          <p className="text-base">{s.what}</p>
         </section>
         <FoldCard title="完整说明" note="Stevin 用这个技能时读到的全文" defaultOpen>
           <pre className="rounded-lg bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{`# ${s.name}\n\n## 何时使用\n用户提到「${s.name}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问`}</pre>

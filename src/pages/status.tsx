@@ -9,7 +9,7 @@ import { Spinner } from "@/components/ui/spinner"
 // The pages a person lands on when something is off: a page that does not exist, no network,
 // a page that failed to load. All three are one shadcn Empty, unboxed, in the middle of the page
 // column under the usual top bar (the sidebar stays, so the way out is always on screen): a
-// 48 icon tile, a 14 semibold title (the top bar's 16 stays the largest), two lines at most of what happened and what to do, then
+// 48 icon tile, a 20 semibold title, two lines at most of what happened and what to do, then
 // the way forward first (default button) and the alternative after it (outline).
 function StatusPage({ icon, code, title, children, actions }: {
   icon: React.ReactNode
@@ -23,7 +23,7 @@ function StatusPage({ icon, code, title, children, actions }: {
       <EmptyHeader className="max-w-md">
         <EmptyMedia variant="icon" className="size-12 rounded-xl [&_svg]:size-6">{icon}</EmptyMedia>
         {code && <span className="font-mono text-xs text-muted-foreground tabular-nums">{code}</span>}
-        <EmptyTitle className="font-semibold">{title}</EmptyTitle>
+        <EmptyTitle className="text-xl font-semibold">{title}</EmptyTitle>
         <EmptyDescription>{children}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent className="flex-row justify-center gap-2">{actions}</EmptyContent>

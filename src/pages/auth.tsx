@@ -35,7 +35,7 @@ export function LoginPage() {
     <AuthShell foot={<>还没有账号？<a href="#signup" className="text-foreground underline underline-offset-4">注册</a></>}>
       <Card className="bg-background">
         <CardHeader className="text-center">
-          <CardTitle className="text-base font-semibold">登录 Stevin</CardTitle>
+          <CardTitle className="text-xl">登录 Stevin</CardTitle>
           <CardDescription>用飞书，或者你的工作邮箱。</CardDescription>
         </CardHeader>
         <CardContent>
@@ -70,7 +70,7 @@ export function SignupPage() {
     <AuthShell foot={<>已有账号？<a href="#login" className="text-foreground underline underline-offset-4">登录</a> · 注册即表示同意服务条款和隐私政策。</>}>
       <Card className="bg-background">
         <CardHeader className="text-center">
-          <CardTitle className="text-base font-semibold">创建你的工作区</CardTitle>
+          <CardTitle className="text-xl">创建你的工作区</CardTitle>
           <CardDescription>免费开始，之后随时可以升级。</CardDescription>
         </CardHeader>
         <CardContent>
