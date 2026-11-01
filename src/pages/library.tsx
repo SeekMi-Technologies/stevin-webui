@@ -1,7 +1,8 @@
+import { useDemo } from "@/demo"
 import { toast } from "sonner"
 import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { Download, FileAudio, FileText } from "lucide-react"
+import { Download, FileAudio, FileText, Library } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,22 +15,34 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 
 export function LibraryPage({ sub }: { sub?: string }) {
+  const { fresh } = useDemo()
+  const all = fresh ? [] : library
   const [kind, setKind] = useState("all")
   const [owner, setOwner] = useState("all")
-  const shown = sub ? library.find((l) => String(l.id) === sub) : undefined
-  const owners = [...new Set(library.map((l) => l.owner))]
-  const rows = library.filter(
+  const shown = sub ? all.find((l) => String(l.id) === sub) : undefined
+  const owners = [...new Set(all.map((l) => l.owner))]
+  const rows = all.filter(
     (l) => (kind === "all" || l.kind === kind) && (owner === "all" || l.owner === owner),
   )
 
   const paged = usePaged(rows, `${kind}|${owner}`)
   if (shown) return <LibraryDetail l={shown} />
+  if (all.length === 0) return (
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon"><Library /></EmptyMedia>
+        <EmptyTitle>资料库还是空的</EmptyTitle>
+        <EmptyDescription>实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent><Button size="sm" variant="outline" asChild><a href="#live">开始一次实时对话</a></Button></EmptyContent>
+    </Empty>
+  )
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={kind} onValueChange={setKind} tabs={[
-        { value: "all", label: "全部", count: library.length },
-        { value: "逐字稿", label: "逐字稿", count: library.filter((l) => l.kind === "逐字稿").length },
-        { value: "文件", label: "文件", count: library.filter((l) => l.kind === "文件").length },
+        { value: "all", label: "全部", count: all.length },
+        { value: "逐字稿", label: "逐字稿", count: all.filter((l) => l.kind === "逐字稿").length },
+        { value: "文件", label: "文件", count: all.filter((l) => l.kind === "文件").length },
       ]}>
         <FilterSelect value={owner} onValueChange={setOwner} label="归属人" all="全部归属人" options={owners.map((o) => ({ value: o, label: o }))} />
       </ListToolbar>

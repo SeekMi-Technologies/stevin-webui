@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, Ellipsis, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, Plug, Plus, Search, Settings, Sun, User, Users, Wrench, Zap } from "lucide-react"
+import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, Ellipsis, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from "@/components/ui/sidebar"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
@@ -19,6 +19,9 @@ import { cn } from "@/lib/utils"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { agentPerms, automations, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { AccountPage } from "@/pages/account"
+import { LoginPage, SignupPage } from "@/pages/auth"
+import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
+import { useDemo } from "@/demo"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
 import { IntegrationsPage } from "@/pages/integrations"
@@ -66,6 +69,32 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
   mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
   skills: (id) => skills.find((k) => k.id === id)?.name,
+}
+
+// The status pages (404, no network, failed) and how the demo reaches them.
+const STATUS = {
+  notfound: { label: "找不到页面", page: NotFoundPage },
+  offline: { label: "网络已断开", page: OfflinePage },
+  error: { label: "出错了", page: ErrorPage },
+}
+const DEMO_PAGES = [
+  { hash: "login", label: "登录页", icon: LogIn },
+  { hash: "signup", label: "注册页", icon: UserPlus },
+  { hash: "nowhere", label: "404 页面", icon: FileQuestion },
+  { hash: "offline", label: "断网", icon: WifiOff },
+  { hash: "error", label: "加载出错", icon: TriangleAlert },
+]
+
+// Whether the browser has a network; the shell shows the offline page while it has none.
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine)
+    window.addEventListener("online", on)
+    window.addEventListener("offline", on)
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", on) }
+  }, [])
+  return online
 }
 
 function useShortcuts() {
@@ -135,6 +164,7 @@ function ContentGroups({ run }: { run: (fn: () => void) => void }) {
 // new, or switch the theme, from anywhere.
 function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { setTheme } = useTheme()
+  const { fresh, setFresh } = useDemo()
   const run = (fn: () => void) => { onOpenChange(false); fn() }
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title="搜索" description="搜索页面、内容和操作">
@@ -157,6 +187,11 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
           <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />添加 MCP</CommandItem>
         </CommandGroup>
         <CommandSeparator />
+        <CommandGroup heading="演示">
+          <CommandItem onSelect={() => run(() => { setFresh(!fresh); location.hash = "activity" })}><Sparkles />{fresh ? "回到有数据的工作区" : "首次登录（空工作区）"}</CommandItem>
+          {DEMO_PAGES.map((d) => <CommandItem key={d.hash} onSelect={() => run(() => { location.hash = d.hash })}><d.icon />{d.label}</CommandItem>)}
+        </CommandGroup>
+        <CommandSeparator />
         <CommandGroup heading="外观">
           <CommandItem onSelect={() => run(() => setTheme("light"))}><Sun />浅色</CommandItem>
           <CommandItem onSelect={() => run(() => setTheme("dark"))}><Moon />深色</CommandItem>
@@ -170,20 +205,28 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 
 function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
+  const { open, toggleSidebar } = useSidebar()
+  const { fresh, setFresh } = useDemo()
   return (
     <Sidebar collapsible="icon">
-      {/* As Claude's: the collapse toggle first, on the nav icons' column, then the wordmark.
-          Collapsed, only the toggle is left, so the sidebar can open again. */}
-      <SidebarHeader className="p-2">
-        <div className="flex h-8 items-center gap-1">
-          <SidebarTrigger className="text-muted-foreground" />
-          <a href="#activity" aria-label="Stevin" className="flex items-center px-1 text-foreground group-data-[collapsible=icon]:hidden">
-            <StevinWordmark className="h-4 w-auto" />
-          </a>
-        </div>
+      {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
+          like 搜索 below it (32 tall, the same icon, colour and column), and this row is the
+          page's top bar's height (56), so the toggle, Stevin, the page's name and its button sit
+          on one line, and the bar's hairline falls above 搜索. Collapsed, only the toggle is left. */}
+      <SidebarHeader className="h-14 justify-center px-2 py-0">
+        <SidebarMenu>
+          <SidebarMenuItem className="flex items-center gap-1">
+            <SidebarMenuButton tooltip={open ? "收起侧栏" : "展开侧栏"} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
+              <PanelLeft />
+            </SidebarMenuButton>
+            <a href="#activity" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
+              <StevinWordmark className="h-4 w-auto" />
+            </a>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup className="px-2 pt-2">
+        <SidebarGroup className="px-2 pt-1">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {/* The one search (as Claude's sidebar has it): opens the ⌘K palette. */}
@@ -242,8 +285,16 @@ function AppSidebar({ route }: { route: string }) {
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger><Sparkles />演示</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); location.hash = "activity" }}>首次登录（空工作区）</DropdownMenuCheckboxItem>
+                    <DropdownMenuSeparator />
+                    {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.hash} asChild><a href={`#${d.hash}`}><d.icon />{d.label}</a></DropdownMenuItem>)}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive"><LogOut />退出登录</DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" asChild><a href="#login"><LogOut />退出登录</a></DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>
@@ -260,16 +311,15 @@ export default function App() {
   // hairline, and take it back to the top on every new page.
   const scroller = useRef<HTMLDivElement>(null)
   const [scrolled, setScrolled] = useState(false)
+  // (Re-attached on every route: sign-in has no shell, so the viewport comes and goes.)
   useEffect(() => {
     const vp = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
+    setScrolled(false)
     if (!vp) return
+    vp.scrollTo(0, 0)
     const on = () => setScrolled(vp.scrollTop > 0)
     vp.addEventListener("scroll", on, { passive: true })
     return () => vp.removeEventListener("scroll", on)
-  }, [])
-  useEffect(() => {
-    scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")?.scrollTo(0, 0)
-    setScrolled(false)
   }, [route])
   useShortcuts()
   const [cmdOpen, setCmdOpen] = useState(false)
@@ -284,11 +334,20 @@ export default function App() {
   }, [])
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
+  const { fresh } = useDemo()
+  const online = useOnline()
   const [base, sub] = route.split("/")
-  const cur = ALL.find((p) => p.id === base) ?? ALL[0]
+  // Sign in and sign up stand alone, outside the shell.
+  if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
+  if (base === "signup") return <><SignupPage /><Toaster position="bottom-right" /></>
+  // An address that is no page, no network, a page that failed (#offline, #error show the
+  // last two on demand): one of the status pages in the shell, under its own title.
+  const found = ALL.find((p) => p.id === base)
+  const status = !online || base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
+  const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) : undefined
-  const action = detail ? undefined : ACTIONS[cur.id]
+  const action = detail || status ? undefined : ACTIONS[cur.id]
   return (
     <TooltipProvider>
       <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
@@ -303,7 +362,7 @@ export default function App() {
           <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block!">
             <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
               scrolled ? "border-border" : "border-transparent")}>
-              <div className="mx-auto flex h-16 w-full max-w-[970px] items-center gap-2 px-6">
+              <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
                 {detail ? (
@@ -334,7 +393,7 @@ export default function App() {
               </div>
             </header>
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-4 pb-18">
-              <Page key={cur.id} sub={detail ? sub : undefined} />
+              {status ? <status.page /> : <Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} />}
             </div>
           </ScrollArea>
         </SidebarInset>

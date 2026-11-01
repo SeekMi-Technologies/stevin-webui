@@ -1,8 +1,10 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { BookOpen, ChartColumn, Code, Ellipsis, ExternalLink, GitBranch, Globe, MessageSquare, Package } from "lucide-react"
+import { BookOpen, ChartColumn, Code, Ellipsis, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -27,7 +29,8 @@ const STATUS = {
 } as const
 
 export function IntegrationsPage({ sub }: { sub?: string }) {
-  const [items, setItems] = useState(seed)
+  const { fresh } = useDemo()
+  const [items, setItems] = useState(() => (fresh ? seed.map((i) => ({ ...i, status: "off" as const })) : seed))
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const [disconnecting, setDisconnecting] = useState<Integration | null>(null)
   const [view, setView] = useState("yours")
@@ -94,7 +97,16 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
         { value: "yours", label: "已接入", count: items.filter(yours).length },
         { value: "discover", label: "可接入", count: items.filter((i) => !yours(i)).length },
       ]} />
-      {rows.length ? (
+      {view === "yours" && rows.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><Plug /></EmptyMedia>
+            <EmptyTitle>还没有接入任何集成</EmptyTitle>
+            <EmptyDescription>先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent><Button size="sm" onClick={() => setView("discover")}>查看可接入的集成</Button></EmptyContent>
+        </Empty>
+      ) : rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">

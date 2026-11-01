@@ -1,3 +1,4 @@
+import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
@@ -8,7 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -21,7 +22,8 @@ import { Switch } from "@/components/ui/switch"
 import { mcpCatalog, mcpInstalled } from "@/data"
 
 export function McpsPage({ sub }: { sub?: string }) {
-  const [installed, setInstalled] = useState(mcpInstalled)
+  const { fresh } = useDemo()
+  const [installed, setInstalled] = useState(fresh ? [] : mcpInstalled)
   const [view, setView] = useState("yours")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
@@ -66,8 +68,9 @@ export function McpsPage({ sub }: { sub?: string }) {
           <EmptyHeader>
             <EmptyMedia variant="icon"><Server /></EmptyMedia>
             <EmptyTitle>还没有安装 MCP</EmptyTitle>
-            <EmptyDescription>去「可接入」里找一个。</EmptyDescription>
+            <EmptyDescription>MCP 服务给 Stevin 更多工具，比如 Linear、Notion、Sentry。装好、连上账号、逐个审核工具后才会开放。</EmptyDescription>
           </EmptyHeader>
+          <EmptyContent><Button size="sm" onClick={() => setView("discover")}>查看可接入的 MCP</Button></EmptyContent>
         </Empty>
       ) : rows.length ? (
         <ListTable>

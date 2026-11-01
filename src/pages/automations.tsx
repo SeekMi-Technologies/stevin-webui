@@ -1,6 +1,8 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { useDemo } from "@/demo"
 import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { Calendar, Clock, Ellipsis, GitBranch, Pencil, Play, Table2, Webhook } from "lucide-react"
+import { Calendar, Clock, Ellipsis, GitBranch, Pencil, Play, Plus, Table2, Webhook, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -35,7 +37,8 @@ function Spark({ seed, runs, ok }: { seed: number; runs: number; ok: boolean }) 
 }
 
 export function AutomationsPage({ sub }: { sub?: string }) {
-  const [items, setItems] = useState(seed)
+  const { fresh } = useDemo()
+  const [items, setItems] = useState(fresh ? [] : seed)
   const [creating, setCreating] = useState(false)
   useEffect(() => {
     const on = () => setCreating(true)
@@ -46,6 +49,70 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   const paged = usePaged(items)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   if (shown) return <AutomationDetail a={shown} onToggle={(on) => toggle(shown.id, on)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast("已取消这条自动化") }} />
+
+  const createDialog = (
+    <Dialog open={creating} onOpenChange={setCreating}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>新建自动化</DialogTitle>
+          <DialogDescription>到点或收到事件时，Stevin 会按你写的去做。</DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="n-name">名称</FieldLabel>
+            <Input id="n-name" placeholder="例如：每周一提醒填 OKR" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="n-goal">做什么</FieldLabel>
+            <Textarea id="n-goal" placeholder="在「全员群」提醒大家更新本周 OKR 进度…" />
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field>
+              <FieldLabel>触发方式</FieldLabel>
+              <Select defaultValue="schedule">
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="schedule"><Calendar />按时间</SelectItem>
+                  <SelectItem value="base"><Table2 />多维表格</SelectItem>
+                  <SelectItem value="github"><GitBranch />GitHub</SelectItem>
+                  <SelectItem value="webhook"><Webhook />Webhook</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="n-time">时间</FieldLabel>
+              <Input id="n-time" type="time" defaultValue="09:00" />
+            </Field>
+          </div>
+          <Field>
+            <FieldLabel>重复</FieldLabel>
+            <ToggleGroup type="multiple" variant="outline" defaultValue={["一"]} className="w-full">
+              {DAYS.map((d) => <ToggleGroupItem key={d} value={d} className="flex-1">{d}</ToggleGroupItem>)}
+            </ToggleGroup>
+            <FieldDescription>按工作区时区（Asia/Shanghai）。</FieldDescription>
+          </Field>
+        </FieldGroup>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
+          <Button onClick={() => { setCreating(false); toast("自动化已创建") }}>创建</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+
+  if (items.length === 0) return (
+    <>
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyMedia variant="icon"><Zap /></EmptyMedia>
+          <EmptyTitle>还没有自动化</EmptyTitle>
+          <EmptyDescription>让 Stevin 到点、或者收到事件时自己去做一件事，比如每周五写周报草稿、新线索进来时分配给销售。</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent><Button size="sm" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />新建自动化</Button></EmptyContent>
+      </Empty>
+      {createDialog}
+    </>
+  )
 
   return (
     <div className="flex flex-col gap-4">
@@ -81,53 +148,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
       </ListTable>
       <TablePager paged={paged} />
 
-      <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>新建自动化</DialogTitle>
-            <DialogDescription>到点或收到事件时，Stevin 会按你写的去做。</DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="n-name">名称</FieldLabel>
-              <Input id="n-name" placeholder="例如：每周一提醒填 OKR" />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="n-goal">做什么</FieldLabel>
-              <Textarea id="n-goal" placeholder="在「全员群」提醒大家更新本周 OKR 进度…" />
-            </Field>
-            <div className="grid grid-cols-2 gap-4">
-              <Field>
-                <FieldLabel>触发方式</FieldLabel>
-                <Select defaultValue="schedule">
-                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="schedule"><Calendar />按时间</SelectItem>
-                    <SelectItem value="base"><Table2 />多维表格</SelectItem>
-                    <SelectItem value="github"><GitBranch />GitHub</SelectItem>
-                    <SelectItem value="webhook"><Webhook />Webhook</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="n-time">时间</FieldLabel>
-                <Input id="n-time" type="time" defaultValue="09:00" />
-              </Field>
-            </div>
-            <Field>
-              <FieldLabel>重复</FieldLabel>
-              <ToggleGroup type="multiple" variant="outline" defaultValue={["一"]} className="w-full">
-                {DAYS.map((d) => <ToggleGroupItem key={d} value={d} className="flex-1">{d}</ToggleGroupItem>)}
-              </ToggleGroup>
-              <FieldDescription>按工作区时区（Asia/Shanghai）。</FieldDescription>
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
-            <Button onClick={() => { setCreating(false); toast("自动化已创建") }}>创建</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {createDialog}
     </div>
   )
 }

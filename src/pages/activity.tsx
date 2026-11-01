@@ -2,7 +2,7 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useEffect, useMemo, useState } from "react"
-import { AudioLines, Check, ChevronDown, ChevronRight, Copy, MessagesSquare, Monitor, Zap } from "lucide-react"
+import { AudioLines, Check, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -18,6 +18,8 @@ import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
 import { checklist, tasks as seed, type Task } from "@/data"
+import { useDemo } from "@/demo"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 
 const FILTERS = [
   { id: "all", label: "全部", match: () => true },
@@ -29,7 +31,8 @@ const FILTERS = [
 const SOURCE_ICON = { 飞书: MessagesSquare, 控制台: Monitor, 自动化: Zap, 实时对话: AudioLines } as const
 
 export function ActivityPage() {
-  const [items, setItems] = useState(seed)
+  const { fresh } = useDemo()
+  const [items, setItems] = useState(fresh ? [] : seed)
   const [filter, setFilter] = useState("all")
   const [open, setOpen] = useState<Task | null>(null)
   const [creating, setCreating] = useState(false)
@@ -44,8 +47,10 @@ export function ActivityPage() {
 
   const all = useMemo(() => items.filter(FILTERS.find((f) => f.id === filter)!.match), [items, filter])
   const paged = usePaged(all, filter)
-  const done = checklist.filter((s) => s.done)
-  const todo = checklist.filter((s) => !s.done)
+  // A first login starts the checklist at 0/6.
+  const steps = fresh ? checklist.map((s) => ({ ...s, done: false })) : checklist
+  const done = steps.filter((s) => s.done)
+  const todo = steps.filter((s) => !s.done)
 
   const decide = (task: Task, ok: boolean) => {
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
@@ -65,8 +70,8 @@ export function ActivityPage() {
               <CardDescription>还差 {todo.length} 步，Stevin 就能替团队干活了。</CardDescription>
               <CardAction className="flex items-center gap-3 self-center">
                 <div className="hidden items-center gap-2 sm:flex">
-                  <Progress value={(done.length / checklist.length) * 100} className="h-1.5 w-20" />
-                  <span className="text-xs text-muted-foreground tabular-nums">{done.length}/{checklist.length}</span>
+                  <Progress value={(done.length / steps.length) * 100} className="h-1.5 w-20" />
+                  <span className="text-xs text-muted-foreground tabular-nums">{done.length}/{steps.length}</span>
                 </div>
                 <Button variant="ghost" size="sm" className="text-text-secondary" onClick={() => setSkipped(true)}>跳过</Button>
                 <CollapsibleTrigger asChild>
@@ -89,7 +94,7 @@ export function ActivityPage() {
                     </a>
                   </Item>
                 ))}
-                <Collapsible open={doneOpen} onOpenChange={setDoneOpen}>
+                {done.length > 0 && <Collapsible open={doneOpen} onOpenChange={setDoneOpen}>
                   <CollapsibleTrigger asChild>
                     <Button variant="ghost" size="sm" className="mt-1 -ml-0.5 w-fit font-normal text-muted-foreground">
                       <Check />已完成 {done.length} 项
@@ -108,13 +113,24 @@ export function ActivityPage() {
                       ))}
                     </ul>
                   </CollapsibleContent>
-                </Collapsible>
+                </Collapsible>}
               </CardContent>
             </CollapsibleContent>
           </Card>
         </Collapsible>
       )}
 
+      {items.length === 0 ? (
+        // No task yet (a first login): what a task is and where one comes from.
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><ListTodo /></EmptyMedia>
+            <EmptyTitle>还没有任务</EmptyTitle>
+            <EmptyDescription>在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent><Button size="sm" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />新建任务</Button></EmptyContent>
+        </Empty>
+      ) : (
       <div className="flex flex-col gap-3">
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         <Tabs value={filter} onValueChange={setFilter}>
@@ -162,6 +178,7 @@ export function ActivityPage() {
 
         <TablePager paged={paged} />
       </div>
+      )}
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <SheetContent className="sm:max-w-lg">
