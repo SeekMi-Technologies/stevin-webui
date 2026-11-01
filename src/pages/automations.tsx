@@ -1,22 +1,23 @@
 import { ListTable, NameCell, RowMenu } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { Calendar, Clock, GitBranch, Pencil, Table2, Webhook } from "lucide-react"
+import { Calendar, Clock, Ellipsis, GitBranch, Pencil, Play, Table2, Webhook } from "lucide-react"
 import { toast } from "sonner"
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Switch } from "@/components/ui/switch"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { cn } from "@/lib/utils"
 import { StatusBadge } from "@/components/status"
+import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
+import { CompactTable } from "@/components/page-table"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { automations as seed, type Automation } from "@/data"
 
 const TRIGGER_ICON = { 按时间: Clock, 多维表格: Table2, GitHub: GitBranch, Webhook: Webhook }
@@ -33,9 +34,8 @@ function Spark({ seed, runs, ok }: { seed: number; runs: number; ok: boolean }) 
   )
 }
 
-export function AutomationsPage() {
+export function AutomationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(seed)
-  const [open, setOpen] = useState<Automation | null>(null)
   const [creating, setCreating] = useState(false)
   useEffect(() => {
     const on = () => setCreating(true)
@@ -43,6 +43,8 @@ export function AutomationsPage() {
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
   const toggle = (id: number, on: boolean) => setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a)))
+  const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
+  if (shown) return <AutomationDetail a={shown} onToggle={(on) => toggle(shown.id, on)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast("已取消这条自动化") }} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -59,13 +61,13 @@ export function AutomationsPage() {
           {items.map((a) => {
             const Icon = TRIGGER_ICON[a.trigger]
             return (
-              <TableRow key={a.id} className="cursor-pointer" onClick={() => setOpen(a)}>
+              <TableRow key={a.id} className="cursor-pointer" onClick={() => openDetail("automations", a.id)}>
                 <TableCell className="max-w-0"><NameCell icon={<Icon />} title={a.name} sub={`${a.trigger} · ${a.rule}${a.enabled ? "" : " · 已停用"}`} /></TableCell>
                 <TableCell className="hidden md:table-cell"><Spark seed={a.id} runs={a.runs7d} ok={a.lastOk} /></TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
                   <RowMenu items={[
-                    { label: "查看详情", onSelect: () => setOpen(a) },
+                    { label: "查看详情", onSelect: () => openDetail("automations", a.id) },
                     { label: "立即运行", onSelect: () => toast(`已开始运行：${a.name}`) },
                     { label: a.enabled ? "停用" : "启用", onSelect: () => toggle(a.id, !a.enabled) },
                   ]} />
@@ -75,64 +77,6 @@ export function AutomationsPage() {
           })}
         </TableBody>
       </ListTable>
-
-      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <SheetContent className="sm:max-w-lg">
-          {open && (
-            <>
-              <SheetHeader>
-                <SheetTitle>{open.name}</SheetTitle>
-                <SheetDescription>#{open.id} · {open.owner} 创建于 10月{open.id - 20}日</SheetDescription>
-              </SheetHeader>
-              <div className="flex flex-col gap-5 overflow-y-auto px-4 text-sm">
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <FieldLabel htmlFor="a-on">启用中</FieldLabel>
-                    <FieldDescription>关掉后不再触发，已建的 webhook 保留。</FieldDescription>
-                  </FieldContent>
-                  <Switch id="a-on" checked={items.find((a) => a.id === open.id)!.enabled} onCheckedChange={(v) => toggle(open.id, v)} />
-                </Field>
-                <Separator />
-                <dl className="grid grid-cols-[6rem_1fr] gap-y-3">
-                  <dt className="text-muted-foreground">做什么</dt><dd>{open.goal}</dd>
-                  <dt className="text-muted-foreground">触发</dt><dd>{open.trigger} · {open.rule}</dd>
-                  <dt className="text-muted-foreground">频率上限</dt><dd>10 分钟内最多 5 次</dd>
-                  <dt className="text-muted-foreground">上次触发</dt><dd>{open.last}{open.lastOk ? "" : " · 失败"}</dd>
-                  <dt className="text-muted-foreground">模型</dt><dd>gpt-5.1</dd>
-                </dl>
-                <Separator />
-                <div className="flex flex-col gap-2">
-                  <span className="text-xs text-muted-foreground">最近运行</span>
-                  <ItemGroup>
-                    {["今天", "昨天", "10月23日", "10月22日"].map((d, i) => (
-                      <Item key={d} size="xs">
-                        <ItemContent><ItemTitle className="font-normal tabular-nums">{d} {open.rule.match(/\d\d:\d\d/)?.[0] ?? "14:12"}</ItemTitle></ItemContent>
-                        <ItemActions><StatusBadge tone={i === 1 && !open.lastOk ? "bad" : "ok"}>{i === 1 && !open.lastOk ? "失败" : "完成"}</StatusBadge></ItemActions>
-                      </Item>
-                    ))}
-                  </ItemGroup>
-                </div>
-              </div>
-              <SheetFooter className="flex-row justify-between">
-                <AlertDialog>
-                  <AlertDialogTrigger asChild><Button variant="destructive">取消这条自动化</Button></AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>取消这条自动化？</AlertDialogTitle>
-                      <AlertDialogDescription>「{open.name}」会被删除，它建过的 webhook 会一起撤掉。这一步不能撤销。</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>留着</AlertDialogCancel>
-                      <AlertDialogAction variant="destructive" onClick={() => { setItems((all) => all.filter((a) => a.id !== open.id)); setOpen(null); toast("已取消这条自动化") }}>取消自动化</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-                <Button variant="outline"><Pencil data-icon="inline-start" />编辑</Button>
-              </SheetFooter>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="sm:max-w-lg">
@@ -181,6 +125,116 @@ export function AutomationsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+// An automation's own page (#automations/41), as the console's: its trigger's tile, name and
+// state, what it does, its month at a glance and its run history; the trigger and the details
+// at the side. Edit, Run now and the rest sit in the head.
+function AutomationDetail({ a, onToggle, onCancel }: { a: Automation; onToggle: (on: boolean) => void; onCancel: () => void }) {
+  const Icon = TRIGGER_ICON[a.trigger]
+  const [confirm, setConfirm] = useState(false)
+  const at = a.rule.match(/\d\d:\d\d/)?.[0] ?? "14:12"
+  const runs = ["今天", "昨天", "10月23日", "10月22日", "10月21日", "10月20日"].map((d, i) => ({
+    at: `${d} ${at}`,
+    ok: !(i === 1 && !a.lastOk),
+    what: i === 1 && !a.lastOk ? "写入「发布说明 - 草稿」时没有权限" : a.goal.replace(/。$/, ""),
+    took: `${12 + ((a.id * 7 + i * 13) % 40)} 秒`,
+  }))
+  return (
+    <div className="flex flex-col gap-8">
+      <DetailHead
+        media={<Icon />}
+        title={a.name}
+        badge={a.enabled ? <StatusBadge tone="ok">已启用</StatusBadge> : <StatusBadge tone="idle">已停用</StatusBadge>}
+        meta={<><span>{a.trigger} · {a.rule}</span><span>{a.owner} 创建于 10月{a.id - 20}日</span></>}
+        actions={<>
+          <Button variant="outline" size="sm"><Pencil data-icon="inline-start" />编辑</Button>
+          <Button size="sm" onClick={() => toast(`已开始运行：${a.name}`)}><Play data-icon="inline-start" />立即运行</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="更多操作"><Ellipsis /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-40">
+              <DropdownMenuItem onSelect={() => onToggle(!a.enabled)}>{a.enabled ? "停用" : "启用"}</DropdownMenuItem>
+              {a.trigger === "Webhook" && <DropdownMenuItem>轮换密钥</DropdownMenuItem>}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>取消这条自动化</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>}
+      />
+
+      <DetailGrid aside={<>
+        <FactsCard title="触发" rows={[
+          ["触发 1", `${a.trigger} · ${a.rule}`],
+          ["上次触发", `${a.last}${a.lastOk ? "" : " · 失败"}`],
+        ]} />
+        <FactsCard title="详情" rows={[
+          ["模型", "默认（gpt-5.1）"],
+          ["频率上限", "10 分钟内最多 5 次"],
+          ["创建人", a.owner],
+          ["创建于", `10月${a.id - 20}日`],
+        ]} />
+      </>}>
+        <Card>
+          <CardHeader><CardTitle>做什么</CardTitle></CardHeader>
+          <CardContent className="whitespace-pre-line text-text-secondary">{a.goal}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>运行情况</CardTitle>
+            <CardDescription>近 30 天 · {a.runs7d} 次 / 7 天</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex h-12 items-end gap-1" aria-hidden="true">
+              {Array.from({ length: 30 }, (_, i) => {
+                const ran = (a.id * 31 + i * 17) % 7 < Math.min(6, a.runs7d)
+                const failed = ran && i === 29 && !a.lastOk
+                return <span key={i} className={cn("flex-1 rounded-xs", !ran ? "h-1 bg-border" : failed ? "h-full bg-danger" : "bg-success")} style={ran && !failed ? { height: `${45 + ((a.id + i * 7) % 6) * 11}%` } : undefined} />
+              })}
+            </div>
+            <div className="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums"><span>30 天前</span><span>今天</span></div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>运行历史</CardTitle><CardAction><span className="text-xs text-muted-foreground">最近 {runs.length} 次</span></CardAction></CardHeader>
+          <CardContent>
+            <CompactTable>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>时间</TableHead>
+                  <TableHead>结果</TableHead>
+                  <TableHead className="hidden w-full sm:table-cell">做了什么</TableHead>
+                  <TableHead className="text-right">用时</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {runs.map((r) => (
+                  <TableRow key={r.at}>
+                    <TableCell className="font-mono text-xs tabular-nums">{r.at}</TableCell>
+                    <TableCell><StatusBadge tone={r.ok ? "ok" : "bad"}>{r.ok ? "完成" : "失败"}</StatusBadge></TableCell>
+                    <TableCell className="hidden max-w-0 truncate text-text-secondary! sm:table-cell">{r.what}</TableCell>
+                    <TableCell className="text-right tabular-nums">{r.took}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </CompactTable>
+          </CardContent>
+        </Card>
+      </DetailGrid>
+
+      <AlertDialog open={confirm} onOpenChange={setConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>取消这条自动化？</AlertDialogTitle>
+            <AlertDialogDescription>「{a.name}」会被删除，它建过的 webhook 会一起撤掉。这一步不能撤销。</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>留着</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={onCancel}>取消自动化</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

@@ -5,27 +5,29 @@ import { Download, FileAudio, FileText, Inbox, Search } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { library, transcriptPreview, type LibItem } from "@/data"
+import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 
-export function LibraryPage() {
+export function LibraryPage({ sub }: { sub?: string }) {
   const [q, setQ] = useState("")
   const [kind, setKind] = useState("all")
   const [owner, setOwner] = useState("all")
-  const [open, setOpen] = useState<LibItem | null>(null)
+  const shown = sub ? library.find((l) => String(l.id) === sub) : undefined
   const owners = [...new Set(library.map((l) => l.owner))]
   const rows = library.filter(
     (l) => (kind === "all" || l.kind === kind) && (owner === "all" || l.owner === owner) && l.name.toLowerCase().includes(q.toLowerCase()),
   )
 
+  if (shown) return <LibraryDetail l={shown} />
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -63,7 +65,7 @@ export function LibraryPage() {
             </TableHeader>
             <TableBody>
               {rows.map((l) => (
-                <TableRow key={l.id} className="cursor-pointer" onClick={() => setOpen(l)}>
+                <TableRow key={l.id} className="cursor-pointer" onClick={() => openDetail("library", l.id)}>
                   <TableCell className="max-w-0">
                     <NameCell icon={l.kind === "逐字稿" ? <FileAudio /> : <FileText />} title={l.name} sub={`${l.owner} · ${l.kind === "逐字稿" ? "通话录音" : "文件"}`} />
                   </TableCell>
@@ -72,7 +74,7 @@ export function LibraryPage() {
                   <TableCell className="text-muted-foreground! tabular-nums">{l.created}</TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: "查看详情", onSelect: () => setOpen(l) },
+                      { label: "查看详情", onSelect: () => openDetail("library", l.id) },
                       ...(l.kind === "逐字稿" ? [] : [{ label: "下载", onSelect: () => toast(`开始下载 ${l.name}`) }]),
                     ]} />
                   </TableCell>
@@ -94,45 +96,102 @@ export function LibraryPage() {
         )}
       <p className="text-xs text-muted-foreground">当前显示最新 {rows.length} 条，共 {library.length} 条。</p>
 
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="sm:max-w-2xl">
-          {open && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{open.name}</DialogTitle>
-                <DialogDescription>{open.owner} · {open.size} · {open.created}{open.parts ? ` · ${open.parts} 个章节` : ""}</DialogDescription>
-              </DialogHeader>
-              {open.kind === "逐字稿" ? (
-                <ScrollArea className="h-80 rounded-lg border">
-                  <MessageGroup className="gap-4 p-4">
-                    {transcriptPreview.map((l, i) => (
-                      <Message key={i}>
-                        <span className="w-10 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground tabular-nums">{l.at}</span>
-                        <MessageContent className="gap-1">
-                          <MessageHeader className="px-0">{l.who}</MessageHeader>
-                          <p className="text-muted-foreground">{l.text}</p>
-                        </MessageContent>
-                      </Message>
-                    ))}
-                  </MessageGroup>
-                </ScrollArea>
-              ) : (
-                <Empty className="border">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon"><FileText /></EmptyMedia>
-                    <EmptyTitle>预览</EmptyTitle>
-                    <EmptyDescription>下载后可在电脑上打开。</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )}
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setOpen(null)}>关闭</Button>
-                <Button><Download data-icon="inline-start" />下载</Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+    </div>
+  )
+}
+
+const ext = (name: string) => name.split(".").pop()?.toUpperCase() ?? "文件"
+
+// A file's or a recording's own page (#library/1), as the console's reader. A recording: its
+// summary and the transcript, with its parts and speakers at the side. A file: its preview,
+// with the details and the versions at the side, and Download in the head.
+function LibraryDetail({ l }: { l: LibItem }) {
+  const isRec = l.kind === "逐字稿"
+  const speakers = [...new Set(transcriptPreview.map((t) => t.who))]
+  return (
+    <div className="flex flex-col gap-8">
+      <DetailHead
+        media={isRec ? <FileAudio /> : <FileText />}
+        title={l.name}
+        badge={<Badge variant="outline">{isRec ? "逐字稿" : ext(l.name)}</Badge>}
+        meta={<><span>{l.owner}</span><span>{l.size}</span><span>{l.created}</span></>}
+        actions={!isRec && <Button size="sm" variant="outline" onClick={() => toast(`开始下载 ${l.name}`)}><Download data-icon="inline-start" />下载</Button>}
+      />
+      {isRec ? (
+        <DetailGrid aside={<>
+          <Card>
+            <CardHeader><CardTitle>章节</CardTitle><CardAction><span className="text-xs text-muted-foreground tabular-nums">{l.parts} 段</span></CardAction></CardHeader>
+            <CardContent>
+              <ItemGroup>
+                {Array.from({ length: l.parts ?? 1 }, (_, i) => (
+                  <Item key={i} size="xs" asChild>
+                    <a href={`#library/${l.id}`}>
+                      <ItemContent><ItemTitle className="font-normal tabular-nums"><span className="font-mono text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>{`${String(i * 7).padStart(2, "0")}:00–${String(i * 7 + 7).padStart(2, "0")}:00`}</ItemTitle></ItemContent>
+                      <ItemActions className="text-xs text-muted-foreground tabular-nums">{8 + ((i * 5) % 9)} 段话</ItemActions>
+                    </a>
+                  </Item>
+                ))}
+              </ItemGroup>
+            </CardContent>
+          </Card>
+          <FactsCard title="说话人" rows={speakers.map((w) => [w, `${transcriptPreview.filter((t) => t.who === w).length} 段`])} />
+        </>}>
+          <Card>
+            <CardHeader><CardTitle>摘要</CardTitle></CardHeader>
+            <CardContent className="text-text-secondary">确定 11 月 8 日凌晨做数据迁移，预计 3 小时、期间只读；回滚靠全量快照加增量日志，20 分钟内完成。会后由林晓雨把迁移和回滚文档发给星河科技。</CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>逐字稿</CardTitle></CardHeader>
+            <CardContent>
+              <MessageGroup className="gap-4">
+                {transcriptPreview.map((t, i) => (
+                  <Message key={i}>
+                    <span className="w-10 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground tabular-nums">{t.at}</span>
+                    <MessageContent className="gap-1">
+                      <MessageHeader className="px-0">{t.who}</MessageHeader>
+                      <p className="text-text-secondary">{t.text}</p>
+                    </MessageContent>
+                  </Message>
+                ))}
+              </MessageGroup>
+            </CardContent>
+          </Card>
+        </DetailGrid>
+      ) : (
+        <DetailGrid aside={<>
+          <FactsCard title="详情" rows={[
+            ["文件名", <span className="font-mono text-xs break-all">{l.name}</span>],
+            ["类型", ext(l.name)],
+            ["版本", "v2"],
+            ["大小", l.size],
+            ["归属人", l.owner],
+            ["创建于", l.created],
+          ]} />
+          <Card>
+            <CardHeader><CardTitle>版本</CardTitle></CardHeader>
+            <CardContent>
+              <ItemGroup>
+                <Item size="xs"><ItemContent><ItemTitle className="font-normal">v2 · {l.created}</ItemTitle></ItemContent><ItemActions><Badge variant="secondary">当前</Badge></ItemActions></Item>
+                <Item size="xs" asChild><a href={`#library/${l.id}`}><ItemContent><ItemTitle className="font-normal text-text-secondary">v1 · 10月20日 09:12</ItemTitle></ItemContent></a></Item>
+              </ItemGroup>
+            </CardContent>
+          </Card>
+        </>}>
+          <Card>
+            <CardHeader><CardTitle>预览</CardTitle></CardHeader>
+            <CardContent>
+              <Empty className="border border-dashed">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon"><FileText /></EmptyMedia>
+                  <EmptyTitle>{ext(l.name)} 文件</EmptyTitle>
+                  <EmptyDescription>这种格式不能在浏览器里预览，下载后在电脑上打开。</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent><Button size="sm" variant="outline" onClick={() => toast(`开始下载 ${l.name}`)}><Download data-icon="inline-start" />下载</Button></EmptyContent>
+              </Empty>
+            </CardContent>
+          </Card>
+        </DetailGrid>
+      )}
     </div>
   )
 }

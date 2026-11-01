@@ -2,7 +2,7 @@
 // (nothing here is a new primitive; it only fixes how the pages use them):
 //
 // - ListTable: rows you open (tasks, automations, files, people, integrations…). No box around
-//   it, the head and rows on the page's edges, 60-tall rows, the name 14 medium in the primary
+//   it, shadcn's own 8px cell padding (the name never touches the row's edge), 60-tall rows, the name 14 medium in the primary
 //   ink (NameCell), every other cell in the secondary ink, columns left-aligned but numbers,
 //   a ⋯ RowMenu last.
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
@@ -26,7 +26,6 @@ export function ListTable({ className, ...props }: React.ComponentProps<typeof T
     <Table
       className={cn(
         "[&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-9",
-        "[&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0",
         className,
       )}
       {...props}

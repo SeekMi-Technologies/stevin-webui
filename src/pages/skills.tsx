@@ -1,21 +1,25 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Button } from "@/components/ui/button"
+import { StatusBadge } from "@/components/status"
+import type React from "react"
 import { ListTable, LogoTile, NameCell, RowMenu } from "@/components/page-table"
 import { useState } from "react"
-import { Lightbulb, ShieldCheck } from "lucide-react"
+import { ChevronDown, Lightbulb, ShieldCheck } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { skills as seed } from "@/data"
+import { DetailGrid, DetailHead, openDetail } from "@/components/detail"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
-export function SkillsPage() {
+export function SkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(seed)
-  const [openId, setOpenId] = useState<string | null>(null)
-  const open = items.find((s) => s.id === openId)
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
+  const shown = sub ? items.find((s) => s.id === sub) : undefined
+  if (shown) return <SkillDetail s={shown} onToggle={(on) => toggle(shown.id, on)} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -30,7 +34,7 @@ export function SkillsPage() {
         </TableHeader>
         <TableBody>
           {items.map((s) => (
-            <TableRow key={s.id} className="cursor-pointer" onClick={() => setOpenId(s.id)}>
+            <TableRow key={s.id} className="cursor-pointer" onClick={() => openDetail("skills", s.id)}>
               <TableCell className="max-w-0">
                 <NameCell media={<LogoTile className={s.on ? "" : "text-muted-foreground"}><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
               </TableCell>
@@ -41,62 +45,89 @@ export function SkillsPage() {
                   <Switch checked={s.on} onCheckedChange={(v) => toggle(s.id, v)} aria-label={`启用或关闭 ${s.name}`} />
                 </div>
               </TableCell>
-              <TableCell><RowMenu items={[{ label: "查看详情", onSelect: () => setOpenId(s.id) }]} /></TableCell>
+              <TableCell><RowMenu items={[{ label: "查看详情", onSelect: () => openDetail("skills", s.id) }]} /></TableCell>
             </TableRow>
           ))}
         </TableBody>
       </ListTable>
 
-      <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
-        <SheetContent className="sm:max-w-lg">
-          {open && (
-            <>
-              <SheetHeader>
-                <SheetTitle>{open.name}</SheetTitle>
-                <SheetDescription className="font-mono text-xs">{open.id}</SheetDescription>
-              </SheetHeader>
-              <div className="flex flex-col gap-5 overflow-y-auto px-4 text-sm">
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <FieldLabel htmlFor="s-on">{open.on ? "已启用" : "已关闭"}</FieldLabel>
-                    <FieldDescription>对整个工作区生效。</FieldDescription>
-                  </FieldContent>
-                  <Switch id="s-on" checked={open.on} onCheckedChange={(v) => toggle(open.id, v)} />
-                </Field>
-                {!open.on && (
-                  <Alert>
-                    <AlertTitle>本工作区已关闭</AlertTitle>
-                    <AlertDescription>有技能管理权限的人打开之前，Stevin 不会用这个技能。</AlertDescription>
-                  </Alert>
-                )}
-                <section className="flex flex-col gap-1.5"><span className="text-xs text-muted-foreground">做什么</span><p>{open.what}</p></section>
-                <section className="flex flex-col gap-2">
-                  <span className="text-xs text-muted-foreground">会访问的飞书数据</span>
-                  {open.access.length ? (
-                    <div className="flex flex-wrap gap-1.5">{open.access.map((a) => <Badge key={a} variant="outline"><ShieldCheck />{a}</Badge>)}</div>
-                  ) : (
-                    <p className="text-muted-foreground">这个技能不读取任何飞书数据。</p>
-                  )}
-                </section>
-                <section className="flex flex-col gap-1.5">
-                  <span className="text-xs text-muted-foreground">完整说明</span>
-                  <pre className="rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">{`# ${open.name}\n\n## 何时使用\n用户提到「${open.name}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问`}</pre>
-                </section>
-                {open.refs > 0 && (
-                  <section className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">补充资料</span>
-                    <ItemGroup>
-                      {Array.from({ length: open.refs }, (_, i) => (
-                        <Item key={i} size="xs" variant="muted"><ItemContent><ItemTitle className="font-mono text-xs font-normal">references/part-{i + 1}.md</ItemTitle></ItemContent></Item>
-                      ))}
-                    </ItemGroup>
-                  </section>
-                )}
-              </div>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
+    </div>
+  )
+}
+
+type Skill = (typeof seed)[number]
+
+// A folding card: its title (and a note) is the trigger, the chevron at the right.
+function FoldCard({ title, note, defaultOpen, children }: { title: React.ReactNode; note?: string; defaultOpen?: boolean; children: React.ReactNode }) {
+  return (
+    <Collapsible defaultOpen={defaultOpen} asChild>
+      <Card>
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          {note && <CardDescription>{note}</CardDescription>}
+          <CardAction>
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="group/fold" aria-label="展开或折叠"><ChevronDown className="transition-transform group-data-[state=closed]/fold:-rotate-90" /></Button>
+            </CollapsibleTrigger>
+          </CardAction>
+        </CardHeader>
+        <CollapsibleContent><CardContent>{children}</CardContent></CollapsibleContent>
+      </Card>
+    </Collapsible>
+  )
+}
+
+// A skill's own page (#skills/meeting-notes), as the console's: its tile and name, on or off
+// with the switch beside it; what it does, its full instructions and references folding;
+// the Feishu data it reads at the side.
+function SkillDetail({ s, onToggle }: { s: Skill; onToggle: (on: boolean) => void }) {
+  return (
+    <div className="flex flex-col gap-8">
+      <DetailHead
+        media={<Lightbulb className={s.on ? "" : "text-muted-foreground"} />}
+        title={s.name}
+        badge={s.on ? <StatusBadge tone="ok">已启用</StatusBadge> : <StatusBadge tone="idle">已关闭</StatusBadge>}
+        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{s.perms} 项权限</span>}{s.refs > 0 && <span>{s.refs} 份补充资料</span>}</>}
+        actions={<Switch checked={s.on} onCheckedChange={onToggle} aria-label={`启用或关闭 ${s.name}`} />}
+      />
+      {!s.on && (
+        <Alert>
+          <AlertTitle>本工作区已关闭</AlertTitle>
+          <AlertDescription>有技能管理权限的人打开之前，Stevin 不会用这个技能。</AlertDescription>
+        </Alert>
+      )}
+      <DetailGrid aside={
+        <Card>
+          <CardHeader>
+            <CardTitle>会访问的飞书数据</CardTitle>
+            {s.access.length > 0 && <CardDescription>用这个技能时，Stevin 会按这些权限读写。</CardDescription>}
+          </CardHeader>
+          <CardContent>
+            {s.access.length ? (
+              <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <Badge key={a} variant="outline"><ShieldCheck />{a}</Badge>)}</div>
+            ) : (
+              <p className="text-muted-foreground">这个技能不读取任何飞书数据。</p>
+            )}
+          </CardContent>
+        </Card>
+      }>
+        <section className="flex flex-col gap-1.5">
+          <h3 className="text-xs text-muted-foreground">做什么</h3>
+          <p className="text-base">{s.what}</p>
+        </section>
+        <FoldCard title="完整说明" note="Stevin 用这个技能时读到的全文" defaultOpen>
+          <pre className="rounded-lg bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{`# ${s.name}\n\n## 何时使用\n用户提到「${s.name}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问`}</pre>
+        </FoldCard>
+        {s.refs > 0 && (
+          <FoldCard title="补充资料" note={`${s.refs} 份，按需读取`}>
+            <ItemGroup>
+              {Array.from({ length: s.refs }, (_, i) => (
+                <Item key={i} size="xs" variant="muted"><ItemContent><ItemTitle className="font-mono text-xs font-normal">references/part-{i + 1}.md</ItemTitle></ItemContent></Item>
+              ))}
+            </ItemGroup>
+          </FoldCard>
+        )}
+      </DetailGrid>
     </div>
   )
 }

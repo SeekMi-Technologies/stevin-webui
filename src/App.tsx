@@ -13,6 +13,8 @@ import { useTheme } from "@/components/theme-provider"
 import { StevinMark } from "@/components/brand"
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
+import { automations, integrations, library, mcpCatalog, mcpInstalled, skills } from "@/data"
 import { AccountPage } from "@/pages/account"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
@@ -53,6 +55,15 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), { id: "account", label: "账户", icon: User, page: AccountPage, group: "个人" }]
+
+// The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
+const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
+  automations: (id) => automations.find((a) => String(a.id) === id)?.name,
+  library: (id) => library.find((l) => String(l.id) === id)?.name,
+  integrations: (id) => integrations.find((i) => i.id === id)?.name,
+  mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
+  skills: (id) => skills.find((k) => k.id === id)?.name,
+}
 
 function useShortcuts() {
   useEffect(() => {
@@ -205,6 +216,7 @@ function AppSidebar({ route }: { route: string }) {
 
 export default function App() {
   const route = useHashRoute()
+  useEffect(() => { window.scrollTo(0, 0) }, [route])
   useShortcuts()
   const [cmdOpen, setCmdOpen] = useState(false)
   useEffect(() => {
@@ -214,9 +226,13 @@ export default function App() {
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
   }, [])
-  const cur = ALL.find((p) => p.id === route) ?? ALL[0]
-  const Page = cur.page
-  const action = ACTIONS[cur.id]
+  // A second-level page is the list's route plus an id (#automations/41): the same page
+  // component draws it, so the list's state survives the round trip.
+  const [base, sub] = route.split("/")
+  const cur = ALL.find((p) => p.id === base) ?? ALL[0]
+  const Page = cur.page as React.ComponentType<{ sub?: string }>
+  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) : undefined
+  const action = detail ? undefined : ACTIONS[cur.id]
   return (
     <TooltipProvider>
       <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
@@ -226,7 +242,17 @@ export default function App() {
           <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 rounded-t-xl border-b bg-popover/90 px-4 backdrop-blur md:pr-5">
             {/* On a phone the sidebar is a drawer: this opens it. On a wider screen the sidebar has its own. */}
             <SidebarTrigger className="-ml-1 text-muted-foreground md:hidden" />
-            <h1 className="text-base font-semibold">{cur.label}</h1>
+            {detail ? (
+              <Breadcrumb className="min-w-0">
+                <BreadcrumbList className="flex-nowrap text-base">
+                  <BreadcrumbItem><BreadcrumbLink href={`#${cur.id}`}>{cur.label}</BreadcrumbLink></BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate font-semibold"><h1>{detail}</h1></BreadcrumbPage></BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+            ) : (
+              <h1 className="text-base font-semibold">{cur.label}</h1>
+            )}
             <div className="ml-auto flex items-center gap-2">
               <Button variant="outline" size="sm" className="hidden w-52 justify-start gap-2 font-normal text-muted-foreground md:flex" onClick={() => setCmdOpen(true)}>
                 <Search />搜索…<KbdGroup className="ml-auto"><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>
@@ -248,7 +274,7 @@ export default function App() {
           </header>
           {/* SidebarInset is the page's <main>; this is its column. */}
           <div className="mx-auto flex w-full max-w-[970px] flex-1 flex-col px-6 pt-8 pb-18">
-            <Page />
+            <Page key={cur.id} sub={detail ? sub : undefined} />
           </div>
         </SidebarInset>
       </SidebarProvider>

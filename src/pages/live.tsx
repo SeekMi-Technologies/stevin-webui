@@ -5,7 +5,6 @@ import { toast } from "sonner"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Kbd } from "@/components/ui/kbd"
@@ -140,25 +139,31 @@ export function LivePage() {
 
       {state === "live" && asks.length > 0 && (
         <div className="px-4">
-          <Card size="sm" className="border-warning/30 bg-warning-soft/40">
+          {/* A neutral card that floats over the session: the one colour is the amber dot that
+              says something is waiting on you; the queue's place is a quiet 1 / 3 with its arrows. */}
+          <Card className="bg-popover shadow-md">
             <CardHeader>
-              <CardDescription>{asks.length} 个动作等你确认 · 第 {at + 1} 个，共 {asks.length} 个</CardDescription>
-              <CardTitle>{asks[at].title}</CardTitle>
-              <CardAction>
-                <ButtonGroup>
-                  <Button variant="outline" size="icon-sm" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="上一个"><ChevronLeft /></Button>
-                  <Button variant="outline" size="icon-sm" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label="下一个"><ChevronRight /></Button>
-                </ButtonGroup>
+              <CardDescription className="flex items-center gap-2 text-xs">
+                <span className="size-1.5 rounded-full bg-chart-3" aria-hidden="true" />
+                <span className="font-medium text-foreground">等你确认</span>
+              </CardDescription>
+              <CardTitle className="text-base">{asks[at].title}</CardTitle>
+              <CardAction className="flex items-center gap-1">
+                {asks.length > 1 && <>
+                  <Button variant="ghost" size="icon-sm" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="上一个"><ChevronLeft /></Button>
+                  <span className="text-xs text-muted-foreground tabular-nums">{at + 1} / {asks.length}</span>
+                  <Button variant="ghost" size="icon-sm" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label="下一个"><ChevronRight /></Button>
+                </>}
               </CardAction>
             </CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              <p>{asks[at].detail}</p>
-              <code className="w-fit rounded-xs bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">{asks[at].tool}</code>
+            <CardContent className="flex flex-col gap-3">
+              <p className="text-text-secondary">{asks[at].detail}</p>
+              <code className="w-fit rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">{asks[at].tool}</code>
             </CardContent>
-            <CardFooter className="justify-between gap-2">
-              <span className="text-xs text-muted-foreground">说「好」或「不」{asks.length > 1 && "，然后是下一个"}</span>
+            <CardFooter className="justify-between gap-2 border-t bg-transparent">
+              <span className="text-xs text-muted-foreground">也可以直接说「好」或「不」</span>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => answer(false)}>放弃</Button>
+                <Button variant="ghost" size="sm" onClick={() => answer(false)}>放弃</Button>
                 <Button size="sm" onClick={() => answer(true)}>确认</Button>
               </div>
             </CardFooter>
