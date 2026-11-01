@@ -1,6 +1,6 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu } from "@/components/page-table"
+import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { BookOpen, ChartColumn, Code, Ellipsis, ExternalLink, GitBranch, Globe, MessageSquare, Package } from "lucide-react"
 import { toast } from "sonner"
@@ -83,10 +83,10 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
       </Dialog>
     </>
   )
-  if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(`${shown.name} 已连接`) }} onConnect={() => setConnecting(shown)} onDisconnect={() => setDisconnecting(shown)} />{dialogs}</>
-
   const yours = (i: Integration) => i.status !== "off"
   const rows = items.filter((i) => (view === "yours") === yours(i))
+  const paged = usePaged(rows, view)
+  if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(`${shown.name} 已连接`) }} onConnect={() => setConnecting(shown)} onDisconnect={() => setDisconnecting(shown)} />{dialogs}</>
 
   return (
     <div className="flex flex-col gap-4">
@@ -98,14 +98,14 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-full">名称</TableHead>
-              <TableHead className="hidden md:table-cell">能力</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead className="w-8" />
+              <TableHead>名称</TableHead>
+              <TableHead className="hidden w-20 md:table-cell">能力</TableHead>
+              <TableHead className="w-28">状态</TableHead>
+              <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((i) => {
+            {paged.rows.map((i) => {
               const Icon = ICON[i.icon]
               const s = STATUS[i.status]
               return (
@@ -124,9 +124,11 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
                 </TableRow>
               )
             })}
+            <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
       ) : <NoMatch />}
+      <TablePager paged={paged} />
 
       {dialogs}
     </div>

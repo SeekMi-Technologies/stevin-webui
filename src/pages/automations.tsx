@@ -1,4 +1,4 @@
-import { ListTable, NameCell, RowMenu } from "@/components/page-table"
+import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { Calendar, Clock, Ellipsis, GitBranch, Pencil, Play, Table2, Webhook } from "lucide-react"
 import { toast } from "sonner"
@@ -43,6 +43,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
   const toggle = (id: number, on: boolean) => setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a)))
+  const paged = usePaged(items)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   if (shown) return <AutomationDetail a={shown} onToggle={(on) => toggle(shown.id, on)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast("已取消这条自动化") }} />
 
@@ -51,14 +52,14 @@ export function AutomationsPage({ sub }: { sub?: string }) {
       <ListTable>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-full">名称</TableHead>
-            <TableHead className="hidden md:table-cell">近 30 天</TableHead>
-            <TableHead className="hidden sm:table-cell">上次触发</TableHead>
-            <TableHead className="w-8" />
+            <TableHead>名称</TableHead>
+            <TableHead className="hidden w-32 md:table-cell">近 30 天</TableHead>
+            <TableHead className="hidden w-36 sm:table-cell">上次触发</TableHead>
+            <TableHead className="w-12" />
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((a) => {
+          {paged.rows.map((a) => {
             const Icon = TRIGGER_ICON[a.trigger]
             return (
               <TableRow key={a.id} className="cursor-pointer" onClick={() => openDetail("automations", a.id)}>
@@ -75,8 +76,10 @@ export function AutomationsPage({ sub }: { sub?: string }) {
               </TableRow>
             )
           })}
+          <FillerRows paged={paged} cols={4} />
         </TableBody>
       </ListTable>
+      <TablePager paged={paged} />
 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="sm:max-w-lg">

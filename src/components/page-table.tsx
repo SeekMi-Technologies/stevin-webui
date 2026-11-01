@@ -4,7 +4,8 @@
 // - ListTable: rows you open (tasks, automations, files, people, integrations…). No box around
 //   it, shadcn's own 8px cell padding (the name never touches the row's edge), 60-tall rows, the name 14 medium in the primary
 //   ink (NameCell), every other cell in the secondary ink, columns left-aligned but numbers,
-//   a ⋯ RowMenu last.
+//   a ⋯ RowMenu last. Its layout is fixed: every column but the name has its own width (the
+//   page's TableHead classes), the name takes the rest, so paging never moves a column.
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
 import * as React from "react"
@@ -20,7 +21,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table } from "@/components/ui/table"
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
+import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
@@ -28,7 +30,7 @@ export function ListTable({ className, ...props }: React.ComponentProps<typeof T
   return (
     <Table
       className={cn(
-        "[&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-9",
+        "table-fixed [&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-9",
         className,
       )}
       {...props}
@@ -170,5 +172,52 @@ export function NoMatch({ onClear }: { onClear?: () => void }) {
       </EmptyHeader>
       {onClear && <EmptyContent><Button variant="outline" size="sm" onClick={onClear}>清除筛选</Button></EmptyContent>}
     </Empty>
+  )
+}
+
+// Every list pages at 10 rows. `resetKey` (the segment, a filter) sends it back to page 1.
+export const PAGE_SIZE = 10
+export function usePaged<T>(all: T[], resetKey?: unknown) {
+  const [at, setAt] = React.useState({ key: resetKey, page: 1 })
+  const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE))
+  const page = at.key === resetKey ? Math.min(at.page, pages) : 1
+  const start = (page - 1) * PAGE_SIZE
+  const rows = all.slice(start, start + PAGE_SIZE)
+  return {
+    rows, page, pages, total: all.length, start,
+    // A short last page is topped up to 10 rows' height, so turning to it never shortens the page.
+    filler: pages > 1 ? PAGE_SIZE - rows.length : 0,
+    setPage: (p: number) => setAt({ key: resetKey, page: p }),
+  }
+}
+type Paged = ReturnType<typeof usePaged>
+
+// The empty rows that keep a short last page as tall as a full one (no borders, no hover).
+export function FillerRows({ paged, cols }: { paged: Paged; cols: number }) {
+  return Array.from({ length: paged.filler }, (_, i) => (
+    <TableRow key={`filler-${i}`} aria-hidden="true" className="border-0 hover:bg-transparent">
+      <TableCell colSpan={cols} />
+    </TableRow>
+  ))
+}
+
+// Under a list with more than one page: where you are on the left, the pages on the right.
+export function TablePager({ paged }: { paged: Paged }) {
+  if (paged.pages < 2) return null
+  const go = (p: number) => (e: React.MouseEvent) => { e.preventDefault(); if (p >= 1 && p <= paged.pages) paged.setPage(p) }
+  const off = "pointer-events-none opacity-50"
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-xs text-muted-foreground tabular-nums">第 {paged.start + 1}–{paged.start + paged.rows.length} 条，共 {paged.total} 条</span>
+      <Pagination className="mx-0 w-auto">
+        <PaginationContent>
+          <PaginationItem><PaginationPrevious text="上一页" href="#" aria-disabled={paged.page === 1} className={paged.page === 1 ? off : ""} onClick={go(paged.page - 1)} /></PaginationItem>
+          {Array.from({ length: paged.pages }, (_, i) => (
+            <PaginationItem key={i}><PaginationLink href="#" isActive={paged.page === i + 1} className="tabular-nums" onClick={go(i + 1)}>{i + 1}</PaginationLink></PaginationItem>
+          ))}
+          <PaginationItem><PaginationNext text="下一页" href="#" aria-disabled={paged.page === paged.pages} className={paged.page === paged.pages ? off : ""} onClick={go(paged.page + 1)} /></PaginationItem>
+        </PaginationContent>
+      </Pagination>
+    </div>
   )
 }

@@ -1,5 +1,5 @@
 import { toast } from "sonner"
-import { FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu } from "@/components/page-table"
+import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { Download, FileAudio, FileText } from "lucide-react"
 
@@ -22,6 +22,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
     (l) => (kind === "all" || l.kind === kind) && (owner === "all" || l.owner === owner),
   )
 
+  const paged = usePaged(rows, `${kind}|${owner}`)
   if (shown) return <LibraryDetail l={shown} />
   return (
     <div className="flex flex-col gap-4">
@@ -37,15 +38,15 @@ export function LibraryPage({ sub }: { sub?: string }) {
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-full">名称</TableHead>
-                <TableHead className="hidden md:table-cell">类型</TableHead>
-                <TableHead className="hidden sm:table-cell">大小</TableHead>
-                <TableHead>创建时间</TableHead>
-                <TableHead className="w-8" />
+                <TableHead>名称</TableHead>
+                <TableHead className="hidden w-24 md:table-cell">类型</TableHead>
+                <TableHead className="hidden w-28 sm:table-cell">大小</TableHead>
+                <TableHead className="w-36">创建时间</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((l) => (
+              {paged.rows.map((l) => (
                 <TableRow key={l.id} className="cursor-pointer" onClick={() => openDetail("library", l.id)}>
                   <TableCell className="max-w-0">
                     <NameCell icon={l.kind === "逐字稿" ? <FileAudio /> : <FileText />} title={l.name} sub={`${l.owner} · ${l.kind === "逐字稿" ? "通话录音" : "文件"}`} />
@@ -61,10 +62,11 @@ export function LibraryPage({ sub }: { sub?: string }) {
                   </TableCell>
                 </TableRow>
               ))}
+              <FillerRows paged={paged} cols={5} />
             </TableBody>
           </ListTable>
         ) : <NoMatch onClear={() => { setKind("all"); setOwner("all") }} />}
-      <p className="text-xs text-muted-foreground">当前显示最新 {rows.length} 条，共 {library.length} 条。</p>
+      <TablePager paged={paged} />
 
     </div>
   )

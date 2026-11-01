@@ -12,10 +12,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ListTable, NameCell, RowMenu } from "@/components/page-table"
+import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
 import { checklist, tasks as seed, type Task } from "@/data"
@@ -27,13 +26,11 @@ const FILTERS = [
   { id: "failed", label: "失败", match: (t: Task) => t.status === "failed" },
   { id: "done", label: "已完成", match: (t: Task) => t.status === "done" },
 ]
-const PAGE = 8
 const SOURCE_ICON = { 飞书: MessagesSquare, 控制台: Monitor, 自动化: Zap, 实时对话: AudioLines } as const
 
 export function ActivityPage() {
   const [items, setItems] = useState(seed)
   const [filter, setFilter] = useState("all")
-  const [page, setPage] = useState(1)
   const [open, setOpen] = useState<Task | null>(null)
   const [creating, setCreating] = useState(false)
   const [setupOpen, setSetupOpen] = useState(true)
@@ -46,8 +43,7 @@ export function ActivityPage() {
   }, [])
 
   const all = useMemo(() => items.filter(FILTERS.find((f) => f.id === filter)!.match), [items, filter])
-  const pages = Math.max(1, Math.ceil(all.length / PAGE))
-  const rows = all.slice((page - 1) * PAGE, page * PAGE)
+  const paged = usePaged(all, filter)
   const done = checklist.filter((s) => s.done)
   const todo = checklist.filter((s) => !s.done)
 
@@ -119,7 +115,7 @@ export function ActivityPage() {
 
       <div className="flex flex-col gap-3">
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
-        <Tabs value={filter} onValueChange={(v) => { setFilter(v); setPage(1) }}>
+        <Tabs value={filter} onValueChange={setFilter}>
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
               <TabsTrigger key={f.id} value={f.id} className="gap-1.5 px-3">
@@ -132,15 +128,15 @@ export function ActivityPage() {
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-full">任务</TableHead>
-              <TableHead className="hidden md:table-cell">来源</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead className="hidden sm:table-cell">时间</TableHead>
-              <TableHead className="w-8" />
+              <TableHead>任务</TableHead>
+              <TableHead className="hidden w-48 md:table-cell">来源</TableHead>
+              <TableHead className="w-24">状态</TableHead>
+              <TableHead className="hidden w-24 sm:table-cell">时间</TableHead>
+              <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((t) => {
+            {paged.rows.map((t) => {
               const Icon = SOURCE_ICON[t.source]
               return (
                 <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t)}>
@@ -158,23 +154,11 @@ export function ActivityPage() {
                 </TableRow>
               )
             })}
+            <FillerRows paged={paged} cols={5} />
           </TableBody>
         </ListTable>
 
-        {pages > 1 && (
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">第 {(page - 1) * PAGE + 1}–{Math.min(page * PAGE, all.length)} 条，共 {all.length} 条</span>
-            <Pagination className="mx-0 w-auto">
-              <PaginationContent>
-                <PaginationItem><PaginationPrevious text="上一页" href="#activity" aria-disabled={page === 1} className={page === 1 ? "pointer-events-none opacity-50" : ""} onClick={(e) => { e.preventDefault(); setPage(page - 1) }} /></PaginationItem>
-                {Array.from({ length: pages }, (_, i) => (
-                  <PaginationItem key={i}><PaginationLink href="#activity" isActive={page === i + 1} onClick={(e) => { e.preventDefault(); setPage(i + 1) }}>{i + 1}</PaginationLink></PaginationItem>
-                ))}
-                <PaginationItem><PaginationNext text="下一页" href="#activity" aria-disabled={page === pages} className={page === pages ? "pointer-events-none opacity-50" : ""} onClick={(e) => { e.preventDefault(); setPage(page + 1) }} /></PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          </div>
-        )}
+        <TablePager paged={paged} />
       </div>
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>

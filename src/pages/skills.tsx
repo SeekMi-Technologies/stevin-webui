@@ -2,7 +2,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import type React from "react"
-import { ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu } from "@/components/page-table"
+import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronDown, Lightbulb, ShieldCheck } from "lucide-react"
 
@@ -20,9 +20,9 @@ export function SkillsPage({ sub }: { sub?: string }) {
   const [view, setView] = useState("all")
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
   const shown = sub ? items.find((s) => s.id === sub) : undefined
-  if (shown) return <SkillDetail s={shown} onToggle={(on) => toggle(shown.id, on)} />
-
   const rows = items.filter((s) => (view === "all" || (view === "on") === s.on))
+  const paged = usePaged(rows, view)
+  if (shown) return <SkillDetail s={shown} onToggle={(on) => toggle(shown.id, on)} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -35,14 +35,14 @@ export function SkillsPage({ sub }: { sub?: string }) {
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-full">名称</TableHead>
-              <TableHead className="hidden md:table-cell">权限</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead className="w-8" />
+              <TableHead>名称</TableHead>
+              <TableHead className="hidden w-20 md:table-cell">权限</TableHead>
+              <TableHead className="w-24">状态</TableHead>
+              <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((s) => (
+            {paged.rows.map((s) => (
               <TableRow key={s.id} className="cursor-pointer" onClick={() => openDetail("skills", s.id)}>
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
@@ -57,9 +57,11 @@ export function SkillsPage({ sub }: { sub?: string }) {
                 </TableCell>
               </TableRow>
             ))}
+            <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
       ) : <NoMatch onClear={() => setView("all")} />}
+      <TablePager paged={paged} />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu } from "@/components/page-table"
+import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ChevronDown, Ellipsis, ExternalLink, Plus, Server } from "lucide-react"
 import { toast } from "sonner"
@@ -31,6 +31,9 @@ export function McpsPage({ sub }: { sub?: string }) {
     return () => window.removeEventListener("hl:new-mcp", on)
   }, [])
   const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: "托管", enabled: 0, connected: false }]); toast(`已安装 ${m.name}`, { description: "连接账号并审核工具后才会开放。" }) }
+  const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
+  const rows = view === "yours" ? installed : catalog
+  const paged = usePaged(rows, view)
   const mine = sub ? installed.find((m) => m.id === sub) : undefined
   const listed = sub && !mine ? mcpCatalog.find((m) => m.id === sub) : undefined
   if (mine || listed) return (
@@ -51,8 +54,6 @@ export function McpsPage({ sub }: { sub?: string }) {
       </AlertDialog>
     </>
   )
-  const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
-  const rows = view === "yours" ? installed : catalog
 
   return (
     <div className="flex flex-col gap-4">
@@ -72,14 +73,14 @@ export function McpsPage({ sub }: { sub?: string }) {
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-full">名称</TableHead>
-              <TableHead className="hidden md:table-cell">工具</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead className="w-8" />
+              <TableHead>名称</TableHead>
+              <TableHead className="hidden w-24 md:table-cell">工具</TableHead>
+              <TableHead className="w-28">状态</TableHead>
+              <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((m) => {
+            {paged.rows.map((m) => {
               const mine = installed.find((i) => i.id === m.id)
               return (
                 <TableRow key={m.id} className="cursor-pointer" onClick={() => openDetail("mcps", m.id)}>
@@ -103,9 +104,11 @@ export function McpsPage({ sub }: { sub?: string }) {
                 </TableRow>
               )
             })}
+            <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
       ) : <NoMatch />}
+      <TablePager paged={paged} />
 
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>

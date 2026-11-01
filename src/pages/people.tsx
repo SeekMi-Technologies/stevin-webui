@@ -1,4 +1,4 @@
-import { FilterSelect, GHOST_SELECT, ListTable, ListToolbar, NameCell, NoMatch, RowMenu } from "@/components/page-table"
+import { FillerRows, FilterSelect, GHOST_SELECT, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
@@ -23,6 +23,7 @@ export function PeoplePage() {
       (role === "all" || p.role === role) &&
       (acct === "all" || (acct === "account" ? p.account !== "none" : p.account === "none"))
   )
+  const paged = usePaged(rows, `${acct}|${role}`)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
   useEffect(() => {
     const on = () => toast("已导出成员列表", { description: "members.csv" })
@@ -44,15 +45,15 @@ export function PeoplePage() {
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-full">成员</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead className="hidden sm:table-cell">角色</TableHead>
-                <TableHead className="hidden md:table-cell">渠道身份</TableHead>
-                <TableHead className="w-8" />
+                <TableHead>成员</TableHead>
+                <TableHead className="w-28">状态</TableHead>
+                <TableHead className="hidden w-28 sm:table-cell">角色</TableHead>
+                <TableHead className="hidden w-28 md:table-cell">渠道身份</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((p) => (
+              {paged.rows.map((p) => (
                 <TableRow key={p.email}>
                   <TableCell className="max-w-0">
                     <NameCell media={<Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>} title={p.name}
@@ -83,9 +84,11 @@ export function PeoplePage() {
                   </TableCell>
                 </TableRow>
               ))}
+              <FillerRows paged={paged} cols={5} />
             </TableBody>
           </ListTable>
         ) : <NoMatch onClear={() => { setAcct("all"); setRole("all") }} />}
+      <TablePager paged={paged} />
 
       <AlertDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)}>
         <AlertDialogContent>
