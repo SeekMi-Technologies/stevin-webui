@@ -214,7 +214,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
             <CardHeader>
               <CardTitle>能力</CardTitle>
               <CardDescription>Stevin 通过 {i.name} 能做的事。缺授权的那项要到 {i.name} 的管理后台开通。</CardDescription>
-              <CardAction className="flex h-5.5 items-center"><Badge variant="secondary" className="tabular-nums">{caps.length - (i.status === "error" ? 1 : 0)}/{caps.length} 已授权</Badge></CardAction>
+              <CardAction className="flex h-[1lh] items-center leading-snug"><Badge variant="secondary" className="tabular-nums">{caps.length - (i.status === "error" ? 1 : 0)}/{caps.length} 已授权</Badge></CardAction>
             </CardHeader>
             <CardContent>
               <ItemGroup className="gap-0">

@@ -54,7 +54,7 @@ export function FactsCard({ title, description, action, rows }: {
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
-        {action && <CardAction className="flex h-5.5 items-center">{action}</CardAction>}
+        {action && <CardAction className="flex h-[1lh] items-center leading-snug">{action}</CardAction>}
       </CardHeader>
       <CardContent>
         <dl className="flex flex-col">
