@@ -1,7 +1,7 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { ChevronDown, Ellipsis, ExternalLink, Plus, Search, Server } from "lucide-react"
+import { ChevronDown, Ellipsis, ExternalLink, Plus, Server } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
 import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
@@ -19,12 +18,10 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
-import { Kbd } from "@/components/ui/kbd"
 import { mcpCatalog, mcpInstalled } from "@/data"
 
 export function McpsPage({ sub }: { sub?: string }) {
   const [installed, setInstalled] = useState(mcpInstalled)
-  const [q, setQ] = useState("")
   const [view, setView] = useState("yours")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
@@ -54,13 +51,12 @@ export function McpsPage({ sub }: { sub?: string }) {
       </AlertDialog>
     </>
   )
-  const match = (m: { name: string; desc: string }) => (m.name + m.desc).toLowerCase().includes(q.toLowerCase())
   const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
-  const rows = view === "yours" ? installed.filter(match) : catalog.filter(match)
+  const rows = view === "yours" ? installed : catalog
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} query={q} onQueryChange={setQ} placeholder="搜索 MCP 服务" tabs={[
+      <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "yours", label: "已接入", count: installed.length },
         { value: "discover", label: "可接入", count: catalog.length },
       ]} />
@@ -109,7 +105,7 @@ export function McpsPage({ sub }: { sub?: string }) {
             })}
           </TableBody>
         </ListTable>
-      ) : <NoMatch onClear={() => setQ("")} />}
+      ) : <NoMatch />}
 
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>
@@ -179,12 +175,11 @@ const ACCESS = [
 // tools grouped by what a call costs, each group folding, each tool allowed or not.
 function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: boolean; onInstall: () => void; onRemove: () => void }) {
   const [on, setOn] = useState(true)
-  const [q, setQ] = useState("")
   const [filter, setFilter] = useState("all")
   const tools = toolsOf(m)
   const [allowed, setAllowed] = useState(() => new Set(tools.slice(0, m.enabled).map((t) => t.name)))
   const flip = (name: string, v: boolean) => setAllowed((a) => { const n = new Set(a); if (v) n.add(name); else n.delete(name); return n })
-  const shown = tools.filter((t) => (filter === "all" || (filter === "on") === allowed.has(t.name)) && (t.label + t.name).toLowerCase().includes(q.toLowerCase()))
+  const shown = tools.filter((t) => (filter === "all" || (filter === "on") === allowed.has(t.name)))
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
@@ -229,11 +224,6 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                   <TabsTrigger value="off" className="gap-1.5 px-3">未允许<span className="text-muted-foreground tabular-nums">{tools.length - allowed.size}</span></TabsTrigger>
                 </TabsList>
               </Tabs>
-              <InputGroup className="ml-auto w-full sm:w-56">
-                <InputGroupInput data-search value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索工具" />
-                <InputGroupAddon><Search /></InputGroupAddon>
-                <InputGroupAddon align="inline-end"><Kbd>/</Kbd></InputGroupAddon>
-              </InputGroup>
             </div>
             {ACCESS.map((g) => {
               const rows = shown.filter((t) => t.access === g.id)

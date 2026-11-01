@@ -1,14 +1,10 @@
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { GHOST_SELECT, ListTable, NameCell, RowMenu } from "@/components/page-table"
+import { FilterSelect, GHOST_SELECT, ListTable, ListToolbar, NameCell, NoMatch, RowMenu } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { Search } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusBadge } from "@/components/status"
@@ -19,15 +15,13 @@ const ACCOUNT = { active: { tone: "ok", label: "可登录" }, disabled: { tone: 
 
 export function PeoplePage() {
   const [items, setItems] = useState(seed)
-  const [q, setQ] = useState("")
   const [role, setRole] = useState("all")
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)
   const rows = items.filter(
     (p) =>
       (role === "all" || p.role === role) &&
-      (acct === "all" || (acct === "account" ? p.account !== "none" : p.account === "none")) &&
-      (p.name + p.email + p.dept).toLowerCase().includes(q.toLowerCase()),
+      (acct === "all" || (acct === "account" ? p.account !== "none" : p.account === "none"))
   )
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
   useEffect(() => {
@@ -38,26 +32,13 @@ export function PeoplePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Tabs value={acct} onValueChange={setAcct}>
-          <TabsList>
-            {[["all", "全部", items.length], ["account", "可登录", items.filter((p) => p.account !== "none").length], ["roster", "仅通讯录", items.filter((p) => p.account === "none").length]].map(([v, l, n]) => (
-              <TabsTrigger key={v} value={String(v)} className="gap-1.5 px-3">{l}<span className="text-muted-foreground tabular-nums">{n}</span></TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <Select value={role} onValueChange={setRole}>
-          <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部角色</SelectItem>
-            {ROLES.map((r) => <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <InputGroup className="w-full sm:ml-auto sm:w-70">
-          <InputGroupInput data-search value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索成员" />
-          <InputGroupAddon><Search /></InputGroupAddon>
-        </InputGroup>
-      </div>
+      <ListToolbar value={acct} onValueChange={setAcct} tabs={[
+        { value: "all", label: "全部", count: items.length },
+        { value: "account", label: "可登录", count: items.filter((p) => p.account !== "none").length },
+        { value: "roster", label: "仅通讯录", count: items.filter((p) => p.account === "none").length },
+      ]}>
+        <FilterSelect value={role} onValueChange={setRole} label="角色" all="全部角色" options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
+      </ListToolbar>
 
       {rows.length ? (
           <ListTable>
@@ -104,14 +85,7 @@ export function PeoplePage() {
               ))}
             </TableBody>
           </ListTable>
-        ) : (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>没有符合筛选条件的成员</EmptyTitle>
-              <EmptyDescription>换个关键词，或者清除筛选再试。</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
+        ) : <NoMatch onClear={() => { setAcct("all"); setRole("all") }} />}
 
       <AlertDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)}>
         <AlertDialogContent>

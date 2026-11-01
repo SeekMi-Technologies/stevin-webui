@@ -31,7 +31,6 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const [disconnecting, setDisconnecting] = useState<Integration | null>(null)
   const [view, setView] = useState("yours")
-  const [q, setQ] = useState("")
   const set = (id: string, status: Integration["status"]) => setItems((all) => all.map((i) => (i.id === id ? { ...i, status } : i)))
   const shown = sub ? items.find((i) => i.id === sub) : undefined
 
@@ -87,11 +86,11 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
   if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(`${shown.name} 已连接`) }} onConnect={() => setConnecting(shown)} onDisconnect={() => setDisconnecting(shown)} />{dialogs}</>
 
   const yours = (i: Integration) => i.status !== "off"
-  const rows = items.filter((i) => (view === "yours") === yours(i) && (i.name + i.desc).toLowerCase().includes(q.toLowerCase()))
+  const rows = items.filter((i) => (view === "yours") === yours(i))
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} query={q} onQueryChange={setQ} placeholder="搜索集成" tabs={[
+      <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "yours", label: "已接入", count: items.filter(yours).length },
         { value: "discover", label: "可接入", count: items.filter((i) => !yours(i)).length },
       ]} />
@@ -127,7 +126,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
             })}
           </TableBody>
         </ListTable>
-      ) : <NoMatch onClear={() => setQ("")} />}
+      ) : <NoMatch />}
 
       {dialogs}
     </div>

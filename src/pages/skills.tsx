@@ -18,16 +18,15 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 export function SkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(seed)
   const [view, setView] = useState("all")
-  const [q, setQ] = useState("")
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
   const shown = sub ? items.find((s) => s.id === sub) : undefined
   if (shown) return <SkillDetail s={shown} onToggle={(on) => toggle(shown.id, on)} />
 
-  const rows = items.filter((s) => (view === "all" || (view === "on") === s.on) && (s.name + s.what).toLowerCase().includes(q.toLowerCase()))
+  const rows = items.filter((s) => (view === "all" || (view === "on") === s.on))
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} query={q} onQueryChange={setQ} placeholder="搜索技能" tabs={[
+      <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "all", label: "全部", count: items.length },
         { value: "on", label: "已启用", count: items.filter((s) => s.on).length },
         { value: "off", label: "已关闭", count: items.filter((s) => !s.on).length },
@@ -60,7 +59,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
             ))}
           </TableBody>
         </ListTable>
-      ) : <NoMatch onClear={() => { setQ(""); setView("all") }} />}
+      ) : <NoMatch onClear={() => setView("all")} />}
     </div>
   )
 }

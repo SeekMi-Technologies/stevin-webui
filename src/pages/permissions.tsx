@@ -1,15 +1,13 @@
 import { Toggle } from "@/components/ui/toggle"
 import { Check, ChevronRight, CircleHelp, Pencil } from "lucide-react"
 import { useState } from "react"
-import { ChevronDown, History, Search } from "lucide-react"
+import { ChevronDown, History } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -20,8 +18,8 @@ import { agentPerms, ASK_LABEL, audit, consolePerms, dataPerms, ROLE_LABEL, ROLE
 // is a tick (a permission), a scope (无 · 本人 · 全部) or an ask level.
 type Group = { id: string; title: string; rows: { id: string; label: string; v: Record<Role, unknown> }[]; on: (v: unknown) => boolean; show: (v: unknown) => React.ReactNode }
 
-function GroupRows({ g, q, open, onToggle }: { g: Group; q: string; open: boolean; onToggle: () => void }) {
-  const rows = g.rows.filter((r) => (r.label + r.id).toLowerCase().includes(q.toLowerCase()))
+function GroupRows({ g, open, onToggle }: { g: Group; open: boolean; onToggle: () => void }) {
+  const rows = g.rows
   if (!rows.length) return null
   return (
     <>
@@ -51,18 +49,12 @@ const GROUPS: Group[] = [
 ]
 
 export function PermissionsPage() {
-  const [q, setQ] = useState("")
   const [auditOpen, setAuditOpen] = useState(false)
   const [openGroups, setOpenGroups] = useState<string[]>(["console"])
-  const any = [...consolePerms, ...dataPerms, ...agentPerms].some((r) => (r.label + r.id).toLowerCase().includes(q.toLowerCase()))
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <InputGroup className="w-full sm:w-70">
-          <InputGroupInput data-search value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索权限" />
-          <InputGroupAddon><Search /></InputGroupAddon>
-        </InputGroup>
         <Toggle variant="default" className="gap-1.5 px-3 font-medium">自定义权限<span className="text-muted-foreground tabular-nums">0</span></Toggle>
         <Tooltip>
           <TooltipTrigger asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label="这页怎么用"><CircleHelp /></Button></TooltipTrigger>
@@ -70,34 +62,25 @@ export function PermissionsPage() {
         </Tooltip>
       </div>
 
-      {!any ? (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyTitle>没有匹配的权限</EmptyTitle>
-            <EmptyDescription>试试权限的中文名或者 id，比如 data:write。</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <Card className="py-0">
-          <Table className="min-w-[640px] table-fixed">
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[40%] pl-4">权限</TableHead>
-                {ROLES.map((r) => (
-                  <TableHead key={r} className="text-center">
-                    <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
-                      <Button variant="ghost" size="icon-xs" aria-label={`编辑${ROLE_LABEL[r]}的权限`} onClick={() => toast(`编辑${ROLE_LABEL[r]}的权限`)}><Pencil /></Button>
-                    </span>
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {GROUPS.map((g) => <GroupRows key={g.id} g={g} q={q} open={q !== "" || openGroups.includes(g.id)} onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />)}
-            </TableBody>
-          </Table>
-        </Card>
-      )}
+      <Card className="py-0">
+        <Table className="min-w-[640px] table-fixed">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-[40%] pl-4">权限</TableHead>
+              {ROLES.map((r) => (
+                <TableHead key={r} className="text-center">
+                  <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
+                    <Button variant="ghost" size="icon-xs" aria-label={`编辑${ROLE_LABEL[r]}的权限`} onClick={() => toast(`编辑${ROLE_LABEL[r]}的权限`)}><Pencil /></Button>
+                  </span>
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {GROUPS.map((g) => <GroupRows key={g.id} g={g} open={openGroups.includes(g.id)} onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />)}
+          </TableBody>
+        </Table>
+      </Card>
 
       <Collapsible open={auditOpen} onOpenChange={setAuditOpen}>
         <Card>

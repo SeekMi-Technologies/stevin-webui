@@ -8,7 +8,7 @@
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
 import * as React from "react"
-import { Ellipsis, Inbox, Search } from "lucide-react"
+import { Ellipsis, Inbox } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -19,8 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Kbd } from "@/components/ui/kbd"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
@@ -117,15 +116,14 @@ export function RowMenu({ items, label = "更多操作" }: { items: RowMenuItem[
   )
 }
 
-// The bar over a catalogue's ListTable (integrations, MCP, skills): the segmented filter with a
-// count on each segment at the left, the search (focused with /) at the right.
-export function ListToolbar({ tabs, value, onValueChange, query, onQueryChange, placeholder }: {
+// The bar over a list page: the segmented filter with a count on each segment at the left,
+// any more filters (FilterSelect) at the right. There is no search box here: the top bar's one
+// search (⌘K, or /) finds anything on any page.
+export function ListToolbar({ tabs, value, onValueChange, children }: {
   tabs: { value: string; label: string; count: number }[]
   value: string
   onValueChange: (v: string) => void
-  query: string
-  onQueryChange: (q: string) => void
-  placeholder: string
+  children?: React.ReactNode
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -136,25 +134,41 @@ export function ListToolbar({ tabs, value, onValueChange, query, onQueryChange, 
           ))}
         </TabsList>
       </Tabs>
-      <InputGroup className="w-full sm:ml-auto sm:w-64">
-        <InputGroupInput data-search value={query} onChange={(e) => onQueryChange(e.target.value)} placeholder={placeholder} />
-        <InputGroupAddon><Search /></InputGroupAddon>
-        <InputGroupAddon align="inline-end"><Kbd>/</Kbd></InputGroupAddon>
-      </InputGroup>
+      {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
     </div>
   )
 }
 
-// What a catalogue shows when the search or the filter leaves nothing.
-export function NoMatch({ onClear }: { onClear: () => void }) {
+// A filter beside the segments (owner, role): the Select at the segments' 32 height, as wide as
+// its value, "all" as the first option.
+export function FilterSelect({ value, onValueChange, all, options, label }: {
+  value: string
+  onValueChange: (v: string) => void
+  all: string
+  options: { value: string; label: string }[]
+  label: string
+}) {
+  return (
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger className="w-auto gap-2 data-[size=default]:h-8" aria-label={label}><SelectValue /></SelectTrigger>
+      <SelectContent align="end">
+        <SelectItem value="all">{all}</SelectItem>
+        {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  )
+}
+
+// What a list shows when a segment or a filter leaves nothing in it.
+export function NoMatch({ onClear }: { onClear?: () => void }) {
   return (
     <Empty className="border">
       <EmptyHeader>
         <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
-        <EmptyTitle>没有匹配的内容</EmptyTitle>
-        <EmptyDescription>换个关键词，或者清除搜索再试。</EmptyDescription>
+        <EmptyTitle>这里没有内容</EmptyTitle>
+        <EmptyDescription>换个分段或筛选看看。</EmptyDescription>
       </EmptyHeader>
-      <EmptyContent><Button variant="outline" size="sm" onClick={onClear}>清除搜索</Button></EmptyContent>
+      {onClear && <EmptyContent><Button variant="outline" size="sm" onClick={onClear}>清除筛选</Button></EmptyContent>}
     </Empty>
   )
 }

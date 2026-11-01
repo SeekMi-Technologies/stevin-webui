@@ -1,56 +1,37 @@
 import { toast } from "sonner"
-import { ListTable, NameCell, RowMenu } from "@/components/page-table"
+import { FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu } from "@/components/page-table"
 import { useState } from "react"
-import { Download, FileAudio, FileText, Inbox, Search } from "lucide-react"
+import { Download, FileAudio, FileText } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { library, transcriptPreview, type LibItem } from "@/data"
 import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 
 export function LibraryPage({ sub }: { sub?: string }) {
-  const [q, setQ] = useState("")
   const [kind, setKind] = useState("all")
   const [owner, setOwner] = useState("all")
   const shown = sub ? library.find((l) => String(l.id) === sub) : undefined
   const owners = [...new Set(library.map((l) => l.owner))]
   const rows = library.filter(
-    (l) => (kind === "all" || l.kind === kind) && (owner === "all" || l.owner === owner) && l.name.toLowerCase().includes(q.toLowerCase()),
+    (l) => (kind === "all" || l.kind === kind) && (owner === "all" || l.owner === owner),
   )
 
   if (shown) return <LibraryDetail l={shown} />
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={kind} onValueChange={setKind}>
-          <TabsList>
-            <TabsTrigger value="all">全部</TabsTrigger>
-            <TabsTrigger value="逐字稿">逐字稿</TabsTrigger>
-            <TabsTrigger value="文件">文件</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <InputGroup className="ml-auto w-full sm:w-64">
-          <InputGroupInput data-search value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索资料库" />
-          <InputGroupAddon><Search /></InputGroupAddon>
-          <InputGroupAddon align="inline-end"><Kbd>/</Kbd></InputGroupAddon>
-        </InputGroup>
-        <Select value={owner} onValueChange={setOwner}>
-          <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部归属人</SelectItem>
-            {owners.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
+      <ListToolbar value={kind} onValueChange={setKind} tabs={[
+        { value: "all", label: "全部", count: library.length },
+        { value: "逐字稿", label: "逐字稿", count: library.filter((l) => l.kind === "逐字稿").length },
+        { value: "文件", label: "文件", count: library.filter((l) => l.kind === "文件").length },
+      ]}>
+        <FilterSelect value={owner} onValueChange={setOwner} label="归属人" all="全部归属人" options={owners.map((o) => ({ value: o, label: o }))} />
+      </ListToolbar>
 
       {rows.length ? (
           <ListTable>
@@ -82,18 +63,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
               ))}
             </TableBody>
           </ListTable>
-        ) : (
-          <Empty className="border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
-              <EmptyTitle>没有匹配的内容</EmptyTitle>
-              <EmptyDescription>换个关键词，或者清除筛选再试。</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button variant="outline" size="sm" onClick={() => { setQ(""); setKind("all"); setOwner("all") }}>清除筛选</Button>
-            </EmptyContent>
-          </Empty>
-        )}
+        ) : <NoMatch onClear={() => { setKind("all"); setOwner("all") }} />}
       <p className="text-xs text-muted-foreground">当前显示最新 {rows.length} 条，共 {library.length} 条。</p>
 
     </div>

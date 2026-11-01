@@ -11,10 +11,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
 import { StevinMark } from "@/components/brand"
+import { useCommandState } from "cmdk"
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
-import { automations, integrations, library, mcpCatalog, mcpInstalled, skills } from "@/data"
+import { agentPerms, automations, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { AccountPage } from "@/pages/account"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
@@ -70,7 +71,7 @@ function useShortcuts() {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return
-      if (e.key === "/") { e.preventDefault(); document.querySelector<HTMLInputElement>("[data-search]")?.focus() }
+      if (e.key === "/") { e.preventDefault(); window.dispatchEvent(new CustomEvent("hl:search")) }
       else if (e.key === "n" || e.key === "N") window.dispatchEvent(new CustomEvent("hl:new-task"))
       else if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
     }
@@ -100,14 +101,43 @@ const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string;
   live: { icon: Ellipsis, label: "更多", event: "hl:live-more", iconOnly: true },
 }
 
-// ⌘K: jump to any page, start something new, or switch the theme, from anywhere.
+// What the one search finds besides pages: every task, automation, file, integration, MCP
+// server, skill, member and permission, each opening its own page (or its list's, when it has
+// none). Listed only once something is typed, so the empty palette stays short.
+const CONTENT = [
+  { heading: "任务", items: tasks.map((t) => ({ key: `t${t.id}`, label: t.title, hint: `#${t.id}`, href: "activity", icon: Activity })) },
+  { heading: "自动化", items: automations.map((a) => ({ key: `a${a.id}`, label: a.name, hint: a.rule, href: `automations/${a.id}`, icon: Zap })) },
+  { heading: "资料库", items: library.map((l) => ({ key: `l${l.id}`, label: l.name, hint: l.owner, href: `library/${l.id}`, icon: Library })) },
+  { heading: "集成", items: integrations.map((i) => ({ key: `i${i.id}`, label: i.name, hint: i.desc, href: `integrations/${i.id}`, icon: Plug })) },
+  { heading: "MCP", items: [...mcpInstalled, ...mcpCatalog].map((m) => ({ key: `m${m.id}`, label: m.name, hint: m.desc, href: `mcps/${m.id}`, icon: Wrench })) },
+  { heading: "技能", items: skills.map((k) => ({ key: `k${k.id}`, label: k.name, hint: k.what, href: `skills/${k.id}`, icon: Lightbulb })) },
+  { heading: "成员", items: people.map((p) => ({ key: `p${p.email}`, label: p.name, hint: p.email, href: "people", icon: User })) },
+  { heading: "权限", items: [...consolePerms, ...agentPerms, ...dataPerms].map((r) => ({ key: `r${r.id}`, label: r.label, hint: r.id, href: "permissions", icon: Lock })) },
+]
+
+function ContentGroups({ run }: { run: (fn: () => void) => void }) {
+  const search = useCommandState((s) => s.search)
+  if (!search) return null
+  return CONTENT.map((g) => (
+    <CommandGroup key={g.heading} heading={g.heading}>
+      {g.items.map((i) => (
+        <CommandItem key={i.key} value={`${i.label} ${i.hint} ${i.key}`} onSelect={() => run(() => { location.hash = i.href })}>
+          <i.icon /><span className="truncate">{i.label}</span><span className="ml-auto max-w-[45%] truncate text-xs text-muted-foreground">{i.hint}</span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  ))
+}
+
+// ⌘K (or /): the console's one search. Jump to any page or any thing on one, start something
+// new, or switch the theme, from anywhere.
 function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { setTheme } = useTheme()
   const run = (fn: () => void) => { onOpenChange(false); fn() }
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="搜索" description="跳到页面、新建或切换外观">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="搜索" description="搜索页面、内容和操作">
       <Command>
-      <CommandInput placeholder="搜索页面或操作…" />
+      <CommandInput placeholder="搜索任务、文件、集成、成员…" />
       <CommandList>
         <CommandEmpty>没有找到。</CommandEmpty>
         <CommandGroup heading="页面">
@@ -117,6 +147,7 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             </CommandItem>
           ))}
         </CommandGroup>
+        <ContentGroups run={run} />
         <CommandSeparator />
         <CommandGroup heading="操作">
           <CommandItem onSelect={() => run(() => { location.hash = "activity"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />新建任务<CommandShortcut>N</CommandShortcut></CommandItem>
@@ -223,8 +254,10 @@ export default function App() {
     const on = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setCmdOpen((o) => !o) }
     }
+    const search = () => setCmdOpen(true)
     window.addEventListener("keydown", on)
-    return () => window.removeEventListener("keydown", on)
+    window.addEventListener("hl:search", search)
+    return () => { window.removeEventListener("keydown", on); window.removeEventListener("hl:search", search) }
   }, [])
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
