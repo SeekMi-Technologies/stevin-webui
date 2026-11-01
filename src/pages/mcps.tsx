@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
 import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
@@ -244,16 +244,18 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                         <span className={`size-2 rounded-full ${g.dot}`} aria-hidden="true" />{g.label}
                         <span className="font-normal text-muted-foreground tabular-nums">{all.filter((t) => allowed.has(t.name)).length} / {all.length}</span>
                       </CollapsibleTrigger>
-                      {g.id !== "delete" && (
-                        <CardAction className="flex h-5.5 items-center gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => setAllowed((a) => new Set([...a, ...all.map((t) => t.name)]))}>全部允许</Button>
-                          <Button variant="ghost" size="sm" onClick={() => setAllowed((a) => new Set([...a].filter((n) => !all.some((t) => t.name === n))))}>全部拒绝</Button>
-                        </CardAction>
-                      )}
                     </CardHeader>
                     <CollapsibleContent>
                       <CardContent className="border-t pb-1">
-                        <p className="py-3 text-xs text-muted-foreground">{g.hint}</p>
+                        {/* The group's bulk switches sit with its list, at the end of the hint line
+                            (never on 删除: each of those is asked every time). */}
+                        <div className="flex items-center gap-2 py-3">
+                          <p className="flex-1 text-xs text-muted-foreground">{g.hint}</p>
+                          {g.id !== "delete" && <>
+                            <Button variant="ghost" size="xs" onClick={() => setAllowed((a) => new Set([...a, ...all.map((t) => t.name)]))}>全部允许</Button>
+                            <Button variant="ghost" size="xs" onClick={() => setAllowed((a) => new Set([...a].filter((n) => !all.some((t) => t.name === n))))}>全部拒绝</Button>
+                          </>}
+                        </div>
                         {rows.map((t) => (
                           <div key={t.name} className="flex items-center gap-4 border-t py-3">
                             <div className="min-w-0 flex-1">

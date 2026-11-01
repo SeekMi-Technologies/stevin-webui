@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toggle } from "@/components/ui/toggle"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
+import { TopBar } from "@/components/top-bar"
 import { cn } from "@/lib/utils"
 import { liveAsks, transcript } from "@/data"
 
@@ -58,35 +59,32 @@ export function LivePage() {
 
   return (
     <Card className="min-h-[calc(100svh-8rem)] w-full">
-      <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2">
-          语音会话
-          {state === "live" && <StatusBadge tone="running">进行中</StatusBadge>}
-          {state === "connecting" && <StatusBadge tone="info">连接中</StatusBadge>}
-          {state === "live" && <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{clock}</span>}
-        </CardTitle>
-        <CardAction className="flex h-5.5 items-center gap-2">
-          <Tabs value={view} onValueChange={setView}>
-            <TabsList>
-              <TabsTrigger value="voice"><AudioLines />语音</TabsTrigger>
-              <TabsTrigger value="transcript"><BookOpen />文字记录</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {state === "idle" && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="更多"><Ellipsis /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />高保真音频</DropdownMenuCheckboxItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>电话接入</DropdownMenuLabel>
-                <DropdownMenuItem><Phone />+86 400 820 1688</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </CardAction>
-      </CardHeader>
+      {/* The session's state and the view switch live in the top bar: 进行中 and the timer after
+          the page title, 语音 / 文字记录 and ⋯ at the right end. */}
+      <TopBar slot="title">
+        {state === "live" && <StatusBadge tone="running">进行中</StatusBadge>}
+        {state === "connecting" && <StatusBadge tone="info">连接中</StatusBadge>}
+        {state === "live" && <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">{clock}</span>}
+      </TopBar>
+      <TopBar slot="actions">
+        <Tabs value={view} onValueChange={setView}>
+          <TabsList>
+            <TabsTrigger value="voice"><AudioLines />语音</TabsTrigger>
+            <TabsTrigger value="transcript"><BookOpen />文字记录</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="更多"><Ellipsis /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />高保真音频</DropdownMenuCheckboxItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>电话接入</DropdownMenuLabel>
+            <DropdownMenuItem><Phone />+86 400 820 1688</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TopBar>
 
       <CardContent className="flex flex-1 flex-col">
         {view === "voice" ? (

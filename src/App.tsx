@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, Ellipsis, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -22,6 +22,7 @@ import { AccountPage } from "@/pages/account"
 import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
 import { useDemo } from "@/demo"
+import { TOP_BAR_SLOT } from "@/components/top-bar"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
 import { IntegrationsPage } from "@/pages/integrations"
@@ -129,7 +130,6 @@ const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string;
   automations: { icon: Plus, label: "新建自动化", event: "hl:new-automation" },
   mcps: { icon: Plus, label: "添加 MCP", event: "hl:new-mcp" },
   people: { icon: Download, label: "导出", event: "hl:export-people" },
-  live: { icon: Ellipsis, label: "更多", event: "hl:live-more", iconOnly: true },
 }
 
 // What the one search finds besides pages: every task, automation, file, integration, MCP
@@ -376,7 +376,9 @@ export default function App() {
                 ) : (
                   <h1 className="text-xl font-semibold">{cur.label}</h1>
                 )}
+                <div id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
                 <div className="ml-auto flex items-center gap-2">
+                  <div id={TOP_BAR_SLOT.actions} className="contents" />
                   {action && (action.iconOnly ? (
                     <Button variant="ghost" size="icon-sm" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}><action.icon /></Button>
                   ) : (
