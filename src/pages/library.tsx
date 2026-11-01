@@ -2,7 +2,7 @@ import { useDemo } from "@/demo"
 import { toast } from "sonner"
 import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { Download, FileAudio, FileText, Library } from "lucide-react"
+import { Download, FileAudio, FileText, Library, Pencil } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,8 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { library, transcriptPreview, type LibItem } from "@/data"
-import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, EditActions, FactsCard, openDetail } from "@/components/detail"
+import { Textarea } from "@/components/ui/textarea"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 
@@ -26,7 +27,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
   )
 
   const paged = usePaged(rows, `${kind}|${owner}`)
-  if (shown) return <LibraryDetail l={shown} />
+  if (shown) return <LibraryDetail key={shown.id} l={shown} />
   if (all.length === 0) return (
     <Empty className="border">
       <EmptyHeader>
@@ -90,17 +91,36 @@ const ext = (name: string) => name.split(".").pop()?.toUpperCase() ?? "文件"
 // A file's or a recording's own page (#library/1), as the console's reader. A recording: its
 // summary and the transcript, with its parts and speakers at the side. A file: its preview,
 // with the details and the versions at the side, and Download in the head.
+//
+// 编辑 renames it (a file keeps its extension) and, for a recording, opens its summary.
+const SUMMARY = "确定 11 月 8 日凌晨做数据迁移，预计 3 小时、期间只读；回滚靠全量快照加增量日志，20 分钟内完成。会后由林晓雨把迁移和回滚文档发给星河科技。"
+
 function LibraryDetail({ l }: { l: LibItem }) {
   const isRec = l.kind === "逐字稿"
   const speakers = [...new Set(transcriptPreview.map((t) => t.who))]
+  const [edit, setEdit] = useState<{ name: string; summary: string } | null>(null)
+  const saveEdit = () => {
+    if (!edit || !edit.name.trim()) return
+    const name = edit.name.trim()
+    // A file keeps its extension even if the new name drops it.
+    const kept = !isRec && !name.includes(".") && l.name.includes(".") ? `${name}.${l.name.split(".").pop()}` : name
+    Object.assign(l, { name: kept, summary: edit.summary.trim() || SUMMARY })
+    setEdit(null)
+    announceSaved()
+    toast("已保存", { description: kept })
+  }
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={isRec ? <FileAudio /> : <FileText />}
         title={l.name}
+        editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: "名称", invalid: !edit.name.trim() } : undefined}
         badge={<Badge variant="outline">{isRec ? "逐字稿" : ext(l.name)}</Badge>}
         meta={<><span>{l.owner}</span><span>{l.size}</span><span>{l.created}</span></>}
-        actions={!isRec && <Button size="sm" variant="outline" onClick={() => toast(`开始下载 ${l.name}`)}><Download data-icon="inline-start" />下载</Button>}
+        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} disabled={!edit.name.trim()} /> : <>
+          <Button size="sm" variant="outline" onClick={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })}><Pencil data-icon="inline-start" />编辑</Button>
+          {!isRec && <Button size="sm" variant="outline" onClick={() => toast(`开始下载 ${l.name}`)}><Download data-icon="inline-start" />下载</Button>}
+        </>}
       />
       {isRec ? (
         <DetailGrid aside={<>
@@ -123,7 +143,9 @@ function LibraryDetail({ l }: { l: LibItem }) {
         </>}>
           <Card>
             <CardHeader><CardTitle>摘要</CardTitle></CardHeader>
-            <CardContent className="text-text-secondary">确定 11 月 8 日凌晨做数据迁移，预计 3 小时、期间只读；回滚靠全量快照加增量日志，20 分钟内完成。会后由林晓雨把迁移和回滚文档发给星河科技。</CardContent>
+            <CardContent className="text-text-secondary">
+              {edit ? <Textarea value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} aria-label="摘要" className="min-h-28 text-foreground" /> : l.summary ?? SUMMARY}
+            </CardContent>
           </Card>
           <Card>
             <CardHeader><CardTitle>逐字稿</CardTitle></CardHeader>

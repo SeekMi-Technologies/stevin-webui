@@ -5,14 +5,24 @@
 //   optional description; its own controls (a switch, a ⋯) at the right.
 // - DetailGrid: the page's main column and a 300-wide side column (one column under lg).
 // - FactsCard: a card of label / value lines (the side column's details).
+//
+// Editing a second-level page happens in place: 编辑 in the head turns the page into its form
+// (the name becomes an input in the head, each editable card shows its fields, read-only cards
+// stay as they are) and the head's controls become 取消 and 保存 (EditActions; ⌘/Ctrl+Enter
+// saves). Saving writes the change back and says so in a toast; 取消 drops the draft.
 import * as React from "react"
 
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Kbd } from "@/components/ui/kbd"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
-export function DetailHead({ media, title, badge, meta, desc, actions }: {
+export function DetailHead({ media, title, editTitle, badge, meta, desc, actions }: {
   media: React.ReactNode
   title: React.ReactNode
+  editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean }
   badge?: React.ReactNode
   meta?: React.ReactNode
   desc?: React.ReactNode
@@ -23,7 +33,12 @@ export function DetailHead({ media, title, badge, meta, desc, actions }: {
       <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-base font-medium [&_svg]:size-5">{media}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="truncate text-xl font-semibold">{title}</h2>
+          {editTitle ? (
+            <Input value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.label} aria-invalid={editTitle.invalid || undefined}
+              autoFocus className="h-9 max-w-md text-xl font-semibold md:text-xl" />
+          ) : (
+            <h2 className="truncate text-xl font-semibold">{title}</h2>
+          )}
           {badge}
         </div>
         {meta && <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground [&>*+*]:before:mr-1.5 [&>*+*]:before:content-['·']">{meta}</div>}
@@ -69,6 +84,25 @@ export function FactsCard({ title, description, action, rows }: {
     </Card>
   )
 }
+
+// The head's controls while a page is being edited: 取消, then 保存 (also ⌘/Ctrl+Enter).
+export function EditActions({ onCancel, onSave, disabled }: { onCancel: () => void; onSave: () => void; disabled?: boolean }) {
+  React.useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSave() } }
+    window.addEventListener("keydown", on)
+    return () => window.removeEventListener("keydown", on)
+  }, [onSave])
+  return <>
+    <Button variant="ghost" size="sm" onClick={onCancel}>取消</Button>
+    <Tooltip>
+      <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>保存</Button></TooltipTrigger>
+      <TooltipContent className="flex items-center gap-2">保存<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>
+    </Tooltip>
+  </>
+}
+
+// After a save, the shell redraws so the breadcrumb and ⌘K show the new name.
+export const announceSaved = () => window.dispatchEvent(new CustomEvent("hl:saved"))
 
 // Opens a second-level page: the list's route plus the entity's id (#automations/41).
 export const openDetail = (base: string, id: string | number) => { location.hash = `${base}/${id}` }

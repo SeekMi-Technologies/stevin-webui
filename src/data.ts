@@ -68,10 +68,13 @@ export const liveAsks = [
   { title: "在研发群发送消息", detail: "「16:30 的客户周会改到明天同一时间，请留意新邀请。」", tool: "im.message.send" },
 ]
 
+export type TriggerKind = "schedule" | "base" | "github" | "webhook"
+export const TRIGGER_LABEL: Record<TriggerKind, string> = { schedule: "按时间", base: "多维表格", github: "GitHub", webhook: "Webhook" }
+
 export type Automation = {
   id: number
   name: string
-  trigger: "按时间" | "多维表格" | "GitHub" | "Webhook"
+  trigger: TriggerKind
   rule: string
   enabled: boolean
   last: string
@@ -79,17 +82,19 @@ export type Automation = {
   runs7d: number
   owner: string
   goal: string
+  model?: string
+  limit?: string
 }
 
 export const automations: Automation[] = [
-  { id: 41, name: "每日站会纪要", trigger: "按时间", rule: "工作日 10:00", enabled: true, last: "今天 10:00", lastOk: true, runs7d: 5, owner: "周子航", goal: "转写站会录音，提取待办并发到研发群。" },
-  { id: 40, name: "周报草稿", trigger: "按时间", rule: "每周五 09:00", enabled: true, last: "今天 09:00", lastOk: true, runs7d: 1, owner: "林晓雨", goal: "汇总各项目进展，写成周报草稿发给我审阅。" },
-  { id: 39, name: "新线索自动分配", trigger: "多维表格", rule: "「销售线索」新增记录", enabled: true, last: "今天 14:12", lastOk: true, runs7d: 63, owner: "林晓雨", goal: "按地区把新线索指派给对应销售，并在飞书提醒。" },
-  { id: 38, name: "PR 合并后更新发布说明", trigger: "GitHub", rule: "main 分支 PR 合并", enabled: true, last: "昨天 19:44", lastOk: false, runs7d: 18, owner: "李想", goal: "把合并的 PR 标题归类写进「发布说明 - 草稿」文档。" },
-  { id: 37, name: "工单升级提醒", trigger: "Webhook", rule: "POST /hooks/a8f3…", enabled: true, last: "昨天 16:02", lastOk: true, runs7d: 9, owner: "王佳琪", goal: "收到 P1 工单时在客服群 @ 值班人。" },
-  { id: 36, name: "月初对账提醒", trigger: "按时间", rule: "每月 1 日 09:30", enabled: true, last: "10月1日 09:30", lastOk: true, runs7d: 0, owner: "王佳琪", goal: "提醒财务开始对账，附上上月的发票清单。" },
-  { id: 35, name: "Issue 自动打标签", trigger: "GitHub", rule: "新 issue 创建", enabled: false, last: "10月18日 11:20", lastOk: true, runs7d: 0, owner: "李想", goal: "根据 issue 内容打上 area/* 与 kind/* 标签。" },
-  { id: 34, name: "周末值班交接", trigger: "按时间", rule: "每周五 18:00", enabled: false, last: "10月17日 18:00", lastOk: true, runs7d: 0, owner: "陈思远", goal: "把本周未关闭的事项整理给周末值班的同事。" },
+  { id: 41, name: "每日站会纪要", trigger: "schedule", rule: "工作日 10:00", enabled: true, last: "今天 10:00", lastOk: true, runs7d: 5, owner: "周子航", goal: "转写站会录音，提取待办并发到研发群。" },
+  { id: 40, name: "周报草稿", trigger: "schedule", rule: "每周五 09:00", enabled: true, last: "今天 09:00", lastOk: true, runs7d: 1, owner: "林晓雨", goal: "汇总各项目进展，写成周报草稿发给我审阅。" },
+  { id: 39, name: "新线索自动分配", trigger: "base", rule: "「销售线索」新增记录", enabled: true, last: "今天 14:12", lastOk: true, runs7d: 63, owner: "林晓雨", goal: "按地区把新线索指派给对应销售，并在飞书提醒。" },
+  { id: 38, name: "PR 合并后更新发布说明", trigger: "github", rule: "main 分支 PR 合并", enabled: true, last: "昨天 19:44", lastOk: false, runs7d: 18, owner: "李想", goal: "把合并的 PR 标题归类写进「发布说明 - 草稿」文档。" },
+  { id: 37, name: "工单升级提醒", trigger: "webhook", rule: "POST /hooks/a8f3…", enabled: true, last: "昨天 16:02", lastOk: true, runs7d: 9, owner: "王佳琪", goal: "收到 P1 工单时在客服群 @ 值班人。" },
+  { id: 36, name: "月初对账提醒", trigger: "schedule", rule: "每月 1 日 09:30", enabled: true, last: "10月1日 09:30", lastOk: true, runs7d: 0, owner: "王佳琪", goal: "提醒财务开始对账，附上上月的发票清单。" },
+  { id: 35, name: "Issue 自动打标签", trigger: "github", rule: "新 issue 创建", enabled: false, last: "10月18日 11:20", lastOk: true, runs7d: 0, owner: "李想", goal: "根据 issue 内容打上 area/* 与 kind/* 标签。" },
+  { id: 34, name: "周末值班交接", trigger: "schedule", rule: "每周五 18:00", enabled: false, last: "10月17日 18:00", lastOk: true, runs7d: 0, owner: "陈思远", goal: "把本周未关闭的事项整理给周末值班的同事。" },
 ]
 
 export type LibItem = {
@@ -100,6 +105,7 @@ export type LibItem = {
   size: string
   created: string
   parts?: number
+  summary?: string
 }
 
 export const library: LibItem[] = [

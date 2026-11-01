@@ -5,10 +5,13 @@ import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { agentPerms, ASK_LABEL, audit, consolePerms, dataPerms, ROLE_LABEL, ROLES, SCOPE_LABEL, type AskLevel, type Role, type Scope } from "@/data"
+import { MenuSelect } from "@/components/menu-select"
+import { cn } from "@/lib/utils"
+import { agentPerms, ASK_LABEL, audit as auditSeed, consolePerms, dataPerms, ROLE_LABEL, ROLES, SCOPE_LABEL, type AskLevel, type Role, type Scope } from "@/data"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
 // the cards' 12px corners, no card padding), a 40-tall head on a muted band, a column per role
@@ -16,46 +19,95 @@ import { agentPerms, ASK_LABEL, audit, consolePerms, dataPerms, ROLE_LABEL, ROLE
 // a faint band that folds and unfolds wherever it is clicked, counting what each role has.
 // A permission is a 48-tall row: its name, its id in mono after it. A cell is a tick (a
 // permission), a scope (无 · 本人 · 全部) or an ask level.
-type Group = { id: string; title: string; rows: { id: string; label: string; v: Record<Role, unknown> }[]; on: (v: unknown) => boolean; show: (v: unknown) => React.ReactNode }
+//
+// Editing is by column: ✎ on a role turns its cells into controls (a checkbox, or a menu of
+// scopes or ask levels) on a faint band, widened to 160 so the menus read in full, and the ✎
+// becomes 完成; the other columns wait. A cell
+// that differs from the default is tinted, in any column, and 自定义权限 counts them (pressed,
+// it shows only the permissions that differ). 完成 saves the column and adds each change to
+// 最近的改动.
+type Value = boolean | Scope | AskLevel
+type Row = { id: string; label: string; v: Record<Role, Value> }
+type GroupId = "console" | "agent" | "data"
+type Group = { id: GroupId; title: string; on: (v: Value) => boolean; show: (v: Value) => React.ReactNode; text: (v: Value) => string; options?: Record<string, string> }
 
-function GroupRows({ g, open, onToggle }: { g: Group; open: boolean; onToggle: () => void }) {
+const GROUPS: Group[] = [
+  { id: "console", title: "控制台", on: (v) => v === true, show: (v) => (v ? <Check className="mx-auto size-4" /> : null), text: (v) => (v ? "允许" : "不允许") },
+  { id: "agent", title: "Agent 在对话中可自行决定的范围", on: (v) => v !== "ask", show: (v) => <span className="text-xs">{ASK_LABEL[v as AskLevel]}</span>, text: (v) => ASK_LABEL[v as AskLevel], options: ASK_LABEL },
+  { id: "data", title: "数据与 Agent", on: (v) => v !== "none", show: (v) => <span className="text-xs">{SCOPE_LABEL[v as Scope]}</span>, text: (v) => SCOPE_LABEL[v as Scope], options: SCOPE_LABEL },
+]
+const DEFAULTS: Record<GroupId, Row[]> = { console: consolePerms, agent: agentPerms, data: dataPerms }
+const copy = () => Object.fromEntries(Object.entries(DEFAULTS).map(([k, rows]) => [k, rows.map((r) => ({ ...r, v: { ...r.v } }))])) as Record<GroupId, Row[]>
+const changed = (g: GroupId, row: Row, r: Role) => DEFAULTS[g].find((d) => d.id === row.id)!.v[r] !== row.v[r]
+
+function GroupRows({ g, rows, open, onToggle, editing, onChange }: {
+  g: Group
+  rows: Row[]
+  open: boolean
+  onToggle: () => void
+  editing: Role | null
+  onChange: (rowId: string, v: Value) => void
+}) {
   return (
     <>
       <TableRow className="h-12 cursor-pointer bg-muted/30 hover:bg-muted/60" onClick={onToggle} aria-expanded={open}>
         <TableCell className="pl-3 font-medium text-foreground">
           <span className="flex items-center gap-2"><ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} /><span className="truncate">{g.title}</span></span>
         </TableCell>
-        {ROLES.map((r) => <TableCell key={r} className="text-center text-muted-foreground tabular-nums">{g.rows.filter((x) => g.on(x.v[r])).length}/{g.rows.length}</TableCell>)}
+        {ROLES.map((r) => <TableCell key={r} className="text-center text-muted-foreground tabular-nums">{rows.filter((x) => g.on(x.v[r])).length}/{rows.length}</TableCell>)}
       </TableRow>
-      {open && g.rows.map((row) => (
-        <TableRow key={row.id} className="h-12">
+      {open && rows.map((row) => (
+        <TableRow key={row.id} className="h-12 hover:bg-transparent">
           <TableCell className="pl-9">
             <span className="flex min-w-0 items-baseline gap-2">
               <span className="truncate text-foreground">{row.label}</span>
               <code className="hidden truncate font-mono text-xs text-muted-foreground lg:inline">{row.id}</code>
             </span>
           </TableCell>
-          {ROLES.map((r) => <TableCell key={r} className="text-center">{g.show(row.v[r])}</TableCell>)}
+          {ROLES.map((r) => (
+            <TableCell key={r} className={cn("text-center", changed(g.id, row, r) ? "bg-warning-soft" : editing === r && "bg-muted/40")}>
+              {editing !== r ? g.show(row.v[r]) : g.options ? (
+                <MenuSelect size="sm" value={row.v[r] as string} onValueChange={(v) => onChange(row.id, v as Value)} label={`${ROLE_LABEL[r]} · ${row.label}`}
+                  className="w-full" align="end" options={Object.entries(g.options).map(([value, label]) => ({ value, label }))} />
+              ) : (
+                <Checkbox checked={row.v[r] as boolean} onCheckedChange={(v) => onChange(row.id, v === true)} aria-label={`${ROLE_LABEL[r]} · ${row.label}`} className="mx-auto flex" />
+              )}
+            </TableCell>
+          ))}
         </TableRow>
       ))}
     </>
   )
 }
 
-const GROUPS: Group[] = [
-  { id: "console", title: "控制台", rows: consolePerms, on: (v) => v === true, show: (v) => (v ? <Check className="mx-auto size-4" /> : null) },
-  { id: "agent", title: "Agent 在对话中可自行决定的范围", rows: agentPerms, on: (v) => v !== "ask", show: (v) => <span className="text-xs">{ASK_LABEL[v as AskLevel]}</span> },
-  { id: "data", title: "数据与 Agent", rows: dataPerms, on: (v) => v !== "none", show: (v) => <span className="text-xs">{SCOPE_LABEL[v as Scope]}</span> },
-]
-
 export function PermissionsPage() {
   const [auditOpen, setAuditOpen] = useState(false)
-  const [openGroups, setOpenGroups] = useState<string[]>(["console"])
+  const [openGroups, setOpenGroups] = useState<GroupId[]>(["console"])
+  const [perms, setPerms] = useState(copy)
+  const [audit, setAudit] = useState(auditSeed)
+  const [editing, setEditing] = useState<Role | null>(null)
+  const [before, setBefore] = useState(perms)
+  const [onlyCustom, setOnlyCustom] = useState(false)
+
+  const custom = GROUPS.reduce((n, g) => n + perms[g.id].reduce((m, row) => m + ROLES.filter((r) => changed(g.id, row, r)).length, 0), 0)
+  const startEdit = (r: Role) => { setBefore(perms); setEditing(r); setOpenGroups(GROUPS.map((g) => g.id)) }
+  const done = () => {
+    const r = editing!
+    const changes = GROUPS.flatMap((g) => perms[g.id].filter((row, i) => before[g.id][i].v[r] !== row.v[r]).map((row) => ({ who: "陈思远", what: `修改了 ${ROLE_LABEL[r]} · ${row.label}`, to: g.text(row.v[r]), at: "刚刚" })))
+    setEditing(null)
+    if (!changes.length) return toast("没有改动", { description: ROLE_LABEL[r] })
+    setAudit((a) => [...changes.reverse(), ...a])
+    toast(`已保存${ROLE_LABEL[r]}的权限`, { description: `${changes.length} 处改动，已记在「最近的改动」里。` })
+  }
+  const change = (g: GroupId) => (rowId: string, v: Value) =>
+    setPerms((p) => ({ ...p, [g]: p[g].map((row) => (row.id === rowId ? { ...row, v: { ...row.v, [editing!]: v } } : row)) }))
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <Toggle variant="default" className="gap-1.5 px-3 font-medium">自定义权限<span className="text-muted-foreground tabular-nums">0</span></Toggle>
+        <Toggle variant="default" pressed={onlyCustom} onPressedChange={setOnlyCustom} disabled={!custom && !onlyCustom} className="gap-1.5 px-3 font-medium">
+          自定义权限<span className="text-muted-foreground tabular-nums">{custom}</span>
+        </Toggle>
         <Tooltip>
           <TooltipTrigger asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label="这页怎么用"><CircleHelp /></Button></TooltipTrigger>
           <TooltipContent className="max-w-72">点角色名旁的笔编辑这一列，改完点「完成」。和默认值不同的格子会着色。</TooltipContent>
@@ -68,16 +120,25 @@ export function PermissionsPage() {
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-10 w-[40%] pl-4">权限</TableHead>
               {ROLES.map((r) => (
-                <TableHead key={r} className="h-10 text-center">
+                <TableHead key={r} className={cn("h-10 text-center", editing === r && "w-40")}>
                   <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
-                    <Button variant="ghost" size="icon-xs" aria-label={`编辑${ROLE_LABEL[r]}的权限`} onClick={() => toast(`编辑${ROLE_LABEL[r]}的权限`)}><Pencil /></Button>
+                    {editing === r ? (
+                      <Button size="xs" className="ml-1" onClick={done}>完成</Button>
+                    ) : (
+                      <Button variant="ghost" size="icon-xs" disabled={editing !== null} aria-label={`编辑${ROLE_LABEL[r]}的权限`} onClick={() => startEdit(r)}><Pencil /></Button>
+                    )}
                   </span>
                 </TableHead>
               ))}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {GROUPS.map((g) => <GroupRows key={g.id} g={g} open={openGroups.includes(g.id)} onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />)}
+            {GROUPS.map((g) => {
+              const rows = onlyCustom ? perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))) : perms[g.id]
+              if (!rows.length) return null
+              return <GroupRows key={g.id} g={g} rows={rows} open={onlyCustom || openGroups.includes(g.id)} editing={editing} onChange={change(g.id)}
+                onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />
+            })}
           </TableBody>
         </Table>
       </div>

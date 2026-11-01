@@ -336,6 +336,12 @@ export default function App() {
   // component draws it, so the list's state survives the round trip.
   const { fresh } = useDemo()
   const online = useOnline()
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const on = () => redraw((n) => n + 1)
+    window.addEventListener("hl:saved", on)
+    return () => window.removeEventListener("hl:saved", on)
+  }, [])
   const [base, sub] = route.split("/")
   // Sign in and sign up stand alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>

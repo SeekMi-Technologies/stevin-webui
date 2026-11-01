@@ -10,21 +10,119 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, EditActions, FactsCard, openDetail } from "@/components/detail"
 import { CompactTable } from "@/components/page-table"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { automations as seed, type Automation } from "@/data"
+import { automations as seed, TRIGGER_LABEL, type Automation, type TriggerKind } from "@/data"
 
-const TRIGGER_ICON = { 按时间: Clock, 多维表格: Table2, GitHub: GitBranch, Webhook: Webhook }
+const TRIGGER_ICON: Record<TriggerKind, typeof Clock> = { schedule: Clock, base: Table2, github: GitBranch, webhook: Webhook }
 const DAYS = ["一", "二", "三", "四", "五", "六", "日"]
+const MODELS = [{ value: "default", label: "默认（gpt-5.1）" }, { value: "gpt-5.1", label: "gpt-5.1" }, { value: "gpt-5.1-mini", label: "gpt-5.1-mini" }]
+const LIMITS = [{ value: "none", label: "不限" }, { value: "5/10m", label: "10 分钟内最多 5 次" }, { value: "20/1h", label: "1 小时内最多 20 次" }]
+const label = (opts: { value: string; label: string }[], v: string) => opts.find((o) => o.value === v)?.label ?? v
+
+// What an automation's form holds: its name and goal, the trigger, and for a schedule the
+// frequency, days or date and the time (the rule line is composed from those); for the other
+// triggers the rule is written out (the table and event, the repository event) or, for a
+// webhook, generated.
+type Freq = "daily" | "weekdays" | "weekly" | "monthly"
+type Draft = { name: string; goal: string; trigger: TriggerKind; freq: Freq; days: string[]; date: string; hour: string; minute: string; rule: string; model: string; limit: string }
+
+const blank: Draft = { name: "", goal: "", trigger: "schedule", freq: "weekly", days: ["一"], date: "1", hour: "09", minute: "00", rule: "", model: "default", limit: "5/10m" }
+
+function draftOf(a: Automation): Draft {
+  const time = a.rule.match(/(\d\d):(\d\d)/)
+  const at = { hour: time?.[1] ?? "09", minute: time?.[2] ?? "00" }
+  const weekly = a.rule.match(/^每周(\S+)/)
+  const monthly = a.rule.match(/^每月 (\d+) 日/)
+  const when = a.rule.startsWith("工作日") ? { freq: "weekdays" as Freq } : a.rule.startsWith("每天") ? { freq: "daily" as Freq }
+    : weekly ? { freq: "weekly" as Freq, days: weekly[1].split("、") } : monthly ? { freq: "monthly" as Freq, date: monthly[1] } : {}
+  return { ...blank, ...at, ...when, name: a.name, goal: a.goal, trigger: a.trigger, rule: a.trigger === "schedule" ? "" : a.rule, model: a.model ?? "default", limit: a.limit ?? "5/10m" }
+}
+
+function ruleOf(d: Draft) {
+  const at = `${d.hour}:${d.minute}`
+  if (d.trigger === "webhook") return d.rule.startsWith("POST") ? d.rule : "POST /hooks/c41d…"
+  if (d.trigger !== "schedule") return d.rule.trim()
+  return d.freq === "daily" ? `每天 ${at}` : d.freq === "weekdays" ? `工作日 ${at}`
+    : d.freq === "monthly" ? `每月 ${d.date} 日 ${at}` : `每周${DAYS.filter((x) => d.days.includes(x)).join("、")} ${at}`
+}
+
+const RULE_HINT: Record<Exclude<TriggerKind, "schedule">, { label: string; placeholder: string }> = {
+  base: { label: "表格和事件", placeholder: "「销售线索」新增记录" },
+  github: { label: "仓库事件", placeholder: "main 分支 PR 合并" },
+  webhook: { label: "接收地址", placeholder: "保存后生成" },
+}
+
+// The trigger's fields, the same in 新建自动化 and on an automation's page in edit mode.
+function TriggerFields({ d, set, id }: { d: Draft; set: (p: Partial<Draft>) => void; id: string }) {
+  return (
+    <FieldGroup>
+      <Field>
+        <FieldLabel>触发方式</FieldLabel>
+        <MenuSelect value={d.trigger} onValueChange={(v) => set({ trigger: v as TriggerKind })} label="触发方式" className="w-full" options={[
+          { value: "schedule", label: "按时间", icon: <Calendar /> },
+          { value: "base", label: "多维表格", icon: <Table2 /> },
+          { value: "github", label: "GitHub", icon: <GitBranch /> },
+          { value: "webhook", label: "Webhook", icon: <Webhook /> },
+        ]} />
+      </Field>
+      {d.trigger === "schedule" ? <>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel>频率</FieldLabel>
+            <MenuSelect value={d.freq} onValueChange={(v) => set({ freq: v as Freq })} label="频率" className="w-full" options={[
+              { value: "daily", label: "每天" }, { value: "weekdays", label: "工作日" }, { value: "weekly", label: "每周" }, { value: "monthly", label: "每月" },
+            ]} />
+          </Field>
+          <Field>
+            <FieldLabel id={`${id}-time`}>时间</FieldLabel>
+            {/* shadcn has no time picker: the hour and the minute are two MenuSelects joined in a
+                ButtonGroup (not the browser's own time input, whose picker is the browser's). */}
+            <ButtonGroup aria-labelledby={`${id}-time`} className="w-full">
+              <MenuSelect value={d.hour} onValueChange={(v) => set({ hour: v })} label="时" className="flex-1 tabular-nums" contentClassName="max-h-64"
+                options={Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")).map((h) => ({ value: h, label: `${h} 时` }))} />
+              <MenuSelect value={d.minute} onValueChange={(v) => set({ minute: v })} label="分" className="flex-1 tabular-nums" contentClassName="max-h-64"
+                options={Array.from({ length: 12 }, (_, m) => String(m * 5).padStart(2, "0")).map((m) => ({ value: m, label: `${m} 分` }))} />
+            </ButtonGroup>
+          </Field>
+        </div>
+        {d.freq === "weekly" && (
+          <Field>
+            <FieldLabel>星期</FieldLabel>
+            {/* At least one day stays on: un-pressing the last one is ignored. */}
+            <ToggleGroup type="multiple" variant="outline" value={d.days} onValueChange={(v) => v.length && set({ days: v })} className="w-full">
+              {DAYS.map((x) => <ToggleGroupItem key={x} value={x} className="flex-1">{x}</ToggleGroupItem>)}
+            </ToggleGroup>
+          </Field>
+        )}
+        {d.freq === "monthly" && (
+          <Field>
+            <FieldLabel>日期</FieldLabel>
+            <MenuSelect value={d.date} onValueChange={(v) => set({ date: v })} label="日期" className="w-full" contentClassName="max-h-64"
+              options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: `每月 ${i + 1} 日` }))} />
+          </Field>
+        )}
+        <FieldDescription>{ruleOf(d)} · 按工作区时区（Asia/Shanghai）。</FieldDescription>
+      </> : (
+        <Field>
+          <FieldLabel htmlFor={`${id}-rule`}>{RULE_HINT[d.trigger].label}</FieldLabel>
+          <Input id={`${id}-rule`} value={d.trigger === "webhook" && !d.rule.startsWith("POST") ? "" : d.rule} readOnly={d.trigger === "webhook"}
+            placeholder={RULE_HINT[d.trigger].placeholder} onChange={(e) => set({ rule: e.target.value })} className={d.trigger === "webhook" ? "font-mono" : undefined} />
+          {d.trigger === "webhook" && <FieldDescription>向这个地址发 POST 请求就会触发；地址由 Stevin 生成，可以在 ⋯ 里轮换密钥。</FieldDescription>}
+        </Field>
+      )}
+    </FieldGroup>
+  )
+}
 
 // The last 30 days as a sparkline: one bar a day, green when the day's runs went through, red
 // on a failed day (illustrative data, derived from the automation's id).
@@ -41,18 +139,27 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState(fresh ? [] : seed)
   const [creating, setCreating] = useState(false)
-  const [trigger, setTrigger] = useState("schedule")
-  const [hour, setHour] = useState("09")
-  const [minute, setMinute] = useState("00")
+  const [draft, setDraft] = useState<Draft>(blank)
+  const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }))
   useEffect(() => {
-    const on = () => setCreating(true)
+    const on = () => { setDraft(blank); setCreating(true) }
     window.addEventListener("hl:new-automation", on)
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
   const toggle = (id: number, on: boolean) => setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a)))
   const paged = usePaged(items)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
-  if (shown) return <AutomationDetail a={shown} onToggle={(on) => toggle(shown.id, on)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast("已取消这条自动化") }} />
+  // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
+  const save = (a: Automation, patch: Partial<Automation>) => { Object.assign(a, patch); setItems((all) => [...all]); announceSaved() }
+  const create = () => {
+    if (!draft.name.trim() || !draft.goal.trim()) return
+    const a: Automation = { id: Math.max(0, ...items.map((x) => x.id)) + 1, name: draft.name.trim(), goal: draft.goal.trim(), trigger: draft.trigger, rule: ruleOf(draft), enabled: true, last: "还没运行", lastOk: true, runs7d: 0, owner: "陈思远", model: draft.model, limit: draft.limit }
+    seed.unshift(a)
+    setItems((all) => [a, ...all])
+    setCreating(false)
+    toast("自动化已创建", { description: a.name })
+  }
+  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast("已取消这条自动化") }} />
 
   const createDialog = (
     <Dialog open={creating} onOpenChange={setCreating}>
@@ -64,45 +171,17 @@ export function AutomationsPage({ sub }: { sub?: string }) {
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="n-name">名称</FieldLabel>
-            <Input id="n-name" placeholder="例如：每周一提醒填 OKR" />
+            <Input id="n-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="例如：每周一提醒填 OKR" />
           </Field>
           <Field>
             <FieldLabel htmlFor="n-goal">做什么</FieldLabel>
-            <Textarea id="n-goal" placeholder="在「全员群」提醒大家更新本周 OKR 进度…" />
+            <Textarea id="n-goal" value={draft.goal} onChange={(e) => set({ goal: e.target.value })} placeholder="在「全员群」提醒大家更新本周 OKR 进度…" />
           </Field>
-          <div className="grid grid-cols-2 gap-4">
-            <Field>
-              <FieldLabel>触发方式</FieldLabel>
-              <MenuSelect value={trigger} onValueChange={setTrigger} label="触发方式" className="w-full" options={[
-                { value: "schedule", label: "按时间", icon: <Calendar /> },
-                { value: "base", label: "多维表格", icon: <Table2 /> },
-                { value: "github", label: "GitHub", icon: <GitBranch /> },
-                { value: "webhook", label: "Webhook", icon: <Webhook /> },
-              ]} />
-            </Field>
-            <Field>
-              <FieldLabel id="n-time">时间</FieldLabel>
-              {/* shadcn has no time picker: the hour and the minute are two MenuSelects joined in a
-                  ButtonGroup (not the browser's own time input, whose picker is the browser's). */}
-              <ButtonGroup aria-labelledby="n-time" className="w-full">
-                <MenuSelect value={hour} onValueChange={setHour} label="时" className="flex-1 tabular-nums" contentClassName="max-h-64"
-                  options={Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")).map((h) => ({ value: h, label: `${h} 时` }))} />
-                <MenuSelect value={minute} onValueChange={setMinute} label="分" className="flex-1 tabular-nums"
-                  options={["00", "15", "30", "45"].map((m) => ({ value: m, label: `${m} 分` }))} />
-              </ButtonGroup>
-            </Field>
-          </div>
-          <Field>
-            <FieldLabel>重复</FieldLabel>
-            <ToggleGroup type="multiple" variant="outline" defaultValue={["一"]} className="w-full">
-              {DAYS.map((d) => <ToggleGroupItem key={d} value={d} className="flex-1">{d}</ToggleGroupItem>)}
-            </ToggleGroup>
-            <FieldDescription>按工作区时区（Asia/Shanghai）。</FieldDescription>
-          </Field>
+          <TriggerFields d={draft} set={set} id="n" />
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
-          <Button onClick={() => { setCreating(false); toast("自动化已创建") }}>创建</Button>
+          <Button onClick={create} disabled={!draft.name.trim() || !draft.goal.trim()}>创建</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -138,7 +217,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
             const Icon = TRIGGER_ICON[a.trigger]
             return (
               <TableRow key={a.id} className="cursor-pointer" onClick={() => openDetail("automations", a.id)}>
-                <TableCell className="max-w-0"><NameCell icon={<Icon />} title={a.name} sub={`${a.trigger} · ${a.rule}${a.enabled ? "" : " · 已停用"}`} /></TableCell>
+                <TableCell className="max-w-0"><NameCell icon={<Icon />} title={a.name} sub={`${TRIGGER_LABEL[a.trigger]} · ${a.rule}${a.enabled ? "" : " · 已停用"}`} /></TableCell>
                 <TableCell className="hidden md:table-cell"><Spark seed={a.id} runs={a.runs7d} ok={a.lastOk} /></TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
@@ -164,9 +243,21 @@ export function AutomationsPage({ sub }: { sub?: string }) {
 // An automation's own page (#automations/41), as the console's: its trigger's tile, name and
 // state, what it does, its month at a glance and its run history; the trigger and the details
 // at the side. Edit, Run now and the rest sit in the head.
-function AutomationDetail({ a, onToggle, onCancel }: { a: Automation; onToggle: (on: boolean) => void; onCancel: () => void }) {
-  const Icon = TRIGGER_ICON[a.trigger]
+function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; onToggle: (on: boolean) => void; onSave: (p: Partial<Automation>) => void; onCancel: () => void }) {
   const [confirm, setConfirm] = useState(false)
+  const [edit, setEdit] = useState<Draft | null>(null)
+  const [tried, setTried] = useState(false)
+  const set = (p: Partial<Draft>) => setEdit((d) => d && { ...d, ...p })
+  const Icon = TRIGGER_ICON[edit?.trigger ?? a.trigger]
+  const startEdit = () => { setEdit(draftOf(a)); setTried(false) }
+  const saveEdit = () => {
+    if (!edit) return
+    setTried(true)
+    if (!edit.name.trim() || !edit.goal.trim() || (edit.trigger !== "schedule" && edit.trigger !== "webhook" && !edit.rule.trim())) return
+    onSave({ name: edit.name.trim(), goal: edit.goal.trim(), trigger: edit.trigger, rule: ruleOf(edit), model: edit.model, limit: edit.limit })
+    setEdit(null)
+    toast("已保存", { description: edit.name.trim() })
+  }
   const at = a.rule.match(/\d\d:\d\d/)?.[0] ?? "14:12"
   const runs = ["今天", "昨天", "10月23日", "10月22日", "10月21日", "10月20日"].map((d, i) => ({
     at: `${d} ${at}`,
@@ -179,16 +270,17 @@ function AutomationDetail({ a, onToggle, onCancel }: { a: Automation; onToggle: 
       <DetailHead
         media={<Icon />}
         title={a.name}
+        editTitle={edit ? { value: edit.name, onChange: (v) => set({ name: v }), label: "名称", invalid: tried && !edit.name.trim() } : undefined}
         badge={a.enabled ? <StatusBadge tone="ok">已启用</StatusBadge> : <StatusBadge tone="idle">已停用</StatusBadge>}
-        meta={<><span>{a.trigger} · {a.rule}</span><span>{a.owner} 创建于 10月{a.id - 20}日</span></>}
-        actions={<>
-          <Button variant="outline" size="sm"><Pencil data-icon="inline-start" />编辑</Button>
+        meta={<><span>{TRIGGER_LABEL[a.trigger]} · {a.rule}</span><span>{a.owner} 创建于 10月{a.id - 20}日</span></>}
+        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
+          <Button variant="outline" size="sm" onClick={startEdit}><Pencil data-icon="inline-start" />编辑</Button>
           <Button size="sm" onClick={() => toast(`已开始运行：${a.name}`)}><Play data-icon="inline-start" />立即运行</Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="更多操作"><Ellipsis /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-40">
               <DropdownMenuItem onSelect={() => onToggle(!a.enabled)}>{a.enabled ? "停用" : "启用"}</DropdownMenuItem>
-              {a.trigger === "Webhook" && <DropdownMenuItem>轮换密钥</DropdownMenuItem>}
+              {a.trigger === "webhook" && <DropdownMenuItem>轮换密钥</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>取消这条自动化</DropdownMenuItem>
             </DropdownMenuContent>
@@ -196,14 +288,51 @@ function AutomationDetail({ a, onToggle, onCancel }: { a: Automation; onToggle: 
         </>}
       />
 
+      {/* Edit mode: what it does and the trigger become fields in the main column, the model
+          and the rate limit in the details card; the run history steps aside until saved. */}
+      {edit ? (
+        <DetailGrid aside={
+          <Card>
+            <CardHeader><CardTitle>详情</CardTitle></CardHeader>
+            <CardContent>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel>模型</FieldLabel>
+                  <MenuSelect value={edit.model} onValueChange={(v) => set({ model: v })} label="模型" className="w-full" options={MODELS} />
+                </Field>
+                <Field>
+                  <FieldLabel>频率上限</FieldLabel>
+                  <MenuSelect value={edit.limit} onValueChange={(v) => set({ limit: v })} label="频率上限" className="w-full" options={LIMITS} />
+                  <FieldDescription>超过上限的触发会被跳过，并记在运行历史里。</FieldDescription>
+                </Field>
+              </FieldGroup>
+            </CardContent>
+          </Card>
+        }>
+          {tried && !edit.name.trim() && <FieldError>名称不能为空。</FieldError>}
+          <Card>
+            <CardHeader><CardTitle>做什么</CardTitle><CardDescription>用平常说话的方式写，Stevin 每次触发时照着做。</CardDescription></CardHeader>
+            <CardContent>
+              <Field data-invalid={tried && !edit.goal.trim() || undefined}>
+                <Textarea value={edit.goal} onChange={(e) => set({ goal: e.target.value })} aria-label="做什么" aria-invalid={tried && !edit.goal.trim() || undefined} className="min-h-28" />
+                {tried && !edit.goal.trim() && <FieldError>写一下它要做什么。</FieldError>}
+              </Field>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>触发</CardTitle></CardHeader>
+            <CardContent><TriggerFields d={edit} set={set} id="e" /></CardContent>
+          </Card>
+        </DetailGrid>
+      ) : (
       <DetailGrid aside={<>
         <FactsCard title="触发" rows={[
-          ["触发 1", `${a.trigger} · ${a.rule}`],
+          ["触发 1", `${TRIGGER_LABEL[a.trigger]} · ${a.rule}`],
           ["上次触发", `${a.last}${a.lastOk ? "" : " · 失败"}`],
         ]} />
         <FactsCard title="详情" rows={[
-          ["模型", "默认（gpt-5.1）"],
-          ["频率上限", "10 分钟内最多 5 次"],
+          ["模型", label(MODELS, a.model ?? "default")],
+          ["频率上限", label(LIMITS, a.limit ?? "5/10m")],
           ["创建人", a.owner],
           ["创建于", `10月${a.id - 20}日`],
         ]} />
@@ -254,6 +383,7 @@ function AutomationDetail({ a, onToggle, onCancel }: { a: Automation; onToggle: 
           </CardContent>
         </Card>
       </DetailGrid>
+      )}
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>

@@ -4,25 +4,34 @@ import { StatusBadge } from "@/components/status"
 import type React from "react"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, Lightbulb, ShieldCheck } from "lucide-react"
+import { ChevronDown, Lightbulb, Pencil, ShieldCheck } from "lucide-react"
+import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { Switch } from "@/components/ui/switch"
 import { skills as seed } from "@/data"
-import { DetailGrid, DetailHead, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, EditActions, openDetail } from "@/components/detail"
+import { Field, FieldError } from "@/components/ui/field"
+import { Textarea } from "@/components/ui/textarea"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 export function SkillsPage({ sub }: { sub?: string }) {
-  const [items, setItems] = useState(seed)
+  const [items, setItems] = useState<Skill[]>(seed)
   const [view, setView] = useState("all")
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
   const shown = sub ? items.find((s) => s.id === sub) : undefined
   const rows = items.filter((s) => (view === "all" || (view === "on") === s.on))
   const paged = usePaged(rows, view)
-  if (shown) return <SkillDetail s={shown} onToggle={(on) => toggle(shown.id, on)} />
+  // A save writes into the skill itself too (the shell's breadcrumb and ⌘K read the same list).
+  const save = (id: string, patch: Partial<Skill>) => {
+    Object.assign(seed.find((x) => x.id === id)!, patch)
+    setItems((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x)))
+    announceSaved()
+  }
+  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -66,7 +75,11 @@ export function SkillsPage({ sub }: { sub?: string }) {
   )
 }
 
-type Skill = (typeof seed)[number]
+type Skill = (typeof seed)[number] & { doc?: string }
+
+// The full instructions Stevin reads (a skill's SKILL.md); until someone edits them, a template
+// built from its name.
+const docOf = (s: Skill) => s.doc ?? `# ${s.name}\n\n## 何时使用\n用户提到「${s.name}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问`
 
 // A folding card: its title (and a note) is the trigger, the chevron at the right.
 function FoldCard({ title, note, defaultOpen, children }: { title: React.ReactNode; note?: string; defaultOpen?: boolean; children: React.ReactNode }) {
@@ -91,15 +104,31 @@ function FoldCard({ title, note, defaultOpen, children }: { title: React.ReactNo
 // A skill's own page (#skills/meeting-notes), as the console's: its tile and name, on or off
 // with the switch beside it; what it does, its full instructions and references folding;
 // the Feishu data it reads at the side.
-function SkillDetail({ s, onToggle }: { s: Skill; onToggle: (on: boolean) => void }) {
+// 编辑 makes the name, what it does and the full instructions editable in place.
+function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean) => void; onSave: (p: Partial<Skill>) => void }) {
+  const [edit, setEdit] = useState<{ name: string; what: string; doc: string } | null>(null)
+  const [tried, setTried] = useState(false)
+  const bad = edit && { name: !edit.name.trim(), what: !edit.what.trim() }
+  const saveEdit = () => {
+    if (!edit) return
+    setTried(true)
+    if (bad?.name || bad?.what) return
+    onSave({ name: edit.name.trim(), what: edit.what.trim(), doc: edit.doc })
+    setEdit(null)
+    toast("已保存", { description: edit.name.trim() })
+  }
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={<Lightbulb className={s.on ? "" : "text-muted-foreground"} />}
         title={s.name}
+        editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: "名称", invalid: tried && bad?.name } : undefined}
         badge={s.on ? <StatusBadge tone="ok">已启用</StatusBadge> : <StatusBadge tone="idle">已关闭</StatusBadge>}
         meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{s.perms} 项权限</span>}{s.refs > 0 && <span>{s.refs} 份补充资料</span>}</>}
-        actions={<Switch checked={s.on} onCheckedChange={onToggle} aria-label={`启用或关闭 ${s.name}`} />}
+        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
+          <Button variant="outline" size="sm" onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }}><Pencil data-icon="inline-start" />编辑</Button>
+          <Switch checked={s.on} onCheckedChange={onToggle} aria-label={`启用或关闭 ${s.name}`} />
+        </>}
       />
       {!s.on && (
         <Alert>
@@ -122,13 +151,27 @@ function SkillDetail({ s, onToggle }: { s: Skill; onToggle: (on: boolean) => voi
           </CardContent>
         </Card>
       }>
-        <section className="flex flex-col gap-1.5">
-          <h3 className="text-xs text-muted-foreground">做什么</h3>
-          <p className="text-base">{s.what}</p>
-        </section>
-        <FoldCard title="完整说明" note="Stevin 用这个技能时读到的全文" defaultOpen>
-          <pre className="rounded-lg bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{`# ${s.name}\n\n## 何时使用\n用户提到「${s.name}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问`}</pre>
-        </FoldCard>
+        {edit ? <>
+          <Field data-invalid={tried && bad?.what || undefined}>
+            <h3 className="text-xs text-muted-foreground">做什么</h3>
+            <Textarea value={edit.what} onChange={(e) => setEdit({ ...edit, what: e.target.value })} aria-label="做什么" aria-invalid={tried && bad?.what || undefined} className="min-h-20" />
+            {tried && bad?.what && <FieldError>写一句它做什么。</FieldError>}
+          </Field>
+          <Card>
+            <CardHeader><CardTitle>完整说明</CardTitle><CardDescription>Stevin 用这个技能时读到的全文，Markdown。</CardDescription></CardHeader>
+            <CardContent>
+              <Textarea value={edit.doc} onChange={(e) => setEdit({ ...edit, doc: e.target.value })} aria-label="完整说明" spellCheck={false} className="min-h-64 font-mono text-xs leading-relaxed md:text-xs" />
+            </CardContent>
+          </Card>
+        </> : <>
+          <section className="flex flex-col gap-1.5">
+            <h3 className="text-xs text-muted-foreground">做什么</h3>
+            <p className="text-base">{s.what}</p>
+          </section>
+          <FoldCard title="完整说明" note="Stevin 用这个技能时读到的全文" defaultOpen>
+            <pre className="rounded-lg bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
+          </FoldCard>
+        </>}
         {s.refs > 0 && (
           <FoldCard title="补充资料" note={`${s.refs} 份，按需读取`}>
             <ItemGroup>
