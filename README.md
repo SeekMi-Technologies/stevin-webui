@@ -29,6 +29,8 @@ npm run build      # 类型检查 + 打包
 | `components/ui/avatar.tsx` | 去掉头像外的 `::after` 描边圈 | 灰底圆形头像外多一圈线，看起来像溢出 |
 | `components/ui/card.tsx`（头部） | 没有描述时 `CardHeader` 垂直居中，`CardAction` 只占一行 | 单行卡片头的标题和按钮居中对齐 |
 
+想看用和不用的对比：账户菜单 → 演示 →「原样 shadcn」下有三个开关（⌘K 搜「原样」也行），每个开关把一处改动恢复成原样，页面实时切换，刷新后仍保留。开关只是 `index.css` 末尾一段演示用的 CSS，组件源码不变；实现时不要照搬这段。
+
 其余 shadcn 组件都是 `npx shadcn add` 加进来的原样代码。文本框（`Input`）也是原样的：32 高，和按钮一样。
 
 ### 3. 新增的组合件（只用 shadcn 组件拼的，不是新组件）
