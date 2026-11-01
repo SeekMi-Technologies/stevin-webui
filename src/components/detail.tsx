@@ -20,10 +20,10 @@ export function DetailHead({ media, title, badge, meta, desc, actions }: {
 }) {
   return (
     <header className="flex items-start gap-4">
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-base font-medium [&_svg]:size-5">{media}</span>
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-sm font-medium [&_svg]:size-5">{media}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="truncate text-xl font-semibold">{title}</h2>
+          <h2 className="truncate text-sm font-semibold">{title}</h2>
           {badge}
         </div>
         {meta && <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground [&>*+*]:before:mr-1.5 [&>*+*]:before:content-['·']">{meta}</div>}

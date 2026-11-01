@@ -394,7 +394,7 @@ export default function App() {
                 </div>
               </div>
             </header>
-            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-4 pb-18">
+            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-4 pb-18 text-sm">
               {status ? <status.page /> : <Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} />}
             </div>
           </ScrollArea>

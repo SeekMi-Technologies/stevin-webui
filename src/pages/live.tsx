@@ -105,7 +105,7 @@ export function LivePage() {
               <div className="flex max-w-md flex-col gap-2">
                 <p className="text-sm text-muted-foreground">你：{lastYou?.text}</p>
                 <Badge variant="secondary" className="mx-auto"><Spinner className="size-3" />{lastWork?.text}</Badge>
-                <p className="text-base">{lastSaid?.text}</p>
+                <p className="text-sm">{lastSaid?.text}</p>
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">点「开始对话」，直接跟 Stevin 说要做什么。</p>
