@@ -1,4 +1,4 @@
-import { FillerRows, FilterSelect, GHOST_SELECT, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
@@ -63,7 +63,7 @@ export function PeoplePage() {
                   <TableCell><StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge></TableCell>
                   <TableCell className="hidden sm:table-cell">
                     <Select value={p.role} disabled={p.role === "owner"} onValueChange={(v) => { update(p.email, { role: v as Role }); toast(`${p.name} 的角色已改为${ROLE_LABEL[v as Role]}`) }}>
-                      <SelectTrigger size="sm" className={`-ml-2.5 text-text-secondary ${GHOST_SELECT}`}><SelectValue /></SelectTrigger>
+                      <SelectTrigger size="sm" aria-label={`${p.name} 的角色`}><SelectValue /></SelectTrigger>
                       <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r} disabled={r === "owner"}>{ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
                     </Select>
                   </TableCell>

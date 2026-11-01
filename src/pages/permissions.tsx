@@ -1,39 +1,39 @@
 import { Toggle } from "@/components/ui/toggle"
 import { Check, ChevronRight, CircleHelp, Pencil } from "lucide-react"
 import { useState } from "react"
-import { ChevronDown, History } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Item, ItemActions, ItemContent, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { agentPerms, ASK_LABEL, audit, consolePerms, dataPerms, ROLE_LABEL, ROLES, SCOPE_LABEL, type AskLevel, type Role, type Scope } from "@/data"
 
-// The console's permission table: one box, a column per role (its ✎ edits that column), the
-// permissions in three groups that fold, each group's row counting what a role has. A cell
-// is a tick (a permission), a scope (无 · 本人 · 全部) or an ask level.
+// The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
+// the cards' 12px corners, no card padding), a 40-tall head on a muted band, a column per role
+// (its ✎ edits that column). The permissions sit in three groups; a group is a 48-tall row on
+// a faint band that folds and unfolds wherever it is clicked, counting what each role has.
+// A permission is a 48-tall row: its name, its id in mono after it. A cell is a tick (a
+// permission), a scope (无 · 本人 · 全部) or an ask level.
 type Group = { id: string; title: string; rows: { id: string; label: string; v: Record<Role, unknown> }[]; on: (v: unknown) => boolean; show: (v: unknown) => React.ReactNode }
 
 function GroupRows({ g, open, onToggle }: { g: Group; open: boolean; onToggle: () => void }) {
-  const rows = g.rows
-  if (!rows.length) return null
   return (
     <>
-      <TableRow className="cursor-pointer" onClick={onToggle}>
-        <TableCell className="pl-4 font-medium text-foreground">
-          <span className="flex items-center gap-2"><ChevronRight className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />{g.title}</span>
+      <TableRow className="h-12 cursor-pointer bg-muted/30 hover:bg-muted/60" onClick={onToggle} aria-expanded={open}>
+        <TableCell className="pl-3 font-medium text-foreground">
+          <span className="flex items-center gap-2"><ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} /><span className="truncate">{g.title}</span></span>
         </TableCell>
-        {ROLES.map((r) => <TableCell key={r} className="text-center tabular-nums">{g.rows.filter((x) => g.on(x.v[r])).length}/{g.rows.length}</TableCell>)}
+        {ROLES.map((r) => <TableCell key={r} className="text-center text-muted-foreground tabular-nums">{g.rows.filter((x) => g.on(x.v[r])).length}/{g.rows.length}</TableCell>)}
       </TableRow>
-      {open && rows.map((row) => (
-        <TableRow key={row.id}>
-          <TableCell className="pl-10">
-            <div className="text-foreground">{row.label}</div>
-            <code className="font-mono text-xs text-muted-foreground">{row.id}</code>
+      {open && g.rows.map((row) => (
+        <TableRow key={row.id} className="h-12">
+          <TableCell className="pl-9">
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="truncate text-foreground">{row.label}</span>
+              <code className="hidden truncate font-mono text-xs text-muted-foreground lg:inline">{row.id}</code>
+            </span>
           </TableCell>
           {ROLES.map((r) => <TableCell key={r} className="text-center">{g.show(row.v[r])}</TableCell>)}
         </TableRow>
@@ -62,13 +62,13 @@ export function PermissionsPage() {
         </Tooltip>
       </div>
 
-      <Card className="py-0">
+      <div className="overflow-x-auto rounded-xl border">
         <Table className="min-w-[640px] table-fixed">
-          <TableHeader>
+          <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-[40%] pl-4">权限</TableHead>
+              <TableHead className="h-10 w-[40%] pl-4">权限</TableHead>
               {ROLES.map((r) => (
-                <TableHead key={r} className="text-center">
+                <TableHead key={r} className="h-10 text-center">
                   <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
                     <Button variant="ghost" size="icon-xs" aria-label={`编辑${ROLE_LABEL[r]}的权限`} onClick={() => toast(`编辑${ROLE_LABEL[r]}的权限`)}><Pencil /></Button>
                   </span>
@@ -80,37 +80,28 @@ export function PermissionsPage() {
             {GROUPS.map((g) => <GroupRows key={g.id} g={g} open={openGroups.includes(g.id)} onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />)}
           </TableBody>
         </Table>
-      </Card>
+      </div>
 
-      <Collapsible open={auditOpen} onOpenChange={setAuditOpen}>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><History className="size-4" />最近的改动</CardTitle>
-            <CardAction className="flex items-center gap-2">
-              <Badge variant="secondary">{audit.length} 条变更</Badge>
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label={auditOpen ? "折叠" : "展开"}><ChevronDown className={auditOpen ? "" : "-rotate-90"} /></Button>
-              </CollapsibleTrigger>
-            </CardAction>
-          </CardHeader>
-          <CollapsibleContent>
-            <CardContent>
-              <ItemGroup className="gap-0">
-                {audit.map((a, i) => (
-                  <div key={i}>
-                    {i > 0 && <ItemSeparator className="my-0" />}
-                    <Item size="xs">
-                      <ItemContent>
-                        <ItemTitle className="font-normal"><span>{a.who}</span><span className="text-muted-foreground">{a.what}</span>{a.to && <> <Badge variant="outline">{a.to}</Badge></>}</ItemTitle>
-                      </ItemContent>
-                      <ItemActions><span className="text-xs text-muted-foreground tabular-nums">{a.at}</span></ItemActions>
-                    </Item>
-                  </div>
-                ))}
-              </ItemGroup>
-            </CardContent>
-          </CollapsibleContent>
-        </Card>
+      {/* Recent changes: the same box and the same 48-tall folding row as a group above, the
+          whole row the trigger; the changes are 40-tall lines under it. */}
+      <Collapsible open={auditOpen} onOpenChange={setAuditOpen} className="overflow-hidden rounded-xl border">
+        <CollapsibleTrigger className="flex h-12 w-full items-center gap-2 bg-muted/30 pr-4 pl-3 text-left text-sm font-medium hover:bg-muted/60">
+          <ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${auditOpen ? "rotate-90" : ""}`} />
+          最近的改动
+          <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{audit.length} 条</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <ul className="divide-y border-t">
+            {audit.map((a, i) => (
+              <li key={i} className="flex h-10 items-center gap-2 pr-4 pl-9 text-sm">
+                <span className="shrink-0 text-foreground">{a.who}</span>
+                <span className="truncate text-muted-foreground">{a.what}</span>
+                {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{a.at}</span>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleContent>
       </Collapsible>
     </div>
   )

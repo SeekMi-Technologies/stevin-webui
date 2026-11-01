@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type React from "react"
 import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, Ellipsis, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, Plug, Plus, Search, Settings, Sun, User, Users, Wrench, Zap } from "lucide-react"
 
@@ -10,10 +10,12 @@ import { Toaster } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
-import { StevinMark } from "@/components/brand"
+import { StevinWordmark } from "@/components/brand"
 import { useCommandState } from "cmdk"
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command"
-import { Kbd, KbdGroup } from "@/components/ui/kbd"
+import { Kbd } from "@/components/ui/kbd"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { cn } from "@/lib/utils"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { agentPerms, automations, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { AccountPage } from "@/pages/account"
@@ -169,22 +171,27 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
   return (
-    <Sidebar variant="inset" collapsible="icon">
-      <SidebarHeader className="px-4 pt-4 pb-2">
-        <div className="flex h-6 items-center gap-2 group-data-[collapsible=icon]:justify-center">
-          <a href="#activity" className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:hidden">
-            <StevinMark className="size-[18px] shrink-0 text-foreground" />
-            <span className="truncate text-sm font-medium group-data-[collapsible=icon]:hidden">Stevin</span>
+    <Sidebar collapsible="icon">
+      {/* As Claude's: the collapse toggle first, on the nav icons' column, then the wordmark.
+          Collapsed, only the toggle is left, so the sidebar can open again. */}
+      <SidebarHeader className="p-2">
+        <div className="flex h-8 items-center gap-1">
+          <SidebarTrigger className="text-muted-foreground" />
+          <a href="#activity" aria-label="Stevin" className="flex items-center px-1 text-foreground group-data-[collapsible=icon]:hidden">
+            <StevinWordmark className="h-4 w-auto" />
           </a>
-          <Badge variant="outline" className="rounded-sm px-2 text-text-secondary group-data-[collapsible=icon]:hidden">Free</Badge>
-          {/* The one collapse toggle; when collapsed it takes the mark's place, so it can open again. */}
-          <SidebarTrigger className="ml-auto text-muted-foreground group-data-[collapsible=icon]:ml-0" />
         </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup className="px-2 pt-2">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
+              {/* The one search (as Claude's sidebar has it): opens the ⌘K palette. */}
+              <SidebarMenuItem>
+                <SidebarMenuButton tooltip="搜索" className="rounded-lg px-2.5 text-text-secondary" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}>
+                  <Search /><span>搜索</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               {NAV.flatMap((g) => g.items).map((i) => (
                 <SidebarMenuItem key={i.id}>
                   <SidebarMenuButton asChild isActive={route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
@@ -201,11 +208,13 @@ function AppSidebar({ route }: { route: string }) {
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" className="rounded-lg px-2 data-[state=open]:bg-sidebar-accent">
+                {/* You, your plan and your organisation, as Claude's "Will · Free". Collapsed, the
+                    button shrinks to the avatar alone (no padding left around it). */}
+                <SidebarMenuButton size="lg" className="rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar className="size-8"><AvatarFallback>陈</AvatarFallback></Avatar>
                   <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate text-sm font-medium">陈思远</span>
-                    <span className="truncate text-xs text-text-secondary">siyuan.chen@seekmi.ai</span>
+                    <span className="truncate text-sm"><span className="font-medium">陈思远</span><span className="text-muted-foreground"> · Free</span></span>
+                    <span className="truncate text-xs text-text-secondary">Kuei</span>
                   </div>
                   <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
                 </SidebarMenuButton>
@@ -247,7 +256,21 @@ function AppSidebar({ route }: { route: string }) {
 
 export default function App() {
   const route = useHashRoute()
-  useEffect(() => { window.scrollTo(0, 0) }, [route])
+  // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
+  // hairline, and take it back to the top on every new page.
+  const scroller = useRef<HTMLDivElement>(null)
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const vp = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
+    if (!vp) return
+    const on = () => setScrolled(vp.scrollTop > 0)
+    vp.addEventListener("scroll", on, { passive: true })
+    return () => vp.removeEventListener("scroll", on)
+  }, [])
+  useEffect(() => {
+    scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")?.scrollTo(0, 0)
+    setScrolled(false)
+  }, [route])
   useShortcuts()
   const [cmdOpen, setCmdOpen] = useState(false)
   useEffect(() => {
@@ -271,44 +294,49 @@ export default function App() {
       <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
         <AppSidebar route={cur.id} />
         {/* The page is a panel on the sidebar's ground (shadcn's inset sidebar). */}
-        <SidebarInset className="bg-popover">
-          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 rounded-t-xl border-b bg-popover/90 px-4 backdrop-blur md:pr-5">
-            {/* On a phone the sidebar is a drawer: this opens it. On a wider screen the sidebar has its own. */}
-            <SidebarTrigger className="-ml-1 text-muted-foreground md:hidden" />
-            {detail ? (
-              <Breadcrumb className="min-w-0">
-                <BreadcrumbList className="flex-nowrap text-base">
-                  <BreadcrumbItem><BreadcrumbLink href={`#${cur.id}`}>{cur.label}</BreadcrumbLink></BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate font-semibold"><h1>{detail}</h1></BreadcrumbPage></BreadcrumbItem>
-                </BreadcrumbList>
-              </Breadcrumb>
-            ) : (
-              <h1 className="text-base font-semibold">{cur.label}</h1>
-            )}
-            <div className="ml-auto flex items-center gap-2">
-              <Button variant="outline" size="sm" className="hidden w-52 justify-start gap-2 font-normal text-muted-foreground md:flex" onClick={() => setCmdOpen(true)}>
-                <Search />搜索…<KbdGroup className="ml-auto"><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>
-              </Button>
-              <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="搜索" onClick={() => setCmdOpen(true)}><Search /></Button>
-              {action && (action.iconOnly ? (
-                <Button variant="ghost" size="icon-sm" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}><action.icon /></Button>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent(action.event))}>
-                      <action.icon data-icon="inline-start" />{action.label}
-                    </Button>
-                  </TooltipTrigger>
-                  {action.key && <TooltipContent className="flex items-center gap-2">{action.label}<Kbd>{action.key}</Kbd></TooltipContent>}
-                </Tooltip>
-              ))}
+        {/* The page beside the sidebar, no box around it. It scrolls in shadcn's ScrollArea (a
+            thin bar that floats over the page, shown while you scroll). The top bar has no line
+            until the page scrolls under it; then it stays at the top with a hairline. */}
+        <SidebarInset className="h-svh overflow-hidden">
+          {/* Radix wraps the content in a display:table div that grows to fit anything wide; as a
+              block, a wide table scrolls in its own box and the page never scrolls sideways. */}
+          <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block!">
+            <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
+              scrolled ? "border-border" : "border-transparent")}>
+              <div className="mx-auto flex h-16 w-full max-w-[970px] items-center gap-2 px-6">
+                {/* On a phone the sidebar is a drawer: this opens it. */}
+                <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
+                {detail ? (
+                  <Breadcrumb className="min-w-0">
+                    <BreadcrumbList className="flex-nowrap text-xl">
+                      <BreadcrumbItem><BreadcrumbLink href={`#${cur.id}`}>{cur.label}</BreadcrumbLink></BreadcrumbItem>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate font-semibold"><h1>{detail}</h1></BreadcrumbPage></BreadcrumbItem>
+                    </BreadcrumbList>
+                  </Breadcrumb>
+                ) : (
+                  <h1 className="text-xl font-semibold">{cur.label}</h1>
+                )}
+                <div className="ml-auto flex items-center gap-2">
+                  {action && (action.iconOnly ? (
+                    <Button variant="ghost" size="icon-sm" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}><action.icon /></Button>
+                  ) : (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent(action.event))}>
+                          <action.icon data-icon="inline-start" />{action.label}
+                        </Button>
+                      </TooltipTrigger>
+                      {action.key && <TooltipContent className="flex items-center gap-2">{action.label}<Kbd>{action.key}</Kbd></TooltipContent>}
+                    </Tooltip>
+                  ))}
+                </div>
+              </div>
+            </header>
+            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-4 pb-18">
+              <Page key={cur.id} sub={detail ? sub : undefined} />
             </div>
-          </header>
-          {/* SidebarInset is the page's <main>; this is its column. */}
-          <div className="mx-auto flex w-full max-w-[970px] flex-1 flex-col px-6 pt-8 pb-18">
-            <Page key={cur.id} sub={detail ? sub : undefined} />
-          </div>
+          </ScrollArea>
         </SidebarInset>
       </SidebarProvider>
       <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} />

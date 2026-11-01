@@ -171,6 +171,10 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    /* Any scroller that is not a ScrollArea (the sidebar list, the palette, a wide table):
+       a thin thumb on a transparent track, like ScrollArea's own bar. */
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
     }
   body {
     @apply bg-background text-foreground antialiased;

@@ -30,7 +30,7 @@ export function ListTable({ className, ...props }: React.ComponentProps<typeof T
   return (
     <Table
       className={cn(
-        "table-fixed [&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-9",
+        "table-fixed [&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-10",
         className,
       )}
       {...props}
@@ -50,10 +50,6 @@ export function CompactTable({ className, ...props }: React.ComponentProps<typeo
     />
   )
 }
-
-// A select in a row or a settings line, as Claude draws one: the value and a caret with no
-// hairline or fill until the pointer is on it (SelectTrigger's className).
-export const GHOST_SELECT = "w-auto border-transparent bg-transparent shadow-none hover:bg-accent dark:bg-transparent dark:hover:bg-accent"
 
 // A catalogue's tile: 36 square, the controls' 8px corner, a hairline, a mark or initial on it.
 export function LogoTile({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -141,8 +137,8 @@ export function ListToolbar({ tabs, value, onValueChange, children }: {
   )
 }
 
-// A filter beside the segments (owner, role): the Select at the segments' 32 height, as wide as
-// its value, "all" as the first option.
+// A filter beside the segments (owner, role): shadcn's Select as it ships (32 tall, as wide as
+// its value), "all" as the first option.
 export function FilterSelect({ value, onValueChange, all, options, label }: {
   value: string
   onValueChange: (v: string) => void
@@ -152,7 +148,7 @@ export function FilterSelect({ value, onValueChange, all, options, label }: {
 }) {
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger className="w-auto gap-2 data-[size=default]:h-8" aria-label={label}><SelectValue /></SelectTrigger>
+      <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
       <SelectContent align="end">
         <SelectItem value="all">{all}</SelectItem>
         {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}

@@ -91,20 +91,22 @@ export function ActivityPage() {
                 ))}
                 <Collapsible open={doneOpen} onOpenChange={setDoneOpen}>
                   <CollapsibleTrigger asChild>
-                    <Button variant="ghost" size="sm" className="mt-1 w-fit font-normal text-muted-foreground">
+                    <Button variant="ghost" size="sm" className="mt-1 -ml-0.5 w-fit font-normal text-muted-foreground">
                       <Check />已完成 {done.length} 项
                       <ChevronDown className={`transition-transform ${doneOpen ? "" : "-rotate-90"}`} />
                     </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
-                    <ItemGroup className="gap-0">
+                    {/* The finished steps are only a record: 28-tall lines, no gaps, the tick on the
+                        numbers' column above. */}
+                    <ul className="flex flex-col">
                       {done.map((s) => (
-                        <Item key={s.key} size="sm" className="py-1.5 text-muted-foreground">
-                          <ItemMedia><span className="flex size-6 items-center justify-center"><Check className="size-4 text-success" /></span></ItemMedia>
-                          <ItemContent><ItemTitle className="font-normal text-muted-foreground line-through">{s.key}</ItemTitle></ItemContent>
-                        </Item>
+                        <li key={s.key} className="flex h-7 items-center gap-2 px-3 text-sm text-muted-foreground">
+                          <span className="flex w-6 justify-center"><Check className="size-3.5 text-success" /></span>
+                          <span className="truncate line-through">{s.key}</span>
+                        </li>
                       ))}
-                    </ItemGroup>
+                    </ul>
                   </CollapsibleContent>
                 </Collapsible>
               </CardContent>

@@ -5,8 +5,9 @@ import { toast } from "sonner"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageAvatar, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -138,36 +139,32 @@ export function LivePage() {
       </CardContent>
 
       {state === "live" && asks.length > 0 && (
-        <div className="px-4">
-          {/* A neutral card that floats over the session: the one colour is the amber dot that
-              says something is waiting on you; the queue's place is a quiet 1 / 3 with its arrows. */}
-          <Card className="bg-popover shadow-md">
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2 text-xs">
-                <span className="size-1.5 rounded-full bg-chart-3" aria-hidden="true" />
-                <span className="font-medium text-foreground">等你确认</span>
-              </CardDescription>
-              <CardTitle className="text-base">{asks[at].title}</CardTitle>
-              <CardAction className="flex items-center gap-1">
-                {asks.length > 1 && <>
-                  <Button variant="ghost" size="icon-sm" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="上一个"><ChevronLeft /></Button>
-                  <span className="text-xs text-muted-foreground tabular-nums">{at + 1} / {asks.length}</span>
-                  <Button variant="ghost" size="icon-sm" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label="下一个"><ChevronRight /></Button>
-                </>}
-              </CardAction>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <p className="text-text-secondary">{asks[at].detail}</p>
-              <code className="w-fit rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">{asks[at].tool}</code>
-            </CardContent>
-            <CardFooter className="justify-between gap-2 border-t bg-transparent">
-              <span className="text-xs text-muted-foreground">也可以直接说「好」或「不」</span>
-              <div className="flex gap-2">
-                <Button variant="ghost" size="sm" onClick={() => answer(false)}>放弃</Button>
-                <Button size="sm" onClick={() => answer(true)}>确认</Button>
-              </div>
-            </CardFooter>
-          </Card>
+        <div className="px-(--card-spacing)">
+          {/* What waits on you, in one row (shadcn's Item, outlined, no fill or shadow): the
+              amber dot, the action and its detail on one line with its tool, then the queue's
+              1 / 3 and the answer. Saying 好 or 不 works too (the Confirm button's tooltip). */}
+          <Item variant="outline" size="sm" className="flex-nowrap">
+            <ItemMedia><span className="size-2 rounded-full bg-chart-3" aria-label="等你确认" /></ItemMedia>
+            <ItemContent className="min-w-0">
+              <ItemTitle className="w-full">
+                <span className="truncate">{asks[at].title}</span>
+                <code className="hidden shrink-0 rounded-sm bg-muted px-1.5 font-mono text-xs font-normal text-muted-foreground sm:inline">{asks[at].tool}</code>
+              </ItemTitle>
+              <ItemDescription className="truncate">{asks[at].detail}</ItemDescription>
+            </ItemContent>
+            <ItemActions className="gap-1">
+              {asks.length > 1 && <>
+                <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="上一个"><ChevronLeft /></Button>
+                <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
+                <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label="下一个"><ChevronRight /></Button>
+              </>}
+              <Button variant="ghost" size="sm" className="ml-1" onClick={() => answer(false)}>放弃</Button>
+              <Tooltip>
+                <TooltipTrigger asChild><Button size="sm" onClick={() => answer(true)}>确认</Button></TooltipTrigger>
+                <TooltipContent>也可以直接说「好」或「不」</TooltipContent>
+              </Tooltip>
+            </ItemActions>
+          </Item>
         </div>
       )}
 
