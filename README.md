@@ -40,20 +40,28 @@ npm run build      # 类型检查 + 打包
 - `components/brand.tsx`：Stevin 标志，从 Figma「🔺 Brand」（节点 2003:6，Logo/Stevin/Mark/Black）原样导出，`currentColor` 着色。浏览器标签图标是 `public/favicon.svg`（Icon/Stevin/Avatar Dark）。
 - `components/status.tsx`：任务状态到 Badge 颜色的映射。
 
+## 外壳（`src/App.tsx`）
+
+- **侧栏** 240 宽（`--sidebar-width: 15rem`），一列平铺的导航，不分组；每项 36 高、中等字重、8 圆角。顶部是标志、「Stevin」、套餐徽标（Free）和折叠按钮；底部是你的邮箱和角色，点开是账户菜单（账户、外观、语言、退出）。
+- **顶栏** 56 高、白底：只有页面名（16 半粗），右端是这一页自己的操作，用一个图标按钮发事件：活动、自动化、MCP 是「+」（新建），成员是下载（导出），实时对话是 ⋯。各页面监听自己的事件（`hl:new-task`、`hl:new-automation`、`hl:new-mcp`、`hl:export-people`）。
+- **内容区** 一列 922 宽，离顶栏 32。
+- **分段筛选**（「全部 14 / 自动化 2 / …」）用 shadcn 的 `Tabs` + `TabsList`：它的灰色底槽和白色选中块就是控制台的分段控件，计数是浅色数字。
+
 ## 页面和设计要点
 
 | 页面 | 文件 | 要点 |
 |---|---|---|
-| 活动 | `pages/activity.tsx` | 「开始使用」卡片；任务 ListTable：任务 / 来源 / 状态 / 时间 / ⋯；筛选用 ToggleGroup；详情和新建用 Sheet |
-| 实时对话 | `pages/live.tsx` | 未改动 |
-| 自动化 | `pages/automations.tsx` | ListTable：名称（触发方式图标 + 规则）/ 上次触发 / 7 天运行 / 启用开关 / ⋯ |
+| 活动 | `pages/activity.tsx` | 「开始使用」卡片：标题、右侧「跳过」、进度徽标 4/6、折叠；未完成的步骤带序号在前，完成的打勾、变灰在后。「任务」标题下是分段筛选，然后是任务 ListTable：任务 / 来源 / 状态 / 时间 / ⋯ |
+| 实时对话 | `pages/live.tsx` | 「语音会话」卡片铺满内容列，右上分段切换「语音 / 文字记录」 |
+| 自动化 | `pages/automations.tsx` | ListTable：名称（触发方式图标 + 规则）/ 近 30 天（每天一根小柱）/ 上次触发 / ⋯（查看详情、立即运行、启用/停用） |
 | 资料库 | `pages/library.tsx` | ListTable：名称 / 类型 / 大小 / 创建时间 / ⋯（文件多一个「下载」） |
-| 集成 | `pages/integrations.tsx` | ListTable：集成（36 方块 + 说明）/ 状态 / 连接按钮 / ⋯（断开连接走 AlertDialog） |
-| MCP | `pages/mcps.tsx` | Tabs 分「已安装 / 可接入」，两边都是 ListTable |
+| 集成 | `pages/integrations.tsx` | 分段「已接入 / 可接入」；按类型分组（聊天渠道、工具），每组一个标题加数量，下面是 ListTable：集成（36 方块 + 说明）/ 状态 / 连接 + / ⋯（断开连接走 AlertDialog） |
+| MCP | `pages/mcps.tsx` | 分段「已接入 / 可接入」，两边都是 ListTable；「添加自定义 MCP」在顶栏的 + |
 | 技能 | `pages/skills.tsx` | ListTable：技能 / 权限 / 状态（开关）/ ⋯；详情用 Sheet |
-| 成员 | `pages/people.tsx` | ListTable：成员（灰色头像）/ 部门 / 角色（Select）/ 状态 / ⋯（第一项是复制邮箱） |
-| 用量、权限 | `pages/usage.tsx`、`pages/permissions.tsx` | 未改动 |
-| 账户 | `pages/account.tsx` | Claude 设置页的写法：每个分区是 FieldSet + FieldLegend，下面是 Field 行（左边标签和说明，右边控件，行之间细线）；不用卡片；窄屏自动变成上下排列；主题选择是无边框的「值 ⌄」 |
+| 成员 | `pages/people.tsx` | 分段「全部 / 可登录 / 仅通讯录」、角色下拉、右侧搜索；ListTable：成员（灰色头像 + 邮箱）/ 状态 / 角色 / 渠道身份 / ⋯（第一项是复制邮箱） |
+| 用量 | `pages/usage.tsx` | 「本计费周期」加蓝色套餐徽标，日期在右；额度条用信息蓝；下面两张卡：每日用量、按模型分解 |
+| 权限 | `pages/permissions.tsx` | 搜索、「自定义权限」切换、帮助；一个框里的表格：每个角色一列（旁边的笔编辑这一列），权限分三组可折叠，组行显示每个角色有几项；格子里是勾、范围或确认档位。手机上表格在框内横向滚动 |
+| 账户 | `pages/account.tsx` | 头部：头像、邮箱、角色。每个分区是标题（16 中等）和一行说明，下面一个圆角细边框的框，里面是设置行：左边标签（14 中等）和说明（13 次要色），右边控件，行之间细线。默认模型每行有自己的「保存模型」 |
 
 手机宽度下，表格会隐藏次要列（来源、状态、角色等），只留名称、主状态和 ⋯。
 

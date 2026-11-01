@@ -1,68 +1,16 @@
 import { useEffect, useState } from "react"
-import {
-  Activity,
-  AudioLines,
-  Building2,
-  ChartColumn,
-  ChevronRight,
-  ChevronsUpDown,
-  Languages,
-  Library,
-  Lightbulb,
-  Lock,
-  LogOut,
-  Monitor,
-  Moon,
-  Plug,
-  Settings,
-  Sun,
-  User,
-  Users,
-  Wrench,
-  Zap,
-  LayoutGrid,
-} from "lucide-react"
+import type React from "react"
+import { Activity, AudioLines, Building2, ChartColumn, Download, Ellipsis, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, Plug, Plus, Settings, Sun, User, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Separator } from "@/components/ui/separator"
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Button } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
 import { StevinMark } from "@/components/brand"
-import { tasks } from "@/data"
 import { AccountPage } from "@/pages/account"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
@@ -103,7 +51,6 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), { id: "account", label: "账户", icon: User, page: AccountPage, group: "个人" }]
-const review = tasks.filter((t) => t.status === "review").length
 
 function useShortcuts() {
   useEffect(() => {
@@ -130,65 +77,56 @@ function useHashRoute() {
   return route
 }
 
+// The page's own action in the top bar, as the console has it: a + that starts something
+// new, a download, or a ⋯; each page listens for its event.
+const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string }> = {
+  activity: { icon: Plus, label: "新建任务", event: "hl:new-task" },
+  automations: { icon: Plus, label: "新建自动化", event: "hl:new-automation" },
+  mcps: { icon: Plus, label: "添加自定义 MCP", event: "hl:new-mcp" },
+  people: { icon: Download, label: "导出成员", event: "hl:export-people" },
+  live: { icon: Ellipsis, label: "更多", event: "hl:live-more" },
+}
+
 function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <a href="#activity">
-                <div className="flex aspect-square size-8 items-center justify-center"><StevinMark className="size-5 text-foreground" /></div>
-                <div className="grid flex-1 text-left leading-tight">
-                  <span className="truncate font-medium">Stevin</span>
-                  <span className="truncate text-xs text-muted-foreground">SeekMi Technologies</span>
-                </div>
-              </a>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      <SidebarHeader className="px-4 pt-4 pb-2">
+        <div className="flex h-6 items-center gap-2 group-data-[collapsible=icon]:justify-center">
+          <a href="#activity" className="flex min-w-0 items-center gap-2">
+            <StevinMark className="size-[18px] shrink-0 text-foreground" />
+            <span className="truncate text-sm font-medium group-data-[collapsible=icon]:hidden">Stevin</span>
+          </a>
+          <Badge variant="outline" className="rounded-sm px-2 text-text-secondary group-data-[collapsible=icon]:hidden">Free</Badge>
+          <SidebarTrigger className="ml-auto text-muted-foreground group-data-[collapsible=icon]:hidden" />
+        </div>
       </SidebarHeader>
       <SidebarContent>
-        {NAV.map((g) => (
-          <Collapsible key={g.id} defaultOpen className="group/collapsible">
-            <SidebarGroup>
-              <SidebarGroupLabel asChild>
-                <CollapsibleTrigger>
-                  {g.label}
-                  <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-                </CollapsibleTrigger>
-              </SidebarGroupLabel>
-              <CollapsibleContent>
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {g.items.map((i) => (
-                      <SidebarMenuItem key={i.id}>
-                        <SidebarMenuButton asChild isActive={route === i.id} tooltip={i.label}>
-                          <a href={`#${i.id}`}><i.icon /><span>{i.label}</span></a>
-                        </SidebarMenuButton>
-                        {i.id === "activity" && review > 0 && <SidebarMenuBadge>{review}</SidebarMenuBadge>}
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </CollapsibleContent>
-            </SidebarGroup>
-          </Collapsible>
-        ))}
+        <SidebarGroup className="px-2 pt-2">
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">
+              {NAV.flatMap((g) => g.items).map((i) => (
+                <SidebarMenuItem key={i.id}>
+                  <SidebarMenuButton asChild isActive={route === i.id} tooltip={i.label} className="h-9 rounded-lg px-2.5 font-medium">
+                    <a href={`#${i.id}`}><i.icon /><span>{i.label}</span></a>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="p-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg">
-                  <Avatar className="size-8 rounded-lg"><AvatarFallback className="rounded-lg">陈</AvatarFallback></Avatar>
+                <SidebarMenuButton size="lg" className="h-11 rounded-lg px-2">
+                  <Avatar className="size-8"><AvatarFallback>陈</AvatarFallback></Avatar>
                   <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate">陈思远</span>
-                    <span className="truncate text-xs text-muted-foreground">siyuan.chen@seekmi.ai</span>
+                    <span className="truncate text-sm">siyuan.chen@seekmi.ai</span>
+                    <span className="truncate text-xs text-text-secondary">所有者</span>
                   </div>
-                  <ChevronsUpDown className="ml-auto" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
@@ -231,23 +169,29 @@ export default function App() {
   useShortcuts()
   const cur = ALL.find((p) => p.id === route) ?? ALL[0]
   const Page = cur.page
+  const action = ACTIONS[cur.id]
   return (
     <TooltipProvider>
-      <SidebarProvider>
+      <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
         <AppSidebar route={cur.id} />
         <SidebarInset>
-          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-2 data-vertical:h-4" />
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem className="hidden md:block">{cur.group}</BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden md:block" />
-                <BreadcrumbItem><BreadcrumbPage>{cur.label}</BreadcrumbPage></BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
+          {/* The top bar: the page's name, and its own action at the end. 56 tall, white. */}
+          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-popover pr-6 pl-4">
+            <SidebarTrigger className="-ml-1 text-muted-foreground md:hidden" />
+            <h1 className="px-2 text-base font-semibold">{cur.label}</h1>
+            {action && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon" className="ml-auto" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}>
+                    <action.icon />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{action.label}</TooltipContent>
+              </Tooltip>
+            )}
           </header>
-          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col p-4 md:p-6">
+          {/* The page's column: 922 wide, 32 from the top. */}
+          <main className="mx-auto flex w-full max-w-[970px] flex-1 flex-col px-6 pt-8 pb-18">
             <Page />
           </main>
         </SidebarInset>

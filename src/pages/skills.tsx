@@ -19,7 +19,6 @@ export function SkillsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">已启用 {items.filter((s) => s.on).length}/{items.length} 个技能。Stevin 只在需要时读取技能说明。</p>
       <ListTable>
         <TableHeader>
           <TableRow className="hover:bg-transparent">

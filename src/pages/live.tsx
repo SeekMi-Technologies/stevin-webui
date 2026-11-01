@@ -7,15 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageAvatar, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -65,10 +57,10 @@ export function LivePage() {
   const lastWork = [...transcript].reverse().find((l) => l.who === "work")
 
   return (
-    <Card className="mx-auto min-h-[calc(100svh-8rem)] w-full max-w-3xl">
+    <Card className="min-h-[calc(100svh-8rem)] w-full">
       <CardHeader className="border-b">
         <CardTitle className="flex items-center gap-2">
-          会话
+          语音会话
           {state === "live" && <StatusBadge tone="running">进行中</StatusBadge>}
           {state === "connecting" && <StatusBadge tone="info">连接中</StatusBadge>}
           {state === "live" && <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{clock}</span>}
@@ -77,7 +69,7 @@ export function LivePage() {
           <Tabs value={view} onValueChange={setView}>
             <TabsList>
               <TabsTrigger value="voice"><AudioLines />语音</TabsTrigger>
-              <TabsTrigger value="transcript"><BookOpen />逐字稿</TabsTrigger>
+              <TabsTrigger value="transcript"><BookOpen />文字记录</TabsTrigger>
             </TabsList>
           </Tabs>
           {state === "idle" && (

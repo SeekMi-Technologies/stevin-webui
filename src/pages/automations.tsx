@@ -1,6 +1,6 @@
 import { ListTable, NameCell, RowMenu } from "@/components/page-table"
-import { useState } from "react"
-import { Calendar, Clock, GitBranch, Pencil, Plus, Table2, Webhook } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Calendar, Clock, GitBranch, Pencil, Table2, Webhook } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
@@ -22,25 +22,36 @@ import { automations as seed, type Automation } from "@/data"
 const TRIGGER_ICON = { 按时间: Clock, 多维表格: Table2, GitHub: GitBranch, Webhook: Webhook }
 const DAYS = ["一", "二", "三", "四", "五", "六", "日"]
 
+// The last 30 days as a sparkline: one bar a day, green when the day's runs went through, red
+// on a failed day (illustrative data, derived from the automation's id).
+function Spark({ seed, runs, ok }: { seed: number; runs: number; ok: boolean }) {
+  const days = Array.from({ length: 30 }, (_, i) => ((seed * 31 + i * 17) % 7 < Math.min(6, runs) ? 1 : 0))
+  return (
+    <svg viewBox="0 0 90 18" className="h-[18px] w-[90px]" aria-hidden="true">
+      {days.map((d, i) => d ? <rect key={i} x={i * 3} y={4} width={2} height={14} rx={1} className={i === 29 && !ok ? "fill-danger" : "fill-success"} /> : <rect key={i} x={i * 3} y={16} width={2} height={2} rx={1} className="fill-border" />)}
+    </svg>
+  )
+}
+
 export function AutomationsPage() {
   const [items, setItems] = useState(seed)
   const [open, setOpen] = useState<Automation | null>(null)
   const [creating, setCreating] = useState(false)
+  useEffect(() => {
+    const on = () => setCreating(true)
+    window.addEventListener("hl:new-automation", on)
+    return () => window.removeEventListener("hl:new-automation", on)
+  }, [])
   const toggle = (id: number, on: boolean) => setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a)))
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{items.filter((a) => a.enabled).length} 条启用中 · 过去 7 天共运行 {items.reduce((n, a) => n + a.runs7d, 0)} 次</p>
-        <Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" />新建</Button>
-      </div>
       <ListTable>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-full">名称</TableHead>
-            <TableHead className="hidden lg:table-cell">上次触发</TableHead>
-            <TableHead className="hidden md:table-cell">7 天运行</TableHead>
-            <TableHead>启用</TableHead>
+            <TableHead className="hidden md:table-cell">近 30 天</TableHead>
+            <TableHead className="hidden sm:table-cell">上次触发</TableHead>
             <TableHead className="w-8" />
           </TableRow>
         </TableHeader>
@@ -49,17 +60,14 @@ export function AutomationsPage() {
             const Icon = TRIGGER_ICON[a.trigger]
             return (
               <TableRow key={a.id} className="cursor-pointer" onClick={() => setOpen(a)}>
-                <TableCell className="max-w-0"><NameCell icon={<Icon />} title={a.name} sub={`${a.trigger} · ${a.rule}`} /></TableCell>
-                <TableCell className="hidden lg:table-cell"><StatusBadge tone={a.lastOk ? "ok" : "bad"}>{a.last}</StatusBadge></TableCell>
-                <TableCell className="hidden md:table-cell tabular-nums">{a.runs7d}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  <Switch checked={a.enabled} onCheckedChange={(v) => toggle(a.id, v)} aria-label={`启用 ${a.name}`} />
-                </TableCell>
+                <TableCell className="max-w-0"><NameCell icon={<Icon />} title={a.name} sub={`${a.trigger} · ${a.rule}${a.enabled ? "" : " · 已停用"}`} /></TableCell>
+                <TableCell className="hidden md:table-cell"><Spark seed={a.id} runs={a.runs7d} ok={a.lastOk} /></TableCell>
+                <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
                   <RowMenu items={[
                     { label: "查看详情", onSelect: () => setOpen(a) },
                     { label: "立即运行", onSelect: () => toast(`已开始运行：${a.name}`) },
-                    { label: "编辑", onSelect: () => setOpen(a) },
+                    { label: a.enabled ? "停用" : "启用", onSelect: () => toggle(a.id, !a.enabled) },
                   ]} />
                 </TableCell>
               </TableRow>

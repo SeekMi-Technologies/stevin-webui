@@ -1,6 +1,6 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ListTable, LogoTile, NameCell, RowMenu } from "@/components/page-table"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Plus, Search, Server } from "lucide-react"
 import { toast } from "sonner"
 
@@ -21,16 +21,20 @@ export function McpsPage() {
   const [q, setQ] = useState("")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
+  useEffect(() => {
+    const on = () => setCustom(true)
+    window.addEventListener("hl:new-mcp", on)
+    return () => window.removeEventListener("hl:new-mcp", on)
+  }, [])
   const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id) && (m.name + m.desc).toLowerCase().includes(q.toLowerCase()))
 
   return (
     <Tabs defaultValue="yours" className="gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <TabsList>
-          <TabsTrigger value="yours">已安装 <Badge variant="secondary">{installed.length}</Badge></TabsTrigger>
-          <TabsTrigger value="catalog">可接入</TabsTrigger>
+          <TabsTrigger value="yours" className="gap-1.5 px-3">已接入<span className="text-muted-foreground tabular-nums">{installed.length}</span></TabsTrigger>
+          <TabsTrigger value="catalog" className="px-3">可接入</TabsTrigger>
         </TabsList>
-        <Button variant="outline" onClick={() => setCustom(true)}><Plus data-icon="inline-start" />添加自定义 MCP</Button>
       </div>
 
       <TabsContent value="yours" className="flex flex-col gap-4">
