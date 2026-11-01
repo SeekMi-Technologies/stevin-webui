@@ -1,3 +1,4 @@
+import { ButtonGroup } from "@/components/ui/button-group"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { useDemo } from "@/demo"
 import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "@/components/page-table"
@@ -80,8 +81,23 @@ export function AutomationsPage({ sub }: { sub?: string }) {
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="n-time">时间</FieldLabel>
-              <Input id="n-time" type="time" defaultValue="09:00" />
+              <FieldLabel id="n-time">时间</FieldLabel>
+              {/* shadcn has no time picker: the hour and the minute are two Selects joined in a
+                  ButtonGroup (not the browser's own time input, whose picker is the browser's). */}
+              <ButtonGroup aria-labelledby="n-time" className="w-full">
+                <Select defaultValue="09">
+                  <SelectTrigger className="flex-1 tabular-nums" aria-label="时"><SelectValue /></SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    {Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")).map((h) => <SelectItem key={h} value={h} className="tabular-nums">{h} 时</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Select defaultValue="00">
+                  <SelectTrigger className="flex-1 tabular-nums" aria-label="分"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {["00", "15", "30", "45"].map((m) => <SelectItem key={m} value={m} className="tabular-nums">{m} 分</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </ButtonGroup>
             </Field>
           </div>
           <Field>
