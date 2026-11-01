@@ -1,3 +1,4 @@
+import { MenuSelect } from "@/components/menu-select"
 // The console's two table forms, composed from shadcn's own Table, DropdownMenu and Button
 // (nothing here is a new primitive; it only fixes how the pages use them):
 //
@@ -12,15 +13,8 @@ import * as React from "react"
 import { Ellipsis, Inbox } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -137,8 +131,7 @@ export function ListToolbar({ tabs, value, onValueChange, children }: {
   )
 }
 
-// A filter beside the segments (owner, role): shadcn's Select as it ships (32 tall, as wide as
-// its value), "all" as the first option.
+// A filter beside the segments (owner, role): a MenuSelect as wide as its value, "all" first.
 export function FilterSelect({ value, onValueChange, all, options, label }: {
   value: string
   onValueChange: (v: string) => void
@@ -147,13 +140,7 @@ export function FilterSelect({ value, onValueChange, all, options, label }: {
   label: string
 }) {
   return (
-    <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
-      <SelectContent align="end">
-        <SelectItem value="all">{all}</SelectItem>
-        {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-      </SelectContent>
-    </Select>
+    <MenuSelect value={value} onValueChange={onValueChange} label={label} align="end" options={[{ value: "all", label: all }, ...options]} />
   )
 }
 

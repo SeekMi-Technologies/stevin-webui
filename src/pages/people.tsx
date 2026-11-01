@@ -1,3 +1,4 @@
+import { MenuSelect } from "@/components/menu-select"
 import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -5,7 +6,6 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusBadge } from "@/components/status"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
@@ -62,10 +62,9 @@ export function PeoplePage() {
                   </TableCell>
                   <TableCell><StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge></TableCell>
                   <TableCell className="hidden sm:table-cell">
-                    <Select value={p.role} disabled={p.role === "owner"} onValueChange={(v) => { update(p.email, { role: v as Role }); toast(`${p.name} 的角色已改为${ROLE_LABEL[v as Role]}`) }}>
-                      <SelectTrigger size="sm" aria-label={`${p.name} 的角色`}><SelectValue /></SelectTrigger>
-                      <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r} disabled={r === "owner"}>{ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
-                    </Select>
+                    <MenuSelect size="sm" value={p.role} disabled={p.role === "owner"} label={`${p.name} 的角色`}
+                      onValueChange={(v) => { update(p.email, { role: v as Role }); toast(`${p.name} 的角色已改为${ROLE_LABEL[v as Role]}`) }}
+                      options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{p.ids ? `${p.ids} 个身份` : "无飞书身份"}</TableCell>
                   <TableCell>

@@ -1,3 +1,4 @@
+import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { useDemo } from "@/demo"
@@ -11,7 +12,6 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -41,6 +41,9 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState(fresh ? [] : seed)
   const [creating, setCreating] = useState(false)
+  const [trigger, setTrigger] = useState("schedule")
+  const [hour, setHour] = useState("09")
+  const [minute, setMinute] = useState("00")
   useEffect(() => {
     const on = () => setCreating(true)
     window.addEventListener("hl:new-automation", on)
@@ -70,33 +73,22 @@ export function AutomationsPage({ sub }: { sub?: string }) {
           <div className="grid grid-cols-2 gap-4">
             <Field>
               <FieldLabel>触发方式</FieldLabel>
-              <Select defaultValue="schedule">
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="schedule"><Calendar />按时间</SelectItem>
-                  <SelectItem value="base"><Table2 />多维表格</SelectItem>
-                  <SelectItem value="github"><GitBranch />GitHub</SelectItem>
-                  <SelectItem value="webhook"><Webhook />Webhook</SelectItem>
-                </SelectContent>
-              </Select>
+              <MenuSelect value={trigger} onValueChange={setTrigger} label="触发方式" className="w-full" options={[
+                { value: "schedule", label: "按时间", icon: <Calendar /> },
+                { value: "base", label: "多维表格", icon: <Table2 /> },
+                { value: "github", label: "GitHub", icon: <GitBranch /> },
+                { value: "webhook", label: "Webhook", icon: <Webhook /> },
+              ]} />
             </Field>
             <Field>
               <FieldLabel id="n-time">时间</FieldLabel>
-              {/* shadcn has no time picker: the hour and the minute are two Selects joined in a
+              {/* shadcn has no time picker: the hour and the minute are two MenuSelects joined in a
                   ButtonGroup (not the browser's own time input, whose picker is the browser's). */}
               <ButtonGroup aria-labelledby="n-time" className="w-full">
-                <Select defaultValue="09">
-                  <SelectTrigger className="flex-1 tabular-nums" aria-label="时"><SelectValue /></SelectTrigger>
-                  <SelectContent className="max-h-64">
-                    {Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")).map((h) => <SelectItem key={h} value={h} className="tabular-nums">{h} 时</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Select defaultValue="00">
-                  <SelectTrigger className="flex-1 tabular-nums" aria-label="分"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {["00", "15", "30", "45"].map((m) => <SelectItem key={m} value={m} className="tabular-nums">{m} 分</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <MenuSelect value={hour} onValueChange={setHour} label="时" className="flex-1 tabular-nums" contentClassName="max-h-64"
+                  options={Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")).map((h) => ({ value: h, label: `${h} 时` }))} />
+                <MenuSelect value={minute} onValueChange={setMinute} label="分" className="flex-1 tabular-nums"
+                  options={["00", "15", "30", "45"].map((m) => ({ value: m, label: `${m} 分` }))} />
               </ButtonGroup>
             </Field>
           </div>

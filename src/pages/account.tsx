@@ -1,3 +1,4 @@
+import { MenuSelect } from "@/components/menu-select"
 import { useState } from "react"
 import type React from "react"
 import { toast } from "sonner"
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { DetailGrid, DetailHead, FactsCard } from "@/components/detail"
 import { StatusBadge } from "@/components/status"
@@ -68,6 +68,7 @@ export function AccountPage() {
   const { theme, setTheme } = useTheme()
   const [models, setModels] = useState<Record<string, string>>(() => Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])))
   const [saved, setSaved] = useState(models)
+  const [mic, setMic] = useState("default")
   const dirty = MODEL_ROLES.some((m) => models[m.id] !== saved[m.id])
 
   return (
@@ -109,10 +110,8 @@ export function AccountPage() {
         </>}>
           {MODEL_ROLES.map((m) => (
             <Row key={m.id} label={m.label} description={m.desc}>
-              <Select value={models[m.id]} onValueChange={(v) => setModels((all) => ({ ...all, [m.id]: v }))}>
-                <SelectTrigger className={CONTROL} aria-label={m.label}><SelectValue /></SelectTrigger>
-                <SelectContent>{MODELS.map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent>
-              </Select>
+              <MenuSelect value={models[m.id]} onValueChange={(v) => setModels((all) => ({ ...all, [m.id]: v }))} label={m.label} className={CONTROL}
+                options={MODELS.map((x) => ({ value: x, label: x }))} />
             </Row>
           ))}
         </Section>
@@ -130,10 +129,7 @@ export function AccountPage() {
 
         <Section title="语音" description="只保存在这台设备的浏览器里。">
           <Row label="麦克风" description="允许使用麦克风后才能看到设备名称。">
-            <Select defaultValue="default">
-              <SelectTrigger className={CONTROL} aria-label="麦克风"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="default">系统默认</SelectItem></SelectContent>
-            </Select>
+            <MenuSelect value={mic} onValueChange={setMic} label="麦克风" className={CONTROL} options={[{ value: "default", label: "系统默认" }]} />
           </Row>
           <Row inline label="麦克风权限" description="开始对话时浏览器会询问，也可以现在先允许。">
             <StatusBadge tone="warn">还没允许</StatusBadge>
@@ -146,14 +142,8 @@ export function AccountPage() {
 
         <Section title="外观" description="只影响这台设备上的浏览器。">
           <Row label="主题" htmlFor="theme">
-            <Select value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
-              <SelectTrigger id="theme" className={CONTROL}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="light">浅色</SelectItem>
-                <SelectItem value="dark">深色</SelectItem>
-                <SelectItem value="system">跟随系统</SelectItem>
-              </SelectContent>
-            </Select>
+            <MenuSelect id="theme" value={theme} onValueChange={(v) => setTheme(v as typeof theme)} label="主题" className={CONTROL}
+              options={[{ value: "light", label: "浅色" }, { value: "dark", label: "深色" }, { value: "system", label: "跟随系统" }]} />
           </Row>
         </Section>
       </DetailGrid>

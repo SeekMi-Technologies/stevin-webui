@@ -29,7 +29,7 @@ npm run build      # 类型检查 + 打包
 | `components/ui/avatar.tsx` | 去掉头像外的 `::after` 描边圈 | 灰底圆形头像外多一圈线，看起来像溢出 |
 | `components/ui/card.tsx`（头部） | 没有描述时 `CardHeader` 垂直居中，`CardAction` 只占一行 | 单行卡片头的标题和按钮居中对齐 |
 
-其余 shadcn 组件都是 `npx shadcn add` 加进来的原样代码。下拉（`Select`）和文本框（`Input`）也是原样的：32 高，和按钮一样；页面上不再给它们加样式（之前的无边框下拉已去掉）。
+其余 shadcn 组件都是 `npx shadcn add` 加进来的原样代码。文本框（`Input`）也是原样的：32 高，和按钮一样。
 
 ### 3. 新增的组合件（只用 shadcn 组件拼的，不是新组件）
 - `components/page-table.tsx`：控制台的两种表格形式。
@@ -41,6 +41,7 @@ npm run build      # 类型检查 + 打包
   - **`ListToolbar`** + **`FilterSelect`** + **`NoMatch`**：列表页上面那一条。左边分段筛选（每段带数量），右边是额外的下拉筛选（资料库的归属人、成员的角色），高度和分段一样 32、宽度随内容；页面里**没有搜索框**，搜索只有顶栏一个。目录页（集成、MCP、技能）的表格四列固定为「名称 / 一个数量列 / 状态 / ⋯」，数量列在 md 以下隐藏；还没接入的行，状态列换成带文字的描边按钮（连接 / 安装）；分段或筛选后为空时是 `NoMatch`。
 - `components/brand.tsx`：Stevin 标志，从 Figma「🔺 Brand」（节点 2003:6，Logo/Stevin/Mark/Black）原样导出，`currentColor` 着色。浏览器标签图标是 `public/favicon.svg`（Icon/Stevin/Avatar Dark）。
 - `components/status.tsx`：状态 = 彩色圆点 + 文字（无边框），进行中的点会呼吸。
+- `components/menu-select.tsx`：**所有下拉框**（`MenuSelect`），不用 shadcn 的 `Select`，而是用和行末 ⋯ 一样的 `DropdownMenu`：触发是描边按钮（值 + 最右的 ⌄，可带图标，`size="sm"` 用在表格行里）；菜单至少和按钮一样宽，每项左边一列 ✓，选中的打勾；长列表（24 个小时）在菜单里滚动；支持整体禁用和单项禁用。用在：筛选（`FilterSelect`）、成员的角色、账户的模型 / 麦克风 / 主题、新建自动化的触发方式和时间（时、分两个下拉拼成一个 `ButtonGroup`；shadcn 没有时间选择器，不用浏览器自带的时间输入）。
 - `components/detail.tsx`：二级页面的三件套，只用 `Card` 拼：`DetailHead`（48 方块、名称 + 状态、meta 行、说明，右侧放开关 / ⋯ / 主操作）、`DetailGrid`（主栏 + 300 宽侧栏，lg 以下单列）、`FactsCard`（侧栏的「标签 / 值」行）。
 
 ## 比正式控制台多走一步的地方（润色建议，第三轮）
