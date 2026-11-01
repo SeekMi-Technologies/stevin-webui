@@ -17,7 +17,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
-import { agentPerms, automations, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
+import { agentPerms, automations, ruleText, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { AccountPage } from "@/pages/account"
 import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
@@ -33,35 +33,36 @@ import { PeoplePage } from "@/pages/people"
 import { PermissionsPage } from "@/pages/permissions"
 import { SkillsPage } from "@/pages/skills"
 import { UsagePage } from "@/pages/usage"
+import { lang, setLang, tr, type Lang } from "@/i18n"
 
 const NAV = [
   {
-    id: "workspace", label: "工作区", icon: LayoutGrid,
+    id: "workspace", label: tr("工作区"), icon: LayoutGrid,
     items: [
-      { id: "activity", label: "活动", icon: Activity, page: ActivityPage },
-      { id: "live", label: "实时对话", icon: AudioLines, page: LivePage },
-      { id: "automations", label: "自动化", icon: Zap, page: AutomationsPage },
-      { id: "library", label: "资料库", icon: Library, page: LibraryPage },
+      { id: "activity", label: tr("活动"), icon: Activity, page: ActivityPage },
+      { id: "live", label: tr("实时对话"), icon: AudioLines, page: LivePage },
+      { id: "automations", label: tr("自动化"), icon: Zap, page: AutomationsPage },
+      { id: "library", label: tr("资料库"), icon: Library, page: LibraryPage },
     ],
   },
   {
-    id: "configure", label: "配置", icon: Settings,
+    id: "configure", label: tr("配置"), icon: Settings,
     items: [
-      { id: "integrations", label: "集成", icon: Plug, page: IntegrationsPage },
+      { id: "integrations", label: tr("集成"), icon: Plug, page: IntegrationsPage },
       { id: "mcps", label: "MCP", icon: Wrench, page: McpsPage },
-      { id: "skills", label: "技能", icon: Lightbulb, page: SkillsPage },
+      { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
     ],
   },
   {
-    id: "org", label: "组织", icon: Building2,
+    id: "org", label: tr("组织"), icon: Building2,
     items: [
-      { id: "people", label: "成员", icon: Users, page: PeoplePage },
-      { id: "usage", label: "用量", icon: ChartColumn, page: UsagePage },
-      { id: "permissions", label: "权限", icon: Lock, page: PermissionsPage },
+      { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
+      { id: "usage", label: tr("用量"), icon: ChartColumn, page: UsagePage },
+      { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
     ],
   },
 ]
-const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), { id: "account", label: "账户", icon: User, page: AccountPage, group: "个人" }]
+const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), { id: "account", label: tr("账户"), icon: User, page: AccountPage, group: tr("个人") }]
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
@@ -74,16 +75,16 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
 
 // The status pages (404, no network, failed) and how the demo reaches them.
 const STATUS = {
-  notfound: { label: "找不到页面", page: NotFoundPage },
-  offline: { label: "网络已断开", page: OfflinePage },
-  error: { label: "出错了", page: ErrorPage },
+  notfound: { label: tr("找不到页面"), page: NotFoundPage },
+  offline: { label: tr("网络已断开"), page: OfflinePage },
+  error: { label: tr("出错了"), page: ErrorPage },
 }
 const DEMO_PAGES = [
-  { hash: "login", label: "登录页", icon: LogIn },
-  { hash: "signup", label: "注册页", icon: UserPlus },
-  { hash: "nowhere", label: "404 页面", icon: FileQuestion },
-  { hash: "offline", label: "断网", icon: WifiOff },
-  { hash: "error", label: "加载出错", icon: TriangleAlert },
+  { hash: "login", label: tr("登录页"), icon: LogIn },
+  { hash: "signup", label: tr("注册页"), icon: UserPlus },
+  { hash: "nowhere", label: tr("404 页面"), icon: FileQuestion },
+  { hash: "offline", label: tr("断网"), icon: WifiOff },
+  { hash: "error", label: tr("加载出错"), icon: TriangleAlert },
 ]
 
 // Whether the browser has a network; the shell shows the offline page while it has none.
@@ -126,24 +127,24 @@ function useHashRoute() {
 // The page's own action in the top bar, as the console has it: a + that starts something
 // new, a download, or a ⋯; each page listens for its event.
 const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string; key?: string; iconOnly?: boolean }> = {
-  activity: { icon: Plus, label: "新建任务", event: "hl:new-task", key: "N" },
-  automations: { icon: Plus, label: "新建自动化", event: "hl:new-automation" },
-  mcps: { icon: Plus, label: "添加 MCP", event: "hl:new-mcp" },
-  people: { icon: Download, label: "导出", event: "hl:export-people" },
+  activity: { icon: Plus, label: tr("新建任务"), event: "hl:new-task", key: "N" },
+  automations: { icon: Plus, label: tr("新建自动化"), event: "hl:new-automation" },
+  mcps: { icon: Plus, label: tr("添加 MCP"), event: "hl:new-mcp" },
+  people: { icon: Download, label: tr("导出"), event: "hl:export-people" },
 }
 
 // What the one search finds besides pages: every task, automation, file, integration, MCP
 // server, skill, member and permission, each opening its own page (or its list's, when it has
 // none). Listed only once something is typed, so the empty palette stays short.
 const CONTENT = [
-  { heading: "任务", items: tasks.map((t) => ({ key: `t${t.id}`, label: t.title, hint: `#${t.id}`, href: "activity", icon: Activity })) },
-  { heading: "自动化", items: automations.map((a) => ({ key: `a${a.id}`, label: a.name, hint: a.rule, href: `automations/${a.id}`, icon: Zap })) },
-  { heading: "资料库", items: library.map((l) => ({ key: `l${l.id}`, label: l.name, hint: l.owner, href: `library/${l.id}`, icon: Library })) },
-  { heading: "集成", items: integrations.map((i) => ({ key: `i${i.id}`, label: i.name, hint: i.desc, href: `integrations/${i.id}`, icon: Plug })) },
+  { heading: tr("任务"), items: tasks.map((t) => ({ key: `t${t.id}`, label: t.title, hint: `#${t.id}`, href: "activity", icon: Activity })) },
+  { heading: tr("自动化"), items: automations.map((a) => ({ key: `a${a.id}`, label: a.name, hint: ruleText(a), href: `automations/${a.id}`, icon: Zap })) },
+  { heading: tr("资料库"), items: library.map((l) => ({ key: `l${l.id}`, label: l.name, hint: l.owner, href: `library/${l.id}`, icon: Library })) },
+  { heading: tr("集成"), items: integrations.map((i) => ({ key: `i${i.id}`, label: i.name, hint: i.desc, href: `integrations/${i.id}`, icon: Plug })) },
   { heading: "MCP", items: [...mcpInstalled, ...mcpCatalog].map((m) => ({ key: `m${m.id}`, label: m.name, hint: m.desc, href: `mcps/${m.id}`, icon: Wrench })) },
-  { heading: "技能", items: skills.map((k) => ({ key: `k${k.id}`, label: k.name, hint: k.what, href: `skills/${k.id}`, icon: Lightbulb })) },
-  { heading: "成员", items: people.map((p) => ({ key: `p${p.email}`, label: p.name, hint: p.email, href: "people", icon: User })) },
-  { heading: "权限", items: [...consolePerms, ...agentPerms, ...dataPerms].map((r) => ({ key: `r${r.id}`, label: r.label, hint: r.id, href: "permissions", icon: Lock })) },
+  { heading: tr("技能"), items: skills.map((k) => ({ key: `k${k.id}`, label: k.name, hint: k.what, href: `skills/${k.id}`, icon: Lightbulb })) },
+  { heading: tr("成员"), items: people.map((p) => ({ key: `p${p.email}`, label: p.name, hint: p.email, href: "people", icon: User })) },
+  { heading: tr("权限"), items: [...consolePerms, ...agentPerms, ...dataPerms].map((r) => ({ key: `r${r.id}`, label: r.label, hint: r.id, href: "permissions", icon: Lock })) },
 ]
 
 function ContentGroups({ run }: { run: (fn: () => void) => void }) {
@@ -167,12 +168,12 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
   const { fresh, setFresh } = useDemo()
   const run = (fn: () => void) => { onOpenChange(false); fn() }
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="搜索" description="搜索页面、内容和操作">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title={tr("搜索")} description={tr("搜索页面、内容和操作")}>
       <Command>
-      <CommandInput placeholder="搜索任务、文件、集成、成员…" />
+      <CommandInput placeholder={tr("搜索任务、文件、集成、成员…")} />
       <CommandList>
-        <CommandEmpty>没有找到。</CommandEmpty>
-        <CommandGroup heading="页面">
+        <CommandEmpty>{tr("没有找到。")}</CommandEmpty>
+        <CommandGroup heading={tr("页面")}>
           {ALL.map((i) => (
             <CommandItem key={i.id} value={`${i.label} ${i.id}`} onSelect={() => run(() => { location.hash = i.id })}>
               <i.icon />{i.label}
@@ -181,21 +182,26 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         </CommandGroup>
         <ContentGroups run={run} />
         <CommandSeparator />
-        <CommandGroup heading="操作">
-          <CommandItem onSelect={() => run(() => { location.hash = "activity"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />新建任务<CommandShortcut>N</CommandShortcut></CommandItem>
-          <CommandItem onSelect={() => run(() => { location.hash = "automations"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-automation")), 50) })}><Zap />新建自动化</CommandItem>
-          <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />添加 MCP</CommandItem>
+        <CommandGroup heading={tr("操作")}>
+          <CommandItem onSelect={() => run(() => { location.hash = "activity"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />{tr("新建任务")}<CommandShortcut>N</CommandShortcut></CommandItem>
+          <CommandItem onSelect={() => run(() => { location.hash = "automations"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-automation")), 50) })}><Zap />{tr("新建自动化")}</CommandItem>
+          <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />{tr("添加 MCP")}</CommandItem>
         </CommandGroup>
         <CommandSeparator />
-        <CommandGroup heading="演示">
-          <CommandItem onSelect={() => run(() => { setFresh(!fresh); location.hash = "activity" })}><Sparkles />{fresh ? "回到有数据的工作区" : "首次登录（空工作区）"}</CommandItem>
+        <CommandGroup heading={tr("演示")}>
+          <CommandItem onSelect={() => run(() => { setFresh(!fresh); location.hash = "activity" })}><Sparkles />{fresh ? tr("回到有数据的工作区") : tr("首次登录（空工作区）")}</CommandItem>
           {DEMO_PAGES.map((d) => <CommandItem key={d.hash} onSelect={() => run(() => { location.hash = d.hash })}><d.icon />{d.label}</CommandItem>)}
         </CommandGroup>
         <CommandSeparator />
-        <CommandGroup heading="外观">
-          <CommandItem onSelect={() => run(() => setTheme("light"))}><Sun />浅色</CommandItem>
-          <CommandItem onSelect={() => run(() => setTheme("dark"))}><Moon />深色</CommandItem>
-          <CommandItem onSelect={() => run(() => setTheme("system"))}><Monitor />跟随系统</CommandItem>
+        <CommandGroup heading={tr("外观")}>
+          <CommandItem onSelect={() => run(() => setTheme("light"))}><Sun />{tr("浅色")}</CommandItem>
+          <CommandItem onSelect={() => run(() => setTheme("dark"))}><Moon />{tr("深色")}</CommandItem>
+          <CommandItem onSelect={() => run(() => setTheme("system"))}><Monitor />{tr("跟随系统")}</CommandItem>
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading={tr("语言")}>
+          <CommandItem value="中文 Chinese" onSelect={() => run(() => setLang("zh"))}><Languages />中文</CommandItem>
+          <CommandItem value="English 英文" onSelect={() => run(() => setLang("en"))}><Languages />English</CommandItem>
         </CommandGroup>
       </CommandList>
       </Command>
@@ -216,7 +222,7 @@ function AppSidebar({ route }: { route: string }) {
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center gap-1">
-            <SidebarMenuButton tooltip={open ? "收起侧栏" : "展开侧栏"} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
+            <SidebarMenuButton tooltip={open ? tr("收起侧栏") : tr("展开侧栏")} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
               <PanelLeft />
             </SidebarMenuButton>
             <a href="#activity" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
@@ -231,8 +237,8 @@ function AppSidebar({ route }: { route: string }) {
             <SidebarMenu className="gap-0.5">
               {/* The one search (as Claude's sidebar has it): opens the ⌘K palette. */}
               <SidebarMenuItem>
-                <SidebarMenuButton tooltip="搜索" className="rounded-lg px-2.5 text-text-secondary" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}>
-                  <Search /><span>搜索</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
+                <SidebarMenuButton tooltip={tr("搜索")} className="rounded-lg px-2.5 text-text-secondary" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}>
+                  <Search /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               {NAV.flatMap((g) => g.items).map((i) => (
@@ -254,47 +260,47 @@ function AppSidebar({ route }: { route: string }) {
                 {/* You, your plan and your organisation, as Claude's "Will · Free". Collapsed, the
                     button shrinks to the avatar alone (no padding left around it). */}
                 <SidebarMenuButton size="lg" className="rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar className="size-8"><AvatarFallback>陈</AvatarFallback></Avatar>
+                  <Avatar className="size-8"><AvatarFallback>{tr("陈")}</AvatarFallback></Avatar>
                   <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate text-sm"><span className="font-medium">陈思远</span><span className="text-muted-foreground"> · Free</span></span>
+                    <span className="truncate text-sm"><span className="font-medium">{tr("陈思远")}</span><span className="text-muted-foreground"> · Free</span></span>
                     <span className="truncate text-xs text-text-secondary">Kuei</span>
                   </div>
                   <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
-                <DropdownMenuLabel className="flex items-center gap-2">陈思远 <Badge variant="secondary">所有者</Badge></DropdownMenuLabel>
+                <DropdownMenuLabel className="flex items-center gap-2">{tr("陈思远")} <Badge variant="secondary">{tr("所有者")}</Badge></DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild><a href="#account"><User />账户</a></DropdownMenuItem>
+                <DropdownMenuItem asChild><a href="#account"><User />{tr("账户")}</a></DropdownMenuItem>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Sun />外观</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger><Sun />{tr("外观")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
-                      <DropdownMenuRadioItem value="light"><Sun />浅色</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="dark"><Moon />深色</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="system"><Monitor />跟随系统</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="light"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="dark"><Moon />{tr("深色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="system"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Languages />语言</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger><Languages />{tr("语言")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
-                    <DropdownMenuRadioGroup value="zh">
+                    <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
                       <DropdownMenuRadioItem value="zh">中文</DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="en">English</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Sparkles />演示</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger><Sparkles />{tr("演示")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
-                    <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); location.hash = "activity" }}>首次登录（空工作区）</DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); location.hash = "activity" }}>{tr("首次登录（空工作区）")}</DropdownMenuCheckboxItem>
                     <DropdownMenuSeparator />
                     {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.hash} asChild><a href={`#${d.hash}`}><d.icon />{d.label}</a></DropdownMenuItem>)}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" asChild><a href="#login"><LogOut />退出登录</a></DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" asChild><a href="#login"><LogOut />{tr("退出登录")}</a></DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>

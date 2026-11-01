@@ -7,6 +7,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { byModel, daily } from "@/data"
+import { tr } from "@/i18n"
 
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
 const used = byModel.reduce((n, m) => n + m.credits, 0)
@@ -18,22 +19,22 @@ export function UsagePage() {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">本计费周期<Badge variant="info">Pro 套餐</Badge></CardTitle>
-          <CardAction className="flex h-5.5 items-center text-sm text-text-secondary">2026年10月1日 – 10月31日</CardAction>
+          <CardTitle className="flex items-center gap-2">{tr("本计费周期")}<Badge variant="info">{tr("Pro 套餐")}</Badge></CardTitle>
+          <CardAction className="flex h-5.5 items-center text-sm text-text-secondary">{tr("2026年10月1日 – 10月31日")}</CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
-            <span className="text-sm">已含额度</span>
+            <span className="text-sm">{tr("已含额度")}</span>
             <span className="text-sm tabular-nums">{used.toLocaleString()} / {included.toLocaleString()} credits</span>
           </div>
           <Progress value={pct} className="[&_[data-slot=progress-indicator]]:bg-info-border" />
-          <p className="text-xs text-muted-foreground">已用 {pct}% · 11月1日重置</p>
+          <p className="text-xs text-muted-foreground">{tr("已用 {0}% · 11月1日重置", [pct])}</p>
         </CardContent>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
-          <CardHeader><CardTitle>本期每日用量</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{tr("本期每日用量")}</CardTitle></CardHeader>
           <CardContent>
             <ChartContainer config={config} className="aspect-auto h-48 w-full">
               <AreaChart data={daily} margin={{ left: 4, right: 4 }}>
@@ -46,7 +47,7 @@ export function UsagePage() {
           </CardContent>
         </Card>
         <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>按模型分解</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{tr("按模型分解")}</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-4">
             {byModel.map((m) => {
               const share = Math.round((m.credits / used) * 100)
@@ -65,8 +66,8 @@ export function UsagePage() {
       </div>
 
       <p className="text-sm text-muted-foreground">
-        价格在支付页显示 · 升级不改账单日。支付方式、账单、取消订阅——
-        <Button variant="link" className="h-auto px-1">管理订阅<ExternalLink data-icon="inline-end" /></Button>
+        {tr("价格在支付页显示 · 升级不改账单日。支付方式、账单、取消订阅——")}
+        <Button variant="link" className="h-auto px-1">{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>
       </p>
     </div>
   )

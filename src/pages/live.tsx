@@ -19,6 +19,7 @@ import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { cn } from "@/lib/utils"
 import { liveAsks, transcript } from "@/data"
+import { tr } from "@/i18n"
 
 type State = "idle" | "connecting" | "live"
 
@@ -47,7 +48,7 @@ export function LivePage() {
     setTimeout(() => { setSecs(0); setState("live") }, 1200)
   }
   const answer = (ok: boolean) => {
-    toast(ok ? "已确认，正在执行" : "已放弃，什么都没做", { description: asks[at].title })
+    toast(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
     const next = asks.filter((_, i) => i !== at)
     setAsks(next)
     setAt((a) => Math.min(a, Math.max(0, next.length - 1)))
@@ -62,25 +63,26 @@ export function LivePage() {
       {/* The session's state and the view switch live in the top bar: 进行中 and the timer after
           the page title, 语音 / 文字记录 and ⋯ at the right end. */}
       <TopBar slot="title">
-        {state === "live" && <StatusBadge tone="running">进行中</StatusBadge>}
-        {state === "connecting" && <StatusBadge tone="info">连接中</StatusBadge>}
+        {state === "live" && <StatusBadge tone="running">{tr("进行中")}</StatusBadge>}
+        {state === "connecting" && <StatusBadge tone="info">{tr("连接中")}</StatusBadge>}
         {state === "live" && <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">{clock}</span>}
       </TopBar>
       <TopBar slot="actions">
         <Tabs value={view} onValueChange={setView}>
           <TabsList>
-            <TabsTrigger value="voice"><AudioLines />语音</TabsTrigger>
-            <TabsTrigger value="transcript"><BookOpen />文字记录</TabsTrigger>
+            {/* On a phone the two views are their icons (the bar holds the title and state too). */}
+            <TabsTrigger value="voice" aria-label={tr("语音")}><AudioLines /><span className="hidden sm:inline">{tr("语音")}</span></TabsTrigger>
+            <TabsTrigger value="transcript" aria-label={tr("文字记录")}><BookOpen /><span className="hidden sm:inline">{tr("文字记录")}</span></TabsTrigger>
           </TabsList>
         </Tabs>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="更多"><Ellipsis /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label={tr("更多")}><Ellipsis /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />高保真音频</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>电话接入</DropdownMenuLabel>
+            <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
             <DropdownMenuItem><Phone />+86 400 820 1688</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -99,16 +101,16 @@ export function LivePage() {
                     style={{ animationDelay: `${[0, 0.18, 0.36, 0.12, 0.3][i]}s` }} />
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">{state === "live" ? (muted ? "已静音" : "正在听…") : state === "connecting" ? "连接中…" : "未开始"}</p>
+              <p className="text-xs text-muted-foreground">{state === "live" ? (muted ? tr("已静音") : tr("正在听…")) : state === "connecting" ? tr("连接中…") : tr("未开始")}</p>
             </div>
             {state === "live" ? (
               <div className="flex max-w-md flex-col gap-2">
-                <p className="text-sm text-muted-foreground">你：{lastYou?.text}</p>
+                <p className="text-sm text-muted-foreground">{tr("你：")}{lastYou?.text}</p>
                 <Badge variant="secondary" className="mx-auto"><Spinner className="size-3" />{lastWork?.text}</Badge>
                 <p className="text-base">{lastSaid?.text}</p>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">点「开始对话」，直接跟 Stevin 说要做什么。</p>
+              <p className="text-sm text-muted-foreground">{tr("点「开始对话」，直接跟 Stevin 说要做什么。")}</p>
             )}
           </div>
         ) : (
@@ -122,10 +124,10 @@ export function LivePage() {
                 ) : (
                   <Message key={i} align={l.who === "you" ? "end" : "start"}>
                     <MessageAvatar>
-                      <Avatar><AvatarFallback>{l.who === "you" ? "陈" : "S"}</AvatarFallback></Avatar>
+                      <Avatar><AvatarFallback>{l.who === "you" ? tr("陈") : "S"}</AvatarFallback></Avatar>
                     </MessageAvatar>
                     <MessageContent>
-                      <MessageHeader>{l.who === "you" ? "陈思远" : "Stevin"} · {l.at}</MessageHeader>
+                      <MessageHeader>{l.who === "you" ? tr("陈思远") : "Stevin"} · {l.at}</MessageHeader>
                       <p className={cn("w-fit max-w-[80%] rounded-xl px-3 py-2", l.who === "you" ? "bg-primary text-primary-foreground" : "bg-muted")}>{l.text}</p>
                     </MessageContent>
                   </Message>
@@ -142,7 +144,7 @@ export function LivePage() {
               amber dot, the action and its detail on one line with its tool, then the queue's
               1 / 3 and the answer. Saying 好 or 不 works too (the Confirm button's tooltip). */}
           <Item variant="outline" size="sm" className="flex-nowrap">
-            <ItemMedia><span className="size-2 rounded-full bg-chart-3" aria-label="等你确认" /></ItemMedia>
+            <ItemMedia><span className="size-2 rounded-full bg-chart-3" aria-label={tr("等你确认")} /></ItemMedia>
             <ItemContent className="min-w-0">
               <ItemTitle className="w-full">
                 <span className="truncate">{asks[at].title}</span>
@@ -152,14 +154,14 @@ export function LivePage() {
             </ItemContent>
             <ItemActions className="gap-1">
               {asks.length > 1 && <>
-                <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label="上一个"><ChevronLeft /></Button>
+                <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
                 <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
-                <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label="下一个"><ChevronRight /></Button>
+                <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
               </>}
-              <Button variant="ghost" size="sm" className="ml-1" onClick={() => answer(false)}>放弃</Button>
+              <Button variant="ghost" size="sm" className="ml-1" onClick={() => answer(false)}>{tr("放弃")}</Button>
               <Tooltip>
-                <TooltipTrigger asChild><Button size="sm" onClick={() => answer(true)}>确认</Button></TooltipTrigger>
-                <TooltipContent>也可以直接说「好」或「不」</TooltipContent>
+                <TooltipTrigger asChild><Button size="sm" onClick={() => answer(true)}>{tr("确认")}</Button></TooltipTrigger>
+                <TooltipContent>{tr("也可以直接说「好」或「不」")}</TooltipContent>
               </Tooltip>
             </ItemActions>
           </Item>
@@ -168,24 +170,24 @@ export function LivePage() {
 
       <CardFooter className="justify-center gap-3 border-t">
         {state === "idle" ? (
-          <Button size="lg" onClick={start}>开始对话</Button>
+          <Button size="lg" onClick={start}>{tr("开始对话")}</Button>
         ) : state === "connecting" ? (
-          <Button size="lg" disabled><Spinner data-icon="inline-start" />连接中</Button>
+          <Button size="lg" disabled><Spinner data-icon="inline-start" />{tr("连接中")}</Button>
         ) : (
           <>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Toggle variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? "取消静音" : "静音"} className="rounded-full">
+                <Toggle variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="rounded-full">
                   {muted ? <MicOff /> : <Mic />}
                 </Toggle>
               </TooltipTrigger>
-              <TooltipContent className="flex items-center gap-2">{muted ? "取消静音" : "静音"} <Kbd>M</Kbd></TooltipContent>
+              <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="destructive" size="icon-lg" className="rounded-full" aria-label="结束" onClick={() => setState("idle")}><PhoneOff /></Button>
+                <Button variant="destructive" size="icon-lg" className="rounded-full" aria-label={tr("结束")} onClick={() => setState("idle")}><PhoneOff /></Button>
               </TooltipTrigger>
-              <TooltipContent>结束对话</TooltipContent>
+              <TooltipContent>{tr("结束对话")}</TooltipContent>
             </Tooltip>
           </>
         )}

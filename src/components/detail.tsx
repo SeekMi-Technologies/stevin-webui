@@ -18,6 +18,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { tr } from "@/i18n"
 
 export function DetailHead({ media, title, editTitle, badge, meta, desc, actions }: {
   media: React.ReactNode
@@ -93,10 +94,10 @@ export function EditActions({ onCancel, onSave, disabled }: { onCancel: () => vo
     return () => window.removeEventListener("keydown", on)
   }, [onSave])
   return <>
-    <Button variant="ghost" size="sm" onClick={onCancel}>取消</Button>
+    <Button variant="ghost" size="sm" onClick={onCancel}>{tr("取消")}</Button>
     <Tooltip>
-      <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>保存</Button></TooltipTrigger>
-      <TooltipContent className="flex items-center gap-2">保存<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>
+      <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>{tr("保存")}</Button></TooltipTrigger>
+      <TooltipContent className="flex items-center gap-2">{tr("保存")}<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>
     </Tooltip>
   </>
 }

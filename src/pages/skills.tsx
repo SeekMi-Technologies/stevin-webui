@@ -17,6 +17,7 @@ import { Field, FieldError } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { tr } from "@/i18n"
 
 export function SkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState<Skill[]>(seed)
@@ -36,17 +37,17 @@ export function SkillsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={view} onValueChange={setView} tabs={[
-        { value: "all", label: "全部", count: items.length },
-        { value: "on", label: "已启用", count: items.filter((s) => s.on).length },
-        { value: "off", label: "已关闭", count: items.filter((s) => !s.on).length },
+        { value: "all", label: tr("全部"), count: items.length },
+        { value: "on", label: tr("已启用"), count: items.filter((s) => s.on).length },
+        { value: "off", label: tr("已关闭"), count: items.filter((s) => !s.on).length },
       ]} />
       {rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>名称</TableHead>
-              <TableHead className="hidden w-20 md:table-cell">权限</TableHead>
-              <TableHead className="w-24">状态</TableHead>
+              <TableHead>{tr("名称")}</TableHead>
+              <TableHead className="hidden w-24 md:table-cell">{tr("权限")}</TableHead>
+              <TableHead className="w-24">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
@@ -56,12 +57,12 @@ export function SkillsPage({ sub }: { sub?: string }) {
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
                 </TableCell>
-                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? `${s.perms} 项` : "—"}</TableCell>
-                <TableCell>{s.on ? <StatusBadge tone="ok">已启用</StatusBadge> : <StatusBadge tone="idle">已关闭</StatusBadge>}</TableCell>
+                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
+                <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已关闭")}</StatusBadge>}</TableCell>
                 <TableCell>
                   <RowMenu items={[
-                    { label: "查看详情", onSelect: () => openDetail("skills", s.id) },
-                    { label: s.on ? "关闭" : "启用", onSelect: () => toggle(s.id, !s.on) },
+                    { label: tr("查看详情"), onSelect: () => openDetail("skills", s.id) },
+                    { label: s.on ? tr("关闭") : tr("启用"), onSelect: () => toggle(s.id, !s.on) },
                   ]} />
                 </TableCell>
               </TableRow>
@@ -79,7 +80,7 @@ type Skill = (typeof seed)[number] & { doc?: string }
 
 // The full instructions Stevin reads (a skill's SKILL.md); until someone edits them, a template
 // built from its name.
-const docOf = (s: Skill) => s.doc ?? `# ${s.name}\n\n## 何时使用\n用户提到「${s.name}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问`
+const docOf = (s: Skill) => s.doc ?? tr("# {0}\n\n## 何时使用\n用户提到「{1}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问", [s.name, s.name])
 
 // A folding card: its title (and a note) is the trigger, the chevron at the right.
 function FoldCard({ title, note, defaultOpen, children }: { title: React.ReactNode; note?: string; defaultOpen?: boolean; children: React.ReactNode }) {
@@ -91,7 +92,7 @@ function FoldCard({ title, note, defaultOpen, children }: { title: React.ReactNo
           {note && <CardDescription>{note}</CardDescription>}
           <CardAction className="flex h-5.5 items-center">
             <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="group/fold" aria-label="展开或折叠"><ChevronDown className="transition-transform group-data-[state=closed]/fold:-rotate-90" /></Button>
+              <Button variant="ghost" size="icon-sm" className="group/fold" aria-label={tr("展开或折叠")}><ChevronDown className="transition-transform group-data-[state=closed]/fold:-rotate-90" /></Button>
             </CollapsibleTrigger>
           </CardAction>
         </CardHeader>
@@ -115,65 +116,65 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
     if (bad?.name || bad?.what) return
     onSave({ name: edit.name.trim(), what: edit.what.trim(), doc: edit.doc })
     setEdit(null)
-    toast("已保存", { description: edit.name.trim() })
+    toast(tr("已保存"), { description: edit.name.trim() })
   }
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={<Lightbulb className={s.on ? "" : "text-muted-foreground"} />}
         title={s.name}
-        editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: "名称", invalid: tried && bad?.name } : undefined}
-        badge={s.on ? <StatusBadge tone="ok">已启用</StatusBadge> : <StatusBadge tone="idle">已关闭</StatusBadge>}
-        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{s.perms} 项权限</span>}{s.refs > 0 && <span>{s.refs} 份补充资料</span>}</>}
+        editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: tried && bad?.name } : undefined}
+        badge={s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已关闭")}</StatusBadge>}
+        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}</>}
         actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
-          <Button variant="outline" size="sm" onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }}><Pencil data-icon="inline-start" />编辑</Button>
-          <Switch checked={s.on} onCheckedChange={onToggle} aria-label={`启用或关闭 ${s.name}`} />
+          <Button variant="outline" size="sm" onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }}><Pencil data-icon="inline-start" />{tr("编辑")}</Button>
+          <Switch checked={s.on} onCheckedChange={onToggle} aria-label={tr("启用或关闭 {0}", [s.name])} />
         </>}
       />
       {!s.on && (
         <Alert>
-          <AlertTitle>本工作区已关闭</AlertTitle>
-          <AlertDescription>有技能管理权限的人打开之前，Stevin 不会用这个技能。</AlertDescription>
+          <AlertTitle>{tr("本工作区已关闭")}</AlertTitle>
+          <AlertDescription>{tr("有技能管理权限的人打开之前，Stevin 不会用这个技能。")}</AlertDescription>
         </Alert>
       )}
       <DetailGrid aside={
         <Card>
           <CardHeader>
-            <CardTitle>会访问的飞书数据</CardTitle>
-            {s.access.length > 0 && <CardDescription>用这个技能时，Stevin 会按这些权限读写。</CardDescription>}
+            <CardTitle>{tr("会访问的飞书数据")}</CardTitle>
+            {s.access.length > 0 && <CardDescription>{tr("用这个技能时，Stevin 会按这些权限读写。")}</CardDescription>}
           </CardHeader>
           <CardContent>
             {s.access.length ? (
               <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <Badge key={a} variant="outline"><ShieldCheck />{a}</Badge>)}</div>
             ) : (
-              <p className="text-muted-foreground">这个技能不读取任何飞书数据。</p>
+              <p className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</p>
             )}
           </CardContent>
         </Card>
       }>
         {edit ? <>
           <Field data-invalid={tried && bad?.what || undefined}>
-            <h3 className="text-xs text-muted-foreground">做什么</h3>
-            <Textarea value={edit.what} onChange={(e) => setEdit({ ...edit, what: e.target.value })} aria-label="做什么" aria-invalid={tried && bad?.what || undefined} className="min-h-20" />
-            {tried && bad?.what && <FieldError>写一句它做什么。</FieldError>}
+            <h3 className="text-xs text-muted-foreground">{tr("做什么")}</h3>
+            <Textarea value={edit.what} onChange={(e) => setEdit({ ...edit, what: e.target.value })} aria-label={tr("做什么")} aria-invalid={tried && bad?.what || undefined} className="min-h-20" />
+            {tried && bad?.what && <FieldError>{tr("写一句它做什么。")}</FieldError>}
           </Field>
           <Card>
-            <CardHeader><CardTitle>完整说明</CardTitle><CardDescription>Stevin 用这个技能时读到的全文，Markdown。</CardDescription></CardHeader>
+            <CardHeader><CardTitle>{tr("完整说明")}</CardTitle><CardDescription>{tr("Stevin 用这个技能时读到的全文，Markdown。")}</CardDescription></CardHeader>
             <CardContent>
-              <Textarea value={edit.doc} onChange={(e) => setEdit({ ...edit, doc: e.target.value })} aria-label="完整说明" spellCheck={false} className="min-h-64 font-mono text-xs leading-relaxed md:text-xs" />
+              <Textarea value={edit.doc} onChange={(e) => setEdit({ ...edit, doc: e.target.value })} aria-label={tr("完整说明")} spellCheck={false} className="min-h-64 font-mono text-xs leading-relaxed md:text-xs" />
             </CardContent>
           </Card>
         </> : <>
           <section className="flex flex-col gap-1.5">
-            <h3 className="text-xs text-muted-foreground">做什么</h3>
+            <h3 className="text-xs text-muted-foreground">{tr("做什么")}</h3>
             <p className="text-base">{s.what}</p>
           </section>
-          <FoldCard title="完整说明" note="Stevin 用这个技能时读到的全文" defaultOpen>
+          <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
             <pre className="rounded-lg bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
           </FoldCard>
         </>}
         {s.refs > 0 && (
-          <FoldCard title="补充资料" note={`${s.refs} 份，按需读取`}>
+          <FoldCard title={tr("补充资料")} note={tr("{0} 份，按需读取", [s.refs])}>
             <ItemGroup>
               {Array.from({ length: s.refs }, (_, i) => (
                 <Item key={i} size="xs" variant="muted"><ItemContent><ItemTitle className="font-mono text-xs font-normal">references/part-{i + 1}.md</ItemTitle></ItemContent></Item>

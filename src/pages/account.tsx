@@ -12,17 +12,18 @@ import { Switch } from "@/components/ui/switch"
 import { DetailGrid, DetailHead, FactsCard } from "@/components/detail"
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
+import { tr } from "@/i18n"
 
 const MODELS = ["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"]
 const IDENTITIES = [
-  { ch: "飞书", id: "ou_7f3a…c21e", linked: true },
+  { ch: tr("飞书"), id: "ou_7f3a…c21e", linked: true },
   { ch: "WhatsApp", id: "+86 138 **** 2046", linked: true },
-  { ch: "Lark", id: "尚未关联", linked: false },
+  { ch: "Lark", id: tr("尚未关联"), linked: false },
 ]
 const MODEL_ROLES = [
-  { id: "front", label: "前台对话模型", desc: "飞书和实时对话里直接回你的那个", v: "gpt-5.1-mini" },
-  { id: "task", label: "后台任务模型", desc: "新建任务和审批后的执行", v: "gpt-5.1" },
-  { id: "auto", label: "自动化模型", desc: "到点或收到事件触发的运行", v: "gpt-5.1" },
+  { id: "front", label: tr("前台对话模型"), desc: tr("飞书和实时对话里直接回你的那个"), v: "gpt-5.1-mini" },
+  { id: "task", label: tr("后台任务模型"), desc: tr("新建任务和审批后的执行"), v: "gpt-5.1" },
+  { id: "auto", label: tr("自动化模型"), desc: tr("到点或收到事件触发的运行"), v: "gpt-5.1" },
 ]
 // Every control on the page is the same width, so the right edge of each card lines up.
 const CONTROL = "w-full sm:w-60"
@@ -74,39 +75,39 @@ export function AccountPage() {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media="陈"
-        title="陈思远"
-        badge={<Badge variant="secondary">所有者</Badge>}
-        meta={<><span>siyuan.chen@seekmi.ai</span><span>Seekmi 工作区</span></>}
+        media={tr("陈")}
+        title={tr("陈思远")}
+        badge={<Badge variant="secondary">{tr("所有者")}</Badge>}
+        meta={<><span>siyuan.chen@seekmi.ai</span><span>{tr("Seekmi 工作区")}</span></>}
       />
 
       <DetailGrid aside={<>
-        <FactsCard title="概况" rows={[
-          ["角色", "所有者"],
-          ["工作区", "Seekmi"],
-          ["加入于", "2026年3月12日"],
-          ["上次登录", "今天 09:14 · Chrome"],
+        <FactsCard title={tr("概况")} rows={[
+          [tr("角色"), tr("所有者")],
+          [tr("工作区"), "Seekmi"],
+          [tr("加入于"), tr("2026年3月12日")],
+          [tr("上次登录"), tr("今天 09:14 · Chrome")],
         ]} />
         <Card>
           <CardHeader>
-            <CardTitle>退出登录</CardTitle>
-            <CardDescription>只退出这台设备。改密码会让所有设备一起退出。</CardDescription>
+            <CardTitle>{tr("退出登录")}</CardTitle>
+            <CardDescription>{tr("只退出这台设备。改密码会让所有设备一起退出。")}</CardDescription>
           </CardHeader>
-          <CardContent><Button variant="outline" className="w-full">退出登录</Button></CardContent>
+          <CardContent><Button variant="outline" className="w-full">{tr("退出登录")}</Button></CardContent>
         </Card>
       </>}>
-        <Section title="登录凭据" footer={<Button size="sm" onClick={() => toast("已保存")}>保存</Button>}>
-          <Row label="邮箱" htmlFor="email">
+        <Section title={tr("登录凭据")} footer={<Button size="sm" onClick={() => toast(tr("已保存"))}>{tr("保存")}</Button>}>
+          <Row label={tr("邮箱")} htmlFor="email">
             <Input id="email" type="email" defaultValue="siyuan.chen@seekmi.ai" autoComplete="email" className={CONTROL} />
           </Row>
-          <Row label="新密码" htmlFor="pw" description="改了之后，所有设备上的会话都会退出，需要重新登录。">
-            <Input id="pw" type="password" placeholder="留空则保持不变" autoComplete="new-password" className={CONTROL} />
+          <Row label={tr("新密码")} htmlFor="pw" description={tr("改了之后，所有设备上的会话都会退出，需要重新登录。")}>
+            <Input id="pw" type="password" placeholder={tr("留空则保持不变")} autoComplete="new-password" className={CONTROL} />
           </Row>
         </Section>
 
-        <Section title="默认模型" description="对整个工作区生效。" footer={<>
-          {dirty && <Button variant="ghost" size="sm" onClick={() => setModels(saved)}>还原</Button>}
-          <Button size="sm" disabled={!dirty} onClick={() => { setSaved(models); toast("默认模型已保存") }}>保存</Button>
+        <Section title={tr("默认模型")} description={tr("对整个工作区生效。")} footer={<>
+          {dirty && <Button variant="ghost" size="sm" onClick={() => setModels(saved)}>{tr("还原")}</Button>}
+          <Button size="sm" disabled={!dirty} onClick={() => { setSaved(models); toast(tr("默认模型已保存")) }}>{tr("保存")}</Button>
         </>}>
           {MODEL_ROLES.map((m) => (
             <Row key={m.id} label={m.label} description={m.desc}>
@@ -116,34 +117,34 @@ export function AccountPage() {
           ))}
         </Section>
 
-        <Section title="聊天身份" description="Stevin 在聊天里靠这些认出你。">
+        <Section title={tr("聊天身份")} description={tr("Stevin 在聊天里靠这些认出你。")}>
           {IDENTITIES.map((x) => (
             <Row key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>
-              {x.linked ? <StatusBadge tone="ok">已关联</StatusBadge> : <>
-                <StatusBadge tone="idle">未关联</StatusBadge>
-                <Button variant="outline" size="sm">关联</Button>
+              {x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <>
+                <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>
+                <Button variant="outline" size="sm">{tr("关联")}</Button>
               </>}
             </Row>
           ))}
         </Section>
 
-        <Section title="语音" description="只保存在这台设备的浏览器里。">
-          <Row label="麦克风" description="允许使用麦克风后才能看到设备名称。">
-            <MenuSelect value={mic} onValueChange={setMic} label="麦克风" className={CONTROL} options={[{ value: "default", label: "系统默认" }]} />
+        <Section title={tr("语音")} description={tr("只保存在这台设备的浏览器里。")}>
+          <Row label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。")}>
+            <MenuSelect value={mic} onValueChange={setMic} label={tr("麦克风")} className={CONTROL} options={[{ value: "default", label: tr("系统默认") }]} />
           </Row>
-          <Row inline label="麦克风权限" description="开始对话时浏览器会询问，也可以现在先允许。">
-            <StatusBadge tone="warn">还没允许</StatusBadge>
-            <Button variant="outline" size="sm">允许</Button>
+          <Row inline label={tr("麦克风权限")} description={tr("开始对话时浏览器会询问，也可以现在先允许。")}>
+            <StatusBadge tone="warn">{tr("还没允许")}</StatusBadge>
+            <Button variant="outline" size="sm">{tr("允许")}</Button>
           </Row>
-          <Row inline label="你开口时压低 Stevin 的声音" htmlFor="duck" description="在本机立刻降低音量，不等服务器判断你是否在打断。">
+          <Row inline label={tr("你开口时压低 Stevin 的声音")} htmlFor="duck" description={tr("在本机立刻降低音量，不等服务器判断你是否在打断。")}>
             <Switch id="duck" defaultChecked />
           </Row>
         </Section>
 
-        <Section title="外观" description="只影响这台设备上的浏览器。">
-          <Row label="主题" htmlFor="theme">
-            <MenuSelect id="theme" value={theme} onValueChange={(v) => setTheme(v as typeof theme)} label="主题" className={CONTROL}
-              options={[{ value: "light", label: "浅色" }, { value: "dark", label: "深色" }, { value: "system", label: "跟随系统" }]} />
+        <Section title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
+          <Row label={tr("主题")} htmlFor="theme">
+            <MenuSelect id="theme" value={theme} onValueChange={(v) => setTheme(v as typeof theme)} label={tr("主题")} className={CONTROL}
+              options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />
           </Row>
         </Section>
       </DetailGrid>

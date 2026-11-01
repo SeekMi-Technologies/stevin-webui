@@ -19,6 +19,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
+import { tr } from "@/i18n"
 
 export function ListTable({ className, ...props }: React.ComponentProps<typeof Table>) {
   return (
@@ -83,7 +84,7 @@ export type RowMenuItem =
   | "separator"
 
 // A row's ⋯ menu. A click on it never reaches the row's own click (which opens the row).
-export function RowMenu({ items, label = "更多操作" }: { items: RowMenuItem[]; label?: string }) {
+export function RowMenu({ items, label = tr("更多操作") }: { items: RowMenuItem[]; label?: string }) {
   return (
     <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
       <DropdownMenu>
@@ -150,10 +151,10 @@ export function NoMatch({ onClear }: { onClear?: () => void }) {
     <Empty className="border">
       <EmptyHeader>
         <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
-        <EmptyTitle>这里没有内容</EmptyTitle>
-        <EmptyDescription>换个分段或筛选看看。</EmptyDescription>
+        <EmptyTitle>{tr("这里没有内容")}</EmptyTitle>
+        <EmptyDescription>{tr("换个分段或筛选看看。")}</EmptyDescription>
       </EmptyHeader>
-      {onClear && <EmptyContent><Button variant="outline" size="sm" onClick={onClear}>清除筛选</Button></EmptyContent>}
+      {onClear && <EmptyContent><Button variant="outline" size="sm" onClick={onClear}>{tr("清除筛选")}</Button></EmptyContent>}
     </Empty>
   )
 }
@@ -191,14 +192,14 @@ export function TablePager({ paged }: { paged: Paged }) {
   const off = "pointer-events-none opacity-50"
   return (
     <div className="flex items-center justify-between gap-4">
-      <span className="text-xs text-muted-foreground tabular-nums">第 {paged.start + 1}–{paged.start + paged.rows.length} 条，共 {paged.total} 条</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [paged.start + 1, paged.start + paged.rows.length, paged.total])}</span>
       <Pagination className="mx-0 w-auto">
         <PaginationContent>
-          <PaginationItem><PaginationPrevious text="上一页" href="#" aria-disabled={paged.page === 1} className={paged.page === 1 ? off : ""} onClick={go(paged.page - 1)} /></PaginationItem>
+          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-disabled={paged.page === 1} className={paged.page === 1 ? off : ""} onClick={go(paged.page - 1)} /></PaginationItem>
           {Array.from({ length: paged.pages }, (_, i) => (
             <PaginationItem key={i}><PaginationLink href="#" isActive={paged.page === i + 1} className="tabular-nums" onClick={go(i + 1)}>{i + 1}</PaginationLink></PaginationItem>
           ))}
-          <PaginationItem><PaginationNext text="下一页" href="#" aria-disabled={paged.page === paged.pages} className={paged.page === paged.pages ? off : ""} onClick={go(paged.page + 1)} /></PaginationItem>
+          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-disabled={paged.page === paged.pages} className={paged.page === paged.pages ? off : ""} onClick={go(paged.page + 1)} /></PaginationItem>
         </PaginationContent>
       </Pagination>
     </div>

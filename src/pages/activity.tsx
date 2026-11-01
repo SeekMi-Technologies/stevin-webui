@@ -20,15 +20,16 @@ import { TaskBadge } from "@/components/status"
 import { checklist, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { tr } from "@/i18n"
 
 const FILTERS = [
-  { id: "all", label: "全部", match: () => true },
-  { id: "routine", label: "自动化", match: (t: Task) => t.source === "自动化" },
-  { id: "review", label: "待批准", match: (t: Task) => t.status === "review" },
-  { id: "failed", label: "失败", match: (t: Task) => t.status === "failed" },
-  { id: "done", label: "已完成", match: (t: Task) => t.status === "done" },
+  { id: "all", label: tr("全部"), match: () => true },
+  { id: "routine", label: tr("自动化"), match: (t: Task) => t.source === tr("自动化|来源") },
+  { id: "review", label: tr("待批准"), match: (t: Task) => t.status === "review" },
+  { id: "failed", label: tr("失败"), match: (t: Task) => t.status === "failed" },
+  { id: "done", label: tr("已完成"), match: (t: Task) => t.status === "done" },
 ]
-const SOURCE_ICON = { 飞书: MessagesSquare, 控制台: Monitor, 自动化: Zap, 实时对话: AudioLines } as const
+const SOURCE_ICON: Record<string, typeof Zap> = { [tr("飞书")]: MessagesSquare, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: AudioLines }
 
 export function ActivityPage() {
   const { fresh } = useDemo()
@@ -55,7 +56,7 @@ export function ActivityPage() {
   const decide = (task: Task, ok: boolean) => {
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     setOpen(null)
-    toast(ok ? "已批准 — 正在执行" : "已拒绝，什么都没做", { description: task.title })
+    toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
   }
 
   return (
@@ -66,16 +67,16 @@ export function ActivityPage() {
         <Collapsible open={setupOpen} onOpenChange={setSetupOpen}>
           <Card className="gap-0 py-0">
             <CardHeader className="py-4">
-              <CardTitle>开始使用</CardTitle>
-              <CardDescription>还差 {todo.length} 步，Stevin 就能替团队干活了。</CardDescription>
+              <CardTitle>{tr("开始使用")}</CardTitle>
+              <CardDescription>{tr("还差 {0} 步，Stevin 就能替团队干活了。", [todo.length])}</CardDescription>
               <CardAction className="flex h-5.5 items-center gap-3">
                 <div className="hidden items-center gap-2 sm:flex">
                   <Progress value={(done.length / steps.length) * 100} className="h-1.5 w-20" />
                   <span className="text-xs text-muted-foreground tabular-nums">{done.length}/{steps.length}</span>
                 </div>
-                <Button variant="ghost" size="sm" className="text-text-secondary" onClick={() => setSkipped(true)}>跳过</Button>
+                <Button variant="ghost" size="sm" className="text-text-secondary" onClick={() => setSkipped(true)}>{tr("跳过")}</Button>
                 <CollapsibleTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label={setupOpen ? "折叠" : "展开"}>
+                  <Button variant="ghost" size="icon-sm" aria-label={setupOpen ? tr("折叠") : tr("展开")}>
                     <ChevronDown className={`transition-transform ${setupOpen ? "" : "-rotate-90"}`} />
                   </Button>
                 </CollapsibleTrigger>
@@ -97,7 +98,7 @@ export function ActivityPage() {
                 {done.length > 0 && <Collapsible open={doneOpen} onOpenChange={setDoneOpen}>
                   <CollapsibleTrigger asChild>
                     <Button variant="ghost" size="sm" className="mt-1 -ml-0.5 w-fit font-normal text-muted-foreground">
-                      <Check />已完成 {done.length} 项
+                      <Check />{tr("已完成 {0} 项", [done.length])}
                       <ChevronDown className={`transition-transform ${doneOpen ? "" : "-rotate-90"}`} />
                     </Button>
                   </CollapsibleTrigger>
@@ -125,10 +126,10 @@ export function ActivityPage() {
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon"><ListTodo /></EmptyMedia>
-            <EmptyTitle>还没有任务</EmptyTitle>
-            <EmptyDescription>在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。</EmptyDescription>
+            <EmptyTitle>{tr("还没有任务")}</EmptyTitle>
+            <EmptyDescription>{tr("在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。")}</EmptyDescription>
           </EmptyHeader>
-          <EmptyContent><Button size="sm" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />新建任务</Button></EmptyContent>
+          <EmptyContent><Button size="sm" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />{tr("新建任务")}</Button></EmptyContent>
         </Empty>
       ) : (
       <div className="flex flex-col gap-3">
@@ -146,10 +147,10 @@ export function ActivityPage() {
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>任务</TableHead>
-              <TableHead className="hidden w-48 md:table-cell">来源</TableHead>
-              <TableHead className="w-24">状态</TableHead>
-              <TableHead className="hidden w-24 sm:table-cell">时间</TableHead>
+              <TableHead>{tr("任务")}</TableHead>
+              <TableHead className="hidden w-48 md:table-cell">{tr("来源")}</TableHead>
+              <TableHead className="w-32">{tr("状态")}</TableHead>
+              <TableHead className="hidden w-24 sm:table-cell">{tr("时间")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
@@ -161,12 +162,12 @@ export function ActivityPage() {
                   <TableCell className="max-w-0"><NameCell icon={<Icon />} title={t.title} /></TableCell>
                   <TableCell className="hidden md:table-cell">{t.source} · {t.model}</TableCell>
                   <TableCell><TaskBadge status={t.status} /></TableCell>
-                  <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === "今天" ? t.time : t.day}</TableCell>
+                  <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: "查看详情", onSelect: () => setOpen(t) },
-                      ...(t.source === "自动化" ? [{ label: "查看来源自动化", href: "#automations" }] : []),
-                      ...(t.status === "failed" ? [{ label: "复制为新任务", onSelect: () => setCreating(true) }] : []),
+                      { label: tr("查看详情"), onSelect: () => setOpen(t) },
+                      ...(t.source === tr("自动化|来源") ? [{ label: tr("查看来源自动化"), href: "#automations" }] : []),
+                      ...(t.status === "failed" ? [{ label: tr("复制为新任务"), onSelect: () => setCreating(true) }] : []),
                     ]} />
                   </TableCell>
                 </TableRow>
@@ -195,16 +196,16 @@ export function ActivityPage() {
               <div className="flex flex-col gap-5 overflow-y-auto px-4">
                 {open.approval && (
                   <Alert>
-                    <AlertTitle>等待你批准</AlertTitle>
+                    <AlertTitle>{tr("等待你批准")}</AlertTitle>
                     <AlertDescription>{open.approval}</AlertDescription>
                   </Alert>
                 )}
                 <section className="flex flex-col gap-1.5">
-                  <span className="text-xs text-muted-foreground">目标</span>
+                  <span className="text-xs text-muted-foreground">{tr("目标")}</span>
                   <p className="text-sm">{open.goal}</p>
                 </section>
                 <section className="flex flex-col gap-1.5">
-                  <span className="text-xs text-muted-foreground">步骤</span>
+                  <span className="text-xs text-muted-foreground">{tr("步骤")}</span>
                   <ItemGroup>
                     {open.steps.map((s, i) => (
                       <Item key={i} size="xs">
@@ -216,7 +217,7 @@ export function ActivityPage() {
                 </section>
                 {open.result && (
                   <section className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">结果</span>
+                    <span className="text-xs text-muted-foreground">{tr("结果")}</span>
                     <Item variant="muted"><ItemContent className="text-sm">{open.result}</ItemContent></Item>
                   </section>
                 )}
@@ -224,13 +225,13 @@ export function ActivityPage() {
               <SheetFooter className="flex-row justify-end">
                 {open.status === "review" ? (
                   <>
-                    <Button variant="outline" onClick={() => decide(open, false)}>拒绝</Button>
-                    <Button onClick={() => decide(open, true)}>批准</Button>
+                    <Button variant="outline" onClick={() => decide(open, false)}>{tr("拒绝")}</Button>
+                    <Button onClick={() => decide(open, true)}>{tr("批准")}</Button>
                   </>
                 ) : (
                   <>
-                    <Button variant="outline" onClick={() => toast("已复制结果")}><Copy data-icon="inline-start" />复制结果</Button>
-                    <Button variant="outline" onClick={() => { setOpen(null); setCreating(true) }}>复制为新任务</Button>
+                    <Button variant="outline" onClick={() => toast(tr("已复制结果"))}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>
+                    <Button variant="outline" onClick={() => { setOpen(null); setCreating(true) }}>{tr("复制为新任务")}</Button>
                   </>
                 )}
               </SheetFooter>
@@ -242,8 +243,8 @@ export function ActivityPage() {
       <Sheet open={creating} onOpenChange={setCreating}>
         <SheetContent className="sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>新建任务</SheetTitle>
-            <SheetDescription>Stevin 会在后台完成，需要审批的动作会先停下来问你。</SheetDescription>
+            <SheetTitle>{tr("新建任务")}</SheetTitle>
+            <SheetDescription>{tr("Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</SheetDescription>
           </SheetHeader>
           <form
             id="create"
@@ -251,26 +252,26 @@ export function ActivityPage() {
             onSubmit={(e) => {
               e.preventDefault()
               const title = new FormData(e.currentTarget).get("title") as string
-              setItems((all) => [{ ...all[0], id: all[0].id + 1, title, status: "running", requester: "陈思远", source: "控制台", day: "今天", time: "14:45", steps: ["已开始"], result: undefined }, ...all])
+              setItems((all) => [{ ...all[0], id: all[0].id + 1, title, status: "running", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: "14:45", steps: [tr("已开始")], result: undefined }, ...all])
               setCreating(false)
-              toast("任务已启动", { description: title })
+              toast(tr("任务已启动"), { description: title })
             }}
           >
             <FieldGroup className="flex-1">
               <Field>
-                <FieldLabel htmlFor="f-title">标题</FieldLabel>
-                <Input id="f-title" name="title" placeholder="例如：整理本周客户反馈" required maxLength={120} />
+                <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
+                <Input id="f-title" name="title" placeholder={tr("例如：整理本周客户反馈")} required maxLength={120} />
               </Field>
               <Field className="flex-1">
-                <FieldLabel htmlFor="f-goal">要做什么</FieldLabel>
-                <Textarea id="f-goal" name="goal" className="min-h-48 flex-1" placeholder="把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…" required />
-                <FieldDescription>说清楚目标、范围和交付到哪里，越具体越好。</FieldDescription>
+                <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
+                <Textarea id="f-goal" name="goal" className="min-h-48 flex-1" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
+                <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。")}</FieldDescription>
               </Field>
             </FieldGroup>
           </form>
           <SheetFooter className="flex-row justify-end">
-            <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
-            <Button type="submit" form="create">运行</Button>
+            <Button variant="outline" onClick={() => setCreating(false)}>{tr("取消")}</Button>
+            <Button type="submit" form="create">{tr("运行")}</Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>

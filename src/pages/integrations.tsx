@@ -19,13 +19,14 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item"
 import { integrations as seed, type Integration } from "@/data"
+import { tr } from "@/i18n"
 
 const ICON = { message: MessageSquare, git: GitBranch, chart: ChartColumn, book: BookOpen, globe: Globe, code: Code, package: Package }
 const STATUS = {
-  connected: { tone: "ok", label: "已连接" },
-  off: { tone: "idle", label: "未连接" },
-  error: { tone: "bad", label: "连接异常" },
-  deprecated: { tone: "warn", label: "已弃用" },
+  connected: { tone: "ok", label: tr("已连接") },
+  off: { tone: "idle", label: tr("未连接") },
+  error: { tone: "bad", label: tr("连接异常") },
+  deprecated: { tone: "warn", label: tr("已弃用") },
 } as const
 
 export function IntegrationsPage({ sub }: { sub?: string }) {
@@ -43,12 +44,12 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
       <AlertDialog open={!!disconnecting} onOpenChange={(o) => !o && setDisconnecting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>断开 {disconnecting?.name}？</AlertDialogTitle>
-            <AlertDialogDescription>断开后 Stevin 不再能用它的 {disconnecting?.caps} 项能力，依赖它的自动化会暂停。凭据会从服务器删除。</AlertDialogDescription>
+            <AlertDialogTitle>{tr("断开 {0}？", [disconnecting?.name])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("断开后 Stevin 不再能用它的 {0} 项能力，依赖它的自动化会暂停。凭据会从服务器删除。", [disconnecting?.caps])}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { set(disconnecting!.id, "off"); toast(`已断开 ${disconnecting!.name}`); setDisconnecting(null) }}>断开连接</AlertDialogAction>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => { set(disconnecting!.id, "off"); toast(tr("已断开 {0}", [disconnecting!.name])); setDisconnecting(null) }}>{tr("断开连接")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -58,11 +59,11 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
           {connecting && (
             <>
               <DialogHeader>
-                <DialogTitle>连接 {connecting.name}</DialogTitle>
+                <DialogTitle>{tr("连接 {0}", [connecting.name])}</DialogTitle>
                 <DialogDescription>{connecting.desc}</DialogDescription>
               </DialogHeader>
               {connecting.id === "lark" && (
-                <Alert><AlertDescription>这个工作区已经连了飞书。飞书和 Lark 只能留一个——要换的话请先断开飞书。</AlertDescription></Alert>
+                <Alert><AlertDescription>{tr("这个工作区已经连了飞书。飞书和 Lark 只能留一个——要换的话请先断开飞书。")}</AlertDescription></Alert>
               )}
               <FieldGroup>
                 <Field>
@@ -71,14 +72,14 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="c-secret">App Secret</FieldLabel>
-                  <Input id="c-secret" type="password" placeholder="来自开发者后台" autoComplete="new-password" />
-                  <FieldDescription>只保存在服务器上，永远不会回传到浏览器。</FieldDescription>
+                  <Input id="c-secret" type="password" placeholder={tr("来自开发者后台")} autoComplete="new-password" />
+                  <FieldDescription>{tr("只保存在服务器上，永远不会回传到浏览器。")}</FieldDescription>
                 </Field>
-                <Button variant="link" className="w-fit px-0">还没有应用？创建一个<ExternalLink data-icon="inline-end" /></Button>
+                <Button variant="link" className="w-fit px-0">{tr("还没有应用？创建一个")}<ExternalLink data-icon="inline-end" /></Button>
               </FieldGroup>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setConnecting(null)}>取消</Button>
-                <Button onClick={() => { set(connecting.id, "connected"); setConnecting(null); toast(`${connecting.name} 已连接`) }}>连接</Button>
+                <Button variant="outline" onClick={() => setConnecting(null)}>{tr("取消")}</Button>
+                <Button onClick={() => { set(connecting.id, "connected"); setConnecting(null); toast(tr("{0} 已连接", [connecting.name])) }}>{tr("连接")}</Button>
               </DialogFooter>
             </>
           )}
@@ -89,30 +90,30 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
   const yours = (i: Integration) => i.status !== "off"
   const rows = items.filter((i) => (view === "yours") === yours(i))
   const paged = usePaged(rows, view)
-  if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(`${shown.name} 已连接`) }} onConnect={() => setConnecting(shown)} onDisconnect={() => setDisconnecting(shown)} />{dialogs}</>
+  if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(tr("{0} 已连接", [shown.name])) }} onConnect={() => setConnecting(shown)} onDisconnect={() => setDisconnecting(shown)} />{dialogs}</>
 
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: "已接入", count: items.filter(yours).length },
-        { value: "discover", label: "可接入", count: items.filter((i) => !yours(i)).length },
+        { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
+        { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
       ]} />
       {view === "yours" && rows.length === 0 ? (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon"><Plug /></EmptyMedia>
-            <EmptyTitle>还没有接入任何集成</EmptyTitle>
-            <EmptyDescription>先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。</EmptyDescription>
+            <EmptyTitle>{tr("还没有接入任何集成")}</EmptyTitle>
+            <EmptyDescription>{tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}</EmptyDescription>
           </EmptyHeader>
-          <EmptyContent><Button size="sm" onClick={() => setView("discover")}>查看可接入的集成</Button></EmptyContent>
+          <EmptyContent><Button size="sm" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button></EmptyContent>
         </Empty>
       ) : rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>名称</TableHead>
-              <TableHead className="hidden w-20 md:table-cell">能力</TableHead>
-              <TableHead className="w-28">状态</TableHead>
+              <TableHead>{tr("名称")}</TableHead>
+              <TableHead className="hidden w-20 md:table-cell">{tr("能力")}</TableHead>
+              <TableHead className="w-36">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
@@ -123,14 +124,14 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
               return (
                 <TableRow key={i.id} className="cursor-pointer" onClick={() => openDetail("integrations", i.id)}>
                   <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={i.name} sub={i.desc} /></TableCell>
-                  <TableCell className="hidden md:table-cell tabular-nums">{i.caps} 项</TableCell>
+                  <TableCell className="hidden md:table-cell tabular-nums">{tr("{0} 项", [i.caps])}</TableCell>
                   <TableCell onClick={(e) => yours(i) || e.stopPropagation()}>
-                    {yours(i) ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" onClick={() => setConnecting(i)}>连接</Button>}
+                    {yours(i) ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" onClick={() => setConnecting(i)}>{tr("连接")}</Button>}
                   </TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: "查看详情", onSelect: () => openDetail("integrations", i.id) },
-                      ...(yours(i) ? [{ label: "重新连接", onSelect: () => setConnecting(i) }, "separator" as const, { label: "断开连接", destructive: true, onSelect: () => setDisconnecting(i) }] : [{ label: "连接", onSelect: () => setConnecting(i) }]),
+                      { label: tr("查看详情"), onSelect: () => openDetail("integrations", i.id) },
+                      ...(yours(i) ? [{ label: tr("重新连接"), onSelect: () => setConnecting(i) }, "separator" as const, { label: tr("断开连接"), destructive: true, onSelect: () => setDisconnecting(i) }] : [{ label: tr("连接"), onSelect: () => setConnecting(i) }]),
                     ]} />
                   </TableCell>
                 </TableRow>
@@ -150,9 +151,9 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
 // What each provider lets Stevin do, as the console lists it once it is connected (the first
 // `caps` of these; a missing grant shows its own Grant link).
 const CAPS: Record<string, [string, string][]> = {
-  feishu: [["收发消息", "在群聊和单聊里接收请求、回复结果"], ["读取日程", "查看忙闲和会议安排"], ["管理日程", "创建和改期会议"], ["读写云文档", "读取和创建文档、表格"], ["管理多维表格", "读写记录和字段"], ["创建任务", "建任务并指派给成员"], ["识别团队成员", "按姓名找到同事"], ["回顾未读消息", "汇总群里的未读"], ["上传文件", "把生成的文件发到会话"]],
-  github: [["读取仓库", "代码、提交和分支"], ["处理 issue", "评论、打标签、关闭"], ["处理 pull request", "评审和评论"], ["读取 Actions", "查看工作流运行结果"]],
-  langfuse: [["读取运行记录", "trace 和 observation"], ["写入评估分数", "给运行打分"]],
+  feishu: [[tr("收发消息"), tr("在群聊和单聊里接收请求、回复结果")], [tr("读取日程"), tr("查看忙闲和会议安排")], [tr("管理日程"), tr("创建和改期会议")], [tr("读写云文档"), tr("读取和创建文档、表格")], [tr("管理多维表格"), tr("读写记录和字段")], [tr("创建任务"), tr("建任务并指派给成员")], [tr("识别团队成员"), tr("按姓名找到同事")], [tr("回顾未读消息"), tr("汇总群里的未读")], [tr("上传文件"), tr("把生成的文件发到会话")]],
+  github: [[tr("读取仓库"), tr("代码、提交和分支")], [tr("处理 issue"), tr("评论、打标签、关闭")], [tr("处理 pull request"), tr("评审和评论")], [tr("读取 Actions"), tr("查看工作流运行结果")]],
+  langfuse: [[tr("读取运行记录"), tr("trace 和 observation")], [tr("写入评估分数"), tr("给运行打分")]],
 }
 const capsOf = (i: Integration): [string, string][] => (CAPS[i.id] ?? [[i.name, i.desc]]).slice(0, i.caps)
 
@@ -171,12 +172,12 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         badge={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
         desc={i.desc}
         actions={i.status === "off" ? undefined : <>
-          {i.status === "error" && <Button size="sm" variant="outline" onClick={onConnect}>重新连接</Button>}
+          {i.status === "error" && <Button size="sm" variant="outline" onClick={onConnect}>{tr("重新连接")}</Button>}
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="更多操作"><Ellipsis /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={tr("更多操作")}><Ellipsis /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuItem onSelect={onConnect}>重新连接</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={onDisconnect}>断开连接</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onConnect}>{tr("重新连接")}</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={onDisconnect}>{tr("断开连接")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </>}
@@ -185,8 +186,8 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         <DetailGrid>
           <Card>
             <CardHeader>
-              <CardTitle>连接 {i.name}</CardTitle>
-              <CardDescription>填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {i.caps} 项能力。</CardDescription>
+              <CardTitle>{tr("连接 {0}", [i.name])}</CardTitle>
+              <CardDescription>{tr("填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {0} 项能力。", [i.caps])}</CardDescription>
             </CardHeader>
             <CardContent>
               <FieldGroup className="max-w-md">
@@ -196,12 +197,12 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="d-secret">App Secret</FieldLabel>
-                  <Input id="d-secret" type="password" placeholder="来自开发者后台" autoComplete="new-password" />
-                  <FieldDescription>只保存在服务器上，永远不会回传到浏览器。</FieldDescription>
+                  <Input id="d-secret" type="password" placeholder={tr("来自开发者后台")} autoComplete="new-password" />
+                  <FieldDescription>{tr("只保存在服务器上，永远不会回传到浏览器。")}</FieldDescription>
                 </Field>
                 <div className="flex items-center gap-3">
-                  <Button onClick={onConnected}>连接</Button>
-                  <Button variant="link" className="px-0">还没有应用？创建一个<ExternalLink data-icon="inline-end" /></Button>
+                  <Button onClick={onConnected}>{tr("连接")}</Button>
+                  <Button variant="link" className="px-0">{tr("还没有应用？创建一个")}<ExternalLink data-icon="inline-end" /></Button>
                 </div>
               </FieldGroup>
             </CardContent>
@@ -209,12 +210,12 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         </DetailGrid>
       ) : (
         <DetailGrid>
-          {i.status === "deprecated" && <Alert><AlertDescription>这个集成已弃用，请改到 MCP 页面安装 {i.name}。已有连接在断开前可继续使用。</AlertDescription></Alert>}
+          {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
           <Card>
             <CardHeader>
-              <CardTitle>能力</CardTitle>
-              <CardDescription>Stevin 通过 {i.name} 能做的事。缺授权的那项要到 {i.name} 的管理后台开通。</CardDescription>
-              <CardAction className="flex h-5.5 items-center"><Badge variant="secondary" className="tabular-nums">{caps.length - (i.status === "error" ? 1 : 0)}/{caps.length} 已授权</Badge></CardAction>
+              <CardTitle>{tr("能力")}</CardTitle>
+              <CardDescription>{tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}</CardDescription>
+              <CardAction className="flex h-5.5 items-center"><Badge variant="secondary" className="tabular-nums">{tr("{0}/{1} 已授权", [caps.length - (i.status === "error" ? 1 : 0), caps.length])}</Badge></CardAction>
             </CardHeader>
             <CardContent>
               <ItemGroup className="gap-0">
@@ -226,7 +227,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
                       <Item size="sm" className="px-0">
                         <span className={missing ? "size-2 rounded-full bg-chart-3" : "size-2 rounded-full bg-chart-2"} aria-hidden="true" />
                         <ItemContent><ItemTitle>{t}</ItemTitle><ItemDescription>{d}</ItemDescription></ItemContent>
-                        <ItemActions>{missing ? <Button size="sm">去授权<ExternalLink data-icon="inline-end" /></Button> : <span className="text-xs text-muted-foreground">已授权</span>}</ItemActions>
+                        <ItemActions>{missing ? <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <span className="text-xs text-muted-foreground">{tr("已授权")}</span>}</ItemActions>
                       </Item>
                     </div>
                   )

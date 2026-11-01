@@ -12,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { MenuSelect } from "@/components/menu-select"
 import { cn } from "@/lib/utils"
 import { agentPerms, ASK_LABEL, audit as auditSeed, consolePerms, dataPerms, ROLE_LABEL, ROLES, SCOPE_LABEL, type AskLevel, type Role, type Scope } from "@/data"
+import { tr } from "@/i18n"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
 // the cards' 12px corners, no card padding), a 40-tall head on a muted band, a column per role
@@ -32,9 +33,9 @@ type GroupId = "console" | "agent" | "data"
 type Group = { id: GroupId; title: string; on: (v: Value) => boolean; show: (v: Value) => React.ReactNode; text: (v: Value) => string; options?: Record<string, string> }
 
 const GROUPS: Group[] = [
-  { id: "console", title: "控制台", on: (v) => v === true, show: (v) => (v ? <Check className="mx-auto size-4" /> : null), text: (v) => (v ? "允许" : "不允许") },
-  { id: "agent", title: "Agent 在对话中可自行决定的范围", on: (v) => v !== "ask", show: (v) => <span className="text-xs">{ASK_LABEL[v as AskLevel]}</span>, text: (v) => ASK_LABEL[v as AskLevel], options: ASK_LABEL },
-  { id: "data", title: "数据与 Agent", on: (v) => v !== "none", show: (v) => <span className="text-xs">{SCOPE_LABEL[v as Scope]}</span>, text: (v) => SCOPE_LABEL[v as Scope], options: SCOPE_LABEL },
+  { id: "console", title: tr("控制台"), on: (v) => v === true, show: (v) => (v ? <Check className="mx-auto size-4" /> : null), text: (v) => (v ? tr("允许") : tr("不允许")) },
+  { id: "agent", title: tr("Agent 在对话中可自行决定的范围"), on: (v) => v !== "ask", show: (v) => <span className="text-xs">{ASK_LABEL[v as AskLevel]}</span>, text: (v) => ASK_LABEL[v as AskLevel], options: ASK_LABEL },
+  { id: "data", title: tr("数据与 Agent"), on: (v) => v !== "none", show: (v) => <span className="text-xs">{SCOPE_LABEL[v as Scope]}</span>, text: (v) => SCOPE_LABEL[v as Scope], options: SCOPE_LABEL },
 ]
 const DEFAULTS: Record<GroupId, Row[]> = { console: consolePerms, agent: agentPerms, data: dataPerms }
 const copy = () => Object.fromEntries(Object.entries(DEFAULTS).map(([k, rows]) => [k, rows.map((r) => ({ ...r, v: { ...r.v } }))])) as Record<GroupId, Row[]>
@@ -93,11 +94,11 @@ export function PermissionsPage() {
   const startEdit = (r: Role) => { setBefore(perms); setEditing(r); setOpenGroups(GROUPS.map((g) => g.id)) }
   const done = () => {
     const r = editing!
-    const changes = GROUPS.flatMap((g) => perms[g.id].filter((row, i) => before[g.id][i].v[r] !== row.v[r]).map((row) => ({ who: "陈思远", what: `修改了 ${ROLE_LABEL[r]} · ${row.label}`, to: g.text(row.v[r]), at: "刚刚" })))
+    const changes = GROUPS.flatMap((g) => perms[g.id].filter((row, i) => before[g.id][i].v[r] !== row.v[r]).map((row) => ({ who: tr("陈思远"), what: tr("修改了 {0} · {1}", [ROLE_LABEL[r], row.label]), to: g.text(row.v[r]), at: tr("刚刚") })))
     setEditing(null)
-    if (!changes.length) return toast("没有改动", { description: ROLE_LABEL[r] })
+    if (!changes.length) return toast(tr("没有改动"), { description: ROLE_LABEL[r] })
     setAudit((a) => [...changes.reverse(), ...a])
-    toast(`已保存${ROLE_LABEL[r]}的权限`, { description: `${changes.length} 处改动，已记在「最近的改动」里。` })
+    toast(tr("已保存{0}的权限", [ROLE_LABEL[r]]), { description: tr("{0} 处改动，已记在「最近的改动」里。", [changes.length]) })
   }
   const change = (g: GroupId) => (rowId: string, v: Value) =>
     setPerms((p) => ({ ...p, [g]: p[g].map((row) => (row.id === rowId ? { ...row, v: { ...row.v, [editing!]: v } } : row)) }))
@@ -106,11 +107,11 @@ export function PermissionsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <Toggle variant="default" pressed={onlyCustom} onPressedChange={setOnlyCustom} disabled={!custom && !onlyCustom} className="gap-1.5 px-3 font-medium">
-          自定义权限<span className="text-muted-foreground tabular-nums">{custom}</span>
+          {tr("自定义权限")}<span className="text-muted-foreground tabular-nums">{custom}</span>
         </Toggle>
         <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label="这页怎么用"><CircleHelp /></Button></TooltipTrigger>
-          <TooltipContent className="max-w-72">点角色名旁的笔编辑这一列，改完点「完成」。和默认值不同的格子会着色。</TooltipContent>
+          <TooltipTrigger asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
+          <TooltipContent className="max-w-72">{tr("点角色名旁的笔编辑这一列，改完点「完成」。和默认值不同的格子会着色。")}</TooltipContent>
         </Tooltip>
       </div>
 
@@ -118,14 +119,14 @@ export function PermissionsPage() {
         <Table className="min-w-[640px] table-fixed">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-10 w-[40%] pl-4">权限</TableHead>
+              <TableHead className="h-10 w-[40%] pl-4">{tr("权限")}</TableHead>
               {ROLES.map((r) => (
                 <TableHead key={r} className={cn("h-10 text-center", editing === r && "w-40")}>
                   <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
                     {editing === r ? (
-                      <Button size="xs" className="ml-1" onClick={done}>完成</Button>
+                      <Button size="xs" className="ml-1" onClick={done}>{tr("完成")}</Button>
                     ) : (
-                      <Button variant="ghost" size="icon-xs" disabled={editing !== null} aria-label={`编辑${ROLE_LABEL[r]}的权限`} onClick={() => startEdit(r)}><Pencil /></Button>
+                      <Button variant="ghost" size="icon-xs" disabled={editing !== null} aria-label={tr("编辑{0}的权限", [ROLE_LABEL[r]])} onClick={() => startEdit(r)}><Pencil /></Button>
                     )}
                   </span>
                 </TableHead>
@@ -148,8 +149,8 @@ export function PermissionsPage() {
       <Collapsible open={auditOpen} onOpenChange={setAuditOpen} className="overflow-hidden rounded-xl border">
         <CollapsibleTrigger className="flex h-12 w-full items-center gap-2 bg-muted/30 pr-4 pl-3 text-left text-sm font-medium hover:bg-muted/60">
           <ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${auditOpen ? "rotate-90" : ""}`} />
-          最近的改动
-          <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{audit.length} 条</span>
+          {tr("最近的改动")}
+          <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
         </CollapsibleTrigger>
         <CollapsibleContent>
           <ul className="divide-y border-t">

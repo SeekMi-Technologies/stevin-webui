@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Spinner } from "@/components/ui/spinner"
+import { tr } from "@/i18n"
 
 // The pages a person lands on when something is off: a page that does not exist, no network,
 // a page that failed to load. All three are one shadcn Empty, unboxed, in the middle of the page
@@ -33,11 +34,11 @@ function StatusPage({ icon, code, title, children, actions }: {
 
 export function NotFoundPage() {
   return (
-    <StatusPage icon={<FileQuestion />} code="404" title="这个页面不存在" actions={<>
-      <Button asChild><a href="#activity">回到活动</a></Button>
-      <Button variant="outline" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}><Search data-icon="inline-start" />搜索</Button>
+    <StatusPage icon={<FileQuestion />} code="404" title={tr("这个页面不存在")} actions={<>
+      <Button asChild><a href="#activity">{tr("回到活动")}</a></Button>
+      <Button variant="outline" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}><Search data-icon="inline-start" />{tr("搜索")}</Button>
     </>}>
-      地址可能输错了，或者它指向的东西已经被删除。
+      {tr("地址可能输错了，或者它指向的东西已经被删除。")}
     </StatusPage>
   )
 }
@@ -48,13 +49,13 @@ export function OfflinePage() {
   const [checking, setChecking] = useState(false)
   const retry = () => {
     setChecking(true)
-    setTimeout(() => { setChecking(false); if (navigator.onLine) location.reload(); else toast("还是没有网络", { description: "连上之后这一页会自动恢复。" }) }, 900)
+    setTimeout(() => { setChecking(false); if (navigator.onLine) location.reload(); else toast(tr("还是没有网络"), { description: tr("连上之后这一页会自动恢复。") }) }, 900)
   }
   return (
-    <StatusPage icon={<WifiOff />} title="网络已断开" actions={
-      <Button onClick={retry} disabled={checking}>{checking ? <Spinner data-icon="inline-start" /> : <RotateCw data-icon="inline-start" />}{checking ? "正在检查" : "重试"}</Button>
+    <StatusPage icon={<WifiOff />} title={tr("网络已断开")} actions={
+      <Button onClick={retry} disabled={checking}>{checking ? <Spinner data-icon="inline-start" /> : <RotateCw data-icon="inline-start" />}{checking ? tr("正在检查") : tr("重试")}</Button>
     }>
-      连上之后这一页会自动恢复。正在进行的任务不受影响：它们在服务器上继续运行。
+      {tr("连上之后这一页会自动恢复。正在进行的任务不受影响：它们在服务器上继续运行。")}
     </StatusPage>
   )
 }
@@ -64,13 +65,13 @@ export function ErrorPage() {
   const id = "ERR-7F3A21"
   const [copied, setCopied] = useState(false)
   return (
-    <StatusPage icon={<TriangleAlert />} code="500" title="这一页没能加载" actions={<>
-      <Button onClick={() => location.reload()}><RotateCw data-icon="inline-start" />重试</Button>
+    <StatusPage icon={<TriangleAlert />} code="500" title={tr("这一页没能加载")} actions={<>
+      <Button onClick={() => location.reload()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
       <Button variant="outline" onClick={() => { navigator.clipboard?.writeText(id).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
-        {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}复制错误编号
+        {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{tr("复制错误编号")}
       </Button>
     </>}>
-      可以重试一次。如果还是不行，把错误编号 <code className="font-mono text-foreground">{id}</code> 发给管理员。
+      {tr("可以重试一次。如果还是不行，把错误编号")} <code className="font-mono text-foreground">{id}</code> {tr("发给管理员。")}
     </StatusPage>
   )
 }
