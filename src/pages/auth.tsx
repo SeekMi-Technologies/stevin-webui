@@ -4,16 +4,17 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { StevinWordmark } from "@/components/brand"
+import { StevinLogo } from "@/components/brand"
 import { useDemo } from "@/demo"
 
-// Sign in and sign up, outside the console's shell (shadcn's login block): the wordmark over
+// Sign in and sign up, outside the console's shell (shadcn's login block): the full logo in a
+// light grey over
 // one centred Card, 380 wide, on the sidebar's grey. Feishu first (most teams arrive from
 // it), then email and password behind an "或" rule; the other page's link under the card.
 function AuthShell({ children, foot }: { children: React.ReactNode; foot: React.ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-sidebar p-6">
-      <a href="#activity" aria-label="Stevin" className="text-foreground"><StevinWordmark className="h-6 w-auto" /></a>
+      <a href="#activity" aria-label="Stevin" className="text-muted-foreground/40"><StevinLogo className="h-7 w-auto" /></a>
       <div className="w-full max-w-[380px]">{children}</div>
       <p className="max-w-[380px] text-center text-xs text-muted-foreground">{foot}</p>
     </div>
