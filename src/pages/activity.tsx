@@ -121,7 +121,7 @@ export function ActivityPage() {
         <h2 className="text-sm font-semibold">任务</h2>
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         <Tabs value={filter} onValueChange={(v) => { setFilter(v); setPage(1) }}>
-          <TabsList className="max-w-full justify-start overflow-x-auto">
+          <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
               <TabsTrigger key={f.id} value={f.id} className="gap-1.5 px-3">
                 {f.label}<span className="text-muted-foreground tabular-nums">{items.filter(f.match).length}</span>

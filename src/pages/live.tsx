@@ -91,9 +91,17 @@ export function LivePage() {
       <CardContent className="flex flex-1 flex-col">
         {view === "voice" ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-8 py-10 text-center">
-            <div className="relative flex size-44 items-center justify-center">
-              <div className={cn("absolute inset-0 rounded-full bg-info-soft", state === "live" && !muted && "animate-ping [animation-duration:2.4s]")} />
-              <div className={cn("absolute inset-4 rounded-full bg-gradient-to-br from-info-border to-info transition-opacity", state === "idle" && "opacity-30")} />
+            {/* The voice: five plain bars that move while the session is live (still and faint
+                when muted or idle). Motion is off for anyone who asked their system for less. */}
+            <div className="flex flex-col items-center gap-4">
+              <div className="flex h-10 items-center gap-1.5" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <span key={i} className={cn("h-2 w-1.5 rounded-full bg-foreground",
+                    state === "live" && !muted ? "motion-safe:animate-voice-bar" : "opacity-30")}
+                    style={{ animationDelay: `${[0, 0.18, 0.36, 0.12, 0.3][i]}s` }} />
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">{state === "live" ? (muted ? "已静音" : "正在听…") : state === "connecting" ? "连接中…" : "未开始"}</p>
             </div>
             {state === "live" ? (
               <div className="flex max-w-md flex-col gap-2">
@@ -116,7 +124,7 @@ export function LivePage() {
                 ) : (
                   <Message key={i} align={l.who === "you" ? "end" : "start"}>
                     <MessageAvatar>
-                      <Avatar size="sm"><AvatarFallback>{l.who === "you" ? "陈" : "S"}</AvatarFallback></Avatar>
+                      <Avatar><AvatarFallback>{l.who === "you" ? "陈" : "S"}</AvatarFallback></Avatar>
                     </MessageAvatar>
                     <MessageContent>
                       <MessageHeader>{l.who === "you" ? "陈思远" : "Stevin"} · {l.at}</MessageHeader>

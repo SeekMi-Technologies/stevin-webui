@@ -130,12 +130,13 @@ function AppSidebar({ route }: { route: string }) {
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader className="px-4 pt-4 pb-2">
         <div className="flex h-6 items-center gap-2 group-data-[collapsible=icon]:justify-center">
-          <a href="#activity" className="flex min-w-0 items-center gap-2">
+          <a href="#activity" className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:hidden">
             <StevinMark className="size-[18px] shrink-0 text-foreground" />
             <span className="truncate text-sm font-medium group-data-[collapsible=icon]:hidden">Stevin</span>
           </a>
           <Badge variant="outline" className="rounded-sm px-2 text-text-secondary group-data-[collapsible=icon]:hidden">Free</Badge>
-          <SidebarTrigger className="ml-auto text-muted-foreground group-data-[collapsible=icon]:hidden" />
+          {/* The one collapse toggle; when collapsed it takes the mark's place, so it can open again. */}
+          <SidebarTrigger className="ml-auto text-muted-foreground group-data-[collapsible=icon]:ml-0" />
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -223,7 +224,8 @@ export default function App() {
         {/* The page is a panel on the sidebar's ground (shadcn's inset sidebar). */}
         <SidebarInset className="bg-popover">
           <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 rounded-t-xl border-b bg-popover/90 px-4 backdrop-blur md:pr-5">
-            <SidebarTrigger className="-ml-1 text-muted-foreground" />
+            {/* On a phone the sidebar is a drawer: this opens it. On a wider screen the sidebar has its own. */}
+            <SidebarTrigger className="-ml-1 text-muted-foreground md:hidden" />
             <h1 className="text-base font-semibold">{cur.label}</h1>
             <div className="ml-auto flex items-center gap-2">
               <Button variant="outline" size="sm" className="hidden w-52 justify-start gap-2 font-normal text-muted-foreground md:flex" onClick={() => setCmdOpen(true)}>
