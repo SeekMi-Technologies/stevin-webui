@@ -1,29 +1,18 @@
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { ListTable, LogoTile, NameCell, RowMenu } from "@/components/page-table"
 import { useState } from "react"
-import { Ellipsis, Plus, Search, Server } from "lucide-react"
+import { Plus, Search, Server } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { mcpCatalog, mcpInstalled } from "@/data"
 
@@ -44,48 +33,50 @@ export function McpsPage() {
         <Button variant="outline" onClick={() => setCustom(true)}><Plus data-icon="inline-start" />添加自定义 MCP</Button>
       </div>
 
-      <TabsContent value="yours" className="grid gap-4 md:grid-cols-2">
-        {installed.length === 0 && (
-          <Empty className="md:col-span-2 border">
+      <TabsContent value="yours" className="flex flex-col gap-4">
+        {installed.length === 0 ? (
+          <Empty className="border">
             <EmptyHeader>
               <EmptyMedia variant="icon"><Server /></EmptyMedia>
               <EmptyTitle>还没有安装 MCP</EmptyTitle>
               <EmptyDescription>去「可接入」里找一个。</EmptyDescription>
             </EmptyHeader>
           </Empty>
+        ) : (
+          <ListTable>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-full">服务</TableHead>
+                <TableHead className="hidden md:table-cell">来源</TableHead>
+                <TableHead className="hidden sm:table-cell">状态</TableHead>
+                <TableHead className="w-8" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {installed.map((m) => (
+                <TableRow key={m.id} className="cursor-pointer" onClick={() => toast(`打开 ${m.name} 的详情`)}>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{m.name.slice(0, 1)}</LogoTile>} title={m.name} sub={m.desc} /></TableCell>
+                  <TableCell className="hidden md:table-cell">{m.source}</TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <div className="flex items-center gap-1">
+                      {m.connected ? <StatusBadge tone="ok">已连接</StatusBadge> : <StatusBadge tone="warn">未连接</StatusBadge>}
+                      <Badge variant="secondary" className="tabular-nums">{m.enabled}/{m.tools} 工具</Badge>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <RowMenu items={[
+                      { label: "查看详情", onSelect: () => toast(`打开 ${m.name} 的详情`) },
+                      { label: "选择工具" },
+                      { label: m.connected ? "重新连接" : "连接" },
+                      "separator",
+                      { label: "卸载", destructive: true, onSelect: () => setRemoving(m) },
+                    ]} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </ListTable>
         )}
-        {installed.map((m) => (
-          <Card key={m.id}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">{m.name}<Badge variant="outline">{m.source}</Badge></CardTitle>
-              <CardDescription className="truncate">{m.desc}</CardDescription>
-              <CardAction>
-                <DropdownMenu>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="更多操作"><Ellipsis /></Button></DropdownMenuTrigger>
-                    </TooltipTrigger>
-                    <TooltipContent>更多操作</TooltipContent>
-                  </Tooltip>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem>选择工具</DropdownMenuItem>
-                    <DropdownMenuItem>{m.connected ? "重新连接" : "连接"}</DropdownMenuItem>
-                    <DropdownMenuItem>文档</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onClick={() => setRemoving(m)}>卸载</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </CardAction>
-            </CardHeader>
-            <CardFooter className="flex-col items-stretch gap-2 border-t">
-              <div className="flex items-center justify-between text-xs">
-                {m.connected ? <StatusBadge tone="ok">已连接</StatusBadge> : <StatusBadge tone="warn">未连接 — Agent 无法访问</StatusBadge>}
-                <span className="text-muted-foreground tabular-nums">已启用 {m.enabled}/{m.tools} 个工具</span>
-              </div>
-              <Progress value={(m.enabled / m.tools) * 100} />
-            </CardFooter>
-          </Card>
-        ))}
       </TabsContent>
 
       <TabsContent value="catalog" className="flex flex-col gap-4">
@@ -93,20 +84,28 @@ export function McpsPage() {
           <InputGroupInput data-search value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索 MCP 服务" />
           <InputGroupAddon><Search /></InputGroupAddon>
         </InputGroup>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {catalog.map((m) => (
-            <Card key={m.id} size="sm">
-              <CardHeader>
-                <CardTitle>{m.name}</CardTitle>
-                <CardDescription>{m.desc}</CardDescription>
-                <CardAction>
-                  <Button size="sm" variant="outline" onClick={() => { setInstalled((a) => [...a, { ...m, source: "托管", enabled: 0, connected: false }]); toast(`已安装 ${m.name}`, { description: "连接账号并审核工具后才会开放。" }) }}>安装</Button>
-                </CardAction>
-              </CardHeader>
-              <CardFooter className="text-xs text-muted-foreground">{m.tools} 个工具</CardFooter>
-            </Card>
-          ))}
-        </div>
+        <ListTable>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-full">服务</TableHead>
+              <TableHead className="hidden md:table-cell">工具</TableHead>
+              <TableHead />
+              <TableHead className="w-8" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {catalog.map((m) => (
+              <TableRow key={m.id} className="cursor-pointer" onClick={() => toast(`打开 ${m.name} 的详情`)}>
+                <TableCell className="max-w-0"><NameCell media={<LogoTile>{m.name.slice(0, 1)}</LogoTile>} title={m.name} sub={m.desc} /></TableCell>
+                <TableCell className="hidden md:table-cell tabular-nums">{m.tools} 个</TableCell>
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <Button size="icon" variant="outline" aria-label={`安装 ${m.name}`} onClick={() => { setInstalled((a) => [...a, { ...m, source: "托管", enabled: 0, connected: false }]); toast(`已安装 ${m.name}`, { description: "连接账号并审核工具后才会开放。" }) }}><Plus /></Button>
+                </TableCell>
+                <TableCell><RowMenu items={[{ label: "查看详情", onSelect: () => toast(`打开 ${m.name} 的详情`) }]} /></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </ListTable>
       </TabsContent>
 
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>

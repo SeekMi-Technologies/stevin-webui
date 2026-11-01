@@ -1,11 +1,12 @@
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { ListTable, LogoTile, NameCell, RowMenu } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronRight, ShieldCheck } from "lucide-react"
+import { Lightbulb, ShieldCheck } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Card } from "@/components/ui/card"
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item"
+import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { skills as seed } from "@/data"
@@ -19,32 +20,33 @@ export function SkillsPage() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">已启用 {items.filter((s) => s.on).length}/{items.length} 个技能。Stevin 只在需要时读取技能说明。</p>
-      <Card className="py-0">
-        <ItemGroup className="gap-0">
-          {items.map((s, i) => (
-            <div key={s.id}>
-              {i > 0 && <ItemSeparator className="my-0" />}
-              <Item className="rounded-none px-4 py-3 hover:bg-muted/50">
-                <ItemContent className="cursor-pointer" onClick={() => setOpenId(s.id)}>
-                  <ItemTitle className="font-normal">
-                    {s.name}
-                    {!s.on && <Badge variant="outline">已关闭</Badge>}
-                  </ItemTitle>
-                  <ItemDescription className="line-clamp-1">{s.what}</ItemDescription>
-                </ItemContent>
-                <ItemActions className="hidden md:flex">
-                  {s.perms > 0 && <Badge variant="secondary">{s.perms} 项权限</Badge>}
-                  {s.refs > 0 && <Badge variant="secondary">{s.refs} 个参考文件</Badge>}
-                </ItemActions>
-                <ItemActions>
+      <ListTable>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-full">技能</TableHead>
+            <TableHead className="hidden md:table-cell">权限</TableHead>
+            <TableHead>状态</TableHead>
+            <TableHead className="w-8" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((s) => (
+            <TableRow key={s.id} className="cursor-pointer" onClick={() => setOpenId(s.id)}>
+              <TableCell className="max-w-0">
+                <NameCell media={<LogoTile className={s.on ? "" : "text-muted-foreground"}><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
+              </TableCell>
+              <TableCell className="hidden md:table-cell">{s.perms > 0 ? `${s.perms} 项权限` : "—"}</TableCell>
+              <TableCell onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center gap-2">
+                  <span className="w-12">{s.on ? "已启用" : "已关闭"}</span>
                   <Switch checked={s.on} onCheckedChange={(v) => toggle(s.id, v)} aria-label={`启用或关闭 ${s.name}`} />
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </ItemActions>
-              </Item>
-            </div>
+                </div>
+              </TableCell>
+              <TableCell><RowMenu items={[{ label: "查看详情", onSelect: () => setOpenId(s.id) }]} /></TableCell>
+            </TableRow>
           ))}
-        </ItemGroup>
-      </Card>
+        </TableBody>
+      </ListTable>
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
         <SheetContent className="sm:max-w-lg">

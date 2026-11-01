@@ -67,13 +67,15 @@
     --radius-4xl: 24px;
 }
 
-/* Kuei console palette (hl-kuei-gallery app.css :root), mapped onto shadcn's variables. */
+/* The Stevin Console design system (Figma UTXG21oGFIwoX3GJb1IPMf, Color page 45:771), mapped
+   onto shadcn's variables. A card has no fill of its own: its hairline and 12px corner carry it,
+   the page's ground shows through (--card: transparent); popovers keep theirs. */
 :root {
-    --radius: 10px;
+    --radius: 10px; /* menus 10, controls 8 (radius-md), cards and dialogs 12 (radius-xl) */
     --background: #fcfcfc;
     --foreground: #141413;
     --text-secondary: #3d3d3a;
-    --card: #ffffff;
+    --card: transparent;
     --card-foreground: #141413;
     --popover: #ffffff;
     --popover-foreground: #141413;
@@ -119,7 +121,7 @@
     --background: #141413;
     --foreground: #faf9f5;
     --text-secondary: #c2c0b6;
-    --card: #30302e;
+    --card: transparent;
     --card-foreground: #faf9f5;
     --popover: #30302e;
     --popover-foreground: #faf9f5;

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
-import { Check, ChevronDown, ChevronRight, Copy, Plus } from "lucide-react"
+import { AudioLines, Check, ChevronDown, ChevronRight, Copy, MessagesSquare, Monitor, Plus, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -15,7 +14,8 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { ListTable, NameCell, RowMenu } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -30,6 +30,7 @@ const FILTERS = [
   { id: "routine", label: "自动化", match: (t: Task) => t.source === "自动化" },
 ]
 const PAGE = 8
+const SOURCE_ICON = { 飞书: MessagesSquare, 控制台: Monitor, 自动化: Zap, 实时对话: AudioLines } as const
 
 export function ActivityPage() {
   const [items, setItems] = useState(seed)
@@ -48,7 +49,6 @@ export function ActivityPage() {
   const all = useMemo(() => items.filter(FILTERS.find((f) => f.id === filter)!.match), [items, filter])
   const pages = Math.max(1, Math.ceil(all.length / PAGE))
   const rows = all.slice((page - 1) * PAGE, page * PAGE)
-  const days = [...new Set(rows.map((r) => r.day))]
   const done = checklist.filter((s) => s.done)
   const todo = checklist.filter((s) => !s.done)
 
@@ -124,7 +124,7 @@ export function ActivityPage() {
             <TooltipContent className="flex items-center gap-2">新建任务 <Kbd>N</Kbd></TooltipContent>
           </Tooltip>
         </div>
-        <ToggleGroup type="single" variant="outline" size="sm" value={filter} onValueChange={(v) => { if (v) { setFilter(v); setPage(1) } }}>
+        <ToggleGroup type="single" variant="outline" size="sm" className="flex-wrap" value={filter} onValueChange={(v) => { if (v) { setFilter(v); setPage(1) } }}>
           {FILTERS.map((f) => (
             <ToggleGroupItem key={f.id} value={f.id} className="gap-1.5 px-3">
               {f.label}<span className="text-muted-foreground tabular-nums">{items.filter(f.match).length}</span>
@@ -132,36 +132,37 @@ export function ActivityPage() {
           ))}
         </ToggleGroup>
 
-        <Card className="py-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[55%] pl-4">任务</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead className="hidden md:table-cell">来源</TableHead>
-                <TableHead className="pr-4 text-right">时间</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {days.map((day) => [
-                <TableRow key={day} className="hover:bg-transparent">
-                  <TableCell colSpan={4} className="bg-muted/40 py-1.5 pl-4 text-xs text-muted-foreground">{day}</TableCell>
-                </TableRow>,
-                ...rows.filter((r) => r.day === day).map((t) => (
-                  <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t)}>
-                    <TableCell className="pl-4">
-                      <div>{t.title}</div>
-                      <div className="text-xs text-muted-foreground">#{t.id} · {t.requester}</div>
-                    </TableCell>
-                    <TableCell><TaskBadge status={t.status} /></TableCell>
-                    <TableCell className="hidden md:table-cell"><Badge variant="secondary">{t.source}</Badge></TableCell>
-                    <TableCell className="pr-4 text-right text-muted-foreground tabular-nums">{t.time}</TableCell>
-                  </TableRow>
-                )),
-              ])}
-            </TableBody>
-          </Table>
-        </Card>
+        <ListTable>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-full">任务</TableHead>
+              <TableHead className="hidden md:table-cell">来源</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead className="hidden sm:table-cell">时间</TableHead>
+              <TableHead className="w-8" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((t) => {
+              const Icon = SOURCE_ICON[t.source]
+              return (
+                <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t)}>
+                  <TableCell className="max-w-0"><NameCell icon={<Icon />} title={t.title} /></TableCell>
+                  <TableCell className="hidden md:table-cell">{t.source} · {t.model}</TableCell>
+                  <TableCell><TaskBadge status={t.status} /></TableCell>
+                  <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === "今天" ? t.time : t.day}</TableCell>
+                  <TableCell>
+                    <RowMenu items={[
+                      { label: "查看详情", onSelect: () => setOpen(t) },
+                      ...(t.source === "自动化" ? [{ label: "查看来源自动化", href: "#automations" }] : []),
+                      ...(t.status === "failed" ? [{ label: "复制为新任务", onSelect: () => setCreating(true) }] : []),
+                    ]} />
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </ListTable>
 
         {pages > 1 && (
           <div className="flex items-center justify-between">

@@ -1,21 +1,10 @@
+import { ListTable, NameCell, RowMenu } from "@/components/page-table"
 import { useState } from "react"
 import { Calendar, Clock, GitBranch, Pencil, Plus, Table2, Webhook } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -24,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { StatusBadge } from "@/components/status"
@@ -45,43 +34,39 @@ export function AutomationsPage() {
         <p className="text-sm text-muted-foreground">{items.filter((a) => a.enabled).length} 条启用中 · 过去 7 天共运行 {items.reduce((n, a) => n + a.runs7d, 0)} 次</p>
         <Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" />新建</Button>
       </div>
-      <Card className="py-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-4">名称</TableHead>
-              <TableHead>触发方式</TableHead>
-              <TableHead className="hidden lg:table-cell">上次触发</TableHead>
-              <TableHead className="hidden md:table-cell text-right">7 天运行</TableHead>
-              <TableHead className="pr-4 text-right">启用</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((a) => {
-              const Icon = TRIGGER_ICON[a.trigger]
-              return (
-                <TableRow key={a.id} className="cursor-pointer" onClick={() => setOpen(a)}>
-                  <TableCell className="pl-4">
-                    <div>{a.name}</div>
-                    <div className="text-xs text-muted-foreground">{a.owner}</div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="secondary"><Icon />{a.trigger}</Badge>
-                      <span className="hidden text-muted-foreground xl:inline">{a.rule}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell"><StatusBadge tone={a.lastOk ? "ok" : "bad"}>{a.last}</StatusBadge></TableCell>
-                  <TableCell className="hidden md:table-cell text-right tabular-nums">{a.runs7d}</TableCell>
-                  <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
-                    <Switch checked={a.enabled} onCheckedChange={(v) => toggle(a.id, v)} aria-label={`启用 ${a.name}`} />
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </Card>
+      <ListTable>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-full">名称</TableHead>
+            <TableHead className="hidden lg:table-cell">上次触发</TableHead>
+            <TableHead className="hidden md:table-cell">7 天运行</TableHead>
+            <TableHead>启用</TableHead>
+            <TableHead className="w-8" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((a) => {
+            const Icon = TRIGGER_ICON[a.trigger]
+            return (
+              <TableRow key={a.id} className="cursor-pointer" onClick={() => setOpen(a)}>
+                <TableCell className="max-w-0"><NameCell icon={<Icon />} title={a.name} sub={`${a.trigger} · ${a.rule}`} /></TableCell>
+                <TableCell className="hidden lg:table-cell"><StatusBadge tone={a.lastOk ? "ok" : "bad"}>{a.last}</StatusBadge></TableCell>
+                <TableCell className="hidden md:table-cell tabular-nums">{a.runs7d}</TableCell>
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <Switch checked={a.enabled} onCheckedChange={(v) => toggle(a.id, v)} aria-label={`启用 ${a.name}`} />
+                </TableCell>
+                <TableCell>
+                  <RowMenu items={[
+                    { label: "查看详情", onSelect: () => setOpen(a) },
+                    { label: "立即运行", onSelect: () => toast(`已开始运行：${a.name}`) },
+                    { label: "编辑", onSelect: () => setOpen(a) },
+                  ]} />
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </ListTable>
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <SheetContent className="sm:max-w-lg">

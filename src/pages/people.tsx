@@ -1,29 +1,18 @@
+import { ListTable, NameCell, RowMenu } from "@/components/page-table"
 import { useState } from "react"
-import { Ellipsis, RotateCw, Search } from "lucide-react"
+import { RotateCw, Search } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
 
@@ -74,68 +63,51 @@ export function PeoplePage() {
         </Button>
       </div>
 
-      <Card className="py-0">
-        {rows.length ? (
-          <Table>
+      {rows.length ? (
+          <ListTable>
             <TableHeader>
-              <TableRow>
-                <TableHead className="pl-4">成员</TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-full">成员</TableHead>
                 <TableHead className="hidden md:table-cell">部门</TableHead>
-                <TableHead>角色</TableHead>
+                <TableHead className="hidden sm:table-cell">角色</TableHead>
                 <TableHead>状态</TableHead>
-                <TableHead className="w-12 pr-4" />
+                <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((p) => (
                 <TableRow key={p.email}>
-                  <TableCell className="pl-4">
-                    <div className="flex items-center gap-3">
-                      <Avatar size="sm"><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">{p.name}{p.role === "owner" && <Badge variant="secondary">拥有者</Badge>}</div>
-                        <div className="truncate text-xs text-muted-foreground">{p.email} · {p.ids ? `${p.ids} 个身份` : "无飞书身份"}</div>
-                      </div>
-                    </div>
+                  <TableCell className="max-w-0">
+                    <NameCell media={<Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>} title={p.name}
+                      badge={p.role === "owner" && <Badge variant="secondary">拥有者</Badge>}
+                      sub={`${p.email} · ${p.ids ? `${p.ids} 个身份` : "无飞书身份"}`} />
                   </TableCell>
-                  <TableCell className="hidden md:table-cell text-muted-foreground">{p.dept}</TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">{p.dept}</TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <Select value={p.role} disabled={p.role === "owner"} onValueChange={(v) => { update(p.email, { role: v as Role }); toast(`${p.name} 的角色已改为${ROLE_LABEL[v as Role]}`) }}>
                       <SelectTrigger size="sm" className="w-24"><SelectValue /></SelectTrigger>
                       <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r} disabled={r === "owner"}>{ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
                     </Select>
                   </TableCell>
                   <TableCell><StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge></TableCell>
-                  <TableCell className="pr-4">
-                    <DropdownMenu>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="更多操作"><Ellipsis /></Button></DropdownMenuTrigger>
-                        </TooltipTrigger>
-                        <TooltipContent>更多操作</TooltipContent>
-                      </Tooltip>
-                      <DropdownMenuContent align="end">
-                        {p.account === "none" ? (
-                          <DropdownMenuItem onClick={() => { update(p.email, { account: "active" }); toast(`已在飞书发送 ${p.email} 和临时密码`) }}>开账号</DropdownMenuItem>
-                        ) : (
-                          <>
-                            <DropdownMenuItem onClick={() => toast("已重发密码")}>重发密码</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => { navigator.clipboard?.writeText(p.email); toast("已复制") }}>复制邮箱</DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {p.account === "active" ? (
-                              <DropdownMenuItem variant="destructive" disabled={p.role === "owner"} onClick={() => setDisabling(p)}>停用</DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem onClick={() => update(p.email, { account: "active" })}>启用</DropdownMenuItem>
-                            )}
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                  <TableCell>
+                    <RowMenu items={[
+                      { label: "复制邮箱", onSelect: () => { navigator.clipboard?.writeText(p.email); toast("已复制") } },
+                      "separator",
+                      ...(p.account === "none"
+                        ? [{ label: "开账号", onSelect: () => { update(p.email, { account: "active" }); toast(`已在飞书发送 ${p.email} 和临时密码`) } }]
+                        : [
+                            { label: "重发密码", onSelect: () => toast("已重发密码") },
+                            p.account === "active"
+                              ? { label: "停用", destructive: true, disabled: p.role === "owner", onSelect: () => setDisabling(p) }
+                              : { label: "启用", onSelect: () => update(p.email, { account: "active" }) },
+                          ]),
+                    ]} />
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </ListTable>
         ) : (
           <Empty>
             <EmptyHeader>
@@ -144,7 +116,6 @@ export function PeoplePage() {
             </EmptyHeader>
           </Empty>
         )}
-      </Card>
 
       <AlertDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)}>
         <AlertDialogContent>

@@ -1,9 +1,10 @@
+import { toast } from "sonner"
+import { ListTable, NameCell, RowMenu } from "@/components/page-table"
 import { useState } from "react"
 import { Download, FileAudio, FileText, Inbox, Search } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
@@ -11,7 +12,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { library, transcriptPreview, type LibItem } from "@/data"
 
@@ -49,37 +50,38 @@ export function LibraryPage() {
         </Select>
       </div>
 
-      <Card className="py-0">
-        {rows.length ? (
-          <Table>
+      {rows.length ? (
+          <ListTable>
             <TableHeader>
-              <TableRow>
-                <TableHead className="pl-4">名称</TableHead>
-                <TableHead>类型</TableHead>
-                <TableHead className="hidden md:table-cell">归属人</TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-full">名称</TableHead>
+                <TableHead className="hidden md:table-cell">类型</TableHead>
                 <TableHead className="hidden sm:table-cell">大小</TableHead>
-                <TableHead className="pr-4 text-right">创建时间</TableHead>
+                <TableHead>创建时间</TableHead>
+                <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((l) => (
                 <TableRow key={l.id} className="cursor-pointer" onClick={() => setOpen(l)}>
-                  <TableCell className="pl-4">
-                    <div className="flex items-center gap-2">
-                      {l.kind === "逐字稿" ? <FileAudio className="size-4 text-muted-foreground" /> : <FileText className="size-4 text-muted-foreground" />}
-                      {l.name}
-                    </div>
+                  <TableCell className="max-w-0">
+                    <NameCell icon={l.kind === "逐字稿" ? <FileAudio /> : <FileText />} title={l.name} sub={`${l.owner} · ${l.kind === "逐字稿" ? "通话录音" : "文件"}`} />
                   </TableCell>
-                  <TableCell><Badge variant={l.kind === "逐字稿" ? "secondary" : "outline"}>{l.kind === "逐字稿" ? "通话" : "文件"}</Badge></TableCell>
-                  <TableCell className="hidden md:table-cell">{l.owner}</TableCell>
-                  <TableCell className="hidden sm:table-cell text-muted-foreground">{l.size}</TableCell>
-                  <TableCell className="pr-4 text-right text-muted-foreground tabular-nums">{l.created}</TableCell>
+                  <TableCell className="hidden md:table-cell"><Badge variant="outline">{l.kind === "逐字稿" ? "逐字稿" : "文件"}</Badge></TableCell>
+                  <TableCell className="hidden sm:table-cell tabular-nums">{l.size}</TableCell>
+                  <TableCell className="text-muted-foreground! tabular-nums">{l.created}</TableCell>
+                  <TableCell>
+                    <RowMenu items={[
+                      { label: "查看详情", onSelect: () => setOpen(l) },
+                      ...(l.kind === "逐字稿" ? [] : [{ label: "下载", onSelect: () => toast(`开始下载 ${l.name}`) }]),
+                    ]} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </ListTable>
         ) : (
-          <Empty>
+          <Empty className="border">
             <EmptyHeader>
               <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
               <EmptyTitle>没有匹配的内容</EmptyTitle>
@@ -90,7 +92,6 @@ export function LibraryPage() {
             </EmptyContent>
           </Empty>
         )}
-      </Card>
       <p className="text-xs text-muted-foreground">当前显示最新 {rows.length} 条，共 {library.length} 条。</p>
 
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>

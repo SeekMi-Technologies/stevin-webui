@@ -61,6 +61,7 @@ import {
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useTheme } from "@/components/theme-provider"
+import { StevinMark } from "@/components/brand"
 import { tasks } from "@/data"
 import { AccountPage } from "@/pages/account"
 import { ActivityPage } from "@/pages/activity"
@@ -138,7 +139,7 @@ function AppSidebar({ route }: { route: string }) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <a href="#activity">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-semibold">S</div>
+                <div className="flex aspect-square size-8 items-center justify-center"><StevinMark className="size-5 text-foreground" /></div>
                 <div className="grid flex-1 text-left leading-tight">
                   <span className="truncate font-medium">Stevin</span>
                   <span className="truncate text-xs text-muted-foreground">SeekMi Technologies</span>
