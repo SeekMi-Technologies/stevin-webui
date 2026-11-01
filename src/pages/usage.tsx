@@ -56,7 +56,7 @@ export function UsagePage() {
                     <span className="font-mono text-xs">{m.model}</span>
                     <span className="text-muted-foreground tabular-nums">{m.credits.toLocaleString()} · {share}%</span>
                   </div>
-                  <Progress value={share} />
+                  <Progress value={share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
                 </div>
               )
             })}

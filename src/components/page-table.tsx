@@ -47,6 +47,10 @@ export function CompactTable({ className, ...props }: React.ComponentProps<typeo
   )
 }
 
+// A select in a row or a settings line, as Claude draws one: the value and a caret with no
+// hairline or fill until the pointer is on it (SelectTrigger's className).
+export const GHOST_SELECT = "w-auto border-transparent bg-transparent shadow-none hover:bg-accent dark:bg-transparent dark:hover:bg-accent"
+
 // A catalogue's tile: 36 square, the controls' 8px corner, a hairline, a mark or initial on it.
 export function LogoTile({ children, className }: { children: React.ReactNode; className?: string }) {
   return (

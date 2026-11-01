@@ -4,17 +4,24 @@ import { STATUS_LABEL, type TaskStatus } from "@/data"
 
 type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
 
-const VARIANT = {
-  ok: "success",
-  info: "info",
-  warn: "warning",
-  bad: "destructive",
-  idle: "secondary",
-  running: "running",
+// A status reads as a coloured dot and its word on a quiet outline: in a long list a row of
+// solid colour blocks is loud, a column of dots scans. Running's dot breathes.
+const DOT = {
+  ok: "bg-chart-2",
+  info: "bg-info-border",
+  warn: "bg-chart-3",
+  bad: "bg-destructive",
+  idle: "bg-muted-foreground/60",
+  running: "bg-violet animate-pulse",
 } as const
 
 export function StatusBadge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  return <Badge variant={VARIANT[tone]}>{children}</Badge>
+  return (
+    <Badge variant="outline" className="gap-1.5 font-normal text-foreground">
+      <span className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} aria-hidden="true" />
+      {children}
+    </Badge>
+  )
 }
 
 const TASK_TONE: Record<TaskStatus, Tone> = {

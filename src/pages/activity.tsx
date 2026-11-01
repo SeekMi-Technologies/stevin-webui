@@ -1,5 +1,6 @@
+import { Progress } from "@/components/ui/progress"
+import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Badge } from "@/components/ui/badge"
 import { useEffect, useMemo, useState } from "react"
 import { AudioLines, Check, ChevronDown, ChevronRight, Copy, MessagesSquare, Monitor, Zap } from "lucide-react"
 import { toast } from "sonner"
@@ -12,7 +13,6 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
-import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ListTable, NameCell, RowMenu } from "@/components/page-table"
@@ -38,6 +38,7 @@ export function ActivityPage() {
   const [creating, setCreating] = useState(false)
   const [setupOpen, setSetupOpen] = useState(true)
   const [skipped, setSkipped] = useState(false)
+  const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
     const on = () => setCreating(true)
     window.addEventListener("hl:new-task", on)
@@ -58,45 +59,58 @@ export function ActivityPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Getting started: the steps left first, numbered, each a link onward; the done ones
-          after them, muted, with a tick. Skip hides the card; the pill is how far along. */}
+      {/* Getting started, compact: where you are (a line, a slim bar and n/m), the steps left as
+          links onward, the finished ones folded behind one line. Skip hides the card. */}
       {!skipped && (
         <Collapsible open={setupOpen} onOpenChange={setSetupOpen}>
           <Card className="gap-0 py-0">
-            <CardHeader className="items-center py-3">
+            <CardHeader className="py-4">
               <CardTitle>开始使用</CardTitle>
-              <CardAction className="flex items-center gap-2 self-center">
+              <CardDescription>还差 {todo.length} 步，Stevin 就能替团队干活了。</CardDescription>
+              <CardAction className="flex items-center gap-3 self-center">
+                <div className="hidden items-center gap-2 sm:flex">
+                  <Progress value={(done.length / checklist.length) * 100} className="h-1.5 w-20" />
+                  <span className="text-xs text-muted-foreground tabular-nums">{done.length}/{checklist.length}</span>
+                </div>
                 <Button variant="ghost" size="sm" className="text-text-secondary" onClick={() => setSkipped(true)}>跳过</Button>
-                <Badge variant="outline" className="tabular-nums">{done.length}/{checklist.length}</Badge>
                 <CollapsibleTrigger asChild>
                   <Button variant="ghost" size="icon-sm" aria-label={setupOpen ? "折叠" : "展开"}>
-                    <ChevronDown className={setupOpen ? "" : "-rotate-90"} />
+                    <ChevronDown className={`transition-transform ${setupOpen ? "" : "-rotate-90"}`} />
                   </Button>
                 </CollapsibleTrigger>
               </CardAction>
             </CardHeader>
             <CollapsibleContent>
-              <Separator />
-              <CardContent className="py-2">
-                <ItemGroup className="gap-0">
-                  {todo.map((s, i) => (
-                    <Item key={s.key} size="sm" asChild className="px-2 py-1.5">
-                      <a href="#">
-                        <ItemMedia>
-                          <span className="flex size-5 items-center justify-center rounded-full border text-xs tabular-nums">{i + 1}</span>
-                        </ItemMedia>
-                        <ItemContent><ItemTitle className="font-normal">{s.key}</ItemTitle></ItemContent>
-                        <ItemActions><ChevronRight className="size-4 text-muted-foreground" /></ItemActions>
-                      </a>
-                    </Item>
-                  ))}
-                  {done.map((s) => (
-                    <Item key={s.key} size="sm" className="px-2 py-1.5 text-muted-foreground">
-                      <ItemMedia><span className="flex size-5 items-center justify-center"><Check className="size-4" /></span></ItemMedia>
-                      <ItemContent><ItemTitle className="font-normal text-muted-foreground">{s.key}</ItemTitle></ItemContent>
-                    </Item>
-                  ))}
-                </ItemGroup>
+              <CardContent className="flex flex-col gap-1 pt-0 pb-3">
+                {todo.map((s, i) => (
+                  <Item key={s.key} variant="outline" size="sm" asChild className="hover:bg-accent/60">
+                    <a href="#">
+                      <ItemMedia>
+                        <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground tabular-nums">{done.length + i + 1}</span>
+                      </ItemMedia>
+                      <ItemContent><ItemTitle>{s.key}</ItemTitle></ItemContent>
+                      <ItemActions><ChevronRight className="size-4 text-muted-foreground" /></ItemActions>
+                    </a>
+                  </Item>
+                ))}
+                <Collapsible open={doneOpen} onOpenChange={setDoneOpen}>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm" className="mt-1 w-fit font-normal text-muted-foreground">
+                      <Check />已完成 {done.length} 项
+                      <ChevronDown className={`transition-transform ${doneOpen ? "" : "-rotate-90"}`} />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <ItemGroup className="gap-0">
+                      {done.map((s) => (
+                        <Item key={s.key} size="sm" className="py-1.5 text-muted-foreground">
+                          <ItemMedia><span className="flex size-6 items-center justify-center"><Check className="size-4 text-success" /></span></ItemMedia>
+                          <ItemContent><ItemTitle className="font-normal text-muted-foreground line-through">{s.key}</ItemTitle></ItemContent>
+                        </Item>
+                      ))}
+                    </ItemGroup>
+                  </CollapsibleContent>
+                </Collapsible>
               </CardContent>
             </CollapsibleContent>
           </Card>

@@ -40,10 +40,26 @@ npm run build      # 类型检查 + 打包
 - `components/brand.tsx`：Stevin 标志，从 Figma「🔺 Brand」（节点 2003:6，Logo/Stevin/Mark/Black）原样导出，`currentColor` 着色。浏览器标签图标是 `public/favicon.svg`（Icon/Stevin/Avatar Dark）。
 - `components/status.tsx`：任务状态到 Badge 颜色的映射。
 
+## 比正式控制台多走一步的地方（润色建议，第三轮）
+
+这几处是为了更舒适、更好看而做的，正式控制台目前还不是这样，实现时可以按需采纳：
+
+| 改动 | 用到的 shadcn 组件 | 为什么 |
+|---|---|---|
+| 内容区是侧栏底色上的一块白色圆角面板 | `Sidebar variant="inset"` + `SidebarInset` | 侧栏和内容有了层次，和 Claude、Linear 一样；暗色下面板比侧栏稍亮 |
+| 导航项 32 高、次要色，当前项主色 | `SidebarMenuButton` 默认尺寸 | 原来 36 高的灰块太重 |
+| 侧栏底部显示姓名 + 邮箱 + 展开箭头 | `SidebarMenuButton size="lg"` + `DropdownMenu` | shadcn 的 NavUser 写法，原来只有一个被截断的邮箱 |
+| 顶栏右侧：「搜索… ⌘K」和带文字的主操作（「+ 新建任务」，提示快捷键 N） | `Button`、`Kbd`、`Tooltip` | 原来是一个孤零零的「+」，看不出是什么 |
+| ⌘K 命令面板：跳到任意页面、新建任务/自动化/MCP、切换外观 | `Command` + `CommandDialog`（这一轮用 `npx shadcn add command` 加入，依赖 `cmdk`） | 页面多了以后最快的导航方式。注意：这个版本的 `CommandDialog` 需要自己在里面包一层 `<Command>` |
+| 状态徽标改为「彩色圆点 + 文字」的描边样式，进行中的点会呼吸 | `Badge variant="outline"`（见 `components/status.tsx`） | 长列表里一排实心色块太吵，圆点更好扫读 |
+| 表格行里的下拉（成员的角色）和账户的主题选择用无边框样式，悬停才出底色 | `SelectTrigger` + `GHOST_SELECT`（`components/page-table.tsx`） | 14 行每行一个带框下拉太杂 |
+| 「开始使用」更紧凑：标题下一行说明，右侧细进度条 + 4/6 + 跳过；只列剩下的步骤（描边小卡片），已完成的收进「已完成 4 项」 | `Card`、`Progress`、`Item variant="outline"`、`Collapsible` | 原来 6 行占了活动页三分之一 |
+| 用量的按模型分解用图表蓝色细条 | `Progress` | 原来是粗黑条，和上面的额度条不统一 |
+
 ## 外壳（`src/App.tsx`）
 
 - **侧栏** 240 宽（`--sidebar-width: 15rem`），一列平铺的导航，不分组；每项 36 高、中等字重、8 圆角。顶部是标志、「Stevin」、套餐徽标（Free）和折叠按钮；底部是你的邮箱和角色，点开是账户菜单（账户、外观、语言、退出）。
-- **顶栏** 56 高、白底：只有页面名（16 半粗），右端是这一页自己的操作，用一个图标按钮发事件：活动、自动化、MCP 是「+」（新建），成员是下载（导出），实时对话是 ⋯。各页面监听自己的事件（`hl:new-task`、`hl:new-automation`、`hl:new-mcp`、`hl:export-people`）。
+- **顶栏** 56 高：左边折叠按钮和页面名（16 半粗），右端是搜索（⌘K）和这一页自己的操作（带文字的按钮，发事件）：活动、自动化、MCP 是「+」（新建），成员是下载（导出），实时对话是 ⋯。各页面监听自己的事件（`hl:new-task`、`hl:new-automation`、`hl:new-mcp`、`hl:export-people`）。
 - **内容区** 一列 922 宽，离顶栏 32。
 - **分段筛选**（「全部 14 / 自动化 2 / …」）用 shadcn 的 `Tabs` + `TabsList`：它的灰色底槽和白色选中块就是控制台的分段控件，计数是浅色数字。
 

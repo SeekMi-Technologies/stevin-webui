@@ -1,3 +1,4 @@
+import { GHOST_SELECT } from "@/components/page-table"
 import { Check } from "lucide-react"
 import { toast } from "sonner"
 
@@ -140,7 +141,7 @@ export function AccountPage() {
             </FieldContent>
             {/* Claude's borderless "value ⌄": the Select's trigger with no hairline or fill. */}
             <Select value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
-              <SelectTrigger id="theme" className="w-auto border-transparent bg-transparent shadow-none hover:bg-accent dark:bg-transparent"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="theme" className={GHOST_SELECT}><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="light">浅色</SelectItem>
                 <SelectItem value="dark">深色</SelectItem>

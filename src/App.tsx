@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import type React from "react"
-import { Activity, AudioLines, Building2, ChartColumn, Download, Ellipsis, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, Plug, Plus, Settings, Sun, User, Users, Wrench, Zap } from "lucide-react"
+import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, Ellipsis, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, Plug, Plus, Search, Settings, Sun, User, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -11,6 +11,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
 import { StevinMark } from "@/components/brand"
+import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command"
+import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { AccountPage } from "@/pages/account"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
@@ -79,18 +81,53 @@ function useHashRoute() {
 
 // The page's own action in the top bar, as the console has it: a + that starts something
 // new, a download, or a ⋯; each page listens for its event.
-const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string }> = {
-  activity: { icon: Plus, label: "新建任务", event: "hl:new-task" },
+const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string; key?: string; iconOnly?: boolean }> = {
+  activity: { icon: Plus, label: "新建任务", event: "hl:new-task", key: "N" },
   automations: { icon: Plus, label: "新建自动化", event: "hl:new-automation" },
-  mcps: { icon: Plus, label: "添加自定义 MCP", event: "hl:new-mcp" },
-  people: { icon: Download, label: "导出成员", event: "hl:export-people" },
-  live: { icon: Ellipsis, label: "更多", event: "hl:live-more" },
+  mcps: { icon: Plus, label: "添加 MCP", event: "hl:new-mcp" },
+  people: { icon: Download, label: "导出", event: "hl:export-people" },
+  live: { icon: Ellipsis, label: "更多", event: "hl:live-more", iconOnly: true },
+}
+
+// ⌘K: jump to any page, start something new, or switch the theme, from anywhere.
+function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { setTheme } = useTheme()
+  const run = (fn: () => void) => { onOpenChange(false); fn() }
+  return (
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="搜索" description="跳到页面、新建或切换外观">
+      <Command>
+      <CommandInput placeholder="搜索页面或操作…" />
+      <CommandList>
+        <CommandEmpty>没有找到。</CommandEmpty>
+        <CommandGroup heading="页面">
+          {ALL.map((i) => (
+            <CommandItem key={i.id} value={`${i.label} ${i.id}`} onSelect={() => run(() => { location.hash = i.id })}>
+              <i.icon />{i.label}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading="操作">
+          <CommandItem onSelect={() => run(() => { location.hash = "activity"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />新建任务<CommandShortcut>N</CommandShortcut></CommandItem>
+          <CommandItem onSelect={() => run(() => { location.hash = "automations"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-automation")), 50) })}><Zap />新建自动化</CommandItem>
+          <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />添加 MCP</CommandItem>
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading="外观">
+          <CommandItem onSelect={() => run(() => setTheme("light"))}><Sun />浅色</CommandItem>
+          <CommandItem onSelect={() => run(() => setTheme("dark"))}><Moon />深色</CommandItem>
+          <CommandItem onSelect={() => run(() => setTheme("system"))}><Monitor />跟随系统</CommandItem>
+        </CommandGroup>
+      </CommandList>
+      </Command>
+    </CommandDialog>
+  )
 }
 
 function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader className="px-4 pt-4 pb-2">
         <div className="flex h-6 items-center gap-2 group-data-[collapsible=icon]:justify-center">
           <a href="#activity" className="flex min-w-0 items-center gap-2">
@@ -107,7 +144,7 @@ function AppSidebar({ route }: { route: string }) {
             <SidebarMenu className="gap-0.5">
               {NAV.flatMap((g) => g.items).map((i) => (
                 <SidebarMenuItem key={i.id}>
-                  <SidebarMenuButton asChild isActive={route === i.id} tooltip={i.label} className="h-9 rounded-lg px-2.5 font-medium">
+                  <SidebarMenuButton asChild isActive={route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
                     <a href={`#${i.id}`}><i.icon /><span>{i.label}</span></a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -121,12 +158,13 @@ function AppSidebar({ route }: { route: string }) {
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" className="h-11 rounded-lg px-2">
+                <SidebarMenuButton size="lg" className="rounded-lg px-2 data-[state=open]:bg-sidebar-accent">
                   <Avatar className="size-8"><AvatarFallback>陈</AvatarFallback></Avatar>
                   <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate text-sm">siyuan.chen@seekmi.ai</span>
-                    <span className="truncate text-xs text-text-secondary">所有者</span>
+                    <span className="truncate text-sm font-medium">陈思远</span>
+                    <span className="truncate text-xs text-text-secondary">siyuan.chen@seekmi.ai</span>
                   </div>
+                  <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
@@ -167,6 +205,14 @@ function AppSidebar({ route }: { route: string }) {
 export default function App() {
   const route = useHashRoute()
   useShortcuts()
+  const [cmdOpen, setCmdOpen] = useState(false)
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setCmdOpen((o) => !o) }
+    }
+    window.addEventListener("keydown", on)
+    return () => window.removeEventListener("keydown", on)
+  }, [])
   const cur = ALL.find((p) => p.id === route) ?? ALL[0]
   const Page = cur.page
   const action = ACTIONS[cur.id]
@@ -174,28 +220,37 @@ export default function App() {
     <TooltipProvider>
       <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
         <AppSidebar route={cur.id} />
-        <SidebarInset>
-          {/* The top bar: the page's name, and its own action at the end. 56 tall, white. */}
-          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-popover pr-6 pl-4">
-            <SidebarTrigger className="-ml-1 text-muted-foreground md:hidden" />
-            <h1 className="px-2 text-base font-semibold">{cur.label}</h1>
-            {action && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="ml-auto" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}>
-                    <action.icon />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{action.label}</TooltipContent>
-              </Tooltip>
-            )}
+        {/* The page is a panel on the sidebar's ground (shadcn's inset sidebar). */}
+        <SidebarInset className="bg-popover">
+          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 rounded-t-xl border-b bg-popover/90 px-4 backdrop-blur md:pr-5">
+            <SidebarTrigger className="-ml-1 text-muted-foreground" />
+            <h1 className="text-base font-semibold">{cur.label}</h1>
+            <div className="ml-auto flex items-center gap-2">
+              <Button variant="outline" size="sm" className="hidden w-52 justify-start gap-2 font-normal text-muted-foreground md:flex" onClick={() => setCmdOpen(true)}>
+                <Search />搜索…<KbdGroup className="ml-auto"><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>
+              </Button>
+              <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="搜索" onClick={() => setCmdOpen(true)}><Search /></Button>
+              {action && (action.iconOnly ? (
+                <Button variant="ghost" size="icon-sm" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}><action.icon /></Button>
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent(action.event))}>
+                      <action.icon data-icon="inline-start" />{action.label}
+                    </Button>
+                  </TooltipTrigger>
+                  {action.key && <TooltipContent className="flex items-center gap-2">{action.label}<Kbd>{action.key}</Kbd></TooltipContent>}
+                </Tooltip>
+              ))}
+            </div>
           </header>
-          {/* The page's column: 922 wide, 32 from the top. */}
-          <main className="mx-auto flex w-full max-w-[970px] flex-1 flex-col px-6 pt-8 pb-18">
+          {/* SidebarInset is the page's <main>; this is its column. */}
+          <div className="mx-auto flex w-full max-w-[970px] flex-1 flex-col px-6 pt-8 pb-18">
             <Page />
-          </main>
+          </div>
         </SidebarInset>
       </SidebarProvider>
+      <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} />
       <Toaster position="bottom-right" />
     </TooltipProvider>
   )
