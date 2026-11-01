@@ -118,7 +118,6 @@ export function ActivityPage() {
       )}
 
       <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold">任务</h2>
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         <Tabs value={filter} onValueChange={(v) => { setFilter(v); setPage(1) }}>
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
