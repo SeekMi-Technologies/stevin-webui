@@ -22,16 +22,12 @@ npm run build      # 类型检查 + 打包
 - **字号**：`text-xs` 13 / 18.2，`text-sm` 14 / 19.6，`text-base` 16 / 22.4。
 - **圆角**：控件 8（`rounded-lg`），菜单 10，卡片和弹窗 12（`rounded-xl`）。
 
-### 2. 改过的 shadcn 组件源码（只有这几处）
-| 文件 | 改动 | 原因 |
-|---|---|---|
-| `components/ui/card.tsx` | `rounded-2xl` → `rounded-xl`；内边距 16 → 20（`--card-spacing: spacing(5)`）；标题和内容的间距 16 → 12（`gap-3`） | 卡片圆角 12，标题和内容更紧凑 |
-| `components/ui/avatar.tsx` | 去掉头像外的 `::after` 描边圈 | 灰底圆形头像外多一圈线，看起来像溢出 |
-| `components/ui/card.tsx`（头部） | 没有描述时 `CardHeader` 垂直居中，`CardAction` 只占一行 | 单行卡片头的标题和按钮居中对齐 |
+### 2. shadcn 组件源码：全部原样
+`card.tsx` 和 `avatar.tsx` 也已经用 `npx shadcn@4.22.1 add card avatar --overwrite` 换回原样（卡片圆角 12、内边距和间距 16、`ring-1` 细边、标题 16 号中等字重；头像外有一圈描边）。
 
-想看用和不用的对比：账户菜单 → 演示 →「原样 shadcn」下有三个开关（⌘K 搜「原样」也行），每个开关把一处改动恢复成原样，页面实时切换，刷新后仍保留。开关只是 `index.css` 末尾一段演示用的 CSS，组件源码不变；实现时不要照搬这段。
+**卡片头的同行内容**：原样的 `CardAction` 顶对齐标题，内容比标题那一行（22 高）高或矮时就会偏上或偏下。所以每个 `CardAction` 都加上 `flex h-5.5 items-center`：动作区和标题一样高（22），里面的按钮、标签、文字都在这一行里垂直居中，比 22 高的控件（28 的小按钮、32 的 Tabs）上下各溢出一点，不撑高卡片头。有描述的卡片头也一样，动作对齐的是标题那一行。
 
-其余 shadcn 组件都是 `npx shadcn add` 加进来的原样代码。文本框（`Input`）也是原样的：32 高，和按钮一样。
+所有 shadcn 组件都是 `npx shadcn add` 加进来的原样代码。文本框（`Input`）也是原样的：32 高，和按钮一样。
 
 ### 3. 新增的组合件（只用 shadcn 组件拼的，不是新组件）
 - `components/page-table.tsx`：控制台的两种表格形式。
@@ -60,7 +56,7 @@ npm run build      # 类型检查 + 打包
 | 状态改为「彩色圆点 + 文字」，不带框 | 纯 span（见 `components/status.tsx`） | 长列表里一排色块或描边框都太吵，圆点更好扫读 |
 | 实时对话的语音区只留五根会动的竖条（静音 / 未开始时静止、变淡），不要光球和标志 | 纯 span + `animate-voice-bar` | 越朴素越不抢对话内容 |
 | 待确认动作是一行描边的 `Item`（没有底色和阴影）：琥珀色圆点、动作名 + 工具名、下面一行细节，右边 1/3 翻页、放弃、确认（确认的提示里写着也可以直接说「好」或「不」） | `Item variant="outline"`、`Tooltip` | 原来的卡片太占地方 |
-| 卡片头只有一行时，标题和右侧操作垂直居中（shadcn 默认顶对齐，且操作跨两行） | 改了 `components/ui/card.tsx` 的 `CardHeader` / `CardAction` | 折叠的卡片里标题偏上 |
+| 卡片头的标题和右侧操作垂直居中 | `CardAction` 用 `flex h-5.5 items-center`，组件源码原样（见第 2 节） | 原样顶对齐时，比标题高的按钮显得偏下 |
 | 表格行里的下拉（成员的角色）和账户的主题选择用无边框样式，悬停才出底色 | `SelectTrigger` + `GHOST_SELECT`（`components/page-table.tsx`） | 14 行每行一个带框下拉太杂 |
 | 「开始使用」更紧凑：标题下一行说明，右侧细进度条 + 4/6 + 跳过；只列剩下的步骤（描边小卡片），已完成的收进「已完成 4 项」，展开后每项一行 28 高、没有间隙 | `Card`、`Progress`、`Item variant="outline"`、`Collapsible` | 原来 6 行占了活动页三分之一 |
 | 用量的按模型分解用图表蓝色细条 | `Progress` | 原来是粗黑条，和上面的额度条不统一 |

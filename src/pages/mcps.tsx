@@ -245,7 +245,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                         <span className="font-normal text-muted-foreground tabular-nums">{all.filter((t) => allowed.has(t.name)).length} / {all.length}</span>
                       </CollapsibleTrigger>
                       {g.id !== "delete" && (
-                        <CardAction className="flex gap-1">
+                        <CardAction className="flex h-5.5 items-center gap-1">
                           <Button variant="ghost" size="sm" onClick={() => setAllowed((a) => new Set([...a, ...all.map((t) => t.name)]))}>全部允许</Button>
                           <Button variant="ghost" size="sm" onClick={() => setAllowed((a) => new Set([...a].filter((n) => !all.some((t) => t.name === n))))}>全部拒绝</Button>
                         </CardAction>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, Ellipsis, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, Undo2, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, Ellipsis, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -21,7 +21,7 @@ import { agentPerms, automations, consolePerms, dataPerms, integrations, library
 import { AccountPage } from "@/pages/account"
 import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
-import { STOCK, useDemo } from "@/demo"
+import { useDemo } from "@/demo"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
 import { IntegrationsPage } from "@/pages/integrations"
@@ -164,7 +164,7 @@ function ContentGroups({ run }: { run: (fn: () => void) => void }) {
 // new, or switch the theme, from anywhere.
 function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { setTheme } = useTheme()
-  const { fresh, setFresh, stock, toggleStock } = useDemo()
+  const { fresh, setFresh } = useDemo()
   const run = (fn: () => void) => { onOpenChange(false); fn() }
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title="搜索" description="搜索页面、内容和操作">
@@ -190,7 +190,6 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         <CommandGroup heading="演示">
           <CommandItem onSelect={() => run(() => { setFresh(!fresh); location.hash = "activity" })}><Sparkles />{fresh ? "回到有数据的工作区" : "首次登录（空工作区）"}</CommandItem>
           {DEMO_PAGES.map((d) => <CommandItem key={d.hash} onSelect={() => run(() => { location.hash = d.hash })}><d.icon />{d.label}</CommandItem>)}
-          {STOCK.map((o) => <CommandItem key={o.key} value={`原样 shadcn ${o.label}`} onSelect={() => run(() => toggleStock(o.key))}><Undo2 />{stock.includes(o.key) ? "改回：" : "原样 shadcn："}{o.label}</CommandItem>)}
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading="外观">
@@ -207,7 +206,7 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
   const { open, toggleSidebar } = useSidebar()
-  const { fresh, setFresh, stock, toggleStock } = useDemo()
+  const { fresh, setFresh } = useDemo()
   return (
     <Sidebar collapsible="icon">
       {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
@@ -292,9 +291,6 @@ function AppSidebar({ route }: { route: string }) {
                     <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); location.hash = "activity" }}>首次登录（空工作区）</DropdownMenuCheckboxItem>
                     <DropdownMenuSeparator />
                     {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.hash} asChild><a href={`#${d.hash}`}><d.icon />{d.label}</a></DropdownMenuItem>)}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-xs text-muted-foreground">原样 shadcn（不用改过的源码）</DropdownMenuLabel>
-                    {STOCK.map((o) => <DropdownMenuCheckboxItem key={o.key} checked={stock.includes(o.key)} onCheckedChange={() => toggleStock(o.key)} onSelect={(e) => e.preventDefault()}>{o.label}</DropdownMenuCheckboxItem>)}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSeparator />

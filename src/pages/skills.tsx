@@ -76,7 +76,7 @@ function FoldCard({ title, note, defaultOpen, children }: { title: React.ReactNo
         <CardHeader>
           <CardTitle>{title}</CardTitle>
           {note && <CardDescription>{note}</CardDescription>}
-          <CardAction>
+          <CardAction className="flex h-5.5 items-center">
             <CollapsibleTrigger asChild>
               <Button variant="ghost" size="icon-sm" className="group/fold" aria-label="展开或折叠"><ChevronDown className="transition-transform group-data-[state=closed]/fold:-rotate-90" /></Button>
             </CollapsibleTrigger>

@@ -65,7 +65,7 @@ export function LivePage() {
           {state === "connecting" && <StatusBadge tone="info">连接中</StatusBadge>}
           {state === "live" && <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{clock}</span>}
         </CardTitle>
-        <CardAction className="flex items-center gap-2">
+        <CardAction className="flex h-5.5 items-center gap-2">
           <Tabs value={view} onValueChange={setView}>
             <TabsList>
               <TabsTrigger value="voice"><AudioLines />语音</TabsTrigger>

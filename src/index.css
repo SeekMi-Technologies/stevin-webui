@@ -186,22 +186,3 @@
     @apply font-sans;
     }
 }
-
-/* 演示：原样 shadcn 对比（README §2）。Only for the demo switches under 演示 — not part of the
-   design. Each block undoes one edit to a shadcn source while <html data-stock> names it. */
-html[data-stock~="card"] [data-slot="card"]:not([data-size="sm"]) {
-  --card-spacing: calc(var(--spacing) * 4);
-  border-radius: var(--radius-2xl);
-}
-html[data-stock~="card"] [data-slot="card"]:not(.gap-0) { gap: var(--card-spacing); }
-html[data-stock~="head"] [data-slot="card-header"] { align-items: start; }
-html[data-stock~="head"] [data-slot="card-action"] { grid-row: 1 / span 2; align-self: start; }
-html[data-stock~="avatar"] [data-slot="avatar"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  border: 1px solid var(--border);
-  mix-blend-mode: darken;
-}
-html.dark[data-stock~="avatar"] [data-slot="avatar"]::after { mix-blend-mode: lighten; }

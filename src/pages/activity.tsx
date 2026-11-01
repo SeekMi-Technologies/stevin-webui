@@ -68,7 +68,7 @@ export function ActivityPage() {
             <CardHeader className="py-4">
               <CardTitle>开始使用</CardTitle>
               <CardDescription>还差 {todo.length} 步，Stevin 就能替团队干活了。</CardDescription>
-              <CardAction className="flex items-center gap-3 self-center">
+              <CardAction className="flex h-5.5 items-center gap-3">
                 <div className="hidden items-center gap-2 sm:flex">
                   <Progress value={(done.length / steps.length) * 100} className="h-1.5 w-20" />
                   <span className="text-xs text-muted-foreground tabular-nums">{done.length}/{steps.length}</span>
