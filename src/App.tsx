@@ -367,14 +367,14 @@ export default function App() {
                 <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
                 {detail ? (
                   <Breadcrumb className="min-w-0">
-                    <BreadcrumbList className="flex-nowrap text-base">
+                    <BreadcrumbList className="flex-nowrap text-xl">
                       <BreadcrumbItem><BreadcrumbLink href={`#${cur.id}`}>{cur.label}</BreadcrumbLink></BreadcrumbItem>
                       <BreadcrumbSeparator />
                       <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate font-semibold"><h1>{detail}</h1></BreadcrumbPage></BreadcrumbItem>
                     </BreadcrumbList>
                   </Breadcrumb>
                 ) : (
-                  <h1 className="text-base font-semibold">{cur.label}</h1>
+                  <h1 className="text-xl font-semibold">{cur.label}</h1>
                 )}
                 <div id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
                 <div className="ml-auto flex items-center gap-2">
