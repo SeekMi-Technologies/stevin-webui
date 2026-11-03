@@ -4,7 +4,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemHeader, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -235,38 +235,35 @@ export function LivePage() {
   // than one waiting: the queue's 1/3 at the top right. The next fades in after you answer;
   // when none are left the conversation carries on.
   const ask = asks[at]
-  // Laid out like a request: its head says it waits on you (and, with more than one, the
-  // queue's 1/3); then what it is, what exactly will happen — in full, since that is what you
-  // are approving — and the tool it will use; its foot says you can answer out loud, with
-  // 放弃 / 确认 at the right. Something that deletes gets a red 确认. The same card in both
-  // views, the column's full width.
+  // What Stevin wants your go-ahead on (shadcn's Item, muted), the same card in both views at
+  // the column's full width: the action with its tool, and the queue's 1/3 at the right; what
+  // exactly will happen (two lines at most); 放弃 / 确认 side by side; and a reminder that
+  // saying 好 or 不 works too. Something that deletes gets a red 确认删除. The next fades in
+  // after you answer; when none are left the conversation carries on.
   const danger = /\.delete$/.test(ask?.tool ?? "")
   const askPanel = waiting && (
     <Item key={ask.title} variant="muted" role="group" aria-label={tr("等你确认")}
-      className="w-full shrink-0 gap-3 rounded-2xl p-4 text-left duration-300 animate-in fade-in zoom-in-95">
-      <ItemHeader className="h-6">
-        <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="size-2 rounded-full bg-chart-3 motion-safe:animate-pulse" aria-hidden="true" />{tr("等你确认")}
-        </span>
-        {asks.length > 1 && (
-          <span className="flex items-center gap-0.5">
-            <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
-            <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
-            <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
-          </span>
-        )}
-      </ItemHeader>
-      <ItemContent className="min-w-0 basis-full gap-1">
-        <ItemTitle className="w-full">{ask.title}</ItemTitle>
-        <ItemDescription className="line-clamp-none text-foreground/80">{ask.detail}</ItemDescription>
-        <code className="mt-1 w-fit max-w-full truncate font-mono text-xs text-muted-foreground">{ask.tool}</code>
+      className="w-full shrink-0 gap-2.5 rounded-2xl p-3.5 text-left duration-300 animate-in fade-in zoom-in-95">
+      <ItemContent className="min-w-0 gap-1">
+        <ItemTitle className="w-full">
+          <span className="truncate">{ask.title}</span>
+          <code className="hidden max-w-full shrink truncate rounded-sm bg-background px-1.5 font-mono text-xs font-normal text-muted-foreground sm:inline">{ask.tool}</code>
+        </ItemTitle>
+        <ItemDescription>{ask.detail}</ItemDescription>
       </ItemContent>
-      <ItemFooter className="flex-wrap gap-x-3 gap-y-2">
+      {asks.length > 1 && (
+        <ItemActions className="gap-0.5 self-start">
+          <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
+          <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
+          <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
+        </ItemActions>
+      )}
+      <ItemFooter className="flex-col gap-2">
+        <div className="grid w-full grid-cols-2 gap-2">
+          <Button variant="outline" className="bg-background" onClick={() => answer(false)}>{tr("放弃")}</Button>
+          <Button variant={danger ? "destructive" : "default"} onClick={() => answer(true)}>{danger ? tr("确认删除") : tr("确认")}</Button>
+        </div>
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Mic className="size-3.5" aria-hidden="true" />{tr("也可以直接说「好」或「不」")}</p>
-        <span className="ml-auto flex gap-2">
-          <Button variant="outline" size="sm" className="bg-background" onClick={() => answer(false)}>{tr("放弃")}</Button>
-          <Button variant={danger ? "destructive" : "default"} size="sm" onClick={() => answer(true)}>{danger ? tr("确认删除") : tr("确认")}</Button>
-        </span>
       </ItemFooter>
       <p className="sr-only" aria-live="polite">{tr("等你确认")}：{ask.title}</p>
     </Item>
