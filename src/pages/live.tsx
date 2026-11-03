@@ -387,8 +387,11 @@ export function LivePage() {
           // keeps to the newest line, and fades out at the top.
           <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
             <div className="relative flex min-h-0 w-full flex-1 flex-col">
-            <ScrollArea ref={record} className="min-h-0 w-full flex-1 mask-t-from-92%">
-              <MessageGroup className="gap-5 pt-6 pb-2">
+            {/* The scrollbar floats, so the lines keep a 16 gutter on the right for it. Scrolled
+                up, the record's foot fades and 回到最新 sits there in the middle, above the
+                call controls. */}
+            <ScrollArea ref={record} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
+              <MessageGroup className="gap-5 pt-6 pr-4 pb-2">
                 {lines.map((l, i) =>
                   l.who === "work" ? (
                     <WorkStep key={i} text={l.text} step={l.step ?? "done"} />
@@ -405,22 +408,21 @@ export function LivePage() {
                 )}
               </MessageGroup>
             </ScrollArea>
+            {away && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="outline" size="icon" className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-popover shadow-sm duration-200 animate-in fade-in" aria-label={tr("回到最新")} onClick={() => toLatest(true)}>
+                    <ArrowDown />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{tr("回到最新")}</TooltipContent>
+              </Tooltip>
+            )}
             </div>
             {waiting && askPanel}
-            {/* The call controls, and — once you have scrolled up — 回到最新 at the row's right
-                end, outside the record so it never covers a line. */}
-            <div className="relative flex w-full shrink-0 justify-center pb-1">
+            {/* The call controls. */}
+            <div className="flex w-full shrink-0 justify-center pb-1">
               {controls}
-              {away && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" className="absolute top-1.5 right-0 rounded-full bg-popover duration-200 animate-in fade-in" aria-label={tr("回到最新")} onClick={() => toLatest(true)}>
-                      <ArrowDown />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">{tr("回到最新")}</TooltipContent>
-                </Tooltip>
-              )}
             </div>
           </div>
         )}
