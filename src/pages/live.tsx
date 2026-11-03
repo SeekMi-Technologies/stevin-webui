@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Ellipsis, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
+import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Ellipsis, Headphones, Hourglass, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
@@ -12,7 +14,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toggle } from "@/components/ui/toggle"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { cn } from "@/lib/utils"
 import { earlierTranscript, liveAsks, transcript } from "@/data"
@@ -61,7 +62,7 @@ type Step = "running" | "waiting" | "done"
 const STEP_LABEL: Record<Step, string> = { running: tr("进行中"), waiting: tr("等你确认"), done: tr("已完成") }
 function WorkStep({ text, step, compact }: { text: string; step: Step; compact?: boolean }) {
   const icon = step === "running" ? <Spinner />
-    : step === "waiting" ? <span className="size-2 rounded-full bg-chart-3" />
+    : step === "waiting" ? <Hourglass className="text-chart-3" />
     : <Check className="text-chart-2" />
   if (compact) return (
     <Item variant="muted" size="xs" className="mx-auto w-fit max-w-full flex-nowrap rounded-2xl px-3 py-1.5 text-left">
@@ -247,7 +248,7 @@ export function LivePage() {
       <ItemContent className="min-w-0 gap-1">
         <ItemTitle className="w-full">
           <span className="truncate">{ask.title}</span>
-          <code className="hidden max-w-full shrink truncate rounded-sm bg-background px-1.5 font-mono text-xs font-normal text-muted-foreground sm:inline">{ask.tool}</code>
+          <Badge variant="outline" className="hidden max-w-full shrink truncate bg-background font-mono font-normal sm:inline-flex">{ask.tool}</Badge>
         </ItemTitle>
         <ItemDescription className="line-clamp-none">{ask.detail}</ItemDescription>
       </ItemContent>
@@ -272,26 +273,26 @@ export function LivePage() {
   // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
   // end. The two faces crossfade with a small scale.
   const controls = state === "live" ? (
-    <div key="live" className="flex h-11 items-center gap-1 rounded-full border bg-popover p-1 duration-200 animate-in fade-in zoom-in-95">
+    <ButtonGroup key="live" aria-label={tr("通话")} className="duration-200 animate-in fade-in zoom-in-95">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Toggle ref={muteRef} pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="size-9 min-w-9 rounded-full px-0">
+          <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="bg-popover">
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
         </TooltipTrigger>
         <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 text-center text-sm text-muted-foreground tabular-nums">{clock}</span>
+      <ButtonGroupText role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{clock}</ButtonGroupText>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="destructive" size="icon-lg" className="rounded-full" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
+          <Button variant="destructive" size="icon-lg" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
         <TooltipContent>{tr("结束对话")}</TooltipContent>
       </Tooltip>
-    </div>
+    </ButtonGroup>
   ) : (
-    <Button key="rest" ref={startRef} variant="outline" size="lg" className="h-11 gap-2 rounded-full bg-popover px-5 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
-      {/* No data-icon: shadcn trims the padding on an icon's side, which pushes this off centre. */}
+    <Button key="rest" ref={startRef} variant="outline" size="lg" className="bg-popover px-4 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
+      {/* Without data-icon, whose shorter padding on the icon's side pushes it off centre. */}
       {state === "connecting" ? <Spinner /> : <Mic />}
       {state === "connecting" ? tr("连接中") : tr("开始对话")}
     </Button>
@@ -309,8 +310,8 @@ export function LivePage() {
       {/* The session's state and the view switch live in the top bar: 进行中 after the page
           title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
       <TopBar slot="title">
-        {state === "live" && <StatusBadge tone="running">{tr("进行中")}</StatusBadge>}
-        {state === "connecting" && <StatusBadge tone="info">{tr("连接中")}</StatusBadge>}
+        {state === "live" && <Badge variant="outline"><Circle className="fill-violet text-violet motion-safe:animate-pulse" />{tr("进行中")}</Badge>}
+        {state === "connecting" && <Badge variant="outline"><Spinner />{tr("连接中")}</Badge>}
       </TopBar>
       <TopBar slot="actions">
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
@@ -340,7 +341,7 @@ export function LivePage() {
           // and a line of small print under 开始对话.
           <div className="flex min-h-0 flex-col items-center pt-1 pb-1 text-center">
             <p className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground" aria-hidden="true">
-              {waiting && <span className="size-2 rounded-full bg-chart-3 motion-safe:animate-pulse" />}{label}
+              {waiting && <Hourglass className="size-3.5 text-chart-3" />}{label}
             </p>
 
             {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
@@ -407,7 +408,11 @@ export function LivePage() {
                       <MessageContent className="gap-1">
                         <MessageHeader className="px-0 font-normal group-data-[align=end]/message:self-end">{l.who === "you" ? tr("你") : "Stevin"} · {l.at}</MessageHeader>
                         {l.who === "you"
-                          ? <p className="ml-auto w-fit max-w-[85%] rounded-2xl bg-muted px-3.5 py-2 leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</p>
+                          ? (
+                            <Item variant="muted" size="sm" className="ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2">
+                              <ItemContent><ItemTitle className="line-clamp-none font-normal leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</ItemTitle></ItemContent>
+                            </Item>
+                          )
                           : <p className="max-w-[92%] leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</p>}
                       </MessageContent>
                     </Message>
@@ -416,11 +421,10 @@ export function LivePage() {
               </MessageGroup>
             </ScrollArea>
             {away && (
-              // It floats over the record, so it stays opaque on hover (the outline button's
-              // hover is the theme's 6% muted, which lets the lines show through).
+              // It floats over the record, so it is the solid default button (opaque on hover).
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-popover shadow-sm duration-200 animate-in fade-in hover:bg-[color-mix(in_oklch,var(--popover),var(--foreground)_6%)] dark:bg-popover dark:hover:bg-[color-mix(in_oklch,var(--popover),var(--foreground)_10%)]" aria-label={tr("回到最新")} onClick={() => toLatest(true)}>
+                  <Button size="icon" className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full shadow-sm duration-200 animate-in fade-in" aria-label={tr("回到最新")} onClick={() => toLatest(true)}>
                     <ArrowDown />
                   </Button>
                 </TooltipTrigger>
