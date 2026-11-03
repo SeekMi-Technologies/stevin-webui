@@ -143,3 +143,5 @@ npm run build      # 类型检查 + 打包
 ### 实时对话里用的组件
 
 除了五根竖条（shadcn 没有音量可视化，是 span + `src/index.css` 里的动画）、字幕的普通文字和逐字浮现，页面里的东西都是 shadcn 组件：顶栏状态 `Badge`（ghost，无边框，前面是 lucide 的圆点 / `Spinner`）、`Tabs`、`DropdownMenu`；通话控制 `ButtonGroup` + `Toggle` + `ButtonGroupText` + `Button`（三段都是白底描边，挂断只有图标是红色）；审批卡片和 Stevin 做的事是 `Item`，工具名是 `Badge`（outline、等宽字）；文字记录 `ScrollArea` + `Message`，你的话是 `Item`（muted）做的气泡；「回到最新」是默认样式的圆形 `Button`（实色，不透）。
+
+**工具名**统一用 `Badge`（outline、等宽字，不加粗）：实时对话的审批卡片、MCP 详情页的工具列表、权限页的权限编号都是同一种写法。出错页里句子中的错误编号仍是普通 `code`（它不是工具名）。

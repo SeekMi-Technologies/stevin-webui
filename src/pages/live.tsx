@@ -248,7 +248,7 @@ export function LivePage() {
       <ItemContent className="min-w-0 gap-1">
         <ItemTitle className="w-full">
           <span className="truncate">{ask.title}</span>
-          <Badge variant="outline" className="hidden max-w-full shrink truncate bg-background font-mono font-normal sm:inline-flex">{ask.tool}</Badge>
+          <Badge variant="outline" className="hidden max-w-full shrink truncate font-mono font-normal sm:inline-flex">{ask.tool}</Badge>
         </ItemTitle>
         <ItemDescription className="line-clamp-none">{ask.detail}</ItemDescription>
       </ItemContent>
