@@ -71,7 +71,7 @@ function WorkStep({ text, step, compact }: { text: string; step: Step; compact?:
   )
   return (
     <Item variant="outline" size="xs" className="flex-nowrap rounded-xl px-3 py-2">
-      <ItemMedia variant="icon" className="size-6 rounded-md bg-muted">{icon}</ItemMedia>
+      <ItemMedia variant="icon" className="size-5">{icon}</ItemMedia>
       <ItemContent className="min-w-0"><ItemTitle className="w-full font-normal">{text}</ItemTitle></ItemContent>
       <ItemActions className="shrink-0 text-xs text-muted-foreground">{STEP_LABEL[step]}</ItemActions>
     </Item>
@@ -236,7 +236,7 @@ export function LivePage() {
   // when none are left the conversation carries on.
   const ask = asks[at]
   const askPanel = waiting && (
-    <Item key={ask.title} variant="muted" role="group" aria-label={tr("等你确认")} className="w-full max-w-[28rem] shrink-0 gap-3 rounded-2xl p-4 text-left duration-300 animate-in fade-in zoom-in-95">
+    <Item key={ask.title} variant="muted" role="group" aria-label={tr("等你确认")} className="w-full max-w-[36rem] shrink-0 gap-3 rounded-2xl p-4 text-left duration-300 animate-in fade-in zoom-in-95">
       <ItemContent className="min-w-0 gap-1">
         <ItemTitle className="w-full flex-wrap">
           {ask.title}
@@ -295,7 +295,9 @@ export function LivePage() {
     // waits on your approval shows in the conversation's flow. The page never scrolls: it is exactly the space under the top
     // bar (the shell's 56 bar and its 1px line, 16 above, 16 below), and when that is short the voice's
     // area gives way first (128 down to 64, the bars' tallest), then the transcript view's record.
-    <div className="mx-auto -mb-14 flex h-[calc(100svh-5.5rem-1px)] w-full max-w-[34rem] flex-col justify-center gap-3 overflow-hidden">
+    <div className={cn("mx-auto -mb-14 flex h-[calc(100svh-5.5rem-1px)] w-full max-w-[42rem] flex-col justify-center gap-3 overflow-hidden",
+      // Dead centre reads low, so the voice sits a little above it (space below, up to 96).
+      view === "voice" && "pb-[min(12svh,6rem)]")}>
     <div className={cn("flex min-h-0 w-full flex-col", view === "transcript" && "flex-1")}>
       {/* The session's state and the view switch live in the top bar: 进行中 after the page
           title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
@@ -356,7 +358,7 @@ export function LivePage() {
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the
                 newest at the bottom, the top fading out; a new speaker crossfades in. At rest it
                 says how long the last call ran. */}
-            <div className="flex h-14 w-full max-w-[28rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-75%">
+            <div className="flex h-14 w-full max-w-[36rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-75%">
               {live ? (
                 <div key={`${demo.turn}-${speaker}`} className="max-w-full duration-300 animate-in fade-in">
                   {speaker === "you" && <p className="text-base leading-7 text-muted-foreground"><Words parts={you} n={heard} /></p>}
@@ -403,14 +405,23 @@ export function LivePage() {
                 )}
               </MessageGroup>
             </ScrollArea>
-            {away && (
-              <Button variant="outline" size="sm" className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-popover shadow-sm duration-200 animate-in fade-in" onClick={() => toLatest(true)}>
-                <ArrowDown data-icon="inline-start" />{tr("最新")}
-              </Button>
-            )}
             </div>
             {waiting && askPanel}
-            <div className="shrink-0 pb-1">{controls}</div>
+            {/* The call controls, and — once you have scrolled up — 回到最新 at the row's right
+                end, outside the record so it never covers a line. */}
+            <div className="relative flex w-full shrink-0 justify-center pb-1">
+              {controls}
+              {away && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button variant="outline" size="icon" className="absolute top-1.5 right-0 rounded-full bg-popover duration-200 animate-in fade-in" aria-label={tr("回到最新")} onClick={() => toLatest(true)}>
+                      <ArrowDown />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">{tr("回到最新")}</TooltipContent>
+                </Tooltip>
+              )}
+            </div>
           </div>
         )}
       </div>
