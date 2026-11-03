@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Ellipsis, Headphones, Hourglass, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
+import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Ellipsis, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -56,13 +56,13 @@ function pieces(text: string) {
 }
 
 // Something Stevin started, as a step in the conversation (shadcn's Item): what it is doing,
-// and how far it has got — running (spinner), waiting on your go-ahead (amber), or done
+// and how far it has got — running (spinner), waiting on your go-ahead (an amber dot), or done
 // (check). In the record it is a full-width outlined row; under the voice, a compact pill.
 type Step = "running" | "waiting" | "done"
 const STEP_LABEL: Record<Step, string> = { running: tr("进行中"), waiting: tr("等你确认"), done: tr("已完成") }
 function WorkStep({ text, step, compact }: { text: string; step: Step; compact?: boolean }) {
   const icon = step === "running" ? <Spinner />
-    : step === "waiting" ? <Hourglass className="text-chart-3" />
+    : step === "waiting" ? <Circle className="size-2.5! fill-chart-3 text-chart-3" />
     : <Check className="text-chart-2" />
   if (compact) return (
     <Item variant="muted" size="xs" className="mx-auto w-fit max-w-full flex-nowrap rounded-2xl px-3 py-1.5 text-left">
