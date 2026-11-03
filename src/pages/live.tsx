@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Item, ItemContent, ItemDescription, ItemFooter, ItemHeader, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageAvatar, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -22,9 +22,10 @@ import { liveAsks, transcript } from "@/data"
 import { lang, tr } from "@/i18n"
 
 type State = "idle" | "connecting" | "live"
-// While a session is live, Stevin is doing one of three things, and the bars say which:
-// listening to you, working on what you asked, or speaking back.
-type Phase = "listening" | "thinking" | "speaking"
+// While a session is live, Stevin is doing one of four things, and the card says which:
+// listening to you, working on what you asked, speaking back, or waiting for you to approve
+// something before it acts.
+type Phase = "listening" | "thinking" | "speaking" | "waiting"
 type Turn = { you: string; work?: string; said: string }
 
 // The demo replays the transcript turn by turn: your words come in while it listens, the work
@@ -55,12 +56,16 @@ function Words({ parts, n }: { parts: string[]; n: number }) {
   return <span aria-hidden="true">{parts.slice(0, n).map((w, i) => <span key={i} className="motion-safe:animate-word-in">{w}</span>)}</span>
 }
 
-const PHASE_LABEL: Record<Phase, string> = { listening: tr("在听"), thinking: tr("在处理"), speaking: tr("在说") }
+const PHASE_LABEL: Record<Phase, string> = { listening: tr("在听"), thinking: tr("在处理"), speaking: tr("在说"), waiting: tr("等你确认") }
+// The turn where Stevin asks before it acts (rescheduling the client weekly): when it has said
+// so, the call waits on you, and what it wants to do takes the transcript's place.
+const ASK_TURN = 1
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
 const DELAY: Record<Phase, number[]> = {
   listening: [0, 0.18, 0.36, 0.12, 0.3],
   thinking: [0, 0.15, 0.3, 0.45, 0.6],
   speaking: [0, 0.22, 0.09, 0.31, 0.15],
+  waiting: [0, 0.12, 0.24, 0.36, 0.48],
 }
 const SPEAK_DURATION = [0.7, 0.62, 0.78, 0.66, 0.74]
 // Under reduced motion the bars stand still, at a voice's shape while listening or speaking.
@@ -96,10 +101,12 @@ export function LivePage() {
   }, [state])
 
   // One step of the demo at a time. Listening waits while you're muted (it can't hear you);
-  // a turn rests a moment after Stevin finishes before the next one begins.
+  // a turn rests a moment after Stevin finishes before the next one begins; on the turn where
+  // it asks first, it waits for your answer instead.
   useEffect(() => {
     if (state !== "live") return
     const { phase, n } = demo
+    if (phase === "waiting") return
     let next: typeof demo, wait: number
     if (phase === "listening") {
       if (muted) return
@@ -108,10 +115,11 @@ export function LivePage() {
     } else if (phase === "thinking") {
       next = { ...demo, phase: "speaking", n: 0 }; wait = turn.work ? 1800 : 700
     } else if (n < said.length) { next = { ...demo, n: n + 1 }; wait = 80 }
+    else if (demo.turn === ASK_TURN && asks.length > 0) { next = { ...demo, phase: "waiting", n: 0 }; wait = 900 }
     else { next = { turn: (demo.turn + 1) % TURNS.length, phase: "listening", n: 0 }; wait = 2400 }
     const t = setTimeout(() => setDemo(next), wait)
     return () => clearTimeout(t)
-  }, [state, muted, demo, you, said, turn])
+  }, [state, muted, demo, you, said, turn, asks.length])
 
   // Keyboard users keep their place: starting moves focus to mute, ending back to start.
   useEffect(() => {
@@ -123,7 +131,7 @@ export function LivePage() {
   const start = () => {
     moved.current = true
     setState("connecting")
-    setTimeout(() => { setSecs(0); setDemo({ turn: 0, phase: "listening", n: 0 }); setState("live") }, 1200)
+    setTimeout(() => { setSecs(0); setAsks(liveAsks); setAt(0); setDemo({ turn: 0, phase: "listening", n: 0 }); setState("live") }, 1200)
   }
   const end = () => { moved.current = true; setEnded(secs); setState("idle") }
   const answer = (ok: boolean) => {
@@ -131,6 +139,8 @@ export function LivePage() {
     const next = asks.filter((_, i) => i !== at)
     setAsks(next)
     setAt((a) => Math.min(a, Math.max(0, next.length - 1)))
+    // Once nothing is left to approve, the conversation picks up again.
+    if (next.length === 0) setDemo((d) => ({ turn: (d.turn + 1) % TURNS.length, phase: "listening", n: 0 }))
   }
   const clock = mmss(secs)
   const live = state === "live"
@@ -138,12 +148,46 @@ export function LivePage() {
   const heard = phase === "listening" ? demo.n : you.length
   // At rest (ready, or after a call) the bars keep a voice's shape at full strength and breathe
   // slowly; they go faint only while muted, or while connecting.
-  const resting = state === "idle"
+  const waiting = live && phase === "waiting" && asks.length > 0
+  const resting = state === "idle" || waiting
   const still = !live || (muted && phase === "listening")
   const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("连接中") : tr("准备好")
   // Who the transcript line belongs to: you while it listens (and while it thinks, if it
   // started nothing), the work while it runs, Stevin while it speaks.
   const speaker = phase === "speaking" ? "stevin" : phase === "thinking" && turn.work ? "work" : "you"
+
+  // What Stevin wants your go-ahead on, in the call itself: when it has asked, this takes the
+  // transcript's place (shadcn's Item, muted). The action and its tool, what exactly will
+  // happen, then 放弃 / 确认 side by side and a reminder that saying 好 or 不 works too. More
+  // than one waiting: the queue's 1/3 at the top right. The next fades in after you answer;
+  // when none are left the conversation carries on.
+  const ask = asks[at]
+  const askPanel = waiting && (
+    <Item key={ask.title} variant="muted" role="group" aria-label={tr("等你确认")} className="w-full max-w-[28rem] shrink-0 gap-3 rounded-2xl p-4 text-left duration-300 animate-in fade-in zoom-in-95">
+      <ItemContent className="min-w-0 gap-1">
+        <ItemTitle className="w-full flex-wrap">
+          {ask.title}
+          <code className="max-w-full truncate rounded-sm bg-background px-1.5 font-mono text-xs font-normal text-muted-foreground">{ask.tool}</code>
+        </ItemTitle>
+        <ItemDescription className="line-clamp-2">{ask.detail}</ItemDescription>
+      </ItemContent>
+      {asks.length > 1 && (
+        <ItemActions className="gap-0.5 self-start">
+          <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
+          <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
+          <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
+        </ItemActions>
+      )}
+      <ItemFooter className="flex-col gap-2">
+        <div className="grid w-full grid-cols-2 gap-2">
+          <Button variant="outline" className="bg-background" onClick={() => answer(false)}>{tr("放弃")}</Button>
+          <Button onClick={() => answer(true)}>{tr("确认")}</Button>
+        </div>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Mic className="size-3.5" aria-hidden="true" />{tr("也可以直接说「好」或「不」")}</p>
+      </ItemFooter>
+      <p className="sr-only" aria-live="polite">{tr("等你确认")}：{ask.title}</p>
+    </Item>
+  )
 
   // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
   // end. The two faces crossfade with a small scale.
@@ -173,8 +217,8 @@ export function LivePage() {
   )
 
   return (
-    // A compact card in the middle of the page, like a voice mode; what waits on you sits
-    // under it, the same width. The page never scrolls: it is exactly the space under the top
+    // A compact card in the middle of the page, like a voice mode; what waits on your approval
+    // shows inside it, in the conversation's flow. The page never scrolls: it is exactly the space under the top
     // bar (the shell's 56 bar and its 1px line, 16 above, 16 below), and when that is short the voice's
     // area gives way first (160 down to 64, the bars' tallest), then the transcript view's record.
     <div className="mx-auto -mb-14 flex h-[calc(100svh-5.5rem-1px)] w-full max-w-[34rem] flex-col justify-center gap-3 overflow-hidden">
@@ -212,7 +256,9 @@ export function LivePage() {
           // filling the middle, one line of transcript under it, the call controls right below,
           // and a line of small print under 开始对话.
           <div className="flex min-h-0 flex-col items-center pt-1 pb-1 text-center">
-            <p className="shrink-0 text-sm text-muted-foreground" aria-hidden="true">{label}</p>
+            <p className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground" aria-hidden="true">
+              {waiting && <span className="size-2 rounded-full bg-chart-3 motion-safe:animate-pulse" />}{label}
+            </p>
 
             {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
                 listens, a low wave walking across while it works, taller and quicker while it
@@ -232,6 +278,8 @@ export function LivePage() {
               </div>
             </div>
 
+            {waiting ? askPanel : (
+            <>
             {/* One line of transcript, whoever is talking: you in the secondary colour, the work
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the
                 newest at the bottom, the top fading out; a new speaker crossfades in. At rest it
@@ -250,6 +298,8 @@ export function LivePage() {
               )}
               <p className="sr-only" aria-live="polite">{live && phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
             </div>
+            </>
+            )}
 
             <div className="mt-3 shrink-0">{controls}</div>
             {/* Small print under 开始对话 only; while live the pill is the last thing in the card. */}
@@ -278,6 +328,7 @@ export function LivePage() {
                 )}
               </MessageGroup>
             </ScrollArea>
+            {waiting && <div className="flex justify-center">{askPanel}</div>}
             <div className="flex justify-center">{controls}</div>
           </div>
         )}
@@ -285,45 +336,6 @@ export function LivePage() {
 
     </Card>
 
-      {state === "live" && asks.length > 0 && (
-        <div>
-          {/* What waits on you: a card of its own under the call, the same width (shadcn's Item,
-              outlined). Its head says it is waiting on you, with the queue's 1/3 at the right;
-              then the action with its tool and what exactly will happen; its foot says you can
-              answer out loud, with 放弃 / 确认 at the right. The next one fades in after you
-              answer. */}
-          <Item variant="outline" role="group" aria-label={tr("等你确认")} className="gap-3 rounded-2xl bg-popover p-4">
-            <ItemHeader>
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="size-2 rounded-full bg-chart-3 motion-safe:animate-pulse" aria-hidden="true" />{tr("等你确认")}
-              </span>
-              {asks.length > 1 && (
-                <span className="flex items-center gap-0.5">
-                  <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
-                  <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
-                  <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
-                </span>
-              )}
-            </ItemHeader>
-            <ItemContent key={asks[at].title} className="min-w-0 basis-full gap-1 duration-300 animate-in fade-in">
-              <ItemTitle className="w-full">
-                <span className="truncate">{asks[at].title}</span>
-                <code className="hidden shrink-0 rounded-sm bg-muted px-1.5 font-mono text-xs font-normal text-muted-foreground sm:inline">{asks[at].tool}</code>
-              </ItemTitle>
-              <ItemDescription className="line-clamp-2">{asks[at].detail}</ItemDescription>
-            </ItemContent>
-            <ItemFooter className="min-w-0 flex-wrap">
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Mic className="size-3.5 shrink-0" aria-hidden="true" />{tr("也可以直接说「好」或「不」")}
-              </span>
-              <span className="ml-auto flex shrink-0 gap-2">
-                <Button variant="outline" size="sm" onClick={() => answer(false)}>{tr("放弃")}</Button>
-                <Button size="sm" onClick={() => answer(true)}>{tr("确认")}</Button>
-              </span>
-            </ItemFooter>
-          </Item>
-        </div>
-      )}
     </div>
   )
 }
