@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AudioLines, BookOpen, ChevronLeft, ChevronRight, Ellipsis, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
@@ -19,9 +19,50 @@ import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { cn } from "@/lib/utils"
 import { liveAsks, transcript } from "@/data"
-import { tr } from "@/i18n"
+import { lang, tr } from "@/i18n"
 
 type State = "idle" | "connecting" | "live"
+// While a session is live, Stevin is doing one of three things, and the bars say which:
+// listening to you, working on what you asked, or speaking back.
+type Phase = "listening" | "thinking" | "speaking"
+type Turn = { you: string; work?: string; said: string }
+
+// The demo replays the transcript turn by turn: your words come in while it listens, the work
+// it started shows while it thinks, then its answer comes in while it speaks.
+const TURNS: Turn[] = transcript.reduce<Turn[]>((turns, l) => {
+  if (l.who === "you") turns.push({ you: l.text, said: "" })
+  else if (l.who === "work") turns[turns.length - 1].work = l.text
+  else turns[turns.length - 1].said = l.text
+  return turns
+}, [])
+
+// A line in the pieces it streams in: words in English, characters and words in Chinese
+// (Intl.Segmenter), each space riding on the word before it.
+function pieces(text: string) {
+  const out: string[] = []
+  for (const { segment } of new Intl.Segmenter(lang === "en" ? "en" : "zh", { granularity: "word" }).segment(text)) {
+    if (/^\s+$/.test(segment) && out.length) out[out.length - 1] += segment
+    else out.push(segment)
+  }
+  return out
+}
+
+// The first n pieces of a line; each settles in from a soft blur as it arrives (plain under
+// reduced motion). The rest are laid out but invisible, so a centred line doesn't shift as it
+// grows. Screen readers get the finished line from the live region instead.
+function Words({ parts, n }: { parts: string[]; n: number }) {
+  return <span aria-hidden="true">{parts.map((w, i) => <span key={i} className={i < n ? "motion-safe:animate-word-in" : "opacity-0"}>{w}</span>)}</span>
+}
+
+const PHASE_LABEL: Record<Phase, string> = { listening: tr("正在听…"), thinking: tr("正在处理…"), speaking: tr("正在说…") }
+const DELAY: Record<Phase, number[]> = {
+  listening: [0, 0.18, 0.36, 0.12, 0.3],
+  thinking: [0, 0.15, 0.3, 0.45, 0.6],
+  speaking: [0, 0.22, 0.09, 0.31, 0.15],
+}
+const SPEAK_DURATION = [0.7, 0.62, 0.78, 0.66, 0.74]
+// Under reduced motion the bars stand still, at a voice's shape while listening or speaking.
+const STILL = ["motion-reduce:h-3", "motion-reduce:h-6", "motion-reduce:h-8", "motion-reduce:h-5", "motion-reduce:h-3"]
 
 export function LivePage() {
   const [state, setState] = useState<State>("live")
@@ -31,6 +72,13 @@ export function LivePage() {
   const [secs, setSecs] = useState(47)
   const [asks, setAsks] = useState(liveAsks)
   const [at, setAt] = useState(0)
+  const [demo, setDemo] = useState<{ turn: number; phase: Phase; n: number }>({ turn: 0, phase: "listening", n: 0 })
+  const turn = TURNS[demo.turn]
+  const you = useMemo(() => pieces(turn.you), [turn])
+  const said = useMemo(() => pieces(turn.said), [turn])
+  const muteRef = useRef<HTMLButtonElement>(null)
+  const startRef = useRef<HTMLButtonElement>(null)
+  const moved = useRef(false)
 
   useEffect(() => {
     const on = () => setMuted((m) => !m)
@@ -43,10 +91,37 @@ export function LivePage() {
     return () => clearInterval(t)
   }, [state])
 
+  // One step of the demo at a time. Listening waits while you're muted (it can't hear you);
+  // a turn rests a moment after Stevin finishes before the next one begins.
+  useEffect(() => {
+    if (state !== "live") return
+    const { phase, n } = demo
+    let next: typeof demo, wait: number
+    if (phase === "listening") {
+      if (muted) return
+      if (n < you.length) { next = { ...demo, n: n + 1 }; wait = 110 }
+      else { next = { ...demo, phase: "thinking", n: 0 }; wait = 500 }
+    } else if (phase === "thinking") {
+      next = { ...demo, phase: "speaking", n: 0 }; wait = turn.work ? 1800 : 700
+    } else if (n < said.length) { next = { ...demo, n: n + 1 }; wait = 80 }
+    else { next = { turn: (demo.turn + 1) % TURNS.length, phase: "listening", n: 0 }; wait = 2400 }
+    const t = setTimeout(() => setDemo(next), wait)
+    return () => clearTimeout(t)
+  }, [state, muted, demo, you, said, turn])
+
+  // Keyboard users keep their place: starting moves focus to mute, ending back to start.
+  useEffect(() => {
+    if (!moved.current) return
+    if (state === "live") muteRef.current?.focus()
+    if (state === "idle") startRef.current?.focus()
+  }, [state])
+
   const start = () => {
+    moved.current = true
     setState("connecting")
-    setTimeout(() => { setSecs(0); setState("live") }, 1200)
+    setTimeout(() => { setSecs(0); setDemo({ turn: 0, phase: "listening", n: 0 }); setState("live") }, 1200)
   }
+  const end = () => { moved.current = true; setState("idle") }
   const answer = (ok: boolean) => {
     toast(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
     const next = asks.filter((_, i) => i !== at)
@@ -54,9 +129,11 @@ export function LivePage() {
     setAt((a) => Math.min(a, Math.max(0, next.length - 1)))
   }
   const clock = `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`
-  const lastYou = [...transcript].reverse().find((l) => l.who === "you")
-  const lastSaid = [...transcript].reverse().find((l) => l.who === "assistant")
-  const lastWork = [...transcript].reverse().find((l) => l.who === "work")
+  const live = state === "live"
+  const { phase } = demo
+  const heard = phase === "listening" ? demo.n : you.length
+  const still = !live || (muted && phase === "listening")
+  const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("连接中…") : tr("未开始")
 
   return (
     <Card className="min-h-[calc(100svh-8rem)] w-full">
@@ -65,7 +142,7 @@ export function LivePage() {
       <TopBar slot="title">
         {state === "live" && <StatusBadge tone="running">{tr("进行中")}</StatusBadge>}
         {state === "connecting" && <StatusBadge tone="info">{tr("连接中")}</StatusBadge>}
-        {state === "live" && <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">{clock}</span>}
+        {state === "live" && <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">{clock}</span>}
       </TopBar>
       <TopBar slot="actions">
         <Tabs value={view} onValueChange={setView}>
@@ -91,23 +168,34 @@ export function LivePage() {
       <CardContent className="flex flex-1 flex-col">
         {view === "voice" ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-8 py-10 text-center">
-            {/* The voice: five plain bars that move while the session is live (still and faint
-                when muted or idle). Motion is off for anyone who asked their system for less. */}
+            {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
+                listens, a low wave walking across while it works, taller and quicker while it
+                speaks; still and faint when muted (listening) or not live. Motion is off for
+                anyone who asked their system for less: the bars then hold one shape per state. */}
             <div className="flex flex-col items-center gap-4">
-              <div className="flex h-10 items-center gap-1.5" aria-hidden="true">
+              <div role="img" aria-label={label} className="flex h-10 items-center gap-1.5">
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <span key={i} className={cn("h-2 w-1.5 rounded-full bg-foreground",
-                    state === "live" && !muted ? "motion-safe:animate-voice-bar" : "opacity-30")}
-                    style={{ animationDelay: `${[0, 0.18, 0.36, 0.12, 0.3][i]}s` }} />
+                  <span key={i} className={cn("h-2 w-1.5 rounded-full bg-foreground transition-opacity",
+                    still ? "opacity-30"
+                      : phase === "listening" ? cn("motion-safe:animate-voice-bar", STILL[i])
+                      : phase === "thinking" ? "motion-safe:animate-voice-think"
+                      : cn("motion-safe:animate-voice-speak", STILL[i]))}
+                    style={still ? undefined : { animationDelay: `${DELAY[phase][i]}s`, animationDuration: phase === "speaking" ? `${SPEAK_DURATION[i]}s` : undefined }} />
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">{state === "live" ? (muted ? tr("已静音") : tr("正在听…")) : state === "connecting" ? tr("连接中…") : tr("未开始")}</p>
+              <p className="text-xs text-muted-foreground" aria-hidden="true">{label}</p>
             </div>
-            {state === "live" ? (
-              <div className="flex max-w-md flex-col gap-2">
-                <p className="text-sm text-muted-foreground">{tr("你：")}{lastYou?.text}</p>
-                <Badge variant="secondary" className="mx-auto"><Spinner className="size-3" />{lastWork?.text}</Badge>
-                <p className="text-base">{lastSaid?.text}</p>
+            {live ? (
+              // One turn at a time: a new turn crossfades in. Your words in the secondary colour,
+              // what Stevin started as a chip, its answer in the foreground. The space is held so
+              // the bars above don't move as lines come and go.
+              <div key={demo.turn} className="flex min-h-28 max-w-md flex-col items-center gap-2 duration-300 animate-in fade-in">
+                {heard > 0 && <p className="text-sm text-muted-foreground">{tr("你：")}<Words parts={you} n={heard} /></p>}
+                {turn.work && phase !== "listening" && (
+                  <Badge variant="secondary" className="duration-300 animate-in fade-in"><Spinner className="size-3" />{turn.work}</Badge>
+                )}
+                {phase === "speaking" && <p className="text-base"><Words parts={said} n={demo.n} /></p>}
+                <p className="sr-only" aria-live="polite">{phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">{tr("点「开始对话」，直接跟 Stevin 说要做什么。")}</p>
@@ -170,14 +258,14 @@ export function LivePage() {
 
       <CardFooter className="justify-center gap-3 border-t">
         {state === "idle" ? (
-          <Button size="lg" onClick={start}>{tr("开始对话")}</Button>
+          <Button ref={startRef} size="lg" onClick={start}>{tr("开始对话")}</Button>
         ) : state === "connecting" ? (
           <Button size="lg" disabled><Spinner data-icon="inline-start" />{tr("连接中")}</Button>
         ) : (
           <>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Toggle variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="rounded-full">
+                <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="rounded-full">
                   {muted ? <MicOff /> : <Mic />}
                 </Toggle>
               </TooltipTrigger>
@@ -185,7 +273,7 @@ export function LivePage() {
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="destructive" size="icon-lg" className="rounded-full" aria-label={tr("结束")} onClick={() => setState("idle")}><PhoneOff /></Button>
+                <Button variant="destructive" size="icon-lg" className="rounded-full" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
               </TooltipTrigger>
               <TooltipContent>{tr("结束对话")}</TooltipContent>
             </Tooltip>
