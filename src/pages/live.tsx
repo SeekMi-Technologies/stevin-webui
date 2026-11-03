@@ -238,16 +238,15 @@ export function LivePage() {
   // Laid out like a request: its head says it waits on you (and, with more than one, the
   // queue's 1/3); then what it is, what exactly will happen — in full, since that is what you
   // are approving — and the tool it will use; its foot says you can answer out loud, with
-  // 放弃 / 确认 at the right. Something that deletes gets a red 确认. In the voice view it is
-  // as wide as the transcript line; in the record, as wide as the lines.
+  // 放弃 / 确认 at the right. Something that deletes gets a red 确认. The same card in both
+  // views, the column's full width.
   const danger = /\.delete$/.test(ask?.tool ?? "")
-  const askPanel = (inRecord: boolean) => waiting && (
+  const askPanel = waiting && (
     <Item key={ask.title} variant="muted" role="group" aria-label={tr("等你确认")}
-      className={cn("w-full shrink-0 gap-3 rounded-2xl p-4 text-left duration-300 animate-in fade-in zoom-in-95", inRecord ? "max-w-none" : "max-w-[36rem]")}>
+      className="w-full shrink-0 gap-3 rounded-2xl p-4 text-left duration-300 animate-in fade-in zoom-in-95">
       <ItemHeader className="h-6">
-        {/* The voice view already says 等你确认 at the top; the record says it here. */}
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          {inRecord && <><span className="size-2 rounded-full bg-chart-3 motion-safe:animate-pulse" aria-hidden="true" />{tr("等你确认")}</>}
+          <span className="size-2 rounded-full bg-chart-3 motion-safe:animate-pulse" aria-hidden="true" />{tr("等你确认")}
         </span>
         {asks.length > 1 && (
           <span className="flex items-center gap-0.5">
@@ -384,7 +383,7 @@ export function LivePage() {
               <p className="sr-only" aria-live="polite">{live && phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
             </div>
             {/* While it waits on you, its question stays readable above what it wants to do. */}
-            {waiting && <div className="mt-3 flex w-full shrink-0 justify-center">{askPanel(false)}</div>}
+            {waiting && <div className="mt-3 w-full shrink-0">{askPanel}</div>}
 
             <div className="mt-3 shrink-0">{controls}</div>
             {/* Small print under 开始对话 only; while live the pill is the last thing in the card. */}
@@ -430,7 +429,7 @@ export function LivePage() {
               </Tooltip>
             )}
             </div>
-            {waiting && <div className="w-full shrink-0 pr-4">{askPanel(true)}</div>}
+            {waiting && askPanel}
             {/* The call controls. */}
             <div className="flex w-full shrink-0 justify-center pb-1">
               {controls}
