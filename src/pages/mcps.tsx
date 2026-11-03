@@ -260,7 +260,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                         {rows.map((t) => (
                           <div key={t.name} className="flex items-center gap-4 border-t py-3">
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2"><span className="font-medium">{t.label}</span><code className="hidden font-mono text-xs text-muted-foreground sm:inline">{t.name}</code></div>
+                              <div className="flex items-center gap-2"><span className="font-medium">{t.label}</span><Badge variant="outline" className="hidden font-mono font-normal sm:inline-flex">{t.name}</Badge></div>
                               <div className="truncate text-xs text-text-secondary">{t.desc}</div>
                             </div>
                             {t.confirm ? <Badge variant="secondary">{tr("需确认")}</Badge> : <span className="text-xs text-muted-foreground">{tr("自动")}</span>}

@@ -52,6 +52,21 @@ export const checklist = [
   { key: tr("安装第一个 MCP"), done: false },
 ]
 
+// Earlier in the same call: shown above the replayed turns in the transcript view, so the
+// record is long enough to scroll.
+export const earlierTranscript = [
+  { who: "you", text: tr("早，今天有什么要我先处理的吗？"), at: "14:38:12" },
+  { who: "assistant", text: tr("有三件：两份合同等你审批，一个客户投诉还没回复，还有周五团建的预算要确认。"), at: "14:38:15" },
+  { who: "you", text: tr("投诉那个先帮我起草一个回复，语气客气一点。"), at: "14:38:40" },
+  { who: "work", text: tr("起草给「华东物流」的投诉回复"), at: "14:38:41" },
+  { who: "assistant", text: tr("草稿放在你的飞书私信里了：先道歉，再说明原因和补偿方案，你看一下再发。"), at: "14:38:52" },
+  { who: "you", text: tr("好。团建预算是多少？"), at: "14:39:30" },
+  { who: "assistant", text: tr("人均 300 元，一共 24 人，7200 元，比上次多 1200，主要是场地费涨了。"), at: "14:39:33" },
+  { who: "you", text: tr("可以，就按这个。"), at: "14:40:05" },
+  { who: "work", text: tr("在审批里同意「周五团建预算」"), at: "14:40:06" },
+  { who: "assistant", text: tr("好，已经在审批里同意了。"), at: "14:40:08" },
+] as const
+
 export const transcript = [
   { who: "you", text: tr("帮我看看今天下午还有哪些会。"), at: "14:41:03" },
   { who: "assistant", text: tr("下午有两个：15:00 和设计组的评审，在长城厅；16:30 是和客户的周会，线上。"), at: "14:41:06" },

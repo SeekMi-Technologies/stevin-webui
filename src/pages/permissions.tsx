@@ -60,9 +60,9 @@ function GroupRows({ g, rows, open, onToggle, editing, onChange }: {
       {open && rows.map((row) => (
         <TableRow key={row.id} className="h-12 hover:bg-transparent">
           <TableCell className="pl-9">
-            <span className="flex min-w-0 items-baseline gap-2">
+            <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-foreground">{row.label}</span>
-              <code className="hidden truncate font-mono text-xs text-muted-foreground lg:inline">{row.id}</code>
+              <Badge variant="outline" className="hidden max-w-full shrink truncate font-mono font-normal lg:inline-flex">{row.id}</Badge>
             </span>
           </TableCell>
           {ROLES.map((r) => (
