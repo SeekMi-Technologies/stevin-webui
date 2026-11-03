@@ -1,18 +1,98 @@
 import { MenuSelect } from "@/components/menu-select"
 import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
+import { CirclePlus, Mail, UserPlus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusBadge } from "@/components/status"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
 import { tr } from "@/i18n"
+import { cn } from "@/lib/utils"
 
 type Person = (typeof seed)[number]
-const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") } } as const
+const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Can sign in to the console (or could, if re-enabled): not roster-only, not an invitation yet.
+const LOGIN = (p: { account: string }) => p.account === "active" || p.account === "disabled"
+type Invite = { key: number; email: string; role: Role }
+let nextKey = 1
+const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
+
+// Invite by email (shadcn's Card, Field, InputGroup, Button; the role is the console's MenuSelect,
+// like the role column below): a head with 邀请 at its right, then one row per person — email
+// with a mail icon, role — and 再添加一个 for another row (rows after the first can be removed).
+// 邀请 checks each address and that it isn't a member already, then adds them to the list as
+// 已邀请; a wrong one is marked in place and nothing is sent.
+function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list: Invite[]) => void }) {
+  const [rows, setRows] = useState<Invite[]>(() => [blank()])
+  const [errors, setErrors] = useState<Record<number, string>>({})
+  const set = (key: number, patch: Partial<Invite>) => {
+    setRows((r) => r.map((x) => (x.key === key ? { ...x, ...patch } : x)))
+    setErrors((e) => { const rest = { ...e }; delete rest[key]; return rest })
+  }
+  const filled = rows.filter((r) => r.email.trim())
+  const invite = () => {
+    const seen = new Set<string>()
+    const errs: Record<number, string> = {}
+    for (const r of filled) {
+      const e = r.email.trim().toLowerCase()
+      if (!EMAIL.test(e)) errs[r.key] = tr("邮箱格式不对")
+      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("已经是成员了")
+      else if (seen.has(e)) errs[r.key] = tr("上面已经填过这个邮箱")
+      seen.add(e)
+    }
+    setErrors(errs)
+    if (Object.keys(errs).length) return
+    onInvite(filled.map((r) => ({ ...r, email: r.email.trim() })))
+    setRows([blank()])
+  }
+  return (
+    <Card>
+      <CardHeader className="border-b">
+        <CardTitle>{tr("通过邮箱邀请新成员")}</CardTitle>
+        <CardAction className="flex h-5.5 items-center">
+          <Button disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {rows.map((r, i) => (
+          <div key={r.key} className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+            <Field data-invalid={!!errors[r.key] || undefined}>
+              <FieldLabel htmlFor={`invite-${r.key}`} className={cn(i > 0 && "sm:sr-only")}>{tr("邮箱地址")}</FieldLabel>
+              <InputGroup>
+                <InputGroupAddon><Mail /></InputGroupAddon>
+                <InputGroupInput id={`invite-${r.key}`} type="email" inputMode="email" autoComplete="off" placeholder="jane@example.com"
+                  aria-invalid={!!errors[r.key] || undefined} value={r.email}
+                  onChange={(e) => set(r.key, { email: e.target.value })}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) invite() }} />
+                {rows.length > 1 && (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton size="icon-xs" aria-label={tr("移除这一行")} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}><X /></InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
+              {errors[r.key] && <FieldError>{errors[r.key]}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel className={cn(i > 0 && "sm:sr-only")}>{tr("角色")}</FieldLabel>
+              <MenuSelect value={r.role} label={tr("角色")} className="w-full" onValueChange={(v) => set(r.key, { role: v as Role })}
+                options={ROLES.filter((x) => x !== "owner").map((x) => ({ value: x, label: ROLE_LABEL[x] }))} />
+            </Field>
+          </div>
+        ))}
+        <Button variant="outline" className="w-fit" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function PeoplePage() {
   const [items, setItems] = useState(seed)
@@ -22,7 +102,7 @@ export function PeoplePage() {
   const rows = items.filter(
     (p) =>
       (role === "all" || p.role === role) &&
-      (acct === "all" || (acct === "account" ? p.account !== "none" : p.account === "none"))
+      (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
   )
   const paged = usePaged(rows, `${acct}|${role}`)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
@@ -32,11 +112,18 @@ export function PeoplePage() {
     return () => window.removeEventListener("hl:export-people", on)
   }, [])
 
+  const invite = (list: Invite[]) => {
+    setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0 })), ...all])
+    setAcct("all"); setRole("all")
+    toast(tr("已发出 {0} 封邀请", [list.length]), { description: list.map((x) => x.email).join("、") })
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      <InviteCard members={items} onInvite={invite} />
       <ListToolbar value={acct} onValueChange={setAcct} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
-        { value: "account", label: tr("可登录"), count: items.filter((p) => p.account !== "none").length },
+        { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
         { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
       ]}>
         <FilterSelect value={role} onValueChange={setRole} label={tr("角色")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
@@ -72,7 +159,12 @@ export function PeoplePage() {
                     <RowMenu items={[
                       { label: tr("复制邮箱"), onSelect: () => { navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
                       "separator",
-                      ...(p.account === "none"
+                      ...(p.account === "invited"
+                        ? [
+                            { label: tr("重发邀请"), onSelect: () => toast(tr("已重新发送邀请"), { description: p.email }) },
+                            { label: tr("撤回邀请"), destructive: true, onSelect: () => { setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email])) } },
+                          ]
+                        : p.account === "none"
                         ? [{ label: tr("开账号"), onSelect: () => { update(p.email, { account: "active" }); toast(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
                         : [
                             { label: tr("重发密码"), onSelect: () => toast(tr("已重发密码")) },

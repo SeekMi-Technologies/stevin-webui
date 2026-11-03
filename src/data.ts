@@ -216,7 +216,7 @@ export const skills = [
 export type Role = "owner" | "admin" | "member" | "viewer"
 export const ROLE_LABEL: Record<Role, string> = { owner: tr("所有者"), admin: tr("管理员"), member: tr("成员|角色"), viewer: tr("访客") }
 
-export const people: { name: string; email: string; dept: string; role: Role; account: "active" | "disabled" | "none"; ids: number }[] = [
+export const people: { name: string; email: string; dept: string; role: Role; account: "active" | "disabled" | "none" | "invited"; ids: number }[] = [
   { name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", dept: tr("管理层"), role: "owner", account: "active", ids: 2 },
   { name: tr("林晓雨"), email: "xiaoyu.lin@seekmi.ai", dept: tr("销售"), role: "admin", account: "active", ids: 2 },
   { name: tr("周子航"), email: "zihang.zhou@seekmi.ai", dept: tr("研发"), role: "admin", account: "active", ids: 3 },
