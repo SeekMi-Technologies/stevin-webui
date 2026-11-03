@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Ellipsis, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -16,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { cn } from "@/lib/utils"
-import { liveAsks, transcript } from "@/data"
+import { earlierTranscript, liveAsks, transcript } from "@/data"
 import { lang, tr } from "@/i18n"
 
 type State = "idle" | "connecting" | "live"
@@ -38,7 +37,10 @@ const TURNS: Turn[] = transcript.reduce<Turn[]>((turns, l) => {
 // Every transcript line with the turn it belongs to, so the record can follow the call.
 const LINES = (() => {
   let t = -1
-  return transcript.map((l) => { if (l.who === "you") t++; return { ...l, turn: t } })
+  return [
+    ...earlierTranscript.map((l) => ({ ...l, turn: -1 })),
+    ...transcript.map((l) => { if (l.who === "you") t++; return { ...l, turn: t } }),
+  ]
 })()
 
 // A line in the pieces it streams in: words in English, characters and words in Chinese
@@ -50,6 +52,30 @@ function pieces(text: string) {
     else out.push(segment)
   }
   return out
+}
+
+// Something Stevin started, as a step in the conversation (shadcn's Item): what it is doing,
+// and how far it has got — running (spinner), waiting on your go-ahead (amber), or done
+// (check). In the record it is a full-width outlined row; under the voice, a compact pill.
+type Step = "running" | "waiting" | "done"
+const STEP_LABEL: Record<Step, string> = { running: tr("进行中"), waiting: tr("等你确认"), done: tr("已完成") }
+function WorkStep({ text, step, compact }: { text: string; step: Step; compact?: boolean }) {
+  const icon = step === "running" ? <Spinner />
+    : step === "waiting" ? <span className="size-2 rounded-full bg-chart-3" />
+    : <Check className="text-chart-2" />
+  if (compact) return (
+    <Item variant="muted" size="xs" className="mx-auto w-fit max-w-full flex-nowrap rounded-2xl px-3 py-1.5 text-left">
+      <ItemMedia variant="icon">{icon}</ItemMedia>
+      <ItemContent className="min-w-0"><ItemTitle className="w-full font-normal text-muted-foreground">{text}</ItemTitle></ItemContent>
+    </Item>
+  )
+  return (
+    <Item variant="outline" size="xs" className="flex-nowrap rounded-xl px-3 py-2">
+      <ItemMedia variant="icon" className="size-6 rounded-md bg-muted">{icon}</ItemMedia>
+      <ItemContent className="min-w-0"><ItemTitle className="w-full font-normal">{text}</ItemTitle></ItemContent>
+      <ItemActions className="shrink-0 text-xs text-muted-foreground">{STEP_LABEL[step]}</ItemActions>
+    </Item>
+  )
 }
 
 // The first n pieces of a line; each settles in from a soft blur as it arrives (plain under
@@ -163,13 +189,13 @@ export function LivePage() {
   // The record so far. Not live: the last call in full. Live: every turn before this one,
   // then this turn as far as it has got (your words while it listens, the work once it
   // thinks, its answer as it speaks).
-  type Shown = (typeof LINES)[number] & { parts?: string[]; n?: number; running?: boolean }
+  type Shown = (typeof LINES)[number] & { parts?: string[]; n?: number; step?: Step }
   const lines: Shown[] = !live ? LINES : [
     ...LINES.filter((l) => l.turn < demo.turn),
     ...LINES.filter((l) => l.turn === demo.turn).flatMap((l): Shown[] => {
       if (l.who === "you") return heard > 0 ? [{ ...l, parts: you, n: heard }] : []
       if (phase === "listening") return []
-      if (l.who === "work") return [{ ...l, running: phase === "thinking" }]
+      if (l.who === "work") return [{ ...l, step: phase === "thinking" ? "running" : waiting ? "waiting" : "done" }]
       if (phase === "thinking") return []
       return [{ ...l, parts: said, n: phase === "waiting" ? said.length : demo.n }]
     }),
@@ -332,9 +358,9 @@ export function LivePage() {
                 says how long the last call ran. */}
             <div className="flex h-14 w-full max-w-[28rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-75%">
               {live ? (
-                <div key={`${demo.turn}-${speaker}`} className="duration-300 animate-in fade-in">
+                <div key={`${demo.turn}-${speaker}`} className="max-w-full duration-300 animate-in fade-in">
                   {speaker === "you" && <p className="text-base leading-7 text-muted-foreground"><Words parts={you} n={heard} /></p>}
-                  {speaker === "work" && <Badge variant="secondary"><Spinner className="size-3" />{turn.work}</Badge>}
+                  {speaker === "work" && <WorkStep text={turn.work ?? ""} step="running" compact />}
                   {speaker === "stevin" && <p className="text-base leading-7"><Words parts={said} n={phase === "waiting" ? said.length : demo.n} /></p>}
                 </div>
               ) : (
@@ -363,9 +389,7 @@ export function LivePage() {
               <MessageGroup className="gap-5 pt-6 pb-2">
                 {lines.map((l, i) =>
                   l.who === "work" ? (
-                    <div key={i} className="flex justify-center">
-                      <Badge variant="secondary" className="h-auto max-w-full py-0.5 text-left whitespace-normal">{l.running ? <Spinner className="size-3" /> : <Check />}{l.text}</Badge>
-                    </div>
+                    <WorkStep key={i} text={l.text} step={l.step ?? "done"} />
                   ) : (
                     <Message key={i} align={l.who === "you" ? "end" : "start"}>
                       <MessageContent className="gap-1">
