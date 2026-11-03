@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Item, ItemContent, ItemDescription, ItemFooter, ItemHeader, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageAvatar, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -48,10 +48,11 @@ function pieces(text: string) {
 }
 
 // The first n pieces of a line; each settles in from a soft blur as it arrives (plain under
-// reduced motion). The rest are laid out but invisible, so a centred line doesn't shift as it
-// grows. Screen readers get the finished line from the live region instead.
+// reduced motion). Only what has arrived is laid out, so the newest words are always on the
+// bottom line and older lines rise into the fade above. Screen readers get the finished line
+// from the live region instead.
 function Words({ parts, n }: { parts: string[]; n: number }) {
-  return <span aria-hidden="true">{parts.map((w, i) => <span key={i} className={i < n ? "motion-safe:animate-word-in" : "opacity-0"}>{w}</span>)}</span>
+  return <span aria-hidden="true">{parts.slice(0, n).map((w, i) => <span key={i} className="motion-safe:animate-word-in">{w}</span>)}</span>
 }
 
 const PHASE_LABEL: Record<Phase, string> = { listening: tr("在听"), thinking: tr("在处理"), speaking: tr("在说") }
@@ -147,7 +148,7 @@ export function LivePage() {
   // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
   // end. The two faces crossfade with a small scale.
   const controls = state === "live" ? (
-    <div key="live" className="flex h-12 items-center gap-2 rounded-full border bg-popover p-1 duration-200 animate-in fade-in zoom-in-95">
+    <div key="live" className="flex h-11 items-center gap-2 rounded-full border bg-popover p-0.5 duration-200 animate-in fade-in zoom-in-95">
       <Tooltip>
         <TooltipTrigger asChild>
           <Toggle ref={muteRef} pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="size-10 rounded-full">
@@ -156,7 +157,7 @@ export function LivePage() {
         </TooltipTrigger>
         <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="min-w-12 text-base text-muted-foreground tabular-nums">{clock}</span>
+      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="min-w-11 text-sm text-muted-foreground tabular-nums">{clock}</span>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="destructive" size="icon" className="size-10 rounded-full" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
@@ -165,7 +166,7 @@ export function LivePage() {
       </Tooltip>
     </div>
   ) : (
-    <Button key="rest" ref={startRef} variant="outline" size="lg" className="h-12 gap-2 rounded-full bg-popover px-5 text-base duration-200 animate-in fade-in zoom-in-95 [&_svg:not([class*='size-'])]:size-5" disabled={state === "connecting"} onClick={start}>
+    <Button key="rest" ref={startRef} variant="outline" size="lg" className="h-11 gap-2 rounded-full bg-popover px-5 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
       {state === "connecting" ? <Spinner data-icon="inline-start" /> : <Mic data-icon="inline-start" />}
       {state === "connecting" ? tr("连接中") : tr("开始对话")}
     </Button>
@@ -173,9 +174,11 @@ export function LivePage() {
 
   return (
     // A compact card in the middle of the page, like a voice mode; what waits on you sits
-    // under it, the same width.
-    <div className="mx-auto flex min-h-[calc(100svh-8rem)] w-full max-w-[34rem] flex-col justify-center gap-3">
-    <Card className="w-full rounded-3xl bg-popover">
+    // under it, the same width. The page never scrolls: it is exactly the space under the top
+    // bar (the shell's 56 bar and its 1px line, 16 above, 16 below), and when that is short the voice's
+    // area gives way first (160 down to 64, the bars' tallest), then the transcript view's record.
+    <div className="mx-auto -mb-14 flex h-[calc(100svh-5.5rem-1px)] w-full max-w-[34rem] flex-col justify-center gap-3 overflow-hidden">
+    <Card className="min-h-0 w-full rounded-3xl bg-popover">
       {/* The session's state and the view switch live in the top bar: 进行中 after the page
           title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
       <TopBar slot="title">
@@ -203,20 +206,20 @@ export function LivePage() {
         </DropdownMenu>
       </TopBar>
 
-      <CardContent className="flex flex-1 flex-col">
+      <CardContent className="flex min-h-0 flex-col">
         {view === "voice" ? (
           // A voice mode in one centred column: what Stevin is doing at the top, the voice
           // filling the middle, one line of transcript under it, the call controls right below,
           // and a line of small print under 开始对话.
-          <div className="flex flex-col items-center pt-2 pb-4 text-center">
-            <p className="text-base text-muted-foreground" aria-hidden="true">{label}</p>
+          <div className="flex min-h-0 flex-col items-center pt-1 pb-1 text-center">
+            <p className="shrink-0 text-sm text-muted-foreground" aria-hidden="true">{label}</p>
 
             {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
                 listens, a low wave walking across while it works, taller and quicker while it
                 speaks; still and faint when muted (listening) or not live. Motion is off for
                 anyone who asked their system for less: the bars then hold one shape per state. */}
-            <div className="flex h-56 items-center justify-center">
-              <div role="img" aria-label={label} className="flex h-16 scale-150 items-center gap-2">
+            <div className="flex h-40 min-h-16 shrink items-center justify-center">
+              <div role="img" aria-label={label} className="flex h-16 items-center gap-2">
                 {[0, 1, 2, 3, 4].map((i) => (
                   <span key={i} className={cn("h-3 w-2.5 rounded-full bg-foreground transition-opacity",
                     resting ? cn("motion-safe:animate-voice-breathe", REST[i])
@@ -233,28 +236,28 @@ export function LivePage() {
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the
                 newest at the bottom, the top fading out; a new speaker crossfades in. At rest it
                 says how long the last call ran. */}
-            <div className="flex h-24 w-full max-w-[30rem] flex-col items-center justify-end overflow-hidden mask-t-from-67%">
+            <div className="flex h-21 w-full max-w-[28rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-67%">
               {live ? (
                 <div key={`${demo.turn}-${speaker}`} className="duration-300 animate-in fade-in">
-                  {speaker === "you" && <p className="text-lg leading-8 text-muted-foreground"><Words parts={you} n={heard} /></p>}
+                  {speaker === "you" && <p className="text-base leading-7 text-muted-foreground"><Words parts={you} n={heard} /></p>}
                   {speaker === "work" && <Badge variant="secondary"><Spinner className="size-3" />{turn.work}</Badge>}
-                  {speaker === "stevin" && <p className="text-lg leading-8"><Words parts={said} n={demo.n} /></p>}
+                  {speaker === "stevin" && <p className="text-base leading-7"><Words parts={said} n={demo.n} /></p>}
                 </div>
               ) : (
-                <p key={state} className="text-lg leading-8 text-muted-foreground duration-300 animate-in fade-in">
+                <p key={state} className="text-base leading-7 text-muted-foreground duration-300 animate-in fade-in">
                   {state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 Stevin 说要做什么。")}
                 </p>
               )}
               <p className="sr-only" aria-live="polite">{live && phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
             </div>
 
-            <div className="mt-4">{controls}</div>
-            {/* Small print under 开始对话; its line is kept while live so the pill doesn't move. */}
-            <p className={cn("mt-4 text-sm text-muted-foreground", live && "invisible")}>{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>
+            <div className="mt-3 shrink-0">{controls}</div>
+            {/* Small print under 开始对话 only; while live the pill is the last thing in the card. */}
+            <p className={cn("mt-3 shrink-0 text-xs text-muted-foreground", live && "hidden")}>{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>
           </div>
         ) : (
-          <div className="flex flex-1 flex-col gap-4">
-            <ScrollArea className="h-[420px] pr-3">
+          <div className="flex min-h-0 flex-col gap-4">
+            <ScrollArea className="h-[420px] min-h-0 shrink pr-3">
               <MessageGroup className="gap-4 py-4">
                 {transcript.map((l, i) =>
                   l.who === "work" ? (
@@ -284,31 +287,40 @@ export function LivePage() {
 
       {state === "live" && asks.length > 0 && (
         <div>
-          {/* What waits on you, under the card (shadcn's Item, outlined): the amber dot, the
-              action with its tool and its detail, then a row with the queue's 1 / 3 on the left
-              and the answer on the right. Saying 好 or 不 works too (the Confirm button's
-              tooltip). */}
-          <Item variant="outline" size="sm" className="rounded-2xl bg-popover">
-            <ItemMedia><span className="size-2 rounded-full bg-chart-3" aria-label={tr("等你确认")} /></ItemMedia>
-            <ItemContent className="min-w-0 basis-0">
+          {/* What waits on you: a card of its own under the call, the same width (shadcn's Item,
+              outlined). Its head says it is waiting on you, with the queue's 1/3 at the right;
+              then the action with its tool and what exactly will happen; its foot says you can
+              answer out loud, with 放弃 / 确认 at the right. The next one fades in after you
+              answer. */}
+          <Item variant="outline" role="group" aria-label={tr("等你确认")} className="gap-3 rounded-2xl bg-popover p-4">
+            <ItemHeader>
+              <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="size-2 rounded-full bg-chart-3 motion-safe:animate-pulse" aria-hidden="true" />{tr("等你确认")}
+              </span>
+              {asks.length > 1 && (
+                <span className="flex items-center gap-0.5">
+                  <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
+                  <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
+                  <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
+                </span>
+              )}
+            </ItemHeader>
+            <ItemContent key={asks[at].title} className="min-w-0 basis-full gap-1 duration-300 animate-in fade-in">
               <ItemTitle className="w-full">
                 <span className="truncate">{asks[at].title}</span>
                 <code className="hidden shrink-0 rounded-sm bg-muted px-1.5 font-mono text-xs font-normal text-muted-foreground sm:inline">{asks[at].tool}</code>
               </ItemTitle>
               <ItemDescription className="line-clamp-2">{asks[at].detail}</ItemDescription>
             </ItemContent>
-            <ItemActions className="basis-full gap-1 pl-6">
-              {asks.length > 1 && <>
-                <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
-                <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
-                <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
-              </>}
-              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => answer(false)}>{tr("放弃")}</Button>
-              <Tooltip>
-                <TooltipTrigger asChild><Button size="sm" onClick={() => answer(true)}>{tr("确认")}</Button></TooltipTrigger>
-                <TooltipContent>{tr("也可以直接说「好」或「不」")}</TooltipContent>
-              </Tooltip>
-            </ItemActions>
+            <ItemFooter className="min-w-0 flex-wrap">
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Mic className="size-3.5 shrink-0" aria-hidden="true" />{tr("也可以直接说「好」或「不」")}
+              </span>
+              <span className="ml-auto flex shrink-0 gap-2">
+                <Button variant="outline" size="sm" onClick={() => answer(false)}>{tr("放弃")}</Button>
+                <Button size="sm" onClick={() => answer(true)}>{tr("确认")}</Button>
+              </span>
+            </ItemFooter>
           </Item>
         </div>
       )}
