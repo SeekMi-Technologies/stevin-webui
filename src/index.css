@@ -76,6 +76,12 @@
       60% { height: 2rem; }
       80% { height: 3.25rem; }
     }
+    /* At rest the bars breathe: a slow, slight swell. */
+    --animate-voice-breathe: voice-breathe 3.2s ease-in-out infinite;
+    @keyframes voice-breathe {
+      0%, 100% { transform: scaleY(0.82); }
+      50% { transform: scaleY(1); }
+    }
     /* A transcript word settles in from a soft blur. */
     --animate-word-in: word-in 0.4s ease-out both;
     @keyframes word-in {

@@ -54,7 +54,8 @@ function Words({ parts, n }: { parts: string[]; n: number }) {
   return <span aria-hidden="true">{parts.map((w, i) => <span key={i} className={i < n ? "motion-safe:animate-word-in" : "opacity-0"}>{w}</span>)}</span>
 }
 
-const PHASE_LABEL: Record<Phase, string> = { listening: tr("正在听…"), thinking: tr("正在处理…"), speaking: tr("正在说…") }
+const PHASE_LABEL: Record<Phase, string> = { listening: tr("在听"), thinking: tr("在处理"), speaking: tr("在说") }
+const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
 const DELAY: Record<Phase, number[]> = {
   listening: [0, 0.18, 0.36, 0.12, 0.3],
   thinking: [0, 0.15, 0.3, 0.45, 0.6],
@@ -62,6 +63,7 @@ const DELAY: Record<Phase, number[]> = {
 }
 const SPEAK_DURATION = [0.7, 0.62, 0.78, 0.66, 0.74]
 // Under reduced motion the bars stand still, at a voice's shape while listening or speaking.
+const REST = ["h-5", "h-10", "h-14", "h-8", "h-5"]
 const STILL = ["motion-reduce:h-5", "motion-reduce:h-10", "motion-reduce:h-14", "motion-reduce:h-8", "motion-reduce:h-5"]
 
 export function LivePage() {
@@ -72,6 +74,7 @@ export function LivePage() {
   const [secs, setSecs] = useState(47)
   const [asks, setAsks] = useState(liveAsks)
   const [at, setAt] = useState(0)
+  const [ended, setEnded] = useState<number | null>(null)
   const [demo, setDemo] = useState<{ turn: number; phase: Phase; n: number }>({ turn: 0, phase: "listening", n: 0 })
   const turn = TURNS[demo.turn]
   const you = useMemo(() => pieces(turn.you), [turn])
@@ -121,19 +124,22 @@ export function LivePage() {
     setState("connecting")
     setTimeout(() => { setSecs(0); setDemo({ turn: 0, phase: "listening", n: 0 }); setState("live") }, 1200)
   }
-  const end = () => { moved.current = true; setState("idle") }
+  const end = () => { moved.current = true; setEnded(secs); setState("idle") }
   const answer = (ok: boolean) => {
     toast(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
     const next = asks.filter((_, i) => i !== at)
     setAsks(next)
     setAt((a) => Math.min(a, Math.max(0, next.length - 1)))
   }
-  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
+  const clock = mmss(secs)
   const live = state === "live"
   const { phase } = demo
   const heard = phase === "listening" ? demo.n : you.length
+  // At rest (ready, or after a call) the bars keep a voice's shape at full strength and breathe
+  // slowly; they go faint only while muted, or while connecting.
+  const resting = state === "idle"
   const still = !live || (muted && phase === "listening")
-  const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("连接中…") : tr("未开始")
+  const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("连接中") : tr("准备好")
   // Who the transcript line belongs to: you while it listens (and while it thinks, if it
   // started nothing), the work while it runs, Stevin while it speaks.
   const speaker = phase === "speaking" ? "stevin" : phase === "thinking" && turn.work ? "work" : "you"
@@ -141,7 +147,7 @@ export function LivePage() {
   // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
   // end. The two faces crossfade with a small scale.
   const controls = state === "live" ? (
-    <div key="live" className="flex items-center gap-1 rounded-full border bg-background p-1 shadow-xs duration-200 animate-in fade-in zoom-in-95">
+    <div key="live" className="flex h-12 items-center gap-2 rounded-full border bg-popover p-1 duration-200 animate-in fade-in zoom-in-95">
       <Tooltip>
         <TooltipTrigger asChild>
           <Toggle ref={muteRef} pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="size-10 rounded-full">
@@ -150,7 +156,7 @@ export function LivePage() {
         </TooltipTrigger>
         <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="min-w-12 px-1 text-sm text-muted-foreground tabular-nums">{clock}</span>
+      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="min-w-12 text-base text-muted-foreground tabular-nums">{clock}</span>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="destructive" size="icon" className="size-10 rounded-full" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
@@ -159,14 +165,14 @@ export function LivePage() {
       </Tooltip>
     </div>
   ) : (
-    <Button key="rest" ref={startRef} size="lg" className="h-10 rounded-full px-4 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
-      {state === "connecting" ? <Spinner data-icon="inline-start" /> : <AudioLines data-icon="inline-start" />}
+    <Button key="rest" ref={startRef} variant="outline" size="lg" className="h-12 gap-2 rounded-full bg-popover px-5 text-base duration-200 animate-in fade-in zoom-in-95 [&_svg:not([class*='size-'])]:size-5" disabled={state === "connecting"} onClick={start}>
+      {state === "connecting" ? <Spinner data-icon="inline-start" /> : <Mic data-icon="inline-start" />}
       {state === "connecting" ? tr("连接中") : tr("开始对话")}
     </Button>
   )
 
   return (
-    <Card className="min-h-[calc(100svh-8rem)] w-full">
+    <Card className="min-h-[calc(100svh-8rem)] w-full rounded-3xl bg-popover">
       {/* The session's state and the view switch live in the top bar: 进行中 after the page
           title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
       <TopBar slot="title">
@@ -196,44 +202,52 @@ export function LivePage() {
 
       <CardContent className="flex flex-1 flex-col">
         {view === "voice" ? (
-          // One centred column, like a voice mode: the voice, one line of transcript under it,
-          // and the call controls right below — not in a bar at the card's foot.
-          <div className="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center">
+          // A voice mode in one centred column: what Stevin is doing at the top, the voice
+          // filling the middle, one line of transcript under it, the call controls right below,
+          // and a line of small print under 开始对话.
+          <div className="flex flex-1 flex-col items-center pt-2 pb-6 text-center">
+            <p className="text-base text-muted-foreground" aria-hidden="true">{label}</p>
+
             {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
                 listens, a low wave walking across while it works, taller and quicker while it
                 speaks; still and faint when muted (listening) or not live. Motion is off for
                 anyone who asked their system for less: the bars then hold one shape per state. */}
-            <div className="flex flex-col items-center gap-4">
-              <div role="img" aria-label={label} className="flex h-16 items-center gap-2">
+            <div className="flex min-h-64 flex-1 items-center justify-center">
+              <div role="img" aria-label={label} className="flex h-16 scale-150 items-center gap-2">
                 {[0, 1, 2, 3, 4].map((i) => (
                   <span key={i} className={cn("h-3 w-2.5 rounded-full bg-foreground transition-opacity",
-                    still ? "opacity-30"
+                    resting ? cn("motion-safe:animate-voice-breathe", REST[i])
+                      : still ? "opacity-30"
                       : phase === "listening" ? cn("motion-safe:animate-voice-bar", STILL[i])
                       : phase === "thinking" ? "motion-safe:animate-voice-think"
                       : cn("motion-safe:animate-voice-speak", STILL[i]))}
-                    style={still ? undefined : { animationDelay: `${DELAY[phase][i]}s`, animationDuration: phase === "speaking" ? `${SPEAK_DURATION[i]}s` : undefined }} />
+                    style={resting ? { animationDelay: `${i * 0.12}s` } : still ? undefined : { animationDelay: `${DELAY[phase][i]}s`, animationDuration: phase === "speaking" ? `${SPEAK_DURATION[i]}s` : undefined }} />
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground" aria-hidden="true">{label}</p>
             </div>
 
             {/* One line of transcript, whoever is talking: you in the secondary colour, the work
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the
-                newest at the bottom, the top fading out; a new speaker crossfades in. */}
-            <div className="flex h-14 w-full max-w-[30rem] flex-col items-center justify-end overflow-hidden mask-t-from-50%">
+                newest at the bottom, the top fading out; a new speaker crossfades in. At rest it
+                says how long the last call ran. */}
+            <div className="flex h-24 w-full max-w-[30rem] flex-col items-center justify-end overflow-hidden mask-t-from-67%">
               {live ? (
                 <div key={`${demo.turn}-${speaker}`} className="duration-300 animate-in fade-in">
-                  {speaker === "you" && <p className="text-base leading-7 text-muted-foreground"><Words parts={you} n={heard} /></p>}
+                  {speaker === "you" && <p className="text-lg leading-8 text-muted-foreground"><Words parts={you} n={heard} /></p>}
                   {speaker === "work" && <Badge variant="secondary"><Spinner className="size-3" />{turn.work}</Badge>}
-                  {speaker === "stevin" && <p className="text-base leading-7"><Words parts={said} n={demo.n} /></p>}
+                  {speaker === "stevin" && <p className="text-lg leading-8"><Words parts={said} n={demo.n} /></p>}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">{tr("点「开始对话」，直接跟 Stevin 说要做什么。")}</p>
+                <p key={state} className="text-lg leading-8 text-muted-foreground duration-300 animate-in fade-in">
+                  {state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 Stevin 说要做什么。")}
+                </p>
               )}
               <p className="sr-only" aria-live="polite">{live && phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
             </div>
 
-            {controls}
+            <div className="mt-4">{controls}</div>
+            {/* Small print under 开始对话; its line is kept while live so the pill doesn't move. */}
+            <p className={cn("mt-4 text-sm text-muted-foreground", live && "invisible")}>{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>
           </div>
         ) : (
           <div className="flex flex-1 flex-col gap-4">
