@@ -416,9 +416,11 @@ export function LivePage() {
               </MessageGroup>
             </ScrollArea>
             {away && (
+              // It floats over the record, so it stays opaque on hover (the outline button's
+              // hover is the theme's 6% muted, which lets the lines show through).
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-popover shadow-sm duration-200 animate-in fade-in" aria-label={tr("回到最新")} onClick={() => toLatest(true)}>
+                  <Button variant="outline" size="icon" className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-popover shadow-sm duration-200 animate-in fade-in hover:bg-[color-mix(in_oklch,var(--popover),var(--foreground)_6%)] dark:bg-popover dark:hover:bg-[color-mix(in_oklch,var(--popover),var(--foreground)_10%)]" aria-label={tr("回到最新")} onClick={() => toLatest(true)}>
                     <ArrowDown />
                   </Button>
                 </TooltipTrigger>
