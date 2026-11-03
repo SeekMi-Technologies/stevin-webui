@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
@@ -62,7 +62,7 @@ const DELAY: Record<Phase, number[]> = {
 }
 const SPEAK_DURATION = [0.7, 0.62, 0.78, 0.66, 0.74]
 // Under reduced motion the bars stand still, at a voice's shape while listening or speaking.
-const STILL = ["motion-reduce:h-3", "motion-reduce:h-6", "motion-reduce:h-8", "motion-reduce:h-5", "motion-reduce:h-3"]
+const STILL = ["motion-reduce:h-5", "motion-reduce:h-10", "motion-reduce:h-14", "motion-reduce:h-8", "motion-reduce:h-5"]
 
 export function LivePage() {
   const [state, setState] = useState<State>("live")
@@ -128,21 +128,50 @@ export function LivePage() {
     setAsks(next)
     setAt((a) => Math.min(a, Math.max(0, next.length - 1)))
   }
-  const clock = `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
   const live = state === "live"
   const { phase } = demo
   const heard = phase === "listening" ? demo.n : you.length
   const still = !live || (muted && phase === "listening")
   const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("连接中…") : tr("未开始")
+  // Who the transcript line belongs to: you while it listens (and while it thinks, if it
+  // started nothing), the work while it runs, Stevin while it speaks.
+  const speaker = phase === "speaking" ? "stevin" : phase === "thinking" && turn.work ? "work" : "you"
+
+  // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
+  // end. The two faces crossfade with a small scale.
+  const controls = state === "live" ? (
+    <div key="live" className="flex items-center gap-1 rounded-full border bg-background p-1 shadow-xs duration-200 animate-in fade-in zoom-in-95">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Toggle ref={muteRef} pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="size-10 rounded-full">
+            {muted ? <MicOff /> : <Mic />}
+          </Toggle>
+        </TooltipTrigger>
+        <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
+      </Tooltip>
+      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="min-w-12 px-1 text-sm text-muted-foreground tabular-nums">{clock}</span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="destructive" size="icon" className="size-10 rounded-full" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
+        </TooltipTrigger>
+        <TooltipContent>{tr("结束对话")}</TooltipContent>
+      </Tooltip>
+    </div>
+  ) : (
+    <Button key="rest" ref={startRef} size="lg" className="h-10 rounded-full px-4 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
+      {state === "connecting" ? <Spinner data-icon="inline-start" /> : <AudioLines data-icon="inline-start" />}
+      {state === "connecting" ? tr("连接中") : tr("开始对话")}
+    </Button>
+  )
 
   return (
     <Card className="min-h-[calc(100svh-8rem)] w-full">
-      {/* The session's state and the view switch live in the top bar: 进行中 and the timer after
-          the page title, 语音 / 文字记录 and ⋯ at the right end. */}
+      {/* The session's state and the view switch live in the top bar: 进行中 after the page
+          title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
       <TopBar slot="title">
         {state === "live" && <StatusBadge tone="running">{tr("进行中")}</StatusBadge>}
         {state === "connecting" && <StatusBadge tone="info">{tr("连接中")}</StatusBadge>}
-        {state === "live" && <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">{clock}</span>}
       </TopBar>
       <TopBar slot="actions">
         <Tabs value={view} onValueChange={setView}>
@@ -167,15 +196,17 @@ export function LivePage() {
 
       <CardContent className="flex flex-1 flex-col">
         {view === "voice" ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-8 py-10 text-center">
+          // One centred column, like a voice mode: the voice, one line of transcript under it,
+          // and the call controls right below — not in a bar at the card's foot.
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center">
             {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
                 listens, a low wave walking across while it works, taller and quicker while it
                 speaks; still and faint when muted (listening) or not live. Motion is off for
                 anyone who asked their system for less: the bars then hold one shape per state. */}
             <div className="flex flex-col items-center gap-4">
-              <div role="img" aria-label={label} className="flex h-10 items-center gap-1.5">
+              <div role="img" aria-label={label} className="flex h-16 items-center gap-2">
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <span key={i} className={cn("h-2 w-1.5 rounded-full bg-foreground transition-opacity",
+                  <span key={i} className={cn("h-3 w-2.5 rounded-full bg-foreground transition-opacity",
                     still ? "opacity-30"
                       : phase === "listening" ? cn("motion-safe:animate-voice-bar", STILL[i])
                       : phase === "thinking" ? "motion-safe:animate-voice-think"
@@ -185,44 +216,50 @@ export function LivePage() {
               </div>
               <p className="text-xs text-muted-foreground" aria-hidden="true">{label}</p>
             </div>
-            {live ? (
-              // One turn at a time: a new turn crossfades in. Your words in the secondary colour,
-              // what Stevin started as a chip, its answer in the foreground. The space is held so
-              // the bars above don't move as lines come and go.
-              <div key={demo.turn} className="flex min-h-28 max-w-md flex-col items-center gap-2 duration-300 animate-in fade-in">
-                {heard > 0 && <p className="text-sm text-muted-foreground">{tr("你：")}<Words parts={you} n={heard} /></p>}
-                {turn.work && phase !== "listening" && (
-                  <Badge variant="secondary" className="duration-300 animate-in fade-in"><Spinner className="size-3" />{turn.work}</Badge>
-                )}
-                {phase === "speaking" && <p className="text-base"><Words parts={said} n={demo.n} /></p>}
-                <p className="sr-only" aria-live="polite">{phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{tr("点「开始对话」，直接跟 Stevin 说要做什么。")}</p>
-            )}
+
+            {/* One line of transcript, whoever is talking: you in the secondary colour, the work
+                Stevin started as a chip, its answer in the foreground. It holds two lines, the
+                newest at the bottom, the top fading out; a new speaker crossfades in. */}
+            <div className="flex h-14 w-full max-w-[30rem] flex-col items-center justify-end overflow-hidden mask-t-from-50%">
+              {live ? (
+                <div key={`${demo.turn}-${speaker}`} className="duration-300 animate-in fade-in">
+                  {speaker === "you" && <p className="text-base leading-7 text-muted-foreground"><Words parts={you} n={heard} /></p>}
+                  {speaker === "work" && <Badge variant="secondary"><Spinner className="size-3" />{turn.work}</Badge>}
+                  {speaker === "stevin" && <p className="text-base leading-7"><Words parts={said} n={demo.n} /></p>}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">{tr("点「开始对话」，直接跟 Stevin 说要做什么。")}</p>
+              )}
+              <p className="sr-only" aria-live="polite">{live && phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
+            </div>
+
+            {controls}
           </div>
         ) : (
-          <ScrollArea className="h-[420px] pr-3">
-            <MessageGroup className="gap-4 py-4">
-              {transcript.map((l, i) =>
-                l.who === "work" ? (
-                  <div key={i} className="flex justify-center">
-                    <Badge variant="secondary"><Spinner className="size-3" />{l.text}</Badge>
-                  </div>
-                ) : (
-                  <Message key={i} align={l.who === "you" ? "end" : "start"}>
-                    <MessageAvatar>
-                      <Avatar><AvatarFallback>{l.who === "you" ? tr("陈") : "S"}</AvatarFallback></Avatar>
-                    </MessageAvatar>
-                    <MessageContent>
-                      <MessageHeader>{l.who === "you" ? tr("陈思远") : "Stevin"} · {l.at}</MessageHeader>
-                      <p className={cn("w-fit max-w-[80%] rounded-xl px-3 py-2", l.who === "you" ? "bg-primary text-primary-foreground" : "bg-muted")}>{l.text}</p>
-                    </MessageContent>
-                  </Message>
-                ),
-              )}
-            </MessageGroup>
-          </ScrollArea>
+          <div className="flex flex-1 flex-col gap-4">
+            <ScrollArea className="h-[420px] pr-3">
+              <MessageGroup className="gap-4 py-4">
+                {transcript.map((l, i) =>
+                  l.who === "work" ? (
+                    <div key={i} className="flex justify-center">
+                      <Badge variant="secondary"><Spinner className="size-3" />{l.text}</Badge>
+                    </div>
+                  ) : (
+                    <Message key={i} align={l.who === "you" ? "end" : "start"}>
+                      <MessageAvatar>
+                        <Avatar><AvatarFallback>{l.who === "you" ? tr("陈") : "S"}</AvatarFallback></Avatar>
+                      </MessageAvatar>
+                      <MessageContent>
+                        <MessageHeader>{l.who === "you" ? tr("陈思远") : "Stevin"} · {l.at}</MessageHeader>
+                        <p className={cn("w-fit max-w-[80%] rounded-xl px-3 py-2", l.who === "you" ? "bg-primary text-primary-foreground" : "bg-muted")}>{l.text}</p>
+                      </MessageContent>
+                    </Message>
+                  ),
+                )}
+              </MessageGroup>
+            </ScrollArea>
+            <div className="flex justify-center">{controls}</div>
+          </div>
         )}
       </CardContent>
 
@@ -256,30 +293,6 @@ export function LivePage() {
         </div>
       )}
 
-      <CardFooter className="justify-center gap-3 border-t">
-        {state === "idle" ? (
-          <Button ref={startRef} size="lg" onClick={start}>{tr("开始对话")}</Button>
-        ) : state === "connecting" ? (
-          <Button size="lg" disabled><Spinner data-icon="inline-start" />{tr("连接中")}</Button>
-        ) : (
-          <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="rounded-full">
-                  {muted ? <MicOff /> : <Mic />}
-                </Toggle>
-              </TooltipTrigger>
-              <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="destructive" size="icon-lg" className="rounded-full" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
-              </TooltipTrigger>
-              <TooltipContent>{tr("结束对话")}</TooltipContent>
-            </Tooltip>
-          </>
-        )}
-      </CardFooter>
     </Card>
   )
 }
