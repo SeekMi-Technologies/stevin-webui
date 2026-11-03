@@ -237,7 +237,7 @@ export function LivePage() {
   const ask = asks[at]
   // What Stevin wants your go-ahead on (shadcn's Item, muted), the same card in both views at
   // the column's full width: the action with its tool, and the queue's 1/3 at the right; what
-  // exactly will happen (two lines at most); 放弃 / 确认 side by side; and a reminder that
+  // exactly will happen, in full (it is what you are approving); 放弃 / 确认 side by side; and a reminder that
   // saying 好 or 不 works too. Something that deletes gets a red 确认删除. The next fades in
   // after you answer; when none are left the conversation carries on.
   const danger = /\.delete$/.test(ask?.tool ?? "")
@@ -249,7 +249,7 @@ export function LivePage() {
           <span className="truncate">{ask.title}</span>
           <code className="hidden max-w-full shrink truncate rounded-sm bg-background px-1.5 font-mono text-xs font-normal text-muted-foreground sm:inline">{ask.tool}</code>
         </ItemTitle>
-        <ItemDescription>{ask.detail}</ItemDescription>
+        <ItemDescription className="line-clamp-none">{ask.detail}</ItemDescription>
       </ItemContent>
       {asks.length > 1 && (
         <ItemActions className="gap-0.5 self-start">
