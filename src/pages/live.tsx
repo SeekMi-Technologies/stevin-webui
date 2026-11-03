@@ -285,7 +285,7 @@ export function LivePage() {
       <ButtonGroupText role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{clock}</ButtonGroupText>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="destructive" size="icon-lg" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
+          <Button variant="outline" size="icon-lg" className="bg-popover text-destructive hover:text-destructive" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
         <TooltipContent>{tr("结束对话")}</TooltipContent>
       </Tooltip>
@@ -310,8 +310,8 @@ export function LivePage() {
       {/* The session's state and the view switch live in the top bar: 进行中 after the page
           title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
       <TopBar slot="title">
-        {state === "live" && <Badge variant="outline"><Circle className="fill-violet text-violet motion-safe:animate-pulse" />{tr("进行中")}</Badge>}
-        {state === "connecting" && <Badge variant="outline"><Spinner />{tr("连接中")}</Badge>}
+        {state === "live" && <Badge variant="ghost" className="px-1 text-sm text-foreground hover:bg-transparent"><Circle className="fill-violet text-violet motion-safe:animate-pulse" />{tr("进行中")}</Badge>}
+        {state === "connecting" && <Badge variant="ghost" className="px-1 text-sm text-foreground hover:bg-transparent"><Spinner />{tr("连接中")}</Badge>}
       </TopBar>
       <TopBar slot="actions">
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
@@ -341,7 +341,7 @@ export function LivePage() {
           // and a line of small print under 开始对话.
           <div className="flex min-h-0 flex-col items-center pt-1 pb-1 text-center">
             <p className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground" aria-hidden="true">
-              {waiting && <Hourglass className="size-3.5 text-chart-3" />}{label}
+              {label}
             </p>
 
             {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
