@@ -626,6 +626,7 @@ export const en: Record<string, string> = {
   "未开始": "Not started",
   "你：": "You: ",
   "你": "You",
+  "最新": "Latest",
   "点「开始对话」，直接跟 Stevin 说要做什么。": "Press “Start conversation” and tell Stevin what to do.",
   "等你确认": "Waiting for you",
   "上一个": "Previous",

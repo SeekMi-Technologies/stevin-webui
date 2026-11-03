@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Ellipsis, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
+import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Ellipsis, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -174,10 +174,31 @@ export function LivePage() {
       return [{ ...l, parts: said, n: phase === "waiting" ? said.length : demo.n }]
     }),
   ]
-  // Keep to the newest line as the record grows.
+  // The record scrolls inside itself. At the bottom it keeps to the newest line as the record
+  // grows; scroll up to read and it stays where you are, with 最新 to jump back down.
   const record = useRef<HTMLDivElement>(null)
+  const stick = useRef(true)
+  const [away, setAway] = useState(false)
+  const viewport = () => record.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]") ?? null
+  const toLatest = (smooth = false) => {
+    const v = viewport()
+    if (v) v.scrollTo({ top: v.scrollHeight, behavior: smooth ? "smooth" : "auto" })
+    stick.current = true
+    setAway(false)
+  }
+  useEffect(() => {
+    const v = view === "transcript" ? record.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]") : null
+    if (!v) return
+    const on = () => {
+      stick.current = v.scrollHeight - v.scrollTop - v.clientHeight < 24
+      setAway(!stick.current)
+    }
+    v.addEventListener("scroll", on, { passive: true })
+    return () => v.removeEventListener("scroll", on)
+  }, [view])
   const grown = lines.length * 1000 + (live ? demo.n : 0)
   useEffect(() => {
+    if (view !== "transcript" || !stick.current) return
     const v = record.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
     if (v) v.scrollTop = v.scrollHeight
   }, [grown, view])
@@ -218,26 +239,27 @@ export function LivePage() {
   // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
   // end. The two faces crossfade with a small scale.
   const controls = state === "live" ? (
-    <div key="live" className="flex h-11 items-center gap-2 rounded-full border bg-popover p-0.5 duration-200 animate-in fade-in zoom-in-95">
+    <div key="live" className="flex h-11 items-center gap-1 rounded-full border bg-popover p-1 duration-200 animate-in fade-in zoom-in-95">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Toggle ref={muteRef} pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="size-10 rounded-full">
+          <Toggle ref={muteRef} pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="size-9 min-w-9 rounded-full px-0">
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
         </TooltipTrigger>
         <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="min-w-11 text-sm text-muted-foreground tabular-nums">{clock}</span>
+      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 text-center text-sm text-muted-foreground tabular-nums">{clock}</span>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="destructive" size="icon" className="size-10 rounded-full" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
+          <Button variant="destructive" size="icon-lg" className="rounded-full" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
         <TooltipContent>{tr("结束对话")}</TooltipContent>
       </Tooltip>
     </div>
   ) : (
     <Button key="rest" ref={startRef} variant="outline" size="lg" className="h-11 gap-2 rounded-full bg-popover px-5 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
-      {state === "connecting" ? <Spinner data-icon="inline-start" /> : <Mic data-icon="inline-start" />}
+      {/* No data-icon: shadcn trims the padding on an icon's side, which pushes this off centre. */}
+      {state === "connecting" ? <Spinner /> : <Mic />}
       {state === "connecting" ? tr("连接中") : tr("开始对话")}
     </Button>
   )
@@ -246,7 +268,7 @@ export function LivePage() {
     // One column in the middle of the page, like a voice mode, with no box around it; what
     // waits on your approval shows in the conversation's flow. The page never scrolls: it is exactly the space under the top
     // bar (the shell's 56 bar and its 1px line, 16 above, 16 below), and when that is short the voice's
-    // area gives way first (160 down to 64, the bars' tallest), then the transcript view's record.
+    // area gives way first (128 down to 64, the bars' tallest), then the transcript view's record.
     <div className="mx-auto -mb-14 flex h-[calc(100svh-5.5rem-1px)] w-full max-w-[34rem] flex-col justify-center gap-3 overflow-hidden">
     <div className={cn("flex min-h-0 w-full flex-col", view === "transcript" && "flex-1")}>
       {/* The session's state and the view switch live in the top bar: 进行中 after the page
@@ -256,7 +278,7 @@ export function LivePage() {
         {state === "connecting" && <StatusBadge tone="info">{tr("连接中")}</StatusBadge>}
       </TopBar>
       <TopBar slot="actions">
-        <Tabs value={view} onValueChange={setView}>
+        <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
           <TabsList>
             {/* On a phone the two views are their icons (the bar holds the title and state too). */}
             <TabsTrigger value="voice" aria-label={tr("语音")}><AudioLines /><span className="hidden sm:inline">{tr("语音")}</span></TabsTrigger>
@@ -290,7 +312,7 @@ export function LivePage() {
                 listens, a low wave walking across while it works, taller and quicker while it
                 speaks; still and faint when muted (listening) or not live. Motion is off for
                 anyone who asked their system for less: the bars then hold one shape per state. */}
-            <div className="flex h-40 min-h-16 shrink items-center justify-center">
+            <div className="flex h-32 min-h-16 shrink items-center justify-center">
               <div role="img" aria-label={label} className="flex h-16 items-center gap-2">
                 {[0, 1, 2, 3, 4].map((i) => (
                   <span key={i} className={cn("h-3 w-2.5 rounded-full bg-foreground transition-opacity",
@@ -308,7 +330,7 @@ export function LivePage() {
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the
                 newest at the bottom, the top fading out; a new speaker crossfades in. At rest it
                 says how long the last call ran. */}
-            <div className="flex h-21 w-full max-w-[28rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-67%">
+            <div className="flex h-14 w-full max-w-[28rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-75%">
               {live ? (
                 <div key={`${demo.turn}-${speaker}`} className="duration-300 animate-in fade-in">
                   {speaker === "you" && <p className="text-base leading-7 text-muted-foreground"><Words parts={you} n={heard} /></p>}
@@ -336,6 +358,7 @@ export function LivePage() {
           // fills the space above the call controls, scrolls inside itself (the page doesn't),
           // keeps to the newest line, and fades out at the top.
           <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
+            <div className="relative flex min-h-0 w-full flex-1 flex-col">
             <ScrollArea ref={record} className="min-h-0 w-full flex-1 mask-t-from-92%">
               <MessageGroup className="gap-5 pt-6 pb-2">
                 {lines.map((l, i) =>
@@ -356,6 +379,12 @@ export function LivePage() {
                 )}
               </MessageGroup>
             </ScrollArea>
+            {away && (
+              <Button variant="outline" size="sm" className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-popover shadow-sm duration-200 animate-in fade-in" onClick={() => toLatest(true)}>
+                <ArrowDown data-icon="inline-start" />{tr("最新")}
+              </Button>
+            )}
+            </div>
             {waiting && askPanel}
             <div className="shrink-0 pb-1">{controls}</div>
           </div>
