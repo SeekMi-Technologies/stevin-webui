@@ -172,7 +172,10 @@ export function LivePage() {
   )
 
   return (
-    <Card className="min-h-[calc(100svh-8rem)] w-full rounded-3xl bg-popover">
+    // A compact card in the middle of the page, like a voice mode; what waits on you sits
+    // under it, the same width.
+    <div className="mx-auto flex min-h-[calc(100svh-8rem)] w-full max-w-[34rem] flex-col justify-center gap-3">
+    <Card className="w-full rounded-3xl bg-popover">
       {/* The session's state and the view switch live in the top bar: 进行中 after the page
           title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
       <TopBar slot="title">
@@ -205,14 +208,14 @@ export function LivePage() {
           // A voice mode in one centred column: what Stevin is doing at the top, the voice
           // filling the middle, one line of transcript under it, the call controls right below,
           // and a line of small print under 开始对话.
-          <div className="flex flex-1 flex-col items-center pt-2 pb-6 text-center">
+          <div className="flex flex-col items-center pt-2 pb-4 text-center">
             <p className="text-base text-muted-foreground" aria-hidden="true">{label}</p>
 
             {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
                 listens, a low wave walking across while it works, taller and quicker while it
                 speaks; still and faint when muted (listening) or not live. Motion is off for
                 anyone who asked their system for less: the bars then hold one shape per state. */}
-            <div className="flex min-h-64 flex-1 items-center justify-center">
+            <div className="flex h-56 items-center justify-center">
               <div role="img" aria-label={label} className="flex h-16 scale-150 items-center gap-2">
                 {[0, 1, 2, 3, 4].map((i) => (
                   <span key={i} className={cn("h-3 w-2.5 rounded-full bg-foreground transition-opacity",
@@ -265,7 +268,7 @@ export function LivePage() {
                       </MessageAvatar>
                       <MessageContent>
                         <MessageHeader>{l.who === "you" ? tr("陈思远") : "Stevin"} · {l.at}</MessageHeader>
-                        <p className={cn("w-fit max-w-[80%] rounded-xl px-3 py-2", l.who === "you" ? "bg-primary text-primary-foreground" : "bg-muted")}>{l.text}</p>
+                        <p className={cn("w-fit max-w-[80%] rounded-xl px-3 py-2", l.who === "you" ? "ml-auto bg-primary text-primary-foreground" : "bg-muted")}>{l.text}</p>
                       </MessageContent>
                     </Message>
                   ),
@@ -277,27 +280,30 @@ export function LivePage() {
         )}
       </CardContent>
 
+    </Card>
+
       {state === "live" && asks.length > 0 && (
-        <div className="px-(--card-spacing)">
-          {/* What waits on you, in one row (shadcn's Item, outlined, no fill or shadow): the
-              amber dot, the action and its detail on one line with its tool, then the queue's
-              1 / 3 and the answer. Saying 好 or 不 works too (the Confirm button's tooltip). */}
-          <Item variant="outline" size="sm" className="flex-nowrap">
+        <div>
+          {/* What waits on you, under the card (shadcn's Item, outlined): the amber dot, the
+              action with its tool and its detail, then a row with the queue's 1 / 3 on the left
+              and the answer on the right. Saying 好 or 不 works too (the Confirm button's
+              tooltip). */}
+          <Item variant="outline" size="sm" className="rounded-2xl bg-popover">
             <ItemMedia><span className="size-2 rounded-full bg-chart-3" aria-label={tr("等你确认")} /></ItemMedia>
-            <ItemContent className="min-w-0">
+            <ItemContent className="min-w-0 basis-0">
               <ItemTitle className="w-full">
                 <span className="truncate">{asks[at].title}</span>
                 <code className="hidden shrink-0 rounded-sm bg-muted px-1.5 font-mono text-xs font-normal text-muted-foreground sm:inline">{asks[at].tool}</code>
               </ItemTitle>
-              <ItemDescription className="truncate">{asks[at].detail}</ItemDescription>
+              <ItemDescription className="line-clamp-2">{asks[at].detail}</ItemDescription>
             </ItemContent>
-            <ItemActions className="gap-1">
+            <ItemActions className="basis-full gap-1 pl-6">
               {asks.length > 1 && <>
                 <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
                 <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
                 <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
               </>}
-              <Button variant="ghost" size="sm" className="ml-1" onClick={() => answer(false)}>{tr("放弃")}</Button>
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => answer(false)}>{tr("放弃")}</Button>
               <Tooltip>
                 <TooltipTrigger asChild><Button size="sm" onClick={() => answer(true)}>{tr("确认")}</Button></TooltipTrigger>
                 <TooltipContent>{tr("也可以直接说「好」或「不」")}</TooltipContent>
@@ -306,7 +312,6 @@ export function LivePage() {
           </Item>
         </div>
       )}
-
-    </Card>
+    </div>
   )
 }
