@@ -637,6 +637,7 @@ export const en: Record<string, string> = {
   "好，已经在审批里同意了。": "Done, it's approved.",
   "你": "You",
   "最新": "Latest",
+  "确认删除": "Delete",
   "回到最新": "Back to latest",
   "点「开始对话」，直接跟 Stevin 说要做什么。": "Press “Start conversation” and tell Stevin what to do.",
   "等你确认": "Waiting for you",

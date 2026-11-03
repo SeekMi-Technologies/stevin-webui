@@ -4,7 +4,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemHeader, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -235,28 +235,39 @@ export function LivePage() {
   // than one waiting: the queue's 1/3 at the top right. The next fades in after you answer;
   // when none are left the conversation carries on.
   const ask = asks[at]
-  const askPanel = waiting && (
-    <Item key={ask.title} variant="muted" role="group" aria-label={tr("等你确认")} className="w-full max-w-[36rem] shrink-0 gap-3 rounded-2xl p-4 text-left duration-300 animate-in fade-in zoom-in-95">
-      <ItemContent className="min-w-0 gap-1">
-        <ItemTitle className="w-full flex-wrap">
-          {ask.title}
-          <code className="max-w-full truncate rounded-sm bg-background px-1.5 font-mono text-xs font-normal text-muted-foreground">{ask.tool}</code>
-        </ItemTitle>
-        <ItemDescription className="line-clamp-2">{ask.detail}</ItemDescription>
+  // Laid out like a request: its head says it waits on you (and, with more than one, the
+  // queue's 1/3); then what it is, what exactly will happen — in full, since that is what you
+  // are approving — and the tool it will use; its foot says you can answer out loud, with
+  // 放弃 / 确认 at the right. Something that deletes gets a red 确认. In the voice view it is
+  // as wide as the transcript line; in the record, as wide as the lines.
+  const danger = /\.delete$/.test(ask?.tool ?? "")
+  const askPanel = (inRecord: boolean) => waiting && (
+    <Item key={ask.title} variant="muted" role="group" aria-label={tr("等你确认")}
+      className={cn("w-full shrink-0 gap-3 rounded-2xl p-4 text-left duration-300 animate-in fade-in zoom-in-95", inRecord ? "max-w-none" : "max-w-[36rem]")}>
+      <ItemHeader className="h-6">
+        {/* The voice view already says 等你确认 at the top; the record says it here. */}
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          {inRecord && <><span className="size-2 rounded-full bg-chart-3 motion-safe:animate-pulse" aria-hidden="true" />{tr("等你确认")}</>}
+        </span>
+        {asks.length > 1 && (
+          <span className="flex items-center gap-0.5">
+            <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
+            <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
+            <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
+          </span>
+        )}
+      </ItemHeader>
+      <ItemContent className="min-w-0 basis-full gap-1">
+        <ItemTitle className="w-full">{ask.title}</ItemTitle>
+        <ItemDescription className="line-clamp-none text-foreground/80">{ask.detail}</ItemDescription>
+        <code className="mt-1 w-fit max-w-full truncate font-mono text-xs text-muted-foreground">{ask.tool}</code>
       </ItemContent>
-      {asks.length > 1 && (
-        <ItemActions className="gap-0.5 self-start">
-          <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
-          <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
-          <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
-        </ItemActions>
-      )}
-      <ItemFooter className="flex-col gap-2">
-        <div className="grid w-full grid-cols-2 gap-2">
-          <Button variant="outline" className="bg-background" onClick={() => answer(false)}>{tr("放弃")}</Button>
-          <Button onClick={() => answer(true)}>{tr("确认")}</Button>
-        </div>
+      <ItemFooter className="flex-wrap gap-x-3 gap-y-2">
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Mic className="size-3.5" aria-hidden="true" />{tr("也可以直接说「好」或「不」")}</p>
+        <span className="ml-auto flex gap-2">
+          <Button variant="outline" size="sm" className="bg-background" onClick={() => answer(false)}>{tr("放弃")}</Button>
+          <Button variant={danger ? "destructive" : "default"} size="sm" onClick={() => answer(true)}>{danger ? tr("确认删除") : tr("确认")}</Button>
+        </span>
       </ItemFooter>
       <p className="sr-only" aria-live="polite">{tr("等你确认")}：{ask.title}</p>
     </Item>
@@ -373,7 +384,7 @@ export function LivePage() {
               <p className="sr-only" aria-live="polite">{live && phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
             </div>
             {/* While it waits on you, its question stays readable above what it wants to do. */}
-            {waiting && <div className="mt-3 flex w-full shrink-0 justify-center">{askPanel}</div>}
+            {waiting && <div className="mt-3 flex w-full shrink-0 justify-center">{askPanel(false)}</div>}
 
             <div className="mt-3 shrink-0">{controls}</div>
             {/* Small print under 开始对话 only; while live the pill is the last thing in the card. */}
@@ -419,7 +430,7 @@ export function LivePage() {
               </Tooltip>
             )}
             </div>
-            {waiting && askPanel}
+            {waiting && <div className="w-full shrink-0 pr-4">{askPanel(true)}</div>}
             {/* The call controls. */}
             <div className="flex w-full shrink-0 justify-center pb-1">
               {controls}
