@@ -185,11 +185,12 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
   const tools = TOOLS.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
   const taken = new Set(d.notify.map((n) => n.to))
   return (
-    <DetailGrid aside={<>
-      <Card>
-        <CardHeader><CardTitle>{tr("详情")}</CardTitle></CardHeader>
-        <CardContent>
-          <FieldGroup>
+    // The side is the same grey panel as the automation's own page (and every second-level
+    // page): its settings under a small grey heading, 高级 below a line.
+    <DetailGrid aside={
+      <SidePanel>
+        <h3 className="text-xs text-muted-foreground">{tr("详情")}</h3>
+        <FieldGroup>
             <Field>
               <FieldLabel>{tr("模型")}</FieldLabel>
               <MenuSelect value={d.model} onValueChange={(v) => set({ model: v })} label={tr("模型")} className="w-full" options={MODELS} />
@@ -205,11 +206,7 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
               <FieldDescription>{tr("Stevin 按这个账号的飞书权限读写；换成工作区账号后，不会因为创建人离开而停掉。")}</FieldDescription>
             </Field>
           </FieldGroup>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>{tr("高级")}</CardTitle></CardHeader>
-        <CardContent>
+        <h3 className="border-t pt-5 text-xs text-muted-foreground">{tr("高级")}</h3>
           <FieldGroup className={SETTING_ROWS}>
             <SettingRow inline label={tr("同时触发时排队")} htmlFor="a-queue" description={tr("上一次还没跑完时，新的触发先等着，一次只跑一个。")}>
               <Switch id="a-queue" checked={d.queue} onCheckedChange={(v) => set({ queue: v })} />
@@ -218,9 +215,8 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
               <Switch id="a-memory" checked={d.memory} onCheckedChange={(v) => set({ memory: v })} />
             </SettingRow>
           </FieldGroup>
-        </CardContent>
-      </Card>
-    </>}>
+      </SidePanel>
+    }>
       <Card>
         <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("用平常说话的方式写，Stevin 每次触发时照着做。")}</CardDescription></CardHeader>
         <CardContent>

@@ -53,7 +53,6 @@ export function LibraryPage({ sub }: { sub?: string }) {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("名称")}</TableHead>
-                <TableHead className="hidden w-24 md:table-cell">{tr("类型")}</TableHead>
                 <TableHead className="hidden w-28 sm:table-cell">{tr("大小")}</TableHead>
                 <TableHead className="w-36">{tr("创建时间")}</TableHead>
                 <TableHead className="w-12" />
@@ -63,9 +62,8 @@ export function LibraryPage({ sub }: { sub?: string }) {
               {paged.rows.map((l) => (
                 <TableRow key={l.id} className="cursor-pointer" onClick={() => openDetail("library", l.id)}>
                   <TableCell className="max-w-0">
-                    <NameCell media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>} title={l.name} sub={`${l.owner} · ${l.kind === tr("逐字稿") ? tr("通话录音") : tr("文件")}`} />
+                    <NameCell media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>} title={l.name} sub={`${l.owner} · ${l.kind === tr("逐字稿") ? tr("逐字稿") : tr("文件")}`} />
                   </TableCell>
-                  <TableCell className="hidden md:table-cell"><Badge variant="outline">{l.kind === tr("逐字稿") ? tr("逐字稿") : tr("文件")}</Badge></TableCell>
                   <TableCell className="hidden sm:table-cell tabular-nums">{l.size}</TableCell>
                   <TableCell className="text-muted-foreground! tabular-nums">{l.created}</TableCell>
                   <TableCell>
@@ -76,7 +74,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
                   </TableCell>
                 </TableRow>
               ))}
-              <FillerRows paged={paged} cols={5} />
+              <FillerRows paged={paged} cols={4} />
             </TableBody>
           </ListTable>
         ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}

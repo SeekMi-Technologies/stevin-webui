@@ -21,7 +21,7 @@ import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
 import { useDemo } from "@/demo"
-import { TOP_BAR_SLOT } from "@/components/top-bar"
+import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
 import { IntegrationsPage } from "@/pages/integrations"
@@ -335,14 +335,15 @@ export default function App() {
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
   const scroller = useRef<HTMLDivElement>(null)
-  const [scrolled, setScrolled] = useState(false)
+  // Kept with the route it was measured on, so a new page starts with no line without a reset.
+  const [scrolledOn, setScrolledOn] = useState<string | null>(null)
+  const scrolled = scrolledOn === route
   // (Re-attached on every route: sign-in has no shell, so the viewport comes and goes.)
   useEffect(() => {
     const vp = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
-    setScrolled(false)
     if (!vp) return
     vp.scrollTo(0, 0)
-    const on = () => setScrolled(vp.scrollTop > 0)
+    const on = () => setScrolledOn(vp.scrollTop > 0 ? route : null)
     vp.addEventListener("scroll", on, { passive: true })
     return () => vp.removeEventListener("scroll", on)
   }, [route])
@@ -409,9 +410,9 @@ export default function App() {
                 ) : (
                   <h1 className="text-xl font-semibold">{cur.label}</h1>
                 )}
-                <div id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
+                <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
                 <div className="ml-auto flex items-center gap-2">
-                  <div id={TOP_BAR_SLOT.actions} className="contents" />
+                  <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
                 </div>
               </div>
             </header>

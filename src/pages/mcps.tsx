@@ -13,7 +13,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, HeadMore, HeadState, openDetail, PageBlock, Prop, SidePanel } from "@/components/detail"
+import { DetailGrid, DetailHead, HeadMore, HeadState, openDetail, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -278,8 +278,9 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
         // means and, at the right, the whole group at once (全部允许 / 全部拒绝, 自定义 when
         // mixed; never on 删除). Each tool a row: name and what it does, 需确认 when it asks,
         // its switch; the tool's own id on hover.
-        <PageBlock title={tr("工具")} count={tools.length}
-          action={tools.length ? <span className="text-xs text-muted-foreground tabular-nums">{tr("{0}/{1} 已允许", [allowed.size, tools.length])}</span> : undefined}>
+        // No heading over it (the integration page's 能力 has none either): the segments say how
+        // many there are and how many are allowed; each group's own row carries its count.
+        <div className="flex flex-col gap-3">
           {!tools.length ? <p className="rounded-lg border border-dashed py-6 text-center text-muted-foreground">{tr("连接之后，这里会列出它提供的工具，逐个审核后才开放。")}</p> : <>
           <Tabs value={filter} onValueChange={setFilter}>
             <TabsList>
@@ -330,7 +331,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
             })}
           </Card>
           </>}
-        </PageBlock>
+        </div>
       )}
       </DetailGrid>
     </div>

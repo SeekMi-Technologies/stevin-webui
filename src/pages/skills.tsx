@@ -176,16 +176,14 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
       />
       <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "skills" }} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
       <DetailGrid aside={
-        <Card>
-          <CardHeader><CardTitle>{tr("详情")}</CardTitle></CardHeader>
-          <CardContent>
-            <FieldGroup className={SETTING_ROWS}>
-              <SettingRow inline label={tr("团队技能")} htmlFor="k-team" description={tr("所有人的 Stevin 都会读；不勾选就只有你的 Stevin 会用。")}>
-                <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
-              </SettingRow>
-            </FieldGroup>
-          </CardContent>
-        </Card>
+        <SidePanel>
+          <h3 className="text-xs text-muted-foreground">{tr("详情")}</h3>
+          <FieldGroup className={SETTING_ROWS}>
+            <SettingRow inline label={tr("团队技能")} htmlFor="k-team" description={tr("所有人的 Stevin 都会读；不勾选就只有你的 Stevin 会用。")}>
+              <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
+            </SettingRow>
+          </FieldGroup>
+        </SidePanel>
       }>
         <Card>
           <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("一句话说清 Stevin 什么时候该用这个技能，它靠这句话来判断。")}</CardDescription></CardHeader>

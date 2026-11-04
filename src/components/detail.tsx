@@ -76,8 +76,13 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   )
 }
 
+// Every item has its · in front, in a fixed 12-wide box; the row starts 12 to the left inside a
+// clipped box, so the · that lands at the start of a line (the first, or one wrapped on a
+// phone) falls outside and is never seen.
 const Meta = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground [&>*+*]:before:mr-1.5 [&>*+*]:before:content-['·']">{children}</div>
+  <div className="overflow-hidden">
+    <div className="-ml-3 flex flex-wrap items-center text-xs text-muted-foreground [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']">{children}</div>
+  </div>
 )
 
 // The head's controls, the same on every second-level page (as the console's skill and plugin
@@ -112,7 +117,7 @@ export function HeadMore({ children }: { children: React.ReactNode }) {
 
 export function HeadState({ tone, children }: { tone: "ok" | "warn" | "bad" | "idle"; children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1"><StatusIcon tone={tone} className="size-3.5" />{children}</span>
+    <span className="inline-flex items-center"><StatusIcon tone={tone} className="mr-1 size-3.5" />{children}</span>
   )
 }
 

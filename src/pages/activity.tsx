@@ -18,7 +18,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
 import { automations, checklist, tasks as seed, type Task } from "@/data"
@@ -137,8 +137,9 @@ export function ActivityPage() {
       <div className="flex flex-col gap-3">
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
-        <div className="flex items-center gap-2">
-        <Tabs value={filter} onValueChange={setFilter} className="min-w-0">
+        {/* On a phone the segments take the whole first line, the icons and 新建任务 the next. */}
+        <div className="flex flex-wrap items-center gap-2">
+        <Tabs value={filter} onValueChange={setFilter} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
               <TabsTrigger key={f.id} value={f.id} className="gap-1.5 px-3">
@@ -177,7 +178,7 @@ export function ActivityPage() {
               const Icon = SOURCE_ICON[t.source]
               return (
                 <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t)}>
-                  <TableCell className="max-w-0"><NameCell icon={<Icon />} title={t.title} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={t.title} /></TableCell>
                   <TableCell className="hidden md:table-cell">{t.source} · {t.model}</TableCell>
                   <TableCell><TaskBadge status={t.status} /></TableCell>
                   <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
