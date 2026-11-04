@@ -29,11 +29,6 @@ export function LibraryPage({ sub }: { sub?: string }) {
   const tools = useListTools(rows, (l) => l.name, byName((l: LibItem) => l.name))
   const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
-  if (all.length === 0) return (
-    <PageEmpty icon={<Library />} title={tr("资料库还是空的")} description={tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}>
-      <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
-    </PageEmpty>
-  )
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={kind} onValueChange={setKind} tabs={[
@@ -48,7 +43,12 @@ export function LibraryPage({ sub }: { sub?: string }) {
         </ListIcons>
       </ListToolbar>
 
-      {tools.rows.length ? (
+      {/* Nothing saved yet (a first login): the segments stay, all at 0, the empty state under. */}
+      {all.length === 0 ? (
+        <PageEmpty icon={<Library />} title={tr("资料库还是空的")} description={tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}>
+      <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+    </PageEmpty>
+      ) : tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">

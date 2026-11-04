@@ -125,15 +125,6 @@ export function ActivityPage() {
         </Collapsible>
       )}
 
-      {items.length === 0 ? (
-        // No task yet (a first login): what a task is and where one comes from.
-        <PageEmpty icon={<ListTodo />} title={tr("还没有任务")} description={tr("在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。")}>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="secondary" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
-            <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
-          </div>
-        </PageEmpty>
-      ) : (
       <div className="flex flex-col gap-3">
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
@@ -162,7 +153,16 @@ export function ActivityPage() {
           </div>
         </div>
 
-        {!tools.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
+        {/* No task yet (a first login): the segments stay, all at 0, as on every other list;
+            under them what a task is and where one comes from. */}
+        {items.length === 0 ? (
+          <PageEmpty icon={<ListTodo />} title={tr("还没有任务")} description={tr("在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。")}>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="secondary" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
+            <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+          </div>
+        </PageEmpty>
+        ) : !tools.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -199,7 +199,6 @@ export function ActivityPage() {
 
         <TablePager paged={paged} />
       </div>
-      )}
 
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
           ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
