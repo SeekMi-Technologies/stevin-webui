@@ -6,7 +6,8 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FieldGroup } from "@/components/ui/field"
+import { SETTING_CONTROL, SETTING_ROWS, SettingRow as Row } from "@/components/settings"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { DetailGrid, DetailHead, FactsCard } from "@/components/detail"
@@ -26,7 +27,7 @@ const MODEL_ROLES = [
   { id: "auto", label: tr("自动化模型"), desc: tr("到点或收到事件触发的运行"), v: "gpt-5.1" },
 ]
 // Every control on the page is the same width, so the right edge of each card lines up.
-const CONTROL = "w-full sm:w-60"
+const CONTROL = SETTING_CONTROL
 
 // A settings section, the same Card every other page uses: its title and a line under it in
 // the head, its rows in the body (label and description left, control right, a hairline
@@ -43,23 +44,9 @@ function Section({ title, description, footer, children }: {
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
-      <CardContent><FieldGroup className="gap-0 divide-y *:py-4 *:first:pt-1 *:last:pb-0">{children}</FieldGroup></CardContent>
+      <CardContent><FieldGroup className={SETTING_ROWS}>{children}</FieldGroup></CardContent>
       {footer && <CardFooter className="justify-end gap-2 border-t bg-transparent">{footer}</CardFooter>}
     </Card>
-  )
-}
-
-// A short control (a status, a switch) stays beside its label even on a phone (`inline`); a
-// field or a select drops under it there.
-function Row({ label, description, htmlFor, inline, children }: { label: string; description?: React.ReactNode; htmlFor?: string; inline?: boolean; children: React.ReactNode }) {
-  return (
-    <Field orientation={inline ? "horizontal" : "responsive"} className="gap-3">
-      <FieldContent>
-        <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
-        {description && <FieldDescription className="text-xs">{description}</FieldDescription>}
-      </FieldContent>
-      <div className="flex shrink-0 items-center gap-3">{children}</div>
-    </Field>
   )
 }
 

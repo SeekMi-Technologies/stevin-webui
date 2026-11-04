@@ -112,7 +112,16 @@ export type Automation = {
   when?: Schedule
   // Triggers after the first (any one of them runs it); the first is trigger / rule / when.
   more?: Trigger[]
+  // 设置: whose Feishu access it runs with, the integrations and MCP servers it may use (ids;
+  // an MCP server's with "mcp:"), who hears when a run finishes, and the two advanced switches.
+  runAs?: "owner" | "stevin"
+  tools?: string[]
+  notify?: Notify[]
+  queue?: boolean
+  memory?: boolean
 }
+
+export type Notify = { to: string; when: "always" | "failed" }
 
 // One trigger: its kind, the rule as written, and for a schedule its fields.
 export type Trigger = { trigger: TriggerKind; rule: string; when?: Schedule }
@@ -125,7 +134,7 @@ export const ruleText = (a: Automation) => triggerText(a)
 
 export const automations: Automation[] = [
   { id: 41, name: tr("每日站会纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "10:00" }, enabled: true, last: tr("今天 10:00"), lastOk: true, runs7d: 5, owner: tr("周子航"), goal: tr("转写站会录音，提取待办并发到研发群。") },
-  { id: 40, name: tr("周报草稿"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "09:00" }, enabled: true, last: tr("今天 09:00"), lastOk: true, runs7d: 1, owner: tr("林晓雨"), goal: tr("汇总各项目进展，写成周报草稿发给我审阅。"), more: [{ trigger: "base", rule: tr("「项目周报素材」新增记录") }] },
+  { id: 40, name: tr("周报草稿"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "09:00" }, enabled: true, last: tr("今天 09:00"), lastOk: true, runs7d: 1, owner: tr("林晓雨"), goal: tr("汇总各项目进展，写成周报草稿发给我审阅。"), more: [{ trigger: "base", rule: tr("「项目周报素材」新增记录") }], tools: ["feishu", "mcp:linear", "mcp:notion"], notify: [{ to: tr("林晓雨"), when: "always" }] },
   { id: 39, name: tr("新线索自动分配"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: tr("今天 14:12"), lastOk: true, runs7d: 63, owner: tr("林晓雨"), goal: tr("按地区把新线索指派给对应销售，并在飞书提醒。") },
   { id: 38, name: tr("PR 合并后更新发布说明"), trigger: "github", rule: tr("main 分支 PR 合并"), enabled: true, last: tr("昨天 19:44"), lastOk: false, runs7d: 18, owner: tr("李想"), goal: tr("把合并的 PR 标题归类写进「发布说明 - 草稿」文档。") },
   { id: 37, name: tr("工单升级提醒"), trigger: "webhook", rule: "POST /hooks/a8f3…", enabled: true, last: tr("昨天 16:02"), lastOk: true, runs7d: 9, owner: tr("王佳琪"), goal: tr("收到 P1 工单时在客服群 @ 值班人。") },

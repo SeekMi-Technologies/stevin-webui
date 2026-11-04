@@ -11,7 +11,6 @@ import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -21,14 +20,20 @@ import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/components/ui/input-group"
-import { Item, ItemActions, ItemContent, ItemMedia } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { announceSaved, DetailGrid, DetailHead, EditActions, openDetail } from "@/components/detail"
 import { CompactTable, FilterSelect } from "@/components/page-table"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { automations as seed, DAY_LABEL, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Schedule, type Trigger, type TriggerKind } from "@/data"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { automations as seed, DAY_LABEL, integrations, mcpInstalled, people, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
+import { SETTING_CONTROL, SETTING_ROWS, SettingRow } from "@/components/settings"
+import { Checkbox } from "@/components/ui/checkbox"
+import { FieldGroup } from "@/components/ui/field"
+import { InputGroupInput } from "@/components/ui/input-group"
+import { Switch } from "@/components/ui/switch"
+import { Bell, MessagesSquare, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
 
 const TRIGGER_ICON: Record<TriggerKind, typeof Clock> = { schedule: Clock, base: Table2, github: GitBranch, webhook: Webhook }
@@ -36,9 +41,23 @@ const MODELS = [{ value: "default", label: tr("默认（gpt-5.1）") }, { value:
 const LIMITS = [{ value: "none", label: tr("不限") }, { value: "5/10m", label: tr("10 分钟内最多 5 次") }, { value: "20/1h", label: tr("1 小时内最多 20 次") }]
 const label = (opts: { value: string; label: string }[], v: string) => opts.find((o) => o.value === v)?.label ?? v
 
+// What an automation may use: the connected integrations, then the connected MCP servers.
+const TOOLS = [
+  ...integrations.filter((i) => i.status === "connected").map((i) => ({ id: i.id, name: i.name, kind: tr("集成") })),
+  ...mcpInstalled.filter((m) => m.connected).map((m) => ({ id: `mcp:${m.id}`, name: m.name, kind: "MCP" })),
+]
+// Who can hear when a run finishes: the members with an account, and the group chats.
+const GROUPS = [tr("全员群"), tr("研发群"), tr("销售群"), tr("客服群")]
+const MEMBERS = people.filter((p) => p.account === "active").map((p) => p.name)
+const NOTIFY_WHEN = [{ value: "always", label: tr("每次运行完") }, { value: "failed", label: tr("只在失败时") }]
+const runAsOptions = (owner: string) => [{ value: "owner", label: tr("{0}（创建人）", [owner]) }, { value: "stevin", label: tr("Stevin 工作区账号") }]
+const toolsText = (ids: string[]) => ids.map((id) => TOOLS.find((t) => t.id === id)?.name ?? id).join(tr("、"))
+const notifyText = (n: Notify[]) => n.map((x) => (x.when === "failed" ? tr("{0}（失败时）", [x.to]) : x.to)).join(tr("、"))
+
 // What an automation's form holds: its name and goal, whether it starts on, the model and
 // rate limit, and its triggers (none yet on a new one; any one of them runs it).
-type Draft = { name: string; goal: string; enabled: boolean; triggers: TriggerDraft[]; model: string; limit: string }
+type Draft = { name: string; goal: string; enabled: boolean; triggers: TriggerDraft[]; model: string; limit: string
+  runAs: "owner" | "stevin"; tools: string[]; notify: (Notify & { key: number })[]; queue: boolean; memory: boolean }
 // One trigger in the form: for a schedule the frequency, days (1–7 as strings, the ToggleGroup's
 // values) or date and the time; for the other kinds the rule is written out (the table and
 // event, the repository event) or, for a webhook, generated. The key keeps a row's identity.
@@ -46,14 +65,21 @@ type TriggerDraft = { key: number; trigger: TriggerKind; freq: Freq; days: strin
 
 let lastKey = 0
 const blankTrigger = (trigger: TriggerKind): TriggerDraft => ({ key: ++lastKey, trigger, freq: "weekly", days: ["1"], date: "1", hour: "09", minute: "00", rule: "" })
-const blank: Draft = { name: "", goal: "", enabled: true, triggers: [], model: "default", limit: "5/10m" }
+const blank: Draft = { name: "", goal: "", enabled: true, triggers: [], model: "default", limit: "5/10m", runAs: "owner", tools: ["feishu"], notify: [], queue: false, memory: true }
+// An automation's 设置 with their defaults filled in.
+const settingsOf = (a: Automation) => ({ runAs: a.runAs ?? "owner", tools: a.tools ?? ["feishu"], notify: a.notify ?? [], queue: a.queue ?? false, memory: a.memory ?? true })
+// The form's 设置 back onto an automation.
+const settingsFrom = (d: Draft) => ({ runAs: d.runAs, tools: d.tools, notify: d.notify.map(({ to, when }) => ({ to, when })), queue: d.queue, memory: d.memory })
 
 function triggerDraftOf(t: Trigger): TriggerDraft {
   const w = t.when
   const when = w ? { freq: w.freq, days: w.days.map(String), date: String(w.date), hour: w.time.slice(0, 2), minute: w.time.slice(3, 5) } : {}
   return { ...blankTrigger(t.trigger), ...when, rule: t.trigger === "schedule" ? "" : t.rule }
 }
-const draftOf = (a: Automation): Draft => ({ ...blank, name: a.name, goal: a.goal, enabled: a.enabled, triggers: triggersOf(a).map(triggerDraftOf), model: a.model ?? "default", limit: a.limit ?? "5/10m" })
+function draftOf(a: Automation): Draft {
+  const st = settingsOf(a)
+  return { ...blank, ...st, notify: st.notify.map((n) => ({ ...n, key: ++lastKey })), name: a.name, goal: a.goal, enabled: a.enabled, triggers: triggersOf(a).map(triggerDraftOf), model: a.model ?? "default", limit: a.limit ?? "5/10m" }
+}
 
 const whenOf = (t: TriggerDraft): Schedule => ({ freq: t.freq, days: t.days.map(Number).sort(), date: Number(t.date), time: `${t.hour}:${t.minute}` })
 function ruleOf(t: TriggerDraft) {
@@ -160,11 +186,125 @@ function TriggerRow({ d, set, onRemove }: { d: TriggerDraft; set: (p: Partial<Tr
   )
 }
 
+// 设置, folded under the steps with a summary beside it: one card of settings rows (the rate
+// limit; the integrations it may use, a searchable checklist with the count; who hears when it
+// finishes) and, folded again, 高级 (whose access it runs with, queueing, shared memory).
+function Settings({ d, set, owner }: { d: Draft; set: (p: Partial<Draft>) => void; owner: string }) {
+  const [q, setQ] = useState("")
+  const tools = TOOLS.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const taken = new Set(d.notify.map((n) => n.to))
+  const summary = [tr("频率上限：{0}", [label(LIMITS, d.limit)]), tr("{0} 个集成", [d.tools.length]), d.notify.length ? tr("通知 {0} 处", [d.notify.length]) : tr("不通知")].join(tr(" · "))
+  return (
+    <Collapsible>
+      <CollapsibleTrigger asChild>
+        <Button variant="ghost" className="group/set -ml-2.5 h-auto min-h-8 w-fit max-w-full flex-wrap justify-start gap-x-2 gap-y-0.5 px-2.5 py-1 text-left font-normal whitespace-normal">
+          <SlidersHorizontal data-icon="inline-start" />
+          <span>{tr("设置")}</span>
+          <span className="text-muted-foreground">{summary}</span>
+          <ChevronDown className="text-muted-foreground transition-transform group-data-[state=closed]/set:-rotate-90" />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <Card className="mt-3">
+          <CardContent>
+            <FieldGroup className={SETTING_ROWS}>
+              <SettingRow label={tr("频率上限")} description={tr("超过上限的触发会被跳过，并记在运行记录里。")}>
+                <MenuSelect value={d.limit} onValueChange={(v) => set({ limit: v })} label={tr("频率上限")} className={SETTING_CONTROL} options={LIMITS} />
+              </SettingRow>
+              <div className="flex flex-col gap-3">
+                <SettingRow inline label={tr("用到的集成")} description={tr("只勾选它需要的；没勾选的，这条自动化碰不到。")}>
+                  <span className="text-xs text-muted-foreground tabular-nums">{tr("已选 {0} 个", [d.tools.length])}</span>
+                </SettingRow>
+                <div className="overflow-hidden rounded-lg border">
+                  <InputGroup className="rounded-none border-0 border-b shadow-none has-[[data-slot=input-group-control]:focus-visible]:ring-0">
+                    <InputGroupAddon><Search /></InputGroupAddon>
+                    <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索集成和 MCP…")} aria-label={tr("搜索集成和 MCP")} />
+                  </InputGroup>
+                  {tools.length ? tools.map((t) => {
+                    const on = d.tools.includes(t.id)
+                    return (
+                      <label key={t.id} className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-accent/50 [&+&]:border-t">
+                        <Checkbox checked={on} onCheckedChange={(c) => set({ tools: c ? [...d.tools, t.id] : d.tools.filter((x) => x !== t.id) })} />
+                        <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                        <Badge variant="secondary" className="font-normal">{t.kind}</Badge>
+                      </label>
+                    )
+                  }) : <p className="px-3 py-4 text-center text-muted-foreground">{tr("没有叫「{0}」的集成。", [q.trim()])}</p>}
+                </div>
+              </div>
+              <div className="flex flex-col gap-3">
+                <SettingRow inline label={tr("完成后通知")} description={tr("运行完在飞书里提醒谁。")}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm"><Plus data-icon="inline-start" />{tr("添加通知")}</Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="max-h-72 min-w-44">
+                      {([[tr("成员"), [owner, ...MEMBERS.filter((m) => m !== owner)]], [tr("群聊"), GROUPS]] as [string, string[]][]).map(([title, xs], i) => {
+                        const left = xs.filter((x) => !taken.has(x))
+                        return left.length ? (
+                          <DropdownMenuGroup key={title}>
+                            {i > 0 && <DropdownMenuSeparator />}
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">{title}</DropdownMenuLabel>
+                            {left.map((x) => (
+                              <DropdownMenuItem key={x} onSelect={() => set({ notify: [...d.notify, { key: ++lastKey, to: x, when: "always" }] })}>
+                                {i ? <MessagesSquare /> : <User />}{x === owner ? tr("{0}（创建人）", [x]) : x}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuGroup>
+                        ) : null
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </SettingRow>
+                {d.notify.length ? (
+                  <ItemGroup className="gap-2">
+                    {d.notify.map((n) => (
+                      <Item key={n.key} variant="outline" size="sm" className="flex-nowrap py-2">
+                        <ItemMedia variant="icon" className="[&_svg]:text-muted-foreground">{GROUPS.includes(n.to) ? <MessagesSquare /> : <Bell />}</ItemMedia>
+                        <ItemContent className="min-w-0"><ItemTitle className="truncate font-normal">{n.to}</ItemTitle></ItemContent>
+                        <ItemActions className="gap-1">
+                          <MenuSelect size="sm" value={n.when} onValueChange={(v) => set({ notify: d.notify.map((x) => (x.key === n.key ? { ...x, when: v as Notify["when"] } : x)) })} label={tr("什么时候通知")} align="end" options={NOTIFY_WHEN} />
+                          <Button variant="ghost" size="icon-sm" aria-label={tr("移除 {0} 的通知", [n.to])} onClick={() => set({ notify: d.notify.filter((x) => x.key !== n.key) })}><X /></Button>
+                        </ItemActions>
+                      </Item>
+                    ))}
+                  </ItemGroup>
+                ) : <p className="rounded-lg border border-dashed py-5 text-center text-muted-foreground">{tr("还没有设置通知。")}</p>}
+              </div>
+              <Collapsible>
+                <CollapsibleTrigger asChild>
+                  <Button variant="ghost" className="group/adv -ml-2.5 w-fit gap-1.5 px-2.5 font-normal">
+                    {tr("高级")}
+                    <ChevronDown className="text-muted-foreground transition-transform group-data-[state=closed]/adv:-rotate-90" />
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <FieldGroup className={cn(SETTING_ROWS, "pt-3")}>
+                    <SettingRow label={tr("以谁的身份运行")} description={tr("Stevin 按这个账号的飞书权限读写；换成工作区账号后，不会因为创建人离开而停掉。")}>
+                      <MenuSelect value={d.runAs} onValueChange={(v) => set({ runAs: v as Draft["runAs"] })} label={tr("以谁的身份运行")} className={SETTING_CONTROL} options={runAsOptions(owner)} />
+                    </SettingRow>
+                    <SettingRow inline label={tr("同时触发时排队")} htmlFor="a-queue" description={tr("上一次还没跑完时，新的触发先等着，一次只跑一个。")}>
+                      <Switch id="a-queue" checked={d.queue} onCheckedChange={(v) => set({ queue: v })} />
+                    </SettingRow>
+                    <SettingRow inline label={tr("共享记忆")} htmlFor="a-memory" description={tr("这条自动化的每次运行共用一份记忆，比如记得上周已经汇报过的事。")}>
+                      <Switch id="a-memory" checked={d.memory} onCheckedChange={(v) => set({ memory: v })} />
+                    </SettingRow>
+                  </FieldGroup>
+                </CollapsibleContent>
+              </Collapsible>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
 // The form of 新建自动化 and of an automation's page in edit mode, one column: ① what it does
 // (the model at the foot of the box, as in a chat composer), ② when it runs (添加触发条件, then
 // each trigger as a sentence, any one of them runs it), then 设置 folded, its summary beside it. The head (the name, the
 // switch, 取消 and 创建 / 保存) is the page's.
-function AutomationForm({ d, set, strict, missing }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; missing?: string }) {
+function AutomationForm({ d, set, strict, missing, owner }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; missing?: string; owner: string }) {
   const setTrigger = (key: number, p: Partial<TriggerDraft>) => set({ triggers: d.triggers.map((t) => (t.key === key ? { ...t, ...p } : t)) })
   const add = (kind: TriggerKind) => set({ triggers: [...d.triggers, blankTrigger(kind)] })
   const first = !d.triggers.length
@@ -211,29 +351,7 @@ function AutomationForm({ d, set, strict, missing }: { d: Draft; set: (p: Partia
           </DropdownMenuContent>
         </DropdownMenu>
       </section>
-      <Collapsible>
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="group/set -ml-2.5 w-fit gap-2 px-2.5 font-normal">
-            <SlidersHorizontal data-icon="inline-start" />
-            <span>{tr("设置")}</span>
-            <span className="text-muted-foreground">{tr("频率上限：{0}", [label(LIMITS, d.limit)])}</span>
-            <ChevronDown className="text-muted-foreground transition-transform group-data-[state=closed]/set:-rotate-90" />
-          </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <Card className="mt-3">
-            <CardContent>
-              <Field orientation="responsive">
-                <FieldContent>
-                  <FieldLabel>{tr("频率上限")}</FieldLabel>
-                  <FieldDescription>{tr("超过上限的触发会被跳过，并记在运行记录里。")}</FieldDescription>
-                </FieldContent>
-                <MenuSelect value={d.limit} onValueChange={(v) => set({ limit: v })} label={tr("频率上限")} className="w-full sm:w-60" options={LIMITS} />
-              </Field>
-            </CardContent>
-          </Card>
-        </CollapsibleContent>
-      </Collapsible>
+      <Settings d={d} set={set} owner={owner} />
       {/* On a phone the head has no room for the reason beside 创建 / 保存: it is said here. */}
       {missing && <p className="text-xs text-muted-foreground sm:hidden">{missing}</p>}
     </div>
@@ -327,7 +445,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
   const save = (a: Automation, patch: Partial<Automation>) => { Object.assign(a, patch); setItems((all) => [...all]); announceSaved() }
   const create = (d: Draft) => {
-    const a: Automation = { id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: d.name.trim(), goal: d.goal.trim(), ...fromTriggers(d.triggers), enabled: d.enabled, last: tr("还没运行"), lastOk: true, runs7d: 0, owner: tr("陈思远"), model: d.model, limit: d.limit }
+    const a: Automation = { id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: d.name.trim(), goal: d.goal.trim(), ...fromTriggers(d.triggers), ...settingsFrom(d), enabled: d.enabled, last: tr("还没运行"), lastOk: true, runs7d: 0, owner: tr("陈思远"), model: d.model, limit: d.limit }
     seed.unshift(a)
     setItems((all) => [a, ...all])
     location.hash = `automations/${a.id}`
@@ -401,7 +519,7 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
         toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), on: tr("创建后启用"), off: tr("创建后先不启用"), label: tr("创建后启用") }}
         actions={<EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "automations" }} onSave={() => !missing && onCreate(d)} reason={missing} />}
       />
-      <AutomationForm d={d} set={set} missing={missing} />
+      <AutomationForm d={d} set={set} missing={missing} owner={tr("陈思远")} />
     </div>
   )
 }
@@ -423,7 +541,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
   const run = () => toast(tr("已开始运行：{0}", [a.name]))
   const saveEdit = () => {
     if (!edit || missing) return
-    onSave({ name: edit.name.trim(), goal: edit.goal.trim(), ...fromTriggers(edit.triggers), model: edit.model, limit: edit.limit })
+    onSave({ name: edit.name.trim(), goal: edit.goal.trim(), ...fromTriggers(edit.triggers), ...settingsFrom(edit), model: edit.model, limit: edit.limit })
     setEdit(null)
     toast(tr("已保存"), { description: edit.name.trim() })
   }
@@ -433,6 +551,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
   const [shownCount, setShownCount] = useState(PAGE)
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
+  const st = settingsOf(a)
   const total = days.reduce((x, d) => x + d.ok + d.failed, 0)
   // One decimal below 100, so a single failure never reads as 100%.
   const okRate = total ? Math.floor((days.reduce((x, d) => x + d.ok, 0) / total) * 1000) / 10 : 0
@@ -464,15 +583,18 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
       {/* Edit mode: the page becomes the same form as 新建自动化; the run history steps aside
           until saved. */}
       {edit ? (
-        <AutomationForm d={edit} set={set} strict missing={missing} />
+        <AutomationForm d={edit} set={set} strict missing={missing} owner={a.owner} />
       ) : (
       <DetailGrid aside={
         <div className="flex flex-col gap-6 lg:pt-1">
-          <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-3">
+          <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-3">
             {([
               [tr("上次触发"), <>{a.last}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</>],
               [tr("模型"), label(MODELS, a.model ?? "default")],
               [tr("频率上限"), label(LIMITS, a.limit ?? "5/10m")],
+              [tr("运行身份"), label(runAsOptions(a.owner), st.runAs)],
+              [tr("集成"), toolsText(st.tools) || "—"],
+              [tr("通知"), st.notify.length ? notifyText(st.notify) : <span className="text-muted-foreground">{tr("不通知")}</span>],
               [tr("创建人"), a.owner],
               [tr("创建于"), tr("10月{0}日", [a.id - 20])],
             ] as [string, React.ReactNode][]).map(([k, v]) => (
