@@ -52,7 +52,7 @@ npm run build      # 类型检查 + 打包
 | 改动 | 用到的 shadcn 组件 | 为什么 |
 |---|---|---|
 | 导航项 32 高、次要色，当前项主色 | `SidebarMenuButton` 默认尺寸 | 原来 36 高的灰块太重 |
-| 侧栏照 Claude：顶部是折叠按钮（和导航图标同一列）+ Stevin 文字标；底部一行照 Claude：头像、「姓名 · Pro」和 ⌄（点开是用户菜单，第一行是名字 + 角色，第二行是组织「Kuei · kuei.stevin.app」），最右是齿轮按钮（打开设置）；收起时只留头像 | `SidebarTrigger`、`SidebarMenuButton` + `DropdownMenu`、齿轮是 ghost 图标 `Button` + `Tooltip` | shadcn 的 NavUser 写法 |
+| 侧栏照 Claude：顶部是折叠按钮（和导航图标同一列）+ Stevin 文字标；下面、「搜索」上方是组织那一行（「K」小方块 + Kuei，右边灰字 kuei.stevin.app，点了打开设置的「工作区」，收起时只留小方块），每个页面都看得到；底部一行照 Claude：头像、「姓名 · Pro」和 ⌄（点开是用户菜单，第一行是名字 + 角色，第二行是组织「Kuei · kuei.stevin.app」），最右是齿轮按钮（打开设置）；收起时只留头像 | `SidebarTrigger`、`SidebarMenuButton` + `DropdownMenu`、齿轮是 ghost 图标 `Button` + `Tooltip` | shadcn 的 NavUser 写法 |
 | 顶栏照 Claude：没有底线、没有搜索框，只有页面名（20 半粗）和这一页带文字的主操作；页面往下滚时顶栏留在顶上，并出现一条细线 | `ScrollArea` + `sticky` 的 header | 页面更干净；搜索移到侧栏第一项 |
 | 页面在 shadcn 的 `ScrollArea` 里滚动：细滚动条浮在内容上、透明轨道，滚动时才出现；其余滚动区（侧栏、命令面板、宽表格）用同样细、透明轨道的原生滚动条 | `ScrollArea type="scroll"` | 原来是带底色的浏览器滚动条 |
 | 全站只有一个搜索：顶栏「搜索… ⌘K」（也可以按 /）。空着时列页面、操作、外观；输入后还会搜到任务、自动化、文件、集成、MCP、技能、成员、权限，选中直接打开它的页面。页面里不再各放一个搜索框 | `Command` + `CommandDialog`（这一轮用 `npx shadcn add command` 加入，依赖 `cmdk`） | 两处搜索重复。注意：这个版本的 `CommandDialog` 需要自己在里面包一层 `<Command>`；内容分组用 cmdk 的 `useCommandState` 在没输入时隐藏 |
