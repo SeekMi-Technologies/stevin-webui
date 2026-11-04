@@ -25,7 +25,7 @@ import { tr } from "@/i18n"
 
 export function McpsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
-  const [installed, setInstalled] = useState(fresh ? [] : mcpInstalled)
+  const [installed, setInstalled] = useState(() => (fresh ? [] : [...mcpInstalled]))
   const [view, setView] = useState("yours")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)

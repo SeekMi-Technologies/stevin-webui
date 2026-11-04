@@ -42,7 +42,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   return (
     <header className="flex items-start gap-4">
       {media && <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-base font-medium [&_svg]:size-5">{media}</span>}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
             <Input value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.label} aria-invalid={editTitle.invalid || undefined}
@@ -58,8 +58,10 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
         {meta && <Meta>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
+      {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
+          description under the name runs. */}
       {(actions || toggle) && (
-        <div className="flex shrink-0 items-center gap-3">
+        <div className={cn("flex shrink-0 items-center gap-3", media && "h-12")}>
           {actions}
           {toggle && (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">

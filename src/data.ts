@@ -143,6 +143,16 @@ export const automations: Automation[] = [
   { id: 34, name: tr("周末值班交接"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "18:00" }, enabled: false, last: tr("10月17日 18:00"), lastOk: true, runs7d: 0, owner: tr("陈思远"), goal: tr("把本周未关闭的事项整理给周末值班的同事。") },
 ]
 
+// 可添加: automation templates the workspace can add (demo data until a template endpoint exists).
+// Added ones start off, so someone checks the triggers and recipients first.
+export const automationCatalog: (Pick<Automation, "name" | "trigger" | "rule" | "when" | "goal"> & { key: string })[] = [
+  { key: "meeting-minutes", name: tr("会后整理纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "18:00" }, goal: tr("把当天的会议逐字稿整理成纪要，待办发给负责人。") },
+  { key: "okr-weekly", name: tr("OKR 周度跟进"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [1], date: 1, time: "10:00" }, goal: tr("汇总各人 OKR 进度，提醒落后的项。") },
+  { key: "contract-intake", name: tr("新合同初审"), trigger: "base", rule: tr("「合同台账」新增记录"), goal: tr("对照公司模板标出新合同里的风险条款，发给法务。") },
+  { key: "release-notify", name: tr("发版通知"), trigger: "github", rule: tr("发布新的 release"), goal: tr("把 release 说明改写成面向客户的更新通知，发到客户群。") },
+  { key: "alert-digest", name: tr("告警汇总"), trigger: "webhook", rule: "POST /hooks/…", goal: tr("收到监控告警时合并同类项，在值班群里同步一次。") },
+]
+
 export type LibItem = {
   id: number
   name: string

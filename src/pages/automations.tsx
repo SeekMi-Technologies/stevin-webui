@@ -1,7 +1,7 @@
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
-import { FillerRows, ListTable, NameCell, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { FillerRows, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -26,7 +26,7 @@ import { FilterSelect } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { automations as seed, DAY_LABEL, integrations, mcpInstalled, people, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
+import { automationCatalog, automations as seed, DAY_LABEL, integrations, mcpInstalled, people, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -431,14 +431,18 @@ function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNo
 
 export function AutomationsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
-  const [items, setItems] = useState(fresh ? [] : seed)
+  const [items, setItems] = useState(() => (fresh ? [] : [...seed]))
   useEffect(() => {
     const on = () => { location.hash = "automations/new" }
     window.addEventListener("hl:new-automation", on)
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
   const toggle = (id: number, on: boolean) => setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a)))
-  const paged = usePaged(items)
+  // As skills and MCP: 已添加 (yours) and 可添加 (templates the workspace can add).
+  const [view, setView] = useState("yours")
+  const [added, setAdded] = useState<string[]>([])
+  const catalog = automationCatalog.filter((t) => !added.includes(t.key))
+  const paged = usePaged<Automation | (typeof automationCatalog)[number]>(view === "yours" ? items : catalog, view)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
   const save = (a: Automation, patch: Partial<Automation>) => { Object.assign(a, patch); setItems((all) => [...all]); announceSaved() }
@@ -457,29 +461,57 @@ export function AutomationsPage({ sub }: { sub?: string }) {
     location.hash = `automations/${a.id}`
     toast(tr("已复制，先停用着"), { description: a.name })
   }
+  // 添加 a template: it joins yours switched off, so its triggers and recipients get a look first.
+  const add = (t: (typeof automationCatalog)[number]) => {
+    const { key, ...rest } = t
+    const a: Automation = { ...rest, id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, enabled: false, last: tr("还没运行"), lastOk: true, runs7d: 0, owner: tr("陈思远") }
+    seed.unshift(a)
+    setItems((all) => [a, ...all])
+    setAdded((k) => [...k, key])
+    toast(tr("已添加 {0}", [a.name]), { description: tr("先停用着，检查一下触发条件再启用。"), action: { label: tr("查看"), onClick: () => openDetail("automations", a.id) } })
+  }
   if (sub === "new") return <NewAutomation onCreate={create} />
   if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast(tr("已删除这条自动化")) }} onDuplicate={() => duplicate(shown)} />
 
-  if (items.length === 0) return (
-      <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 到点、或者收到事件时自己去做一件事，比如每周五写周报草稿、新线索进来时分配给销售。")}>
-        <Button variant="secondary" onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
-      </PageEmpty>
+  const empty = (
+    <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 到点、或者收到事件时自己去做一件事，比如每周五写周报草稿、新线索进来时分配给销售。")}>
+      <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的自动化")}</Button>
+    </PageEmpty>
   )
 
   return (
     <div className="flex flex-col gap-4">
+      <ListToolbar value={view} onValueChange={setView} tabs={[
+        { value: "yours", label: tr("已添加|自动化"), count: items.length },
+        { value: "discover", label: tr("可添加|自动化"), count: catalog.length },
+      ]} />
+      {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch /> : (
       <ListTable>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>{tr("名称")}</TableHead>
-            <TableHead className="hidden w-32 md:table-cell">{tr("近 30 天")}</TableHead>
-            <TableHead className="hidden w-36 sm:table-cell">{tr("上次触发")}</TableHead>
+            {view === "yours" ? (<>
+              <TableHead className="hidden w-32 md:table-cell">{tr("近 30 天")}</TableHead>
+              <TableHead className="hidden w-36 sm:table-cell">{tr("上次触发")}</TableHead>
+            </>) : (
+              <TableHead className="hidden w-56 md:table-cell">{tr("触发条件")}</TableHead>
+            )}
+            {view === "discover" && <TableHead className="w-24" />}
             <TableHead className="w-12" />
           </TableRow>
         </TableHeader>
         <TableBody>
-          {paged.rows.map((a) => {
-            const Icon = TRIGGER_ICON[a.trigger]
+          {paged.rows.map((r) => {
+            const Icon = TRIGGER_ICON[r.trigger]
+            if (!("id" in r)) return (
+              <TableRow key={r.key}>
+                <TableCell className="max-w-0"><NameCell icon={<Icon />} title={r.name} sub={r.goal} /></TableCell>
+                <TableCell className="hidden md:table-cell max-w-0 truncate text-muted-foreground!">{`${TRIGGER_LABEL[r.trigger]} · ${triggerText(r)}`}</TableCell>
+                <TableCell><Button size="sm" variant="outline" onClick={() => add(r)}>{tr("添加")}</Button></TableCell>
+                <TableCell><RowMenu items={[{ label: tr("添加"), onSelect: () => add(r) }]} /></TableCell>
+              </TableRow>
+            )
+            const a = r
             return (
               <TableRow key={a.id} className="cursor-pointer" onClick={() => openDetail("automations", a.id)}>
                 <TableCell className="max-w-0"><NameCell icon={<Icon />} title={a.name} sub={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : tr(" · 已停用")}`} /></TableCell>
@@ -498,6 +530,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
           <FillerRows paged={paged} cols={4} />
         </TableBody>
       </ListTable>
+      )}
       <TablePager paged={paged} />
     </div>
   )

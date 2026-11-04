@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 
 export function SkillsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
-  const [items, setItems] = useState<Skill[]>(() => (fresh ? [] : seed))
+  const [items, setItems] = useState<Skill[]>(() => (fresh ? [] : [...seed]))
   // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).
   const [view, setView] = useState("yours")
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
