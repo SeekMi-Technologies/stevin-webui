@@ -6,7 +6,7 @@
 //
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
-import { Bell, Copy, CreditCard, LogOut, Mic, MessageSquare, Palette, Search, Sparkles, User, X } from "lucide-react"
+import { CreditCard, LogOut, Mic, MessageSquare, Palette, Search, Sparkles, User, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { MenuSelect } from "@/components/menu-select"
@@ -23,11 +23,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-type SectionId = "account" | "billing" | "appearance" | "models" | "identities" | "voice" | "notifications"
+type SectionId = "account" | "billing" | "appearance" | "models" | "identities" | "voice"
 const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
   [{ id: "account", label: tr("账户"), icon: User }, { id: "billing", label: tr("套餐与用量"), icon: CreditCard }],
   [
@@ -35,7 +34,6 @@ const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
     { id: "models", label: tr("默认模型"), icon: Sparkles },
     { id: "identities", label: tr("聊天身份"), icon: MessageSquare },
     { id: "voice", label: tr("语音"), icon: Mic },
-    { id: "notifications", label: tr("通知"), icon: Bell },
   ],
 ]
 
@@ -50,12 +48,6 @@ const IDENTITIES = [
   { ch: "WhatsApp", id: "+86 138 **** 2046", linked: true },
   { ch: "Lark", id: tr("尚未关联"), linked: false },
 ]
-const SESSIONS = [
-  { device: tr("Chrome（macOS）"), where: tr("上海"), signedIn: tr("10月23日 09:20"), active: tr("刚刚"), current: true },
-  { device: tr("飞书（iOS）"), where: tr("杭州"), signedIn: tr("10月15日 19:46"), active: tr("10月25日 14:37"), current: false },
-]
-const WORKSPACE_ID = "ws_b02aab5e-b69b-4ffa-b390-3dee7e54517a"
-
 const saved = () => toast(tr("已保存"))
 
 export const openSettings = (section: SectionId = "account") => window.dispatchEvent(new CustomEvent("hl:settings", { detail: section }))
@@ -80,7 +72,7 @@ export function SettingsDialog() {
         className="flex h-[min(52rem,calc(100svh-2rem))] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
           <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
-          <DialogDescription className="sr-only">{tr("你的账户、外观、模型和通知")}</DialogDescription>
+          <DialogDescription className="sr-only">{tr("你的账户、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
@@ -140,59 +132,34 @@ function SectionBody({ id }: { id: SectionId }) {
   const [models, setModels] = React.useState<Record<string, string>>(() => Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])))
   const [mic, setMic] = React.useState("default")
 
+  // Only what the console can back: who you are (shown, not edited here), your sign-in email
+  // and password (saved together), and signing out of this device.
   if (id === "account") return <>
     <Block title={tr("个人资料")}>
-      <SettingRow inline label={tr("头像")} description={tr("PNG、JPEG 或 WebP，最大 10MB。")}>
+      <SettingRow inline label={tr("头像")}>
         <Avatar className="size-10"><AvatarFallback>{tr("陈")}</AvatarFallback></Avatar>
       </SettingRow>
-      <SettingRow label={tr("姓名")} htmlFor="s-name">
-        <Input id="s-name" defaultValue={tr("陈思远")} onBlur={saved} className={SETTING_CONTROL} />
-      </SettingRow>
-      <SettingRow label={tr("Stevin 怎么称呼你")} htmlFor="s-call">
-        <Input id="s-call" defaultValue={tr("思远")} onBlur={saved} className={SETTING_CONTROL} />
-      </SettingRow>
+      {([
+        [tr("姓名"), tr("陈思远")],
+        [tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>],
+        [tr("工作区"), "Seekmi"],
+        [tr("加入于"), tr("2026年3月12日")],
+        [tr("上次登录"), tr("今天 09:14 · Chrome")],
+      ] as [string, React.ReactNode][]).map(([k, v]) => (
+        <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>
+      ))}
+    </Block>
+    <Block title={tr("登录凭据")} action={<Button onClick={saved}>{tr("保存")}</Button>}>
       <SettingRow label={tr("邮箱")} htmlFor="s-email">
-        <Input id="s-email" type="email" defaultValue="siyuan.chen@seekmi.ai" autoComplete="email" onBlur={saved} className={SETTING_CONTROL} />
+        <Input id="s-email" type="email" defaultValue="siyuan.chen@seekmi.ai" autoComplete="email" className={SETTING_CONTROL} />
       </SettingRow>
-      <SettingRow inline label={tr("密码")} description={tr("改了之后，所有设备上的会话都会退出，需要重新登录。")}>
-        <Button variant="outline" onClick={() => toast(tr("修改密码的邮件已发到 {0}", ["siyuan.chen@seekmi.ai"]))}>{tr("修改密码")}</Button>
-      </SettingRow>
-      <SettingRow inline label={tr("工作区 ID")}>
-        <span className="flex items-center gap-1 text-muted-foreground">
-          <span className="font-mono text-xs max-sm:max-w-40 max-sm:truncate">{WORKSPACE_ID}</span>
-          <Button variant="ghost" size="icon-sm" aria-label={tr("复制工作区 ID")} onClick={() => { navigator.clipboard?.writeText(WORKSPACE_ID).catch(() => {}); toast(tr("已复制")) }}><Copy /></Button>
-        </span>
+      <SettingRow label={tr("新密码")} htmlFor="s-pw" description={tr("改了之后，所有设备上的会话都会退出，需要重新登录。")}>
+        <Input id="s-pw" type="password" placeholder={tr("留空则保持不变")} autoComplete="new-password" className={SETTING_CONTROL} />
       </SettingRow>
     </Block>
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-4">
-        <h3 className="text-base font-medium">{tr("登录的设备")}</h3>
-        <Button variant="secondary" onClick={() => toast(tr("其他设备已退出登录"))}><LogOut data-icon="inline-start" />{tr("退出所有设备")}</Button>
-      </div>
-      <Table className="[&_td]:py-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0">
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead>{tr("设备")}</TableHead>
-            <TableHead className="max-sm:hidden">{tr("地点")}</TableHead>
-            <TableHead className="max-md:hidden">{tr("登录于")}</TableHead>
-            <TableHead>{tr("上次活动")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {SESSIONS.map((x) => (
-            <TableRow key={x.device} className="hover:bg-transparent">
-              <TableCell><span className="flex items-center gap-2">{x.device}{x.current && <Badge variant="outline" className="border-info-border/40 font-normal text-info">{tr("当前")}</Badge>}</span></TableCell>
-              <TableCell className="text-muted-foreground max-sm:hidden">{x.where}</TableCell>
-              <TableCell className="text-muted-foreground tabular-nums max-md:hidden">{x.signedIn}</TableCell>
-              <TableCell className="text-muted-foreground tabular-nums">{x.active}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </section>
-    <Block title={tr("退出登录")} description={tr("只退出这台设备。")}>
+    <Block title={tr("退出登录")} description={tr("只退出这台设备。改密码会让所有设备一起退出。")}>
       <SettingRow inline label={tr("在这台设备上退出")}>
-        <Button variant="outline" onClick={() => { location.hash = "login" }}>{tr("退出登录")}</Button>
+        <Button variant="outline" onClick={() => { location.hash = "login" }}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button>
       </SettingRow>
     </Block>
   </>
@@ -260,20 +227,5 @@ function SectionBody({ id }: { id: SectionId }) {
     </Block>
   )
 
-  return (
-    <Block title={tr("通知")} description={tr("Stevin 在飞书里私信你。")}>
-      <SettingRow inline label={tr("需要你确认时")} htmlFor="s-n-ask" description={tr("任务或自动化停下来等你批准。")}>
-        <Switch id="s-n-ask" defaultChecked onCheckedChange={saved} />
-      </SettingRow>
-      <SettingRow inline label={tr("任务完成时")} htmlFor="s-n-done" description={tr("你交代的后台任务做完了。")}>
-        <Switch id="s-n-done" defaultChecked onCheckedChange={saved} />
-      </SettingRow>
-      <SettingRow inline label={tr("自动化失败时")} htmlFor="s-n-fail" description={tr("你创建的自动化有一次运行没成功。")}>
-        <Switch id="s-n-fail" defaultChecked onCheckedChange={saved} />
-      </SettingRow>
-      <SettingRow inline label={tr("每周用量摘要")} htmlFor="s-n-week" description={tr("每周一早上，上周用了多少额度。")}>
-        <Switch id="s-n-week" onCheckedChange={saved} />
-      </SettingRow>
-    </Block>
-  )
+  return null
 }
