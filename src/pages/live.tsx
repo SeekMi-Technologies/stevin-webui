@@ -302,9 +302,9 @@ export function LivePage() {
   return (
     // One column in the middle of the page, like a voice mode, with no box around it; what
     // waits on your approval shows in the conversation's flow. The page never scrolls: it is exactly the space under the top
-    // bar (the shell's 56 bar and its 1px line, 16 above, 16 below), and when that is short the voice's
+    // bar (the shell's 56 bar and its 1px line, 3 above, 16 below), and when that is short the voice's
     // area gives way first (128 down to 64, the bars' tallest), then the transcript view's record.
-    <div className={cn("mx-auto -mb-14 flex h-[calc(100svh-5.5rem-1px)] w-full max-w-[42rem] flex-col justify-center gap-3 overflow-hidden",
+    <div className={cn("mx-auto -mb-14 flex h-[calc(100svh-75px-1px)] w-full max-w-[42rem] flex-col justify-center gap-3 overflow-hidden",
       // Dead centre reads low, so the voice sits a little above it (space below, up to 96).
       view === "voice" && "pb-[min(12svh,6rem)]")}>
     <div className={cn("flex min-h-0 w-full flex-col", view === "transcript" && "flex-1")}>

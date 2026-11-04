@@ -413,7 +413,9 @@ export default function App() {
                 </div>
               </div>
             </header>
-            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-4 pb-18">
+            {/* 3 below the bar's line: the first row of every page (its segments, the head's tile, a card)
+                starts level with the sidebar's 搜索. */}
+            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {status ? <status.page /> : <Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} />}
             </div>
           </ScrollArea>
