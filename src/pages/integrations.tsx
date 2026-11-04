@@ -2,7 +2,7 @@ import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { BookOpen, ChartColumn, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
+import { BookOpen, ChartColumn, ChevronRight, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -15,7 +15,8 @@ import { StatusBadge } from "@/components/status"
 import { DetailHead, DetailIntro, HeadMore, HeadState, openDetail, PageBlock } from "@/components/detail"
 import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Badge } from "@/components/ui/badge"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
 
@@ -157,6 +158,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
   const Icon = ICON[i.icon]
   const s = STATUS[i.status]
   const caps = capsOf(i)
+  const granted = caps.length - (i.status === "error" ? 1 : 0)
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
@@ -201,24 +203,32 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         </PageBlock>
       ) : <>
         {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
-        <PageBlock title={tr("能力")} count={caps.length} description={tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}
-          action={<span className="text-xs text-muted-foreground tabular-nums">{tr("{0}/{1} 已授权", [caps.length - (i.status === "error" ? 1 : 0), caps.length])}</span>}>
+        {/* 能力 as an MCP tool group (and a permissions group): a 48-tall grey row (⌄, 能力, the count,
+            how many are granted at the right), folded until clicked; what it means is the first
+            line when open, then one 48-tall line per capability. */}
+        <Collapsible asChild>
           <Card className="gap-0 py-0">
-            {/* A grey header row, as the permissions table's. */}
-            <div className="flex h-10 items-center bg-muted/50 px-5 text-sm">{tr("能力")}<span className="ml-auto">{tr("授权")}</span></div>
-            <ItemGroup className="gap-0 border-t">
+            <CollapsibleTrigger className="group/caps flex h-12 w-full items-center gap-2 bg-muted/30 px-5 text-left text-sm font-medium hover:bg-muted/60">
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/caps:rotate-90" />
+              {tr("能力")}
+              <Badge variant="outline" className="rounded-full font-normal tabular-nums">{caps.length}</Badge>
+              <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0}/{1} 已授权", [granted, caps.length])}</span>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}</p>
               {caps.map(([t, d], n) => {
                 const missing = i.status === "error" && n === caps.length - 1
                 return (
-                  <Item key={t} className="rounded-none border-x-0 border-b-0 border-t-border px-5 py-4 first:border-t-transparent">
-                    <ItemContent><ItemTitle>{t}</ItemTitle><ItemDescription>{d}</ItemDescription></ItemContent>
-                    <ItemActions>{missing ? <Button>{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <HeadState tone="ok">{tr("已授权")}</HeadState>}</ItemActions>
-                  </Item>
+                  <div key={t} className="flex h-12 items-center gap-3 border-t pr-5 pl-11 text-sm">
+                    <span className="shrink-0">{t}</span>
+                    <span className="min-w-0 truncate text-muted-foreground">{d}</span>
+                    <span className="ml-auto shrink-0">{missing ? <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <HeadState tone="ok">{tr("已授权")}</HeadState>}</span>
+                  </div>
                 )
               })}
-            </ItemGroup>
+            </CollapsibleContent>
           </Card>
-        </PageBlock>
+        </Collapsible>
       </>}
     </div>
   )
