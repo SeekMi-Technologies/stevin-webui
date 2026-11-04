@@ -14,10 +14,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, DetailIntro, HeadMore, HeadState, openDetail } from "@/components/detail"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { DetailHead, DetailIntro, HeadMore, HeadState, openDetail } from "@/components/detail"
+import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
 
@@ -157,6 +157,23 @@ const CAPS: Record<string, [string, string][]> = {
 }
 const capsOf = (i: Integration): [string, string][] => (CAPS[i.id] ?? [[i.name, i.desc]]).slice(0, i.caps)
 
+// A block of the page: its heading (and a count beside it, a line under it, something at its
+// right) above its card.
+function PageBlock({ title, count, description, action, children }: { title: string; count?: number; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h3 className="flex items-center gap-2 text-base font-medium">{title}{count !== undefined && <Badge variant="outline" className="rounded-full font-normal tabular-nums">{count}</Badge>}</h3>
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
 // An integration's own page (#integrations/feishu), as the console's: its tile, name and state,
 // what it is; not connected, the page is where you connect it; connected, what it lets
 // Stevin do (each capability granted or waiting for a grant), and Disconnect behind ⋯.
@@ -169,11 +186,10 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
       <DetailHead
         media={<Icon />}
         title={i.name}
-        // The same head as every second-level page: its state a dot in the meta line, a button
-        // when it needs one (重新连接), then ⋯.
+        // The same head as every second-level page: its state a dot in the meta line, then ⋯
+        // (重新连接 also sits on the 连接 card when the connection fails).
         meta={<><HeadState tone={s.tone}>{s.label}</HeadState><span>{tr("{0} 项能力", [i.caps])}</span></>}
         actions={i.status === "off" ? undefined : <>
-          {i.status === "error" && <Button variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>}
           <HeadMore>
             <DropdownMenuItem onSelect={onConnect}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -182,13 +198,11 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         </>}
       />
       <DetailIntro>{i.desc}</DetailIntro>
+      {/* As other products' integration pages: each block a heading above its card, the
+          card a list of rows with hairlines between them. */}
       {i.status === "off" ? (
-        <DetailGrid>
+        <PageBlock title={tr("连接 {0}", [i.name])} description={tr("填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {0} 项能力。", [i.caps])}>
           <Card>
-            <CardHeader>
-              <CardTitle>{tr("连接 {0}", [i.name])}</CardTitle>
-              <CardDescription>{tr("填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {0} 项能力。", [i.caps])}</CardDescription>
-            </CardHeader>
             <CardContent>
               <FieldGroup className="max-w-md">
                 <Field>
@@ -207,36 +221,38 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
               </FieldGroup>
             </CardContent>
           </Card>
-        </DetailGrid>
-      ) : (
-        <DetailGrid>
-          {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
-          <Card>
-            <CardHeader>
-              <CardTitle>{tr("能力")}</CardTitle>
-              <CardDescription>{tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}</CardDescription>
-              <CardAction className="flex h-5.5 items-center"><Badge variant="secondary" className="tabular-nums">{tr("{0}/{1} 已授权", [caps.length - (i.status === "error" ? 1 : 0), caps.length])}</Badge></CardAction>
-            </CardHeader>
-            <CardContent>
-              <ItemGroup className="gap-0">
-                {caps.map(([t, d], n) => {
-                  const missing = i.status === "error" && n === caps.length - 1
-                  return (
-                    <div key={t}>
-                      {n > 0 && <ItemSeparator className="my-0" />}
-                      <Item size="sm" className="px-0">
-                        <span className={missing ? "size-2 rounded-full bg-chart-3" : "size-2 rounded-full bg-chart-2"} aria-hidden="true" />
-                        <ItemContent><ItemTitle>{t}</ItemTitle><ItemDescription>{d}</ItemDescription></ItemContent>
-                        <ItemActions>{missing ? <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <span className="text-xs text-muted-foreground">{tr("已授权")}</span>}</ItemActions>
-                      </Item>
-                    </div>
-                  )
-                })}
-              </ItemGroup>
-            </CardContent>
+        </PageBlock>
+      ) : <>
+        {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
+        <PageBlock title={tr("连接|卡片")}>
+          <Card className="py-0">
+            <Item className="rounded-none px-5 py-4">
+              <ItemMedia variant="icon" className="size-10 rounded-full bg-sidebar [&_svg]:size-5"><Icon /></ItemMedia>
+              <ItemContent>
+                <ItemTitle>{tr("{0} 应用", [i.name])}</ItemTitle>
+                <ItemDescription className="flex items-center gap-1.5"><HeadState tone={s.tone}>{s.label}</HeadState><span aria-hidden="true">·</span><span className="font-mono">cli_a5f2…9c1e</span></ItemDescription>
+              </ItemContent>
+              {i.status === "error" && <ItemActions><Button variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button></ItemActions>}
+            </Item>
           </Card>
-        </DetailGrid>
-      )}
+        </PageBlock>
+        <PageBlock title={tr("能力")} count={caps.length} description={tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}
+          action={<span className="text-xs text-muted-foreground tabular-nums">{tr("{0}/{1} 已授权", [caps.length - (i.status === "error" ? 1 : 0), caps.length])}</span>}>
+          <Card className="py-0">
+            <ItemGroup className="gap-0">
+              {caps.map(([t, d], n) => {
+                const missing = i.status === "error" && n === caps.length - 1
+                return (
+                  <Item key={t} className="rounded-none border-x-0 border-b-0 border-t-border px-5 py-4 first:border-t-transparent">
+                    <ItemContent><ItemTitle>{t}</ItemTitle><ItemDescription>{d}</ItemDescription></ItemContent>
+                    <ItemActions>{missing ? <Button>{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <HeadState tone="ok">{tr("已授权")}</HeadState>}</ItemActions>
+                  </Item>
+                )
+              })}
+            </ItemGroup>
+          </Card>
+        </PageBlock>
+      </>}
     </div>
   )
 }
