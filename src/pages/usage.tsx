@@ -37,8 +37,9 @@ export function UsagePage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
+      {/* One card per row (the daily chart, then the models), each the full width. */}
+      <div className="flex flex-col gap-6">
+        <Card>
           <CardHeader><CardTitle>{tr("本期每日用量")}</CardTitle></CardHeader>
           <CardContent>
             <ChartContainer config={config} className="aspect-auto h-48 w-full">
@@ -51,7 +52,7 @@ export function UsagePage() {
             </ChartContainer>
           </CardContent>
         </Card>
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader><CardTitle>{tr("按模型分解")}</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-4">
             {models.map((m) => {

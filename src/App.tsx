@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, ArrowLeft, AudioLines, Building2, ChartColumn, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -22,6 +22,7 @@ import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
 import { useDemo } from "@/demo"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
+import { CUSTOMIZE_IDS } from "@/components/customize"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
 import { IntegrationsPage } from "@/pages/integrations"
@@ -31,7 +32,6 @@ import { McpsPage } from "@/pages/mcps"
 import { PeoplePage } from "@/pages/people"
 import { PermissionsPage } from "@/pages/permissions"
 import { SkillsPage } from "@/pages/skills"
-import { UsagePage } from "@/pages/usage"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
 const NAV = [
@@ -45,23 +45,28 @@ const NAV = [
     ],
   },
   {
+    // 技能, 集成 and MCP are one sidebar entry, 自定义 (as Claude's Customize): each keeps its
+    // own address (#skills, #integrations, #mcps), and the page switches between them.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
+      { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
       { id: "integrations", label: tr("集成"), icon: Plug, page: IntegrationsPage },
       { id: "mcps", label: "MCP", icon: Wrench, page: McpsPage },
-      { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
     ],
   },
   {
     id: "org", label: tr("组织"), icon: Building2,
     items: [
       { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
-      { id: "usage", label: tr("用量"), icon: ChartColumn, page: UsagePage },
       { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
     ],
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
+// The sidebar: every page, but 技能 / 集成 / MCP as the one 自定义 entry (opening 技能).
+type SidebarItem = { id: string; label: string; icon: typeof Plug; href?: string }
+const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
+  .flatMap((i): SidebarItem[] => (i.id === "skills" ? [{ id: "customize", label: tr("自定义|页面"), icon: SlidersHorizontal, href: "skills" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
@@ -247,10 +252,10 @@ function AppSidebar({ route }: { route: string }) {
                   <Search /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              {NAV.flatMap((g) => g.items).map((i) => (
+              {SIDEBAR.map((i) => (
                 <SidebarMenuItem key={i.id}>
-                  <SidebarMenuButton asChild isActive={route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
-                    <a href={`#${i.id}`}><i.icon /><span>{i.label}</span></a>
+                  <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
+                    <a href={`#${i.href ?? i.id}`}><i.icon /><span>{i.label}</span></a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -330,7 +335,9 @@ export default function App() {
   const route = useHashRoute()
   // 设置 is a dialog, not a page: an old #account (or #settings) link opens it over 活动.
   useEffect(() => {
-    if (route === "account" || route === "settings") { history.replaceState(null, "", "#activity"); window.dispatchEvent(new HashChangeEvent("hashchange")); openSettings() }
+    // 设置 is a dialog, and 用量 lives in it (套餐与用量): an old #account, #settings or #usage
+    // link opens it over 活动.
+    if (route === "account" || route === "settings" || route === "usage") { history.replaceState(null, "", "#activity"); window.dispatchEvent(new HashChangeEvent("hashchange")); openSettings(route === "usage" ? "billing" : "account") }
   }, [route])
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
@@ -408,7 +415,7 @@ export default function App() {
                     <h1 className="sr-only">{detail}</h1>
                   </>
                 ) : (
-                  <h1 className="text-xl font-semibold">{cur.label}</h1>
+                  <h1 className="text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
                 )}
                 <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
                 <div className="ml-auto flex items-center gap-2">

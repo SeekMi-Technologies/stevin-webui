@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { tr } from "@/i18n"
+import { CustomizeNav } from "@/components/customize"
 import { useDemo } from "@/demo"
 import { cn } from "@/lib/utils"
 
@@ -60,7 +61,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} tabs={[
+      <ListToolbar lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已添加|技能"), count: items.length },
         { value: "discover", label: tr("可添加|技能"), count: catalog.length },
       ]}>

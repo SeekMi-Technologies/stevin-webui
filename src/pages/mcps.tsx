@@ -22,6 +22,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { Switch } from "@/components/ui/switch"
 import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
+import { CustomizeNav } from "@/components/customize"
 
 export function McpsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
@@ -63,7 +64,7 @@ export function McpsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} tabs={[
+      <ListToolbar lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: installed.length },
         { value: "discover", label: tr("可接入"), count: catalog.length },
       ]}>

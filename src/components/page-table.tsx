@@ -115,14 +115,17 @@ export function RowMenu({ items, label = tr("更多操作") }: { items: RowMenuI
 // The bar over a list page: the segmented filter with a count on each segment at the left; at
 // the right, as Claude's lists have them, icon buttons (ListSearch, ListFilterMenu, ListSort),
 // then the page's own buttons.
-export function ListToolbar({ tabs, value, onValueChange, children }: {
+export function ListToolbar({ tabs, value, onValueChange, children, lead }: {
   tabs: { value: string; label: string; count: number }[]
   value: string
   onValueChange: (v: string) => void
   children?: React.ReactNode
+  // Something before the segments, set off by a short line (自定义's 技能 / 集成 / MCP).
+  lead?: React.ReactNode
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {lead && <>{lead}<span aria-hidden="true" className="mx-1.5 h-5 w-px bg-border max-sm:hidden" /></>}
       <Tabs value={value} onValueChange={onValueChange}>
         <TabsList>
           {tabs.map((t) => (

@@ -19,6 +19,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Badge } from "@/components/ui/badge"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
+import { CustomizeNav } from "@/components/customize"
 
 const ICON = { message: MessageSquare, git: GitBranch, chart: ChartColumn, book: BookOpen, globe: Globe, code: Code, package: Package }
 const STATUS = {
@@ -94,7 +95,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} tabs={[
+      <ListToolbar lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
         { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
       ]}>

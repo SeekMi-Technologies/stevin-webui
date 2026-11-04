@@ -990,6 +990,7 @@ export const en: Record<string, string> = {
   "搜索资料": "Search library",
   "按角色筛选": "Filter by role",
   "按归属人筛选": "Filter by owner",
+  "自定义|页面": "Customize",
   "查看": "View",
   "汇总各人 OKR 进度，提醒落后的项。": "Sum up everyone's OKR progress and flag what's behind.",
   "可添加|技能": "Discover",
