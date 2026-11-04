@@ -55,7 +55,6 @@ export function SkillsPage({ sub }: { sub?: string }) {
         </Button>
         <Button size="sm" onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </TopBar>
-      <p className="text-muted-foreground">{tr("Stevin 学会的事：团队的技能，和你自己的。")}</p>
       <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         { value: "on", label: tr("已启用"), count: items.filter((s) => s.on).length },

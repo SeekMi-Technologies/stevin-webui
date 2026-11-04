@@ -914,7 +914,6 @@ export const en: Record<string, string> = {
   "{0}工具": "{0} tools",
   "正在连接 {0}": "Connecting {0}",
   "正在重新连接 {0}": "Reconnecting {0}",
-  "Stevin 学会的事：团队的技能，和你自己的。": "What Stevin has been taught: the team's skills, and your own.",
   "YAML 头信息里写 name（小写字母、数字和 -，最多 24 个字符）和 description，后面是说明。": "YAML frontmatter with name (lowercase letters, digits and -, at most 24 characters) and description, then the instructions.",
   "name 只能用小写字母、数字和 -，最多 24 个字符。": "name takes lowercase letters, digits and -, at most 24 characters.",
   "一句话说清 Stevin 什么时候该读这个技能。": "One sentence saying WHEN Stevin should read this skill.",
