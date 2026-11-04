@@ -33,7 +33,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { FieldGroup } from "@/components/ui/field"
 import { InputGroupInput } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
-import { Bell, MessagesSquare, Search, User, X } from "lucide-react"
+import { Bell, Bot, MessagesSquare, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
 
 const TRIGGER_ICON: Record<TriggerKind, typeof Clock> = { schedule: Clock, base: Table2, github: GitBranch, webhook: Webhook }
@@ -51,8 +51,6 @@ const GROUPS = [tr("全员群"), tr("研发群"), tr("销售群"), tr("客服群
 const MEMBERS = people.filter((p) => p.account === "active").map((p) => p.name)
 const NOTIFY_WHEN = [{ value: "always", label: tr("每次运行完") }, { value: "failed", label: tr("只在失败时") }]
 const runAsOptions = (owner: string) => [{ value: "owner", label: tr("{0}（创建人）", [owner]) }, { value: "stevin", label: tr("Stevin 工作区账号") }]
-const toolsText = (ids: string[]) => ids.map((id) => TOOLS.find((t) => t.id === id)?.name ?? id).join(tr("、"))
-const notifyText = (n: Notify[]) => n.map((x) => (x.when === "failed" ? tr("{0}（失败时）", [x.to]) : x.to)).join(tr("、"))
 
 // What an automation's form holds: its name and goal, whether it starts on, the model and
 // rate limit, and its triggers (none yet on a new one; any one of them runs it).
@@ -431,6 +429,27 @@ const runsConfig = {
 const usageConfig = { credits: { label: tr("积分"), color: "var(--chart-1)" } } satisfies ChartConfig
 const PAGE = 8
 
+// A property in the side panel: a small grey label, its value(s) under it.
+function Prop({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs text-muted-foreground">{label}</h3>
+      <div className="flex min-w-0 flex-col gap-2 break-words">{children}</div>
+    </section>
+  )
+}
+
+// A person, a group chat or a trigger in the side panel: a small tile, then the name.
+function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNode; note?: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground [&_svg]:size-3.5">{icon ?? <User />}</span>
+      <span className="min-w-0 truncate">{name}</span>
+      {note && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
+    </span>
+  )
+}
+
 export function AutomationsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState(fresh ? [] : seed)
@@ -586,37 +605,35 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
         <AutomationForm d={edit} set={set} strict missing={missing} owner={a.owner} />
       ) : (
       <DetailGrid aside={
-        <div className="flex flex-col gap-6 lg:pt-1">
-          <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-3">
-            {([
-              [tr("上次触发"), <>{a.last}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</>],
-              [tr("模型"), label(MODELS, a.model ?? "default")],
-              [tr("频率上限"), label(LIMITS, a.limit ?? "5/10m")],
-              [tr("运行身份"), label(runAsOptions(a.owner), st.runAs)],
-              [tr("集成"), toolsText(st.tools) || "—"],
-              [tr("通知"), st.notify.length ? notifyText(st.notify) : <span className="text-muted-foreground">{tr("不通知")}</span>],
-              [tr("创建人"), a.owner],
-              [tr("创建于"), tr("10月{0}日", [a.id - 20])],
-            ] as [string, React.ReactNode][]).map(([k, v]) => (
-              <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 break-words">{v}</dd></div>
-            ))}
-          </dl>
-          <section className="flex flex-col gap-2.5">
-            <h3 className="text-muted-foreground">{tr("触发条件")}</h3>
-            <ul className="flex flex-col gap-2">
-              {ts.map((t, i) => {
-                const I = TRIGGER_ICON[t.trigger]
-                return <li key={i} className="flex gap-2.5"><I className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className={cn("min-w-0 break-words", t.trigger === "webhook" && "font-mono text-xs leading-5")}>{triggerText(t)}</span></li>
-              })}
-            </ul>
-            {ts.length > 1 && <p className="text-xs text-muted-foreground">{tr("满足任意一个就运行")}</p>}
-          </section>
-          <section className="flex flex-col gap-2.5">
-            <h3 className="text-muted-foreground">{tr("做什么")}</h3>
-            <blockquote className="border-l-2 pl-3 whitespace-pre-line text-text-secondary">{a.goal}</blockquote>
-          </section>
+        // The side is one grey panel: each property a small label over its value, people and
+        // group chats with a small tile, as the console's skill page has it.
+        <div className="flex flex-col gap-5 rounded-xl bg-muted p-5">
+          <Prop label={tr("创建人")}><Who name={a.owner} /><span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日", [a.id - 20])}</span></Prop>
+          <Prop label={tr("运行身份")}>{st.runAs === "owner" ? <Who name={a.owner} /> : <Who name={tr("Stevin 工作区账号")} icon={<Bot />} />}</Prop>
+          <Prop label={tr("触发条件")}>
+            {ts.map((t, i) => {
+              const I = TRIGGER_ICON[t.trigger]
+              return <Who key={i} icon={<I />} name={<span className={cn(t.trigger === "webhook" && "font-mono text-xs")}>{triggerText(t)}</span>} />
+            })}
+            {ts.length > 1 && <span className="text-xs text-muted-foreground">{tr("满足任意一个就运行")}</span>}
+          </Prop>
+          <Prop label={tr("上次触发")}><span>{a.last}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</span></Prop>
+          <Prop label={tr("模型和频率上限")}><span>{label(MODELS, a.model ?? "default")}</span><span className="text-xs text-muted-foreground">{label(LIMITS, a.limit ?? "5/10m")}</span></Prop>
+          <Prop label={tr("用到的集成")}>
+            <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <Badge key={id} variant="outline" className="bg-background font-normal">{TOOLS.find((t) => t.id === id)?.name ?? id}</Badge>)}</div>
+          </Prop>
+          <Prop label={tr("完成后通知")}>
+            {st.notify.length ? st.notify.map((n) => (
+              <Who key={n.to} name={n.to} icon={GROUPS.includes(n.to) ? <MessagesSquare /> : undefined} note={n.when === "failed" ? tr("只在失败时") : undefined} />
+            )) : <span className="text-muted-foreground">{tr("不通知")}</span>}
+          </Prop>
         </div>
       }>
+        {/* What it does leads the main column, as a skill's description does. */}
+        <section className="flex flex-col gap-2">
+          <h3 className="text-xs text-muted-foreground">{tr("做什么")}</h3>
+          <p className="text-base whitespace-pre-line">{a.goal}</p>
+        </section>
         <section className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Tabs value={tab} onValueChange={setTab}>
