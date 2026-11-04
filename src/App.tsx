@@ -229,6 +229,19 @@ function AppSidebar({ route }: { route: string }) {
             <a href="#activity" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
               <StevinWordmark className="h-4 w-auto" />
             </a>
+            {/* The organisation you're in, right after the mark (Stevin / Kuei); it opens
+                设置 → 工作区. Hidden with the mark when the sidebar folds. */}
+            <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
+              <span className="ml-1 text-muted-foreground/60" aria-hidden="true">/</span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} className="h-7 min-w-0 px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
+                    <span className="truncate">Kuei</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{tr("{0} · {1}", ["Kuei", "kuei.stevin.app"])}</TooltipContent>
+              </Tooltip>
+            </span>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -236,16 +249,6 @@ function AppSidebar({ route }: { route: string }) {
         <SidebarGroup className="px-2 pt-1">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
-              {/* The organisation you're in, first in the sidebar (where Linear and Notion put
-                  the workspace): its initial on a tile and its name; it opens 设置 → 工作区.
-                  Collapsed, the tile alone. */}
-              <SidebarMenuItem className="mb-1">
-                <SidebarMenuButton tooltip={tr("{0} · {1}", ["Kuei", "kuei.stevin.app"])} onClick={() => openSettings("workspace")} className="rounded-lg px-2 font-medium">
-                  <span className="grid size-5 shrink-0 place-items-center rounded-md bg-foreground text-[11px] font-semibold text-background group-data-[collapsible=icon]:ml-0.5" aria-hidden="true">K</span>
-                  <span className="truncate">Kuei</span>
-                  <span className="ml-auto truncate text-xs font-normal text-muted-foreground group-data-[collapsible=icon]:hidden">kuei.stevin.app</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
               {/* The one search (as Claude's sidebar has it): opens the ⌘K palette. */}
               <SidebarMenuItem>
                 <SidebarMenuButton tooltip={tr("搜索")} className="rounded-lg px-2.5 text-text-secondary" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}>
