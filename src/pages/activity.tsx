@@ -2,7 +2,7 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useEffect, useMemo, useState } from "react"
-import { ArrowUpRight, AudioLines, Check, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowUpRight, AudioLines, Check, Hand, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Prop } from "@/components/detail"
+import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { FillerRows, ListTable, NameCell, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
@@ -191,10 +191,9 @@ export function ActivityPage() {
       </div>
       )}
 
-      {/* A task opens as the settings dialog does: a large dialog with a title bar (state, number,
-          title, ✕), a column at the left with what it is (who asked, from where, when, which
-          model), the body at the right (approval, goal, steps, result), its actions in a bar
-          along the bottom. On a phone it fills the screen and the column sits on top. */}
+      {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
+          ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
+          the grey panel goes under the main column. */}
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent showCloseButton={false} onOpenAutoFocus={(e) => e.preventDefault()}
           className="flex h-[min(40rem,calc(100svh-2rem))] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
@@ -205,36 +204,47 @@ export function ActivityPage() {
               <DialogDescription className="sr-only">{open.goal}</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
-            <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
-              <aside className="flex shrink-0 flex-col gap-5 border-r p-6 md:w-64 max-md:grid max-md:grid-cols-2 max-md:gap-4 max-md:border-r-0 max-md:border-b max-md:p-4">
-                <Prop label={tr("状态")}><TaskBadge status={open.status} /></Prop>
-                <Prop label={tr("发起人")}><span>{open.requester}</span></Prop>
-                <Prop label={tr("来源")}><span>{open.automation ? automations.find((a) => a.id === open.automation)?.name ?? open.source : open.source}</span></Prop>
-                <Prop label={tr("时间")}><span className="tabular-nums">{open.day} {open.time}</span></Prop>
-                <Prop label={tr("模型")}><span>{open.model}</span></Prop>
-              </aside>
-              <ScrollArea className="min-h-0 flex-1 max-md:flex-none">
-                <div className="flex flex-col gap-6 px-8 py-6 max-sm:px-4">
+            {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
+                and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
+                the grey panel at the right with what the task is. */}
+            <ScrollArea className="min-h-0 flex-1">
+              <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
+                <div className="flex min-w-0 flex-col gap-6">
                   {open.approval && (
                     <Alert>
+                      <Hand />
                       <AlertTitle>{tr("等待你批准")}</AlertTitle>
                       <AlertDescription>{open.approval}</AlertDescription>
                     </Alert>
                   )}
                   <Prop label={tr("目标")}><p className="text-base">{open.goal}</p></Prop>
-                  <Prop label={tr("步骤")}>
-                    <ol className="flex flex-col">
+                  <div className="overflow-hidden rounded-xl border">
+                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [open.steps.length])}</span></div>
+                    <ol className="divide-y border-t">
                       {open.steps.map((st, i) => (
-                        <li key={i} className="flex min-h-10 items-center gap-3 border-t text-sm first:border-t-0">
+                        <li key={i} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
                           <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span>{st}
                         </li>
                       ))}
                     </ol>
-                  </Prop>
-                  {open.result && <Prop label={tr("结果")}><div className="rounded-xl bg-sidebar p-4 text-sm">{open.result}</div></Prop>}
+                  </div>
+                  {open.result && (
+                    <div className="overflow-hidden rounded-xl border">
+                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
+                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed">{open.result}</p>
+                    </div>
+                  )}
                 </div>
-              </ScrollArea>
-            </div>
+                <SidePanel className="max-md:grid max-md:grid-cols-2 max-md:gap-4">
+                  <Prop label={tr("状态")}><TaskBadge status={open.status} /></Prop>
+                  <Prop label={tr("发起人")}><span>{open.requester}</span></Prop>
+                  <Prop label={tr("来源")}><span>{open.automation ? automations.find((a) => a.id === open.automation)?.name ?? open.source : open.source}</span></Prop>
+                  <Prop label={tr("时间")}><span className="tabular-nums">{open.day} {open.time}</span></Prop>
+                  <Prop label={tr("用时")}><span className="tabular-nums">{open.duration}</span></Prop>
+                  <Prop label={tr("模型")}><span>{open.model}</span></Prop>
+                </SidePanel>
+              </div>
+            </ScrollArea>
             <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
               {/* A run of an automation also opens that automation's own page. */}
               {open.automation && (

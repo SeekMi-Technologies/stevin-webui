@@ -977,6 +977,7 @@ export const en: Record<string, string> = {
   "查看自动化": "Open automation",
   "发起人": "Requested by",
   "说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。": "Say what the goal is, how far it goes and where it should land; the more specific the better. Stevin does it in the background and stops to ask before anything that needs approval.",
+  "{0} 步": "{0} steps",
   "查看": "View",
   "汇总各人 OKR 进度，提醒落后的项。": "Sum up everyone's OKR progress and flag what's behind.",
   "可添加|技能": "Discover",

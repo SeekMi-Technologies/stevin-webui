@@ -129,8 +129,8 @@ export function PageBlock({ title, count, description, action, children }: { tit
 
 // The side of a second-level page: one grey panel (the sidebar's grey), each property a small
 // label over its value (automations, integrations, MCP).
-export function SidePanel({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-5 rounded-xl bg-sidebar p-5">{children}</div>
+export function SidePanel({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("flex flex-col gap-5 rounded-xl bg-sidebar p-5", className)}>{children}</div>
 }
 export function Prop({ label, children }: { label: string; children: React.ReactNode }) {
   return (
