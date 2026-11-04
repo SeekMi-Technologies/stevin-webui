@@ -236,7 +236,8 @@ function AppSidebar({ route }: { route: string }) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} className="h-7 min-w-0 px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
-                    <span className="truncate">Kuei</span>
+                    {/* Sat on the mark's baseline (the boxes centre, the letters don't): 3px down. */}
+                    <span className="translate-y-[3px] truncate">Kuei</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{tr("{0} · {1}", ["Kuei", "kuei.stevin.app"])}</TooltipContent>
