@@ -129,30 +129,73 @@ export function McpsPage({ sub }: { sub?: string }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={custom} onOpenChange={setCustom}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Server className="size-4" />{tr("添加自定义 MCP")}</DialogTitle>
-            <DialogDescription>{tr("按地址注册一个服务器。安装只是记录选择，在连接并审核工具之前不会开放任何工具。")}</DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="m-name">{tr("名称")}</FieldLabel>
-              <Input id="m-name" placeholder={tr("内部 CRM")} />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-              <Input id="m-url" type="url" placeholder="https://mcp.example.com/sse" className="font-mono" />
-              <FieldDescription>{tr("支持 SSE 和 Streamable HTTP。")}</FieldDescription>
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCustom(false)}>{tr("取消")}</Button>
-            <Button onClick={() => { setCustom(false); toast(tr("已注册，等待安装")) }}>{tr("注册")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CustomMcpDialog open={custom} onOpenChange={setCustom} taken={[...installed, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
+        mcpInstalled.push(m)
+        setInstalled((a) => [...a, m])
+        setCustom(false)
+        location.hash = `mcps/${m.id}`
+        toast(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
+      }} />
     </div>
+  )
+}
+
+// 添加自定义 MCP, as Claude's custom-connector dialog: a title and one line, then the fields
+// our console registers a server with, each with a short line under it (the identifier, which
+// prefixes every tool; a description to tell installs apart; the HTTPS address; how it signs
+// in), a note on trusting the server, and 取消 / 注册并安装 (off until the fields are right).
+const IDENT = /^[a-z0-9-]{1,24}$/
+function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; onOpenChange: (v: boolean) => void; taken: string[]; onAdd: (m: Mcp) => void }) {
+  const [id, setId] = useState("")
+  const [desc, setDesc] = useState("")
+  const [url, setUrl] = useState("")
+  const [auth, setAuth] = useState("auto")
+  const i = id.trim(), u = url.trim()
+  const idBad = !!i && (!IDENT.test(i) || taken.includes(i))
+  const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
+  const ready = !!i && !idBad && !!u && !urlBad
+  const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  return (
+    <Dialog open={open} onOpenChange={reset}>
+      <DialogContent className="gap-5 sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
+          <DialogDescription>{tr("按地址接入一个远程 MCP 服务器：厂商的官方服务器，或者你们自己部署的。")}</DialogDescription>
+        </DialogHeader>
+        <FieldGroup className="gap-5">
+          <Field data-invalid={idBad || undefined}>
+            <FieldLabel htmlFor="m-id">{tr("标识")}</FieldLabel>
+            <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
+            <FieldDescription className="flex justify-between gap-3">
+              <span>{i && taken.includes(i) ? tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i]) : idBad ? tr("只能用小写字母、数字和 -。") : tr("小写字母、数字和 -；会成为每个工具名的前缀。")}</span>
+              <span className="shrink-0 tabular-nums">{i.length}/24</span>
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
+            <Input id="m-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("公司 GitHub，acme 组织下的仓库")} />
+            <FieldDescription>{tr("同一个服务装了不止一个时，Stevin 靠它区分。")}</FieldDescription>
+          </Field>
+          <Field data-invalid={urlBad || undefined}>
+            <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
+            <Input id="m-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
+            <FieldDescription>{urlBad ? tr("要以 https:// 开头的完整地址。") : tr("只支持 HTTPS。")}</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>{tr("认证方式")}</FieldLabel>
+            <MenuSelect value={auth} onValueChange={setAuth} label={tr("认证方式")} className="w-full" options={[
+              { value: "auto", label: tr("自动（第一次连接时由服务器决定）") }, { value: "none", label: tr("不需要") }, { value: "bearer", label: "Bearer token" }, { value: "oauth", label: "OAuth" },
+            ]} />
+            <FieldDescription>{tr("额外的请求头在连接时再填。")}</FieldDescription>
+          </Field>
+        </FieldGroup>
+        <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => reset(false)}>{tr("取消")}</Button>
+          <Button disabled={!ready} onClick={() => onAdd({ id: i, name: i, source: tr("自定义"), tools: 0, enabled: 0, connected: false, desc: desc.trim() || u })}>{tr("注册并安装")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -228,7 +271,8 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
         // mixed; never on 删除). Each tool a row: name and what it does, 需确认 when it asks,
         // its switch; the tool's own id on hover.
         <PageBlock title={tr("工具")} count={tools.length}
-          action={<span className="text-xs text-muted-foreground tabular-nums">{tr("{0}/{1} 已允许", [allowed.size, tools.length])}</span>}>
+          action={tools.length ? <span className="text-xs text-muted-foreground tabular-nums">{tr("{0}/{1} 已允许", [allowed.size, tools.length])}</span> : undefined}>
+          {!tools.length ? <p className="rounded-lg border border-dashed py-6 text-center text-muted-foreground">{tr("连接之后，这里会列出它提供的工具，逐个审核后才开放。")}</p> : <>
           <Tabs value={filter} onValueChange={setFilter}>
             <TabsList>
               <TabsTrigger value="all" className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{tools.length}</span></TabsTrigger>
@@ -277,6 +321,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
               )
             })}
           </Card>
+          </>}
         </PageBlock>
       )}
     </div>
