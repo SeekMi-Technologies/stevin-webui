@@ -92,11 +92,9 @@ function fromTriggers(ts: TriggerDraft[]): Pick<Automation, "trigger" | "rule" |
 }
 const needsRule = (t: TriggerDraft) => (t.trigger === "base" || t.trigger === "github") && !t.rule.trim()
 
-// What still keeps 创建 / 保存 off, said beside it: the first thing missing, top to bottom.
-const MISSING = {
-  create: { name: tr("写个名称才能创建。"), goal: tr("写一下它做什么才能创建。"), trigger: tr("添加一个触发条件才能创建。"), rule: tr("把触发条件填完才能创建。") },
-  save: { name: tr("写个名称才能保存。"), goal: tr("写一下它做什么才能保存。"), trigger: tr("添加一个触发条件才能保存。"), rule: tr("把触发条件填完才能保存。") },
-}
+// What a click on 创建 / 保存 says while something is missing: the first thing, top to bottom.
+const MISSING_TEXT = { name: tr("先给它起个名字"), goal: tr("先写一下它做什么"), trigger: tr("先添加一个触发条件"), rule: tr("先把触发条件填完整") }
+const MISSING = { create: MISSING_TEXT, save: MISSING_TEXT }
 function missingOf(d: Draft, verb: keyof typeof MISSING) {
   const m = MISSING[verb]
   return !d.name.trim() ? m.name : !d.goal.trim() ? m.goal : !d.triggers.length ? m.trigger
@@ -181,7 +179,7 @@ function TriggerRow({ d, set, onRemove }: { d: TriggerDraft; set: (p: Partial<Tr
 // and line in its head and its add button at the head's right; the details at the side (model,
 // rate limit, who it runs as) and 高级. The page head (the name, the switch) and 取消 / 创建 or
 // 保存 in the top bar are the page's.
-function AutomationForm({ d, set, strict, missing, owner }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; missing?: string; owner: string }) {
+function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; owner: string }) {
   const setTrigger = (key: number, p: Partial<TriggerDraft>) => set({ triggers: d.triggers.map((t) => (t.key === key ? { ...t, ...p } : t)) })
   const [q, setQ] = useState("")
   const tools = TOOLS.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
@@ -226,7 +224,7 @@ function AutomationForm({ d, set, strict, missing, owner }: { d: Draft; set: (p:
       <Card>
         <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("用平常说话的方式写，Stevin 每次触发时照着做。")}</CardDescription></CardHeader>
         <CardContent>
-          <Field data-invalid={strict && !d.goal.trim() || undefined}>
+          <Field>
             <Textarea value={d.goal} onChange={(e) => set({ goal: e.target.value })} aria-label={tr("做什么")} aria-invalid={strict && !d.goal.trim() || undefined}
               placeholder={tr("用平常说话的方式写，比如：每周五下午汇总各项目进展，写成周报草稿发给我审阅。")} className="min-h-28" />
           </Field>
@@ -329,8 +327,6 @@ function AutomationForm({ d, set, strict, missing, owner }: { d: Draft; set: (p:
           ) : <p className="rounded-lg border border-dashed py-5 text-center text-muted-foreground">{tr("还没有设置通知。")}</p>}
         </CardContent>
       </Card>
-      {/* On a phone the top bar has no room for the reason beside 创建 / 保存: it is said here. */}
-      {missing && <p className="text-xs text-muted-foreground sm:hidden">{missing}</p>}
     </DetailGrid>
   )
 }
@@ -543,18 +539,20 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
   const [d, setD] = useState<Draft>(blank)
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }))
   const missing = missingOf(d, "create")
+  // After a blocked 创建, the fields still empty are marked.
+  const [tried, setTried] = useState(false)
   const Icon = d.triggers.length ? TRIGGER_ICON[d.triggers[0].trigger] : Zap
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={<Icon className={d.triggers.length ? undefined : "text-muted-foreground"} />}
         title={d.name}
-        editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("名称"), placeholder: tr("给它起个名字") }}
+        editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("名称"), placeholder: tr("给它起个名字"), invalid: tried && !d.name.trim() }}
         toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), text: d.enabled ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
       {/* 取消 and 创建 sit in the sticky top bar, in reach however far the form scrolls. */}
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "automations" }} onSave={() => !missing && onCreate(d)} reason={missing} /></TopBar>
-      <AutomationForm d={d} set={set} missing={missing} owner={tr("陈思远")} />
+      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "automations" }} onSave={() => onCreate(d)} onBlocked={() => setTried(true)} reason={missing} /></TopBar>
+      <AutomationForm d={d} set={set} strict={tried} owner={tr("陈思远")} />
     </div>
   )
 }
@@ -627,7 +625,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           until saved. 取消 and 保存 sit in the sticky top bar. */}
       {edit && <TopBar slot="actions"><EditActions onCancel={() => setEdit(null)} onSave={saveEdit} reason={missing} /></TopBar>}
       {edit ? (
-        <AutomationForm d={edit} set={set} strict missing={missing} owner={a.owner} />
+        <AutomationForm d={edit} set={set} strict owner={a.owner} />
       ) : (
       <DetailGrid aside={
         // The side is one grey panel: each property a small label over its value, people and

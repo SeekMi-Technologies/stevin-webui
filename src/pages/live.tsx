@@ -320,7 +320,7 @@ export function LivePage() {
         </Tabs>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={tr("更多")}><Ellipsis /></Button>
+            <Button variant="ghost" size="icon" aria-label={tr("更多")}><Ellipsis /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>

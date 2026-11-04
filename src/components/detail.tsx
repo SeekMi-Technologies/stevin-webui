@@ -1,3 +1,4 @@
+import { toast } from "sonner"
 // A second-level page (an automation, a file, an integration, an MCP server, a skill), as the
 // console draws one, composed from shadcn's Card only:
 //
@@ -175,18 +176,24 @@ export function FactsCard({ title, description, action, rows }: {
 
 // The head's controls while a page is being edited: 取消, then 保存 (also ⌘/Ctrl+Enter).
 // With a reason, 保存 is off and the reason says, beside it, what is still missing.
-export function EditActions({ onCancel, onSave, disabled: off, reason, saveLabel = tr("保存") }: { onCancel: () => void; onSave: () => void; disabled?: boolean; reason?: string; saveLabel?: string }) {
-  const disabled = off || !!reason
+export function EditActions({ onCancel, onSave, onBlocked, disabled, reason, saveLabel = tr("保存") }: { onCancel: () => void; onSave: () => void; onBlocked?: () => void; disabled?: boolean; reason?: string; saveLabel?: string }) {
+  // 创建 / 保存 stays a solid, clickable button: while something is missing, a click says what
+  // (a toast) and the page marks the field (onBlocked), instead of a greyed-out button and a
+  // line of grey text beside it.
+  const save = React.useCallback(() => {
+    if (!reason) return onSave()
+    onBlocked?.()
+    toast.warning(reason)
+  }, [reason, onSave, onBlocked])
   React.useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !disabled) { e.preventDefault(); onSave() } }
+    const on = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !disabled) { e.preventDefault(); save() } }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
-  }, [onSave, disabled])
+  }, [save, disabled])
   return <>
-    {reason && <p role="status" className="hidden text-xs text-muted-foreground sm:block">{reason}</p>}
-    <Button variant="outline" size="sm" onClick={onCancel}>{tr("取消")}</Button>
+    <Button variant="outline" onClick={onCancel}>{tr("取消")}</Button>
     <Tooltip>
-      <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>{saveLabel}</Button></TooltipTrigger>
+      <TooltipTrigger asChild><Button onClick={save} disabled={disabled}>{saveLabel}</Button></TooltipTrigger>
       <TooltipContent className="flex items-center gap-2">{saveLabel}<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>
     </Tooltip>
   </>

@@ -62,10 +62,10 @@ export function SkillsPage({ sub }: { sub?: string }) {
       {/* The page's two actions in the top bar: pull the team's skills from their repository,
           and write a new one. */}
       <TopBar slot="actions">
-        <Button variant="outline" size="sm" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
+        <Button variant="outline" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
           <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
         </Button>
-        <Button size="sm" onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
+        <Button onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </TopBar>
       <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已添加|技能"), count: items.length },
@@ -138,7 +138,7 @@ const TEMPLATE_BODY = tr("# 我的技能\n\n## 何时使用\n用户提到……�
 // column 做什么 (the description Stevin reads to decide when to use it), 完整说明 (the
 // instructions, Markdown) and 补充资料 (添加文件 / 上传文件… in its head; .py files are
 // sandbox helpers); 团队技能 in the 详情 card at the side; 取消 / 创建 in the sticky top bar
-// (创建 off, the reason beside it, until the name and 做什么 are right). What is saved is the
+// (创建 says what is missing, and marks it, until the name and 做什么 are right). What is saved is the
 // SKILL.md: its frontmatter (name, description) and then the instructions.
 function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) => void }) {
   const [name, setName] = useState("")
@@ -149,10 +149,12 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
   const [files, setFiles] = useState<{ key: number; name: string }[]>([])
   const upload = React.useRef<HTMLInputElement>(null)
   const n = name.trim()
-  const reason = !n ? tr("写个名称才能创建。")
+  // After a blocked 创建, what is still wrong is marked.
+  const [tried, setTried] = useState(false)
+  const reason = !n ? tr("先给它起个名字")
     : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -，最多 24 个字符。")
     : taken.includes(n) ? tr("已经有叫 {0} 的技能了。", [n])
-    : !what.trim() ? tr("写一下它做什么才能创建。") : undefined
+    : !what.trim() ? tr("先写一下它做什么") : undefined
   const add = (names: string[]) => setFiles((f) => [...f, ...names.map((x, i) => ({ key: Date.now() + i, name: x }))])
   const create = () => {
     if (reason) return
@@ -164,11 +166,11 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
       <DetailHead
         media={<Lightbulb className="text-muted-foreground" />}
         title={n}
-        editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: !!n && !NAME.test(n) }}
+        editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && (!NAME.test(n) || taken.includes(n)) }}
         meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
         toggle={{ checked: on, onCheckedChange: setOn, text: on ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "skills" }} onSave={create} reason={reason} /></TopBar>
+      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "skills" }} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
       <DetailGrid aside={
         <Card>
           <CardHeader><CardTitle>{tr("详情")}</CardTitle></CardHeader>
@@ -184,7 +186,7 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
         <Card>
           <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("一句话说清 Stevin 什么时候该用这个技能，它靠这句话来判断。")}</CardDescription></CardHeader>
           <CardContent>
-            <Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20 bg-sidebar dark:bg-sidebar" />
+            <Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20 bg-sidebar dark:bg-sidebar" />
           </CardContent>
         </Card>
         <Card>
@@ -227,8 +229,6 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
             </div>
           </CardContent>
         </Card>
-        {/* On a phone the top bar has no room for the reason beside 创建: it is said here. */}
-        {reason && <p className="text-xs text-muted-foreground sm:hidden">{reason}</p>}
       </DetailGrid>
     </div>
   )

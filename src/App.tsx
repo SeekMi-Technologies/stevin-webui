@@ -125,12 +125,14 @@ function useHashRoute() {
 }
 
 // The page's own action in the top bar, as the console has it: a + that starts something
-// new, a download, or a ⋯; each page listens for its event.
-const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string; key?: string; iconOnly?: boolean }> = {
+// new, a download, or a ⋯; each page listens for its event. Every top-bar button is the same
+// height as the page head's (32): solid only for the one that makes something (新建 / 创建),
+// outline for the rest (导出, 同步仓库, 取消), ghost for an icon (⋯).
+const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string; key?: string; iconOnly?: boolean; secondary?: boolean }> = {
   activity: { icon: Plus, label: tr("新建任务"), event: "hl:new-task", key: "N" },
   automations: { icon: Plus, label: tr("新建自动化"), event: "hl:new-automation" },
   mcps: { icon: Plus, label: tr("添加 MCP"), event: "hl:new-mcp" },
-  people: { icon: Download, label: tr("导出"), event: "hl:export-people" },
+  people: { icon: Download, label: tr("导出"), event: "hl:export-people", secondary: true },
 }
 
 // What the one search finds besides pages: every task, automation, file, integration, MCP
@@ -421,11 +423,11 @@ export default function App() {
                 <div className="ml-auto flex items-center gap-2">
                   <div id={TOP_BAR_SLOT.actions} className="contents" />
                   {action && (action.iconOnly ? (
-                    <Button variant="ghost" size="icon-sm" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}><action.icon /></Button>
+                    <Button variant="ghost" size="icon" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}><action.icon /></Button>
                   ) : (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent(action.event))}>
+                        <Button variant={action.secondary ? "outline" : "default"} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}>
                           <action.icon data-icon="inline-start" />{action.label}
                         </Button>
                       </TooltipTrigger>
