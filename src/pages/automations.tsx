@@ -12,7 +12,7 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -23,7 +23,7 @@ import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { announceSaved, DetailGrid, DetailHead, EditActions, openDetail } from "@/components/detail"
-import { CompactTable, FilterSelect } from "@/components/page-table"
+import { FilterSelect } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -678,10 +678,12 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
               <Button variant="outline" onClick={run} aria-label={tr("立即运行")} className="max-sm:size-8 max-sm:p-0"><Play className="sm:hidden" /><Play data-icon="inline-start" className="max-sm:hidden" /><span className="max-sm:hidden">{tr("立即运行")}</span></Button>
             </CardAction>
           </CardHeader>
-          <CardContent>
-            {runs.length === 0 ? <p className="text-muted-foreground">{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</p>
-              : listed.length === 0 ? <p className="text-muted-foreground">{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</p> : <>
-              <CompactTable className="[&_td]:py-3">
+          <CardContent className="px-0">
+            {runs.length === 0 ? <p className="px-5 text-muted-foreground">{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</p>
+              : listed.length === 0 ? <p className="px-5 text-muted-foreground">{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</p> : <>
+              {/* The table runs to the card's edges, its rows inset 20 like the card's head, so
+                  the first column doesn't sit pinned to the card's left line. */}
+              <Table className="[&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-20">{tr("结果")}</TableHead>
@@ -724,9 +726,9 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
                     )
                   })}
                 </TableBody>
-              </CompactTable>
+              </Table>
               {listed.length > shownCount && (
-                <Button variant="ghost" className="mt-2 w-full text-muted-foreground" onClick={() => setShownCount((n) => n + PAGE)}>
+                <Button variant="ghost" className="mx-5 mt-2 w-[calc(100%-2.5rem)] text-muted-foreground" onClick={() => setShownCount((n) => n + PAGE)}>
                   {tr("再显示 {0} 条", [Math.min(PAGE, listed.length - shownCount)])}
                 </Button>
               )}
