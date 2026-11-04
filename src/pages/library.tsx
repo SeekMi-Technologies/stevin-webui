@@ -2,7 +2,7 @@ import { useDemo } from "@/demo"
 import { toast } from "sonner"
 import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { Download, FileAudio, FileText, Library, Pencil } from "lucide-react"
+import { Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,8 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { library, transcriptPreview, type LibItem } from "@/data"
-import { announceSaved, DetailGrid, DetailHead, EditActions, FactsCard, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, EditActions, FactsCard, HeadEdit, HeadMore, openDetail } from "@/components/detail"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
@@ -116,11 +117,15 @@ function LibraryDetail({ l }: { l: LibItem }) {
         media={isRec ? <FileAudio /> : <FileText />}
         title={l.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
-        badge={<Badge variant="outline">{isRec ? tr("逐字稿") : ext(l.name)}</Badge>}
-        meta={<><span>{l.owner}</span><span>{l.size}</span><span>{l.created}</span></>}
+        // The same head as every second-level page: what kind of file it is first in the meta
+        // line, 编辑 and ⋯ (下载, 复制链接) at the right.
+        meta={<><span>{isRec ? tr("逐字稿") : ext(l.name)}</span><span>{l.owner}</span><span>{l.size}</span><span>{l.created}</span></>}
         actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} disabled={!edit.name.trim()} /> : <>
-          <Button size="sm" variant="outline" onClick={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })}><Pencil data-icon="inline-start" />{tr("编辑")}</Button>
-          {!isRec && <Button size="sm" variant="outline" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>}
+          <HeadEdit onClick={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })} />
+          <HeadMore>
+            {!isRec && <DropdownMenuItem onSelect={() => toast(tr("开始下载 {0}", [l.name]))}><Download />{tr("下载")}</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={() => toast(tr("已复制链接"))}><Link2 />{tr("复制链接")}</DropdownMenuItem>
+          </HeadMore>
         </>}
       />
       {isRec ? (

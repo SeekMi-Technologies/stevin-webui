@@ -4,7 +4,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { useDemo } from "@/demo"
 import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, Ellipsis, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
+import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
@@ -22,7 +22,7 @@ import { InputGroup, InputGroupAddon } from "@/components/ui/input-group"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
-import { announceSaved, DetailGrid, DetailHead, EditActions, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
 import { FilterSelect } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -576,7 +576,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         title={a.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => set({ name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
         // As the console's skill and plugin pages: who made it · its triggers · when it changed
-        // on one grey line; ⋯ (编辑 first) and the switch at the far right.
+        // on one grey line; 编辑, ⋯ and the switch at the far right, all one height.
         toggle={{ checked: a.enabled, onCheckedChange: onToggle, label: a.enabled ? tr("停用 {0}", [a.name]) : tr("启用 {0}", [a.name]) }}
         meta={<>
           <span>{tr("{0} 创建", [a.owner])}</span>
@@ -584,19 +584,16 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           <span>{tr("{0}月{1}日更新", [10, Math.min(TODAY[2], a.id - 20 + (a.id % 5))])}</span>
           {!a.enabled && <span>{tr("已停用")}</span>}
         </>}
-        actions={edit ? undefined : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("更多操作")} className="data-[state=open]:bg-accent"><Ellipsis /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-              <DropdownMenuItem onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
+        actions={edit ? undefined : <>
+          <HeadEdit onClick={startEdit} />
+          <HeadMore>
               <DropdownMenuItem onSelect={run}><Play />{tr("立即运行")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
               {ts.some((t) => t.trigger === "webhook") && <DropdownMenuItem onSelect={() => toast(tr("已轮换密钥"))}><KeyRound />{tr("轮换密钥")}</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}><Trash2 />{tr("删除")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+          </HeadMore>
+        </>}
       />
 
       {/* Edit mode: the page becomes the same form as 新建自动化; the run history steps aside

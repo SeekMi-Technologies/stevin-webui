@@ -2,7 +2,7 @@ import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { ChevronDown, Ellipsis, ExternalLink, Plus, Server } from "lucide-react"
+import { ChevronDown, ExternalLink, Plus, PlugZap, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -14,10 +14,10 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailIntro, FactsCard, HeadMore, HeadState, openDetail } from "@/components/detail"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
 import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
@@ -192,20 +192,23 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       <DetailHead
         media={m.name.slice(0, 1)}
         title={m.name}
-        badge={!installed ? <StatusBadge tone="idle">{tr("未安装")}</StatusBadge> : !on ? <StatusBadge tone="idle">{tr("已停用")}</StatusBadge> : m.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>}
-        meta={<><span>{m.source}</span><span>{tr("{0} 个工具", [m.tools])}</span><a href="#mcps" className="hover:text-foreground">{tr("主页")}<ExternalLink className="ml-0.5 inline size-3" /></a></>}
-        desc={m.desc}
-        actions={installed ? <>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={tr("更多操作")}><Ellipsis /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuItem onSelect={() => toast(tr("{0} 连接正常", [m.name]))}>{tr("测试连接")}</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={onRemove}>{tr("卸载")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Switch checked={on} onCheckedChange={setOn} aria-label={on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name])} />
-        </> : <Button size="sm" onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
+        // The same head as every second-level page: its state a dot in the meta line, ⋯ and the
+        // switch at the far right; not installed yet, one 安装 button there.
+        meta={<>
+          {!installed ? <HeadState tone="idle">{tr("未安装")}</HeadState> : !on ? <HeadState tone="idle">{tr("已停用")}</HeadState> : m.connected ? <HeadState tone="ok">{tr("已连接")}</HeadState> : <HeadState tone="warn">{tr("未连接")}</HeadState>}
+          <span>{m.source}</span><span>{tr("{0} 个工具", [m.tools])}</span>
+          <a href="#mcps" className="hover:text-foreground">{tr("主页")}<ExternalLink className="ml-0.5 inline size-3" /></a>
+        </>}
+        toggle={installed ? { checked: on, onCheckedChange: setOn, label: on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name]) } : undefined}
+        actions={installed ? (
+          <HeadMore>
+            <DropdownMenuItem onSelect={() => toast(tr("{0} 连接正常", [m.name]))}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2 />{tr("卸载")}</DropdownMenuItem>
+          </HeadMore>
+        ) : <Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
       />
+      <DetailIntro>{m.desc}</DetailIntro>
       {!installed ? (
         <DetailGrid aside={<FactsCard title={tr("概况")} rows={[[tr("来源"), tr("托管")], [tr("工具"), tr("{0} 个", [m.tools])]]} />}>
           <Card>

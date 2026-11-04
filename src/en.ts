@@ -891,4 +891,8 @@ export const en: Record<string, string> = {
   "{0}（副本）": "{0} (copy)",
   "已复制，先停用着": "Duplicated, off for now",
   "已复制，先关闭着": "Duplicated, off for now",
+  "简介": "About",
+  "{0} 项能力": "{0} capabilities",
+  "已复制链接": "Link copied",
+  "复制链接": "Copy link",
 }

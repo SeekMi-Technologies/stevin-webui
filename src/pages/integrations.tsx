@@ -4,7 +4,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Badge } from "@/components/ui/badge"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { BookOpen, ChartColumn, Code, Ellipsis, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug } from "lucide-react"
+import { BookOpen, ChartColumn, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -14,9 +14,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, openDetail } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailIntro, HeadMore, HeadState, openDetail } from "@/components/detail"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
@@ -169,19 +169,19 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
       <DetailHead
         media={<Icon />}
         title={i.name}
-        badge={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
-        desc={i.desc}
+        // The same head as every second-level page: its state a dot in the meta line, a button
+        // when it needs one (重新连接), then ⋯.
+        meta={<><HeadState tone={s.tone}>{s.label}</HeadState><span>{tr("{0} 项能力", [i.caps])}</span></>}
         actions={i.status === "off" ? undefined : <>
-          {i.status === "error" && <Button size="sm" variant="outline" onClick={onConnect}>{tr("重新连接")}</Button>}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={tr("更多操作")}><Ellipsis /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuItem onSelect={onConnect}>{tr("重新连接")}</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={onDisconnect}>{tr("断开连接")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {i.status === "error" && <Button variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>}
+          <HeadMore>
+            <DropdownMenuItem onSelect={onConnect}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onDisconnect}><Unplug />{tr("断开连接")}</DropdownMenuItem>
+          </HeadMore>
         </>}
       />
+      <DetailIntro>{i.desc}</DetailIntro>
       {i.status === "off" ? (
         <DetailGrid>
           <Card>

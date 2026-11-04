@@ -11,8 +11,10 @@
 // stay as they are) and the head's controls become 取消 and 保存 (EditActions; ⌘/Ctrl+Enter
 // saves). Saving writes the change back and says so in a toast; 取消 drops the draft.
 import * as React from "react"
+import { Ellipsis, Pencil } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
 import { Switch } from "@/components/ui/switch"
@@ -72,6 +74,50 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
 const Meta = ({ children }: { children: React.ReactNode }) => (
   <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground [&>*+*]:before:mr-1.5 [&>*+*]:before:content-['·']">{children}</div>
 )
+
+// The head's controls, the same on every second-level page (as the console's skill and plugin
+// pages have them), all one height: 编辑 (an outline button; its pencil alone on a phone), any
+// other button, then ⋯ (HeadMore: each item with its icon, a destructive one last below a
+// line), then the switch at the far right (DetailHead's toggle). A state that needs a word (已连
+// 接, 未连接) is a dot in the meta line (HeadState), never a badge beside the name.
+export function HeadEdit({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
+      <Pencil data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("编辑")}</span>
+    </Button>
+  )
+}
+
+export function HeadMore({ children }: { children: React.ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={tr("更多操作")} className="data-[state=open]:bg-accent"><Ellipsis /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">{children}</DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const STATE_DOT = { ok: "bg-chart-2", warn: "bg-chart-3", bad: "bg-destructive", idle: "bg-muted-foreground/60" } as const
+export function HeadState({ tone, children }: { tone: keyof typeof STATE_DOT; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={cn("size-1.5 shrink-0 rounded-full", STATE_DOT[tone])} aria-hidden="true" />{children}
+    </span>
+  )
+}
+
+// What the thing is, at the top of the page's body under a small label (an integration's and
+// an MCP server's description; an automation's and a skill's 做什么 read the same way).
+export function DetailIntro({ label = tr("简介"), children }: { label?: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs text-muted-foreground">{label}</h3>
+      <p className="max-w-prose text-base whitespace-pre-line">{children}</p>
+    </section>
+  )
+}
 
 export function DetailGrid({ children, aside, className }: { children: React.ReactNode; aside?: React.ReactNode; className?: string }) {
   return (
