@@ -6,7 +6,7 @@ import { AudioLines, Download, FileAudio, FileText, Library, Link2 } from "lucid
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { library, transcriptPreview, type LibItem } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
@@ -157,17 +157,18 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Card>
             <CardHeader><CardTitle>{tr("逐字稿")}</CardTitle></CardHeader>
             <CardContent>
-              <MessageGroup className="gap-4">
+              {/* Each line a shadcn Item: the time as its media, who spoke and what they said. */}
+              <ItemGroup className="gap-4">
                 {transcriptPreview.map((t, i) => (
-                  <Message key={i}>
-                    <span className="w-10 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground tabular-nums">{t.at}</span>
-                    <MessageContent className="gap-1">
-                      <MessageHeader className="px-0">{t.who}</MessageHeader>
-                      <p className="text-text-secondary">{t.text}</p>
-                    </MessageContent>
-                  </Message>
+                  <Item key={i} size="sm" className="items-start gap-3 p-0">
+                    <ItemMedia className="w-10 pt-0.5 font-mono text-xs text-muted-foreground tabular-nums">{t.at}</ItemMedia>
+                    <ItemContent className="gap-1">
+                      <ItemTitle className="text-xs font-medium text-muted-foreground">{t.who}</ItemTitle>
+                      <ItemDescription className="line-clamp-none text-sm text-text-secondary">{t.text}</ItemDescription>
+                    </ItemContent>
+                  </Item>
                 ))}
-              </MessageGroup>
+              </ItemGroup>
             </CardContent>
           </Card>
         </DetailGrid>

@@ -6,9 +6,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
-import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -394,26 +393,28 @@ export function LivePage() {
                 up, the record's foot fades and 回到最新 sits there in the middle, above the
                 call controls. */}
             <ScrollArea ref={record} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
-              <MessageGroup className="gap-5 pt-6 pr-4 pb-2">
+              {/* Each line a shadcn Item: who and when, then what was said (yours in a grey
+                  bubble at the right, Stevin's as plain text at the left). */}
+              <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                 {lines.map((l, i) =>
                   l.who === "work" ? (
                     <WorkStep key={i} text={l.text} step={l.step ?? "done"} />
                   ) : (
-                    <Message key={i} align={l.who === "you" ? "end" : "start"}>
-                      <MessageContent className="gap-1">
-                        <MessageHeader className="px-0 font-normal group-data-[align=end]/message:self-end">{l.who === "you" ? tr("你") : "Stevin"} · {l.at}</MessageHeader>
+                    <Item key={i} size="sm" className="p-0">
+                      <ItemContent className={cn("gap-1", l.who === "you" && "items-end")}>
+                        <ItemDescription className="text-xs">{l.who === "you" ? tr("你") : "Stevin"} · {l.at}</ItemDescription>
                         {l.who === "you"
                           ? (
                             <Item variant="muted" size="sm" className="ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2">
                               <ItemContent><ItemTitle className="line-clamp-none font-normal leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</ItemTitle></ItemContent>
                             </Item>
                           )
-                          : <p className="max-w-[92%] leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</p>}
-                      </MessageContent>
-                    </Message>
+                          : <p className="max-w-[92%] text-sm leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</p>}
+                      </ItemContent>
+                    </Item>
                   ),
                 )}
-              </MessageGroup>
+              </ItemGroup>
             </ScrollArea>
             {away && (
               // It floats over the record, so it is the solid default button (opaque on hover).
