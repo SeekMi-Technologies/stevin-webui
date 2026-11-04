@@ -1,12 +1,13 @@
 import { ListToolbar, PageEmpty } from "@/components/page-table"
-import { Check, ChevronRight, CircleHelp, Pencil, ShieldCheck } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, CircleHelp, History, Pencil, ShieldCheck } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MenuSelect } from "@/components/menu-select"
@@ -126,7 +127,37 @@ export function PermissionsPage() {
           <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
           <TooltipContent className="max-w-72">{tr("点角色名旁的笔编辑这一列，改完点「完成」。和默认值不同的格子会着色。")}</TooltipContent>
         </Tooltip>
+        {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
+            unfolding under the toolbar. */}
+        <Button variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
+          <History data-icon="inline-start" />{tr("最近的改动")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/aud:rotate-180" />
+        </Button>
       </ListToolbar>
+
+      <Collapsible open={auditOpen}>
+        <CollapsibleContent>
+          <Card>
+            <CardHeader className="border-b">
+              <CardTitle className="flex h-5.5 items-center">{tr("最近的改动")}</CardTitle>
+              <CardAction className="flex h-5.5 items-center text-sm text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</CardAction>
+            </CardHeader>
+            <CardContent>
+              {audit.length ? (
+                <ul className="-my-2 divide-y">
+                  {audit.map((a, i) => (
+                    <li key={i} className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm sm:flex-nowrap">
+                      <span className="shrink-0 text-foreground">{a.who}</span>
+                      <span className="min-w-0 text-muted-foreground sm:truncate">{a.what}</span>
+                      {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
+                      <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">{a.at}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-muted-foreground">{tr("还没有改动。")}</p>}
+            </CardContent>
+          </Card>
+        </CollapsibleContent>
+      </Collapsible>
 
       {onlyCustom && !custom && !editing ? (
         <PageEmpty compact icon={<ShieldCheck />} title={tr("都是默认权限")} description={tr("点角色名旁的笔修改；和默认不同的权限会列在这里。")} />
@@ -161,28 +192,6 @@ export function PermissionsPage() {
       </div>
       )}
 
-      {/* Recent changes: the same box and the same 48-tall folding row as a group above, the
-          whole row the trigger; the changes are 40-tall lines under it. */}
-      <Collapsible open={auditOpen} onOpenChange={setAuditOpen} className="overflow-hidden rounded-xl border">
-        <CollapsibleTrigger className="flex h-12 w-full items-center gap-2 bg-muted/30 pr-4 pl-3 text-left text-sm font-medium hover:bg-muted/60">
-          <ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${auditOpen ? "rotate-90" : ""}`} />
-          {tr("最近的改动")}
-          <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <ul className="divide-y border-t">
-            {!audit.length && <li className="flex h-10 items-center pl-9 text-sm text-muted-foreground">{tr("还没有改动。")}</li>}
-            {audit.map((a, i) => (
-              <li key={i} className="flex h-10 items-center gap-2 pr-4 pl-9 text-sm">
-                <span className="shrink-0 text-foreground">{a.who}</span>
-                <span className="truncate text-muted-foreground">{a.what}</span>
-                {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{a.at}</span>
-              </li>
-            ))}
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
     </div>
   )
 }
