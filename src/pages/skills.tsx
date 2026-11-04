@@ -16,7 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { skillCatalog, skills as seed } from "@/data"
-import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { Field, FieldError, FieldGroup } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -274,7 +274,7 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: tried && bad?.name } : undefined}
         // As the automation's head: one grey line (its id · permissions · references · when it
         // changed), 编辑 and ⋯, the switch at the far right; while editing, 取消 / 保存.
-        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}<span>{tr("{0}月{1}日更新", [10, 14 + (s.id.length % 10)])}</span>{s.team && <span>{tr("团队技能")}</span>}{!s.on && <span>{tr("已关闭")}</span>}</>}
+        meta={<>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}{!s.on && <span>{tr("已关闭")}</span>}</>}
         toggle={edit ? undefined : { checked: s.on, onCheckedChange: onToggle, label: tr("启用或关闭 {0}", [s.name]) }}
         actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
           <HeadEdit onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }} />
@@ -289,20 +289,20 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
           <AlertDescription>{tr("有技能管理权限的人打开之前，Stevin 不会用这个技能。")}</AlertDescription>
         </Alert>
       )}
+      {/* As an automation's, an integration's and an MCP server's page: the main column holds the
+          instructions and references, the grey panel at the right what the skill is. */}
       <DetailGrid aside={
-        <Card>
-          <CardHeader>
-            <CardTitle>{tr("会访问的飞书数据")}</CardTitle>
-            {s.access.length > 0 && <CardDescription>{tr("用这个技能时，Stevin 会按这些权限读写。")}</CardDescription>}
-          </CardHeader>
-          <CardContent>
+        <SidePanel>
+          {!edit && <Prop label={tr("做什么")}><span>{s.what}</span></Prop>}
+          <Prop label={tr("标识")}><span className="font-mono text-xs">{s.id}</span></Prop>
+          <Prop label={tr("会访问的飞书数据")}>
             {s.access.length ? (
-              <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <Badge key={a} variant="outline"><ShieldCheck />{a}</Badge>)}</div>
-            ) : (
-              <p className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</p>
-            )}
-          </CardContent>
-        </Card>
+              <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <Badge key={a} variant="outline" className="bg-background font-normal"><ShieldCheck />{a}</Badge>)}</div>
+            ) : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
+          </Prop>
+          <Prop label={tr("范围|技能")}><span>{s.team ? tr("团队技能") : tr("本工作区")}</span></Prop>
+          <Prop label={tr("更新于")}><span>{tr("{0}月{1}日", [10, 14 + (s.id.length % 10)])}</span></Prop>
+        </SidePanel>
       }>
         {edit ? <>
           <Field data-invalid={tried && bad?.what || undefined}>
@@ -317,10 +317,6 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
             </CardContent>
           </Card>
         </> : <>
-          <section className="flex flex-col gap-1.5">
-            <h3 className="text-xs text-muted-foreground">{tr("做什么")}</h3>
-            <p className="text-base">{s.what}</p>
-          </section>
           <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")}>
             <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
           </FoldCard>
