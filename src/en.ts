@@ -720,7 +720,7 @@ export const en: Record<string, string> = {
   "已保存{0}的权限": "Saved {0} permissions",
   "{0} 处改动，已记在「最近的改动」里。": "1 change, noted in “Recent changes”.||{0} changes, noted in “Recent changes”.",
   "全部|权限": "All",
-  "已自定义": "Customized",
+  "已修改|权限": "Changed",
   "都是默认权限": "All permissions are default",
   "点角色名旁的笔修改；和默认不同的权限会列在这里。": "Use the pencil beside a role to change them. Anything that differs from the default shows up here.",
   "这页怎么用": "How this page works",

@@ -11,8 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MenuSelect } from "@/components/menu-select"
 import { cn } from "@/lib/utils"
-import { agentPerms, ASK_LABEL, audit as auditSeed, consolePerms, dataPerms, ROLE_LABEL, ROLES, SCOPE_LABEL, type AskLevel, type Role, type Scope } from "@/data"
+import { agentPerms, ASK_LABEL, permChanges, consolePerms, dataPerms, ROLE_LABEL, ROLES, SCOPE_LABEL, type AskLevel, type Role, type Scope } from "@/data"
 import { tr } from "@/i18n"
+import { useDemo } from "@/demo"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
 // the cards' 12px corners, no card padding), a 40-tall head on a muted band, a column per role
@@ -24,7 +25,7 @@ import { tr } from "@/i18n"
 // Editing is by column: ✎ on a role turns its cells into controls (a checkbox, or a menu of
 // scopes or ask levels) on a faint band, widened to 160 so the menus read in full, and the ✎
 // becomes 完成; the other columns wait. A cell
-// that differs from the default is tinted, in any column, and 已自定义 counts them (its segment
+// that differs from the default is tinted, in any column, and 已修改 counts them (its segment
 // shows only the permissions that differ). 完成 saves the column and adds each change to
 // 最近的改动.
 type Value = boolean | Scope | AskLevel
@@ -38,7 +39,14 @@ const GROUPS: Group[] = [
   { id: "data", title: tr("数据与 Agent"), on: (v) => v !== "none", show: (v) => <span className="text-xs">{SCOPE_LABEL[v as Scope]}</span>, text: (v) => SCOPE_LABEL[v as Scope], options: SCOPE_LABEL },
 ]
 const DEFAULTS: Record<GroupId, Row[]> = { console: consolePerms, agent: agentPerms, data: dataPerms }
-const copy = () => Object.fromEntries(Object.entries(DEFAULTS).map(([k, rows]) => [k, rows.map((r) => ({ ...r, v: { ...r.v } }))])) as Record<GroupId, Row[]>
+// The workspace's permissions: the defaults with its changes applied (none on a first login).
+const copy = (fresh: boolean) => {
+  const p = Object.fromEntries(Object.entries(DEFAULTS).map(([k, rows]) => [k, rows.map((r) => ({ ...r, v: { ...r.v } }))])) as Record<GroupId, Row[]>
+  if (!fresh) for (const c of permChanges) p[c.group].find((r) => r.id === c.id)!.v[c.role] = c.v
+  return p
+}
+const textOf = (g: GroupId, v: Value) => GROUPS.find((x) => x.id === g)!.text(v)
+const labelOf = (g: GroupId, id: string) => DEFAULTS[g].find((r) => r.id === id)!.label
 const changed = (g: GroupId, row: Row, r: Role) => DEFAULTS[g].find((d) => d.id === row.id)!.v[r] !== row.v[r]
 
 function GroupRows({ g, rows, open, onToggle, editing, onChange }: {
@@ -85,11 +93,12 @@ export function PermissionsPage() {
   const [auditOpen, setAuditOpen] = useState(false)
   // Every group starts folded: the page opens as a list of what can be set.
   const [openGroups, setOpenGroups] = useState<GroupId[]>([])
-  const [perms, setPerms] = useState(copy)
-  const [audit, setAudit] = useState(auditSeed)
+  const { fresh } = useDemo()
+  const [perms, setPerms] = useState(() => copy(fresh))
+  const [audit, setAudit] = useState(() => fresh ? [] : permChanges.map((c) => ({ who: c.who, what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.role], labelOf(c.group, c.id)]), to: textOf(c.group, c.v), at: c.at })))
   const [editing, setEditing] = useState<Role | null>(null)
   const [before, setBefore] = useState(perms)
-  // As every list page: segments over the table, 全部 and 已自定义 (only what differs from the default).
+  // As every list page: segments over the table, 全部 and 已修改 (only what differs from the default).
   const [view, setView] = useState("all")
   const onlyCustom = view === "custom"
 
@@ -111,7 +120,7 @@ export function PermissionsPage() {
     <div className="flex flex-col gap-4">
       <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "all", label: tr("全部|权限"), count: total },
-        { value: "custom", label: tr("已自定义"), count: custom },
+        { value: "custom", label: tr("已修改|权限"), count: custom },
       ]}>
         <Tooltip>
           <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
@@ -162,6 +171,7 @@ export function PermissionsPage() {
         </CollapsibleTrigger>
         <CollapsibleContent>
           <ul className="divide-y border-t">
+            {!audit.length && <li className="flex h-10 items-center pl-9 text-sm text-muted-foreground">{tr("还没有改动。")}</li>}
             {audit.map((a, i) => (
               <li key={i} className="flex h-10 items-center gap-2 pr-4 pl-9 text-sm">
                 <span className="shrink-0 text-foreground">{a.who}</span>

@@ -301,16 +301,16 @@ export const consolePerms: { id: string; label: string; v: Record<Role, boolean>
 ]
 
 export const dataPerms: { id: string; label: string; v: Record<Role, Scope> }[] = [
-  { id: "artifacts:read", label: tr("可读取谁的通话逐字稿"), v: { owner: "all", admin: "all", member: "own", viewer: "own" } },
+  { id: "artifacts:read", label: tr("可读取谁的通话逐字稿"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
   { id: "artifacts:publish", label: tr("可发布谁的通话逐字稿"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
   { id: "data:write", label: tr("可修改谁的记录"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
-  { id: "data:delete", label: tr("可删除谁的记录"), v: { owner: "all", admin: "own", member: "none", viewer: "none" } },
+  { id: "data:delete", label: tr("可删除谁的记录"), v: { owner: "all", admin: "all", member: "none", viewer: "none" } },
   { id: "memory:recall", label: tr("可召回谁的记忆"), v: { owner: "all", admin: "all", member: "own", viewer: "own" } },
 ]
 
 export const agentPerms: { id: string; label: string; v: Record<Role, AskLevel> }[] = [
   { id: "mcp:install", label: tr("在对话中安装并连接 MCP"), v: { owner: "ask_third_party", admin: "ask_new", member: "ask", viewer: "ask" } },
-  { id: "mcp:tools", label: tr("在对话中启用已装 MCP 的工具"), v: { owner: "auto", admin: "ask_new", member: "ask_new", viewer: "ask" } },
+  { id: "mcp:tools", label: tr("在对话中启用已装 MCP 的工具"), v: { owner: "auto", admin: "ask_new", member: "ask", viewer: "ask" } },
   { id: "message:send", label: tr("以 Stevin 身份在群里发消息"), v: { owner: "auto", admin: "auto", member: "ask", viewer: "ask" } },
   { id: "calendar:write", label: tr("修改别人的日程"), v: { owner: "ask", admin: "ask", member: "ask", viewer: "ask" } },
 ]
@@ -318,10 +318,11 @@ export const agentPerms: { id: string; label: string; v: Record<Role, AskLevel> 
 export const ASK_LABEL: Record<AskLevel, string> = { ask: tr("每次都问"), ask_new: tr("新增才问"), ask_third_party: tr("第三方新增才问"), auto: tr("不用问") }
 export const SCOPE_LABEL: Record<Scope, string> = { none: tr("无"), own: tr("自己"), all: tr("全部") }
 
-export const audit = [
-  { who: tr("陈思远"), what: tr("修改了 管理员 · 可删除谁的记录"), to: tr("自己"), at: tr("今天 13:20") },
-  { who: tr("林晓雨"), what: tr("给 王一鸣 开了账号"), to: "", at: tr("今天 11:05") },
-  { who: tr("周子航"), what: tr("切换了技能 发布说明"), to: tr("已关闭"), at: tr("昨天 18:40") },
-  { who: tr("陈思远"), what: tr("修改了 吴静 的账号状态"), to: tr("已停用"), at: tr("10月22日 09:12") },
-  { who: tr("陈思远"), what: tr("修改了 成员 · 在对话中启用已装 MCP 的工具"), to: tr("新增才问"), at: tr("10月21日 16:48") },
+// The permission tables above are the product's defaults; these are the changes this workspace
+// has made to them, newest first. The permissions page starts from the defaults with these
+// applied (each one a tinted cell, counted by 已修改) and lists them under 最近的改动.
+export const permChanges: { group: "console" | "agent" | "data"; id: string; role: Role; v: boolean | Scope | AskLevel; who: string; at: string }[] = [
+  { group: "data", id: "data:delete", role: "admin", v: "own", who: tr("陈思远"), at: tr("今天 13:20") },
+  { group: "data", id: "artifacts:read", role: "viewer", v: "own", who: tr("林晓雨"), at: tr("昨天 18:40") },
+  { group: "agent", id: "mcp:tools", role: "member", v: "ask_new", who: tr("陈思远"), at: tr("10月21日 16:48") },
 ]
