@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EmptyPicks, FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { BookOpen, ChartColumn, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
@@ -98,12 +98,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
       ]} />
       {view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("还没有接入任何集成")} description={tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}>
-          <EmptyPicks
-            items={seed.filter((x) => x.id === "feishu" || x.id === "lark").map((x) => {
-              const I = ICON[x.icon]
-              return { key: x.id, media: <LogoTile><I /></LogoTile>, title: x.name, sub: x.desc.split(tr("。"))[0] + tr("。"), action: <Button size="sm" variant="outline" onClick={() => openDetail("integrations", x.id)}>{tr("连接")}</Button> }
-            })}
-            more={<Button variant="link" size="sm" className="self-center" onClick={() => setView("discover")}>{tr("查看全部 {0} 个集成", [seed.length])}</Button>} />
+          <Button onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
         </PageEmpty>
       ) : rows.length ? (
         <ListTable>

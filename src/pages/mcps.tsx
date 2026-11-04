@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EmptyPicks, FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ChevronDown, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -67,9 +67,7 @@ export function McpsPage({ sub }: { sub?: string }) {
       ]} />
       {view === "yours" && installed.length === 0 ? (
         <PageEmpty icon={<Server />} title={tr("还没有安装 MCP")} description={tr("MCP 服务给 Stevin 更多工具，比如 Linear、Notion、Sentry。装好、连上账号、逐个审核工具后才会开放。")}>
-          <EmptyPicks
-            items={catalog.slice(0, 3).map((m) => ({ key: m.id, media: <LogoTile>{m.name.slice(0, 1)}</LogoTile>, title: m.name, sub: m.desc, action: <Button size="sm" variant="outline" onClick={() => install(m)}><Plus data-icon="inline-start" />{tr("安装")}</Button> }))}
-            more={<Button variant="link" size="sm" className="self-center" onClick={() => setView("discover")}>{tr("查看全部 {0} 个 MCP", [catalog.length])}</Button>} />
+          <Button onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
         </PageEmpty>
       ) : rows.length ? (
         <ListTable>
