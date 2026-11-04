@@ -101,7 +101,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
         </PageEmpty>
       ) : rows.length ? (
-        <ListTable>
+        <ListTable boxed>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>

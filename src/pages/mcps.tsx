@@ -70,7 +70,7 @@ export function McpsPage({ sub }: { sub?: string }) {
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
         </PageEmpty>
       ) : rows.length ? (
-        <ListTable>
+        <ListTable boxed>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
@@ -283,11 +283,11 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
               const mode = n === all.length ? "allow" : n === 0 ? "deny" : "custom"
               const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
               return (
-                <Collapsible key={g.id} defaultOpen className={cn(gi > 0 && "border-t")}>
+                <Collapsible key={g.id} className={cn(gi > 0 && "border-t")}>
                   {/* One line, as Claude's tool groups: ⌄, the kind, its count, the whole-group menu
                       at the right, all on one centre line; what the kind means is the first line
                       of the open group, set under the name like the tools. */}
-                  <div className="flex h-14 items-center gap-3 px-5">
+                  <div className="flex h-12 items-center gap-3 bg-muted/30 px-5">
                     <CollapsibleTrigger className="group/tg flex min-w-0 flex-1 items-center gap-2 text-left">
                       <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
                       <span className="font-medium">{g.label}</span>
@@ -299,7 +299,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                     )}
                   </div>
                   <CollapsibleContent>
-                    <p className="-mt-2 pr-5 pb-3 pl-11 text-xs text-muted-foreground">{g.hint}</p>
+                    <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{g.hint}</p>
                     {rows.map((t) => (
                       <div key={t.name} className="flex items-center gap-4 border-t py-3 pr-5 pl-11">
                         <div className="min-w-0 flex-1" title={t.name}>

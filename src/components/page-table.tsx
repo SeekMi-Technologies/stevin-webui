@@ -21,16 +21,20 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
-export function ListTable({ className, ...props }: React.ComponentProps<typeof Table>) {
-  return (
+// `boxed`: drawn as the permissions table, in a rounded border with a grey header row (the
+// catalogue pages: integrations, MCP, skills).
+export function ListTable({ className, boxed, ...props }: React.ComponentProps<typeof Table> & { boxed?: boolean }) {
+  const table = (
     <Table
       className={cn(
         "table-fixed [&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-10",
+        boxed && "[&_thead]:bg-muted/50 [&_tbody_tr:last-child]:border-b-0 [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-3",
         className,
       )}
       {...props}
     />
   )
+  return boxed ? <div className="overflow-hidden rounded-xl border">{table}</div> : table
 }
 
 export function CompactTable({ className, ...props }: React.ComponentProps<typeof Table>) {
