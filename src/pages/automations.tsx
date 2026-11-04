@@ -1,7 +1,7 @@
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -500,7 +500,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
             const Icon = TRIGGER_ICON[r.trigger]
             if (!("id" in r)) return (
               <TableRow key={r.key}>
-                <TableCell className="max-w-0"><NameCell icon={<Icon />} title={r.name} sub={r.goal} /></TableCell>
+                <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={r.name} sub={r.goal} /></TableCell>
                 <TableCell className="hidden md:table-cell max-w-0 truncate text-muted-foreground!">{`${TRIGGER_LABEL[r.trigger]} · ${triggerText(r)}`}</TableCell>
                 <TableCell><Button size="sm" variant="outline" onClick={() => add(r)}>{tr("添加")}</Button></TableCell>
                 <TableCell><RowMenu items={[{ label: tr("添加"), onSelect: () => add(r) }]} /></TableCell>
@@ -509,7 +509,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
             const a = r
             return (
               <TableRow key={a.id} className="cursor-pointer" onClick={() => openDetail("automations", a.id)}>
-                <TableCell className="max-w-0"><NameCell icon={<Icon />} title={a.name} sub={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : tr(" · 已停用")}`} /></TableCell>
+                <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : tr(" · 已停用")}`} /></TableCell>
                 <TableCell className="hidden md:table-cell"><Spark seed={a.id} runs={a.runs7d} ok={a.lastOk} /></TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
