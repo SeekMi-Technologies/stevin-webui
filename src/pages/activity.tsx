@@ -218,7 +218,7 @@ export function ActivityPage() {
                 {open.result && (
                   <section className="flex flex-col gap-1.5">
                     <span className="text-xs text-muted-foreground">{tr("结果")}</span>
-                    <Item variant="muted"><ItemContent className="text-sm">{open.result}</ItemContent></Item>
+                    <Item variant="muted" className="bg-sidebar"><ItemContent className="text-sm">{open.result}</ItemContent></Item>
                   </section>
                 )}
               </div>

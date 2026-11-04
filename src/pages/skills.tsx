@@ -174,14 +174,14 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
             <p className="text-base">{s.what}</p>
           </section>
           <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
-            <pre className="rounded-lg bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
+            <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
           </FoldCard>
         </>}
         {s.refs > 0 && (
           <FoldCard title={tr("补充资料")} note={tr("{0} 份，按需读取", [s.refs])}>
             <ItemGroup>
               {Array.from({ length: s.refs }, (_, i) => (
-                <Item key={i} size="xs" variant="muted"><ItemContent><ItemTitle className="font-mono text-xs font-normal">references/part-{i + 1}.md</ItemTitle></ItemContent></Item>
+                <Item key={i} size="xs" variant="muted" className="bg-sidebar"><ItemContent><ItemTitle className="font-mono text-xs font-normal">references/part-{i + 1}.md</ItemTitle></ItemContent></Item>
               ))}
             </ItemGroup>
           </FoldCard>

@@ -18,7 +18,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { agentPerms, automations, ruleText, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
-import { AccountPage } from "@/pages/account"
+import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
 import { useDemo } from "@/demo"
@@ -62,7 +62,7 @@ const NAV = [
     ],
   },
 ]
-const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), { id: "account", label: tr("账户"), icon: User, page: AccountPage, group: tr("个人") }]
+const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
@@ -185,6 +185,7 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         <CommandGroup heading={tr("操作")}>
           <CommandItem onSelect={() => run(() => { location.hash = "activity"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />{tr("新建任务")}<CommandShortcut>N</CommandShortcut></CommandItem>
           <CommandItem onSelect={() => run(() => { location.hash = "automations/new" })}><Zap />{tr("新建自动化")}</CommandItem>
+          <CommandItem onSelect={() => run(() => openSettings())}><Settings />{tr("设置")}</CommandItem>
           <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />{tr("添加 MCP")}</CommandItem>
         </CommandGroup>
         <CommandSeparator />
@@ -271,7 +272,7 @@ function AppSidebar({ route }: { route: string }) {
               <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
                 <DropdownMenuLabel className="flex items-center gap-2">{tr("陈思远")} <Badge variant="secondary">{tr("所有者")}</Badge></DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild><a href="#account"><User />{tr("账户")}</a></DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Sun />{tr("外观")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
@@ -313,6 +314,10 @@ function AppSidebar({ route }: { route: string }) {
 
 export default function App() {
   const route = useHashRoute()
+  // 设置 is a dialog, not a page: an old #account (or #settings) link opens it over 活动.
+  useEffect(() => {
+    if (route === "account" || route === "settings") { history.replaceState(null, "", "#activity"); window.dispatchEvent(new HashChangeEvent("hashchange")); openSettings() }
+  }, [route])
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
   const scroller = useRef<HTMLDivElement>(null)
@@ -413,6 +418,7 @@ export default function App() {
         </SidebarInset>
       </SidebarProvider>
       <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} />
+      <SettingsDialog />
       <Toaster position="bottom-right" />
     </TooltipProvider>
   )

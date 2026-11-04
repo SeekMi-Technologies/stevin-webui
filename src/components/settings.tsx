@@ -12,7 +12,7 @@ export const SETTING_ROWS = "gap-0 divide-y *:py-4 *:first:pt-1 *:last:pb-0"
 
 export function SettingRow({ label, description, htmlFor, inline, children }: { label: string; description?: React.ReactNode; htmlFor?: string; inline?: boolean; children: React.ReactNode }) {
   return (
-    <Field orientation={inline ? "horizontal" : "responsive"} className="gap-3">
+    <Field orientation={inline ? "horizontal" : "responsive"} className="gap-3 has-[>[data-slot=field-content]]:items-center @md/field-group:has-[>[data-slot=field-content]]:items-center">
       <FieldContent>
         <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
         {description && <FieldDescription className="text-xs">{description}</FieldDescription>}
