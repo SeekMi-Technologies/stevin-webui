@@ -278,7 +278,7 @@ function AppSidebar({ route }: { route: string }) {
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar className="size-7 group-data-[collapsible=icon]:size-8"><AvatarFallback className="text-xs">{tr("陈")}</AvatarFallback></Avatar>
-                  <span className="min-w-0 truncate text-sm"><span className="font-medium">{tr("陈思远")}</span><span className="text-muted-foreground"> · Pro</span></span>
+                  <span className="min-w-0 truncate text-sm"><span className="font-medium">{tr("陈思远")}</span><span className="mx-1.5 text-muted-foreground/60" aria-hidden="true">/</span><span className="text-muted-foreground">Pro</span></span>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
