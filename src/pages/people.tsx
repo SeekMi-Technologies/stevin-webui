@@ -1,7 +1,7 @@
 import { MenuSelect } from "@/components/menu-select"
 import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
-import { useEffect, useState } from "react"
-import { ChevronDown, CirclePlus, Mail, UserPlus, X } from "lucide-react"
+import { useState } from "react"
+import { ChevronDown, CirclePlus, Download, Mail, UserPlus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -118,11 +118,6 @@ export function PeoplePage() {
   )
   const paged = usePaged(rows, `${acct}|${role}`)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
-  useEffect(() => {
-    const on = () => toast(tr("已导出成员列表"), { description: "members.csv" })
-    window.addEventListener("hl:export-people", on)
-    return () => window.removeEventListener("hl:export-people", on)
-  }, [])
 
   const invite = (list: Invite[]) => {
     setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0 })), ...all])
@@ -141,6 +136,10 @@ export function PeoplePage() {
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
         <Button variant="outline" aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
           <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
+        </Button>
+        {/* 导出 on the segments' line too (not in the top bar); its icon alone on a phone. */}
+        <Button variant="outline" aria-label={tr("导出")} className="max-sm:w-8 max-sm:px-0" onClick={() => toast(tr("已导出成员列表"), { description: "members.csv" })}>
+          <Download data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("导出")}</span>
         </Button>
       </ListToolbar>
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />

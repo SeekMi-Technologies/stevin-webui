@@ -59,18 +59,17 @@ export function SkillsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* The page's two actions in the top bar: pull the team's skills from their repository,
-          and write a new one. */}
-      <TopBar slot="actions">
+      <ListToolbar value={view} onValueChange={setView} tabs={[
+        { value: "yours", label: tr("已添加|技能"), count: items.length },
+        { value: "discover", label: tr("可添加|技能"), count: catalog.length },
+      ]}>
+        {/* The page's two actions on the segments' line, at its right end: pull the team's skills
+            from their repository, and write a new one. */}
         <Button variant="outline" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
           <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
         </Button>
         <Button onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
-      </TopBar>
-      <ListToolbar value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: tr("已添加|技能"), count: items.length },
-        { value: "discover", label: tr("可添加|技能"), count: catalog.length },
-      ]} />
+      </ListToolbar>
       {/* A first login has no skills yet: say what they are and where to get the first. */}
       {view === "yours" && !items.length ? (
         <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("技能教 Stevin 怎么做一类事，比如写周报、整理会议纪要。可以自己写一个，或者从团队的技能仓库添加。")}>

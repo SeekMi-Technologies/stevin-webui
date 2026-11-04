@@ -64,7 +64,10 @@ export function McpsPage({ sub }: { sub?: string }) {
       <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: installed.length },
         { value: "discover", label: tr("可接入"), count: catalog.length },
-      ]} />
+      ]}>
+        {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
+        <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
+      </ListToolbar>
       {view === "yours" && installed.length === 0 ? (
         <PageEmpty icon={<Server />} title={tr("还没有安装 MCP")} description={tr("MCP 服务给 Stevin 更多工具，比如 Linear、Notion、Sentry。装好、连上账号、逐个审核工具后才会开放。")}>
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>

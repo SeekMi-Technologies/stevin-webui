@@ -480,7 +480,10 @@ export function AutomationsPage({ sub }: { sub?: string }) {
       <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已添加|自动化"), count: items.length },
         { value: "discover", label: tr("可添加|自动化"), count: catalog.length },
-      ]} />
+      ]}>
+        {/* 新建自动化 on the segments' line, at its right end (not in the top bar). */}
+        <Button onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
+      </ListToolbar>
       {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch /> : (
       <ListTable>
         <TableHeader>

@@ -7,6 +7,8 @@ import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Kbd } from "@/components/ui/kbd"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -131,7 +133,9 @@ export function ActivityPage() {
       ) : (
       <div className="flex flex-col gap-3">
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
-        <Tabs value={filter} onValueChange={setFilter}>
+        {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
+        <div className="flex items-center gap-2">
+        <Tabs value={filter} onValueChange={setFilter} className="min-w-0">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
               <TabsTrigger key={f.id} value={f.id} className="gap-1.5 px-3">
@@ -140,6 +144,13 @@ export function ActivityPage() {
             ))}
           </TabsList>
         </Tabs>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button className="ml-auto shrink-0" onClick={() => setCreating(true)} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建任务")}</span></Button>
+            </TooltipTrigger>
+            <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
+          </Tooltip>
+        </div>
 
         <ListTable>
           <TableHeader>
