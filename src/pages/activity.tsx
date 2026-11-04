@@ -124,8 +124,8 @@ export function ActivityPage() {
         // No task yet (a first login): what a task is and where one comes from.
         <PageEmpty icon={<ListTodo />} title={tr("还没有任务")} description={tr("在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。")}>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
-            <Button variant="outline" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+            <Button variant="secondary" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
+            <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
       ) : (

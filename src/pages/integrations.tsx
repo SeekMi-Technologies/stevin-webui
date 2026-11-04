@@ -98,7 +98,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
       ]} />
       {view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("还没有接入任何集成")} description={tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}>
-          <Button onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
         </PageEmpty>
       ) : rows.length ? (
         <ListTable>

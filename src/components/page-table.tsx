@@ -145,16 +145,30 @@ export function FilterSelect({ value, onValueChange, all, options, label }: {
   )
 }
 
-// A page with nothing in it yet (a first login), shadcn's Empty as the console draws it: on the
-// light grey of the side panels, no dashed line; the thing's tile (as in a page head), what will
-// be here and how to start, then the ways in (a main button, sometimes a second one). `compact` for a filter that leaves nothing.
+// A page with nothing in it yet (a first login), shadcn's Empty as Claude's projects page draws
+// it: no box and no fill; a small line drawing on top (three outlined tiles and a fourth lifted
+// out, grey, holding the page's icon), the title in grey, a line on what will be here, and the
+// way in as a quiet grey button. `compact` for a filter that leaves nothing, or a preview that
+// can't be shown.
+function EmptyArt({ icon, compact }: { icon: React.ReactNode; compact?: boolean }) {
+  const tile = "absolute rounded-[4px] border-2 border-foreground"
+  return (
+    <div aria-hidden="true" className={cn("relative", compact ? "h-16 w-[4.75rem] scale-75" : "mb-2 h-24 w-28")}>
+      <span className={cn(tile, "top-0 left-0 size-10 -rotate-2")} />
+      <span className={cn(tile, "top-0 left-[2.375rem] size-10 rotate-1")} />
+      <span className={cn(tile, "top-[2.375rem] left-0 size-10 rotate-1")} />
+      <span className={cn(tile, "top-[3.25rem] left-[3.5rem] grid size-11 -rotate-6 place-items-center bg-muted text-foreground shadow-[3px_3px_0_0_var(--foreground)] [&_svg]:size-5")}>{icon}</span>
+    </div>
+  )
+}
+
 export function PageEmpty({ icon, title, description, children, compact }: { icon: React.ReactNode; title: string; description: string; children?: React.ReactNode; compact?: boolean }) {
   return (
-    <Empty className={cn("rounded-xl border-0 bg-sidebar", compact ? "py-10" : "min-h-96")}>
-      <EmptyHeader className="max-w-md">
-        <EmptyMedia variant="icon" className="size-12 rounded-xl border bg-background text-foreground [&_svg]:size-5">{icon}</EmptyMedia>
-        <EmptyTitle className="text-base">{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
+    <Empty className={cn("border-0 bg-transparent", compact ? "py-8" : "min-h-[60svh]")}>
+      <EmptyHeader className="max-w-md gap-3">
+        <EmptyMedia className="mb-1"><EmptyArt icon={icon} compact={compact} /></EmptyMedia>
+        <EmptyTitle className={cn("font-normal text-muted-foreground", compact ? "text-base" : "text-lg")}>{title}</EmptyTitle>
+        <EmptyDescription className="text-sm">{description}</EmptyDescription>
       </EmptyHeader>
       {children && <EmptyContent className="max-w-md">{children}</EmptyContent>}
     </Empty>
@@ -165,7 +179,7 @@ export function PageEmpty({ icon, title, description, children, compact }: { ico
 export function NoMatch({ onClear }: { onClear?: () => void }) {
   return (
     <PageEmpty compact icon={<Inbox />} title={tr("这里没有内容")} description={tr("换个分段或筛选看看。")}>
-      {onClear && <Button variant="outline" size="sm" onClick={onClear}>{tr("清除筛选")}</Button>}
+      {onClear && <Button variant="secondary" onClick={onClear}>{tr("清除筛选")}</Button>}
     </PageEmpty>
   )
 }

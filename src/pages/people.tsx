@@ -15,6 +15,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusBadge } from "@/components/status"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
+import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 import { cn } from "@/lib/utils"
 
@@ -110,7 +111,9 @@ function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list:
 }
 
 export function PeoplePage() {
-  const [items, setItems] = useState(seed)
+  // A first login: the workspace has only you, its owner.
+  const { fresh } = useDemo()
+  const [items, setItems] = useState(() => (fresh ? seed.filter((p) => p.role === "owner") : seed))
   const [role, setRole] = useState("all")
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)

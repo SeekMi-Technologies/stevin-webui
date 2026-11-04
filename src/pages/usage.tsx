@@ -7,13 +7,18 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { byModel, daily } from "@/data"
+import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
-const used = byModel.reduce((n, m) => n + m.credits, 0)
 const included = 10000
 
 export function UsagePage() {
+  // A first login: nothing used yet this period, every day and every model at 0.
+  const { fresh } = useDemo()
+  const days = fresh ? daily.map((d) => ({ ...d, credits: 0 })) : daily
+  const models = fresh ? byModel.map((m) => ({ ...m, credits: 0 })) : byModel
+  const used = models.reduce((n, m) => n + m.credits, 0)
   const pct = Math.round((used / included) * 100)
   return (
     <div className="flex flex-col gap-6">
@@ -37,7 +42,7 @@ export function UsagePage() {
           <CardHeader><CardTitle>{tr("本期每日用量")}</CardTitle></CardHeader>
           <CardContent>
             <ChartContainer config={config} className="aspect-auto h-48 w-full">
-              <AreaChart data={daily} margin={{ left: 4, right: 4 }}>
+              <AreaChart data={days} margin={{ left: 4, right: 4 }}>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
                 <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
@@ -49,8 +54,8 @@ export function UsagePage() {
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>{tr("按模型分解")}</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-4">
-            {byModel.map((m) => {
-              const share = Math.round((m.credits / used) * 100)
+            {models.map((m) => {
+              const share = used ? Math.round((m.credits / used) * 100) : 0
               return (
                 <div key={m.model} className="flex flex-col gap-1.5">
                   <div className="flex justify-between text-sm">

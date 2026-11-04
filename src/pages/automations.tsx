@@ -462,7 +462,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
 
   if (items.length === 0) return (
       <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 到点、或者收到事件时自己去做一件事，比如每周五写周报草稿、新线索进来时分配给销售。")}>
-        <Button onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
+        <Button variant="secondary" onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
       </PageEmpty>
   )
 

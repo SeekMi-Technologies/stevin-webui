@@ -67,7 +67,7 @@ export function McpsPage({ sub }: { sub?: string }) {
       ]} />
       {view === "yours" && installed.length === 0 ? (
         <PageEmpty icon={<Server />} title={tr("还没有安装 MCP")} description={tr("MCP 服务给 Stevin 更多工具，比如 Linear、Notion、Sentry。装好、连上账号、逐个审核工具后才会开放。")}>
-          <Button onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
         </PageEmpty>
       ) : rows.length ? (
         <ListTable>

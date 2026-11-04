@@ -31,7 +31,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
   if (all.length === 0) return (
     <PageEmpty icon={<Library />} title={tr("资料库还是空的")} description={tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}>
-      <Button asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+      <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
     </PageEmpty>
   )
   return (
@@ -188,7 +188,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
             <CardHeader><CardTitle>{tr("预览")}</CardTitle></CardHeader>
             <CardContent>
               <PageEmpty compact icon={<FileText />} title={tr("{0} 文件", [ext(l.name)])} description={tr("这种格式不能在浏览器里预览，下载后在电脑上打开。")}>
-                <Button size="sm" variant="outline" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>
+                <Button variant="secondary" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>
               </PageEmpty>
             </CardContent>
           </Card>

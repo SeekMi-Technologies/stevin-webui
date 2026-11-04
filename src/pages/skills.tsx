@@ -2,7 +2,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import * as React from "react"
-import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronDown, Copy, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
@@ -22,10 +22,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { tr } from "@/i18n"
+import { useDemo } from "@/demo"
 import { cn } from "@/lib/utils"
 
 export function SkillsPage({ sub }: { sub?: string }) {
-  const [items, setItems] = useState<Skill[]>(seed)
+  const { fresh } = useDemo()
+  const [items, setItems] = useState<Skill[]>(() => (fresh ? [] : seed))
   const [view, setView] = useState("all")
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
   const shown = sub ? items.find((s) => s.id === sub) : undefined
@@ -57,6 +59,12 @@ export function SkillsPage({ sub }: { sub?: string }) {
         </Button>
         <Button size="sm" onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </TopBar>
+      {/* A first login has no skills yet: say what they are and how to get the first. */}
+      {!items.length ? (
+        <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("技能教 Stevin 怎么做一类事，比如写周报、整理会议纪要。可以自己写一个，或者从团队的技能仓库同步。")}>
+          <Button variant="secondary" onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
+        </PageEmpty>
+      ) : <>
       <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         { value: "on", label: tr("已启用"), count: items.filter((s) => s.on).length },
@@ -93,6 +101,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
         </ListTable>
       ) : <NoMatch onClear={() => setView("all")} />}
       <TablePager paged={paged} />
+      </>}
     </div>
   )
 }

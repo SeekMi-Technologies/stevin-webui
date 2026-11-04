@@ -83,7 +83,8 @@ function GroupRows({ g, rows, open, onToggle, editing, onChange }: {
 
 export function PermissionsPage() {
   const [auditOpen, setAuditOpen] = useState(false)
-  const [openGroups, setOpenGroups] = useState<GroupId[]>(["console"])
+  // Every group starts folded: the page opens as a list of what can be set.
+  const [openGroups, setOpenGroups] = useState<GroupId[]>([])
   const [perms, setPerms] = useState(copy)
   const [audit, setAudit] = useState(auditSeed)
   const [editing, setEditing] = useState<Role | null>(null)
