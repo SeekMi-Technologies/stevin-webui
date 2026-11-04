@@ -973,6 +973,7 @@ export const en: Record<string, string> = {
   "范围|技能": "Shared with",
   "本工作区": "This workspace",
   "更新于": "Updated",
+  "时长": "Length",
   "查看": "View",
   "汇总各人 OKR 进度，提醒落后的项。": "Sum up everyone's OKR progress and flag what's behind.",
   "可添加|技能": "Discover",

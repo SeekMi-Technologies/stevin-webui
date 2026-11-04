@@ -9,11 +9,10 @@ import { Button } from "@/components/ui/button"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { library, transcriptPreview, type LibItem } from "@/data"
-import { announceSaved, DetailGrid, DetailHead, EditActions, FactsCard, HeadEdit, HeadMore, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { tr } from "@/i18n"
 
 export function LibraryPage({ sub }: { sub?: string }) {
@@ -113,7 +112,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
         // The same head as every second-level page: what kind of file it is first in the meta
         // line, 编辑 and ⋯ (下载, 复制链接) at the right.
-        meta={<><span>{isRec ? tr("逐字稿") : ext(l.name)}</span><span>{l.owner}</span><span>{l.size}</span><span>{l.created}</span></>}
+        meta={<><span>{isRec ? tr("逐字稿") : ext(l.name)}</span><span>{l.size}</span></>}
         actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} disabled={!edit.name.trim()} /> : <>
           <HeadEdit onClick={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })} />
           <HeadMore>
@@ -123,24 +122,29 @@ function LibraryDetail({ l }: { l: LibItem }) {
         </>}
       />
       {isRec ? (
-        <DetailGrid aside={<>
-          <Card>
-            <CardHeader><CardTitle>{tr("章节")}</CardTitle><CardAction className="flex h-5.5 items-center"><span className="text-xs text-muted-foreground tabular-nums">{tr("{0} 段|章节", [l.parts])}</span></CardAction></CardHeader>
-            <CardContent>
-              <ItemGroup>
-                {Array.from({ length: l.parts ?? 1 }, (_, i) => (
-                  <Item key={i} size="xs" asChild>
-                    <a href={`#library/${l.id}`}>
-                      <ItemContent><ItemTitle className="font-normal tabular-nums"><span className="font-mono text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>{`${String(i * 7).padStart(2, "0")}:00–${String(i * 7 + 7).padStart(2, "0")}:00`}</ItemTitle></ItemContent>
-                      <ItemActions className="text-xs text-muted-foreground tabular-nums">{tr("{0} 段话", [8 + ((i * 5) % 9)])}</ItemActions>
-                    </a>
-                  </Item>
-                ))}
-              </ItemGroup>
-            </CardContent>
-          </Card>
-          <FactsCard title={tr("说话人")} rows={speakers.map((w) => [w, tr("{0} 段", [transcriptPreview.filter((t) => t.who === w).length])])} />
-        </>}>
+        // As every second-level page: the main column holds the summary and transcript, the grey
+        // panel at the right what the recording is, its chapters and its speakers.
+        <DetailGrid aside={
+          <SidePanel>
+            <Prop label={tr("时长")}><span>{l.size}</span></Prop>
+            <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
+            <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
+            <Prop label={tr("章节")}>
+              {Array.from({ length: l.parts ?? 1 }, (_, i) => (
+                <a key={i} href={`#library/${l.id}`} className="flex items-center gap-2 tabular-nums hover:underline">
+                  <span className="font-mono text-xs text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
+                  {`${String(i * 7).padStart(2, "0")}:00–${String(i * 7 + 7).padStart(2, "0")}:00`}
+                  <span className="ml-auto text-xs text-muted-foreground">{tr("{0} 段话", [8 + ((i * 5) % 9)])}</span>
+                </a>
+              ))}
+            </Prop>
+            <Prop label={tr("说话人")}>
+              {speakers.map((w) => (
+                <span key={w} className="flex items-center gap-2">{w}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 段", [transcriptPreview.filter((t) => t.who === w).length])}</span></span>
+              ))}
+            </Prop>
+          </SidePanel>
+        }>
           <Card>
             <CardHeader><CardTitle>{tr("摘要")}</CardTitle></CardHeader>
             <CardContent className="text-text-secondary">
@@ -165,25 +169,18 @@ function LibraryDetail({ l }: { l: LibItem }) {
           </Card>
         </DetailGrid>
       ) : (
-        <DetailGrid aside={<>
-          <FactsCard title={tr("详情")} rows={[
-            [tr("文件名"), <span className="font-mono text-xs break-all">{l.name}</span>],
-            [tr("类型"), ext(l.name)],
-            [tr("版本"), "v2"],
-            [tr("大小"), l.size],
-            [tr("归属人"), l.owner],
-            [tr("创建于"), l.created],
-          ]} />
-          <Card>
-            <CardHeader><CardTitle>{tr("版本")}</CardTitle></CardHeader>
-            <CardContent>
-              <ItemGroup>
-                <Item size="xs"><ItemContent><ItemTitle className="font-normal">v2 · {l.created}</ItemTitle></ItemContent><ItemActions><Badge variant="secondary">{tr("当前")}</Badge></ItemActions></Item>
-                <Item size="xs" asChild><a href={`#library/${l.id}`}><ItemContent><ItemTitle className="font-normal text-text-secondary">{tr("v1 · 10月20日 09:12")}</ItemTitle></ItemContent></a></Item>
-              </ItemGroup>
-            </CardContent>
-          </Card>
-        </>}>
+        <DetailGrid aside={
+          <SidePanel>
+            <Prop label={tr("文件名")}><span className="font-mono text-xs break-all">{l.name}</span></Prop>
+            <Prop label={tr("大小")}><span>{l.size}</span></Prop>
+            <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
+            <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
+            <Prop label={tr("版本")}>
+              <span className="flex items-center gap-2">v2 · {l.created}<Badge variant="secondary" className="ml-auto bg-background">{tr("当前")}</Badge></span>
+              <a href={`#library/${l.id}`} className="text-muted-foreground hover:underline">{tr("v1 · 10月20日 09:12")}</a>
+            </Prop>
+          </SidePanel>
+        }>
           <Card>
             <CardHeader><CardTitle>{tr("预览")}</CardTitle></CardHeader>
             <CardContent>
