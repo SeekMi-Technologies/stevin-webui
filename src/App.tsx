@@ -389,8 +389,9 @@ export default function App() {
             until the page scrolls under it; then it stays at the top with a hairline. */}
         <SidebarInset className="h-svh overflow-hidden">
           {/* Radix wraps the content in a display:table div that grows to fit anything wide; as a
-              block, a wide table scrolls in its own box and the page never scrolls sideways. */}
-          <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block!">
+              block, a wide table scrolls in its own box and the page never scrolls sideways. The
+              scrollbar sits above the sticky top bar (z-20 over its z-10), so the bar never covers it. */}
+          <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
             <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
               scrolled ? "border-border" : "border-transparent")}>
               <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
