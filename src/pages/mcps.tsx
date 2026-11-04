@@ -246,13 +246,14 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
               const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
               return (
                 <Collapsible key={g.id} defaultOpen className={cn(gi > 0 && "border-t")}>
-                  <div className="flex items-center gap-3 px-5 py-3">
+                  {/* One line, as Claude's tool groups: ⌄, the kind, its count, the whole-group menu
+                      at the right, all on one centre line; what the kind means is the first line
+                      of the open group, set under the name like the tools. */}
+                  <div className="flex h-14 items-center gap-3 px-5">
                     <CollapsibleTrigger className="group/tg flex min-w-0 flex-1 items-center gap-2 text-left">
                       <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="flex items-center gap-2 font-medium">{g.label}<Badge variant="outline" className="rounded-full font-normal tabular-nums">{n}/{all.length}</Badge></span>
-                        <span className="truncate text-xs text-muted-foreground">{g.hint}</span>
-                      </span>
+                      <span className="font-medium">{g.label}</span>
+                      <Badge variant="outline" className="rounded-full font-normal tabular-nums">{n}/{all.length}</Badge>
                     </CollapsibleTrigger>
                     {g.id !== "delete" && (
                       <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [g.label])} className="w-28"
@@ -260,6 +261,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                     )}
                   </div>
                   <CollapsibleContent>
+                    <p className="-mt-2 pr-5 pb-3 pl-11 text-xs text-muted-foreground">{g.hint}</p>
                     {rows.map((t) => (
                       <div key={t.name} className="flex items-center gap-4 border-t py-3 pr-5 pl-11">
                         <div className="min-w-0 flex-1" title={t.name}>
