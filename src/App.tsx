@@ -241,7 +241,7 @@ function AppSidebar({ route }: { route: string }) {
                     <span className="truncate">Kuei</span>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>{tr("{0} · {1}", ["Kuei", "kuei.stevin.app"])}</TooltipContent>
+                <TooltipContent>Kuei</TooltipContent>
               </Tooltip>
             </span>
           </SidebarMenuItem>
@@ -285,7 +285,7 @@ function AppSidebar({ route }: { route: string }) {
               <DropdownMenuContent side="top" align="start" className="min-w-60">
                 <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
                   <span className="flex items-center gap-2 font-medium text-foreground">{tr("陈思远")}<Badge variant="secondary">{tr("所有者")}</Badge></span>
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="size-3.5" />Kuei · kuei.stevin.app</span>
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="size-3.5" />Kuei</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
