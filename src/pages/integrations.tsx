@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
-import { DetailHead, DetailIntro, HeadMore, HeadState, openDetail, PageBlock } from "@/components/detail"
+import { DetailHead, HeadMore, HeadState, openDetail, PageBlock } from "@/components/detail"
 import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -166,6 +166,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         title={i.name}
         // The same head as every second-level page: its state, capabilities and App ID in the
         // meta line; 重新连接 when the connection fails, then ⋯.
+        desc={i.desc}
         meta={<><HeadState tone={s.tone}>{s.label}</HeadState><span>{tr("{0} 项能力", [i.caps])}</span>{i.status !== "off" && <span className="font-mono">cli_a5f2…9c1e</span>}</>}
         actions={i.status === "off" ? undefined : <>
           {i.status === "error" && <Button variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>}
@@ -176,7 +177,6 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
           </HeadMore>
         </>}
       />
-      <DetailIntro>{i.desc}</DetailIntro>
       {/* As other products' integration pages: each block a heading above its card, the
           card a list of rows with hairlines between them. */}
       {i.status === "off" ? (

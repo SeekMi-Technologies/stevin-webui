@@ -110,17 +110,6 @@ export function HeadState({ tone, children }: { tone: "ok" | "warn" | "bad" | "i
   )
 }
 
-// What the thing is, at the top of the page's body under a small label (an integration's and
-// an MCP server's description; an automation's and a skill's 做什么 read the same way).
-export function DetailIntro({ label = tr("简介"), children }: { label?: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-xs text-muted-foreground">{label}</h3>
-      <p className="max-w-prose text-base whitespace-pre-line">{children}</p>
-    </section>
-  )
-}
-
 // A block of the page: its heading (and a count beside it, a line under it, something at its
 // right) above its card.
 export function PageBlock({ title, count, description, action, children }: { title: string; count?: number; description?: string; action?: React.ReactNode; children: React.ReactNode }) {

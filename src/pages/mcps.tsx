@@ -13,7 +13,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, DetailIntro, FactsCard, HeadMore, HeadState, openDetail, PageBlock } from "@/components/detail"
+import { DetailGrid, DetailHead, FactsCard, HeadMore, HeadState, openDetail, PageBlock } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -242,6 +242,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           <span>{m.source}</span><span>{tr("{0} 个工具", [m.tools])}</span>
           <a href="#mcps" className="hover:text-foreground">{tr("主页")}<ExternalLink className="ml-0.5 inline size-3" /></a>
         </>}
+        desc={m.desc}
         toggle={installed ? { checked: on, onCheckedChange: setOn, label: on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name]) } : undefined}
         actions={installed ? <>
           {!m.connected && <Button variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>}
@@ -253,7 +254,6 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           </HeadMore>
         </> : <Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
       />
-      <DetailIntro>{m.desc}</DetailIntro>
       {!installed ? (
         <DetailGrid aside={<FactsCard title={tr("概况")} rows={[[tr("来源"), tr("托管")], [tr("工具"), tr("{0} 个", [m.tools])]]} />}>
           <Card>
