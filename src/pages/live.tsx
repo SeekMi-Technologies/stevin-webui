@@ -14,7 +14,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toggle } from "@/components/ui/toggle"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { TopBar } from "@/components/top-bar"
 import { cn } from "@/lib/utils"
 import { earlierTranscript, liveAsks, transcript } from "@/data"
 import { lang, tr } from "@/i18n"
@@ -304,13 +303,10 @@ export function LivePage() {
     // waits on your approval shows in the conversation's flow. The page never scrolls: it is exactly the space under the top
     // bar (the shell's 56 bar and its 1px line, 3 above, 16 below), and when that is short the voice's
     // area gives way first (128 down to 64, the bars' tallest), then the transcript view's record.
-    <div className={cn("mx-auto -mb-14 flex h-[calc(100svh-75px-1px)] w-full max-w-[42rem] flex-col justify-center gap-3 overflow-hidden",
-      // Dead centre reads low, so the voice sits a little above it (space below, up to 96).
-      view === "voice" && "pb-[min(12svh,6rem)]")}>
-    <div className={cn("flex min-h-0 w-full flex-col", view === "transcript" && "flex-1")}>
-      {/* The view switch and ⋯ live at the top bar's right end; the call's state shows in the
-          voice itself (its status line and the call controls' clock), so the bar needs none. */}
-      <TopBar slot="actions">
+    <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3">
+      {/* As every other page: the view switch at the left of the first row (level with the
+          sidebar's 搜索), ⋯ at its right; the call's state shows in the voice itself. */}
+      <div className="flex shrink-0 items-center gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
           <TabsList>
             {/* On a phone the two views are their icons (the bar holds the title and state too). */}
@@ -320,7 +316,7 @@ export function LivePage() {
         </Tabs>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={tr("更多")}><Ellipsis /></Button>
+            <Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("更多")}><Ellipsis /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
@@ -329,7 +325,11 @@ export function LivePage() {
             <DropdownMenuItem><Phone />+86 400 820 1688</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </TopBar>
+      </div>
+    <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden",
+      // Dead centre reads low, so the voice sits a little above it (space below, up to 96).
+      view === "voice" && "pb-[min(12svh,6rem)]")}>
+    <div className={cn("flex min-h-0 w-full flex-col", view === "transcript" && "flex-1")}>
 
       <div className="flex min-h-0 flex-1 flex-col">
         {view === "voice" ? (
@@ -439,6 +439,7 @@ export function LivePage() {
       </div>
     </div>
 
+    </div>
     </div>
   )
 }
