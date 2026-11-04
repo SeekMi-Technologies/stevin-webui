@@ -22,6 +22,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { StatusIcon } from "@/components/status"
 import { tr } from "@/i18n"
 
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
@@ -80,7 +81,7 @@ const Meta = ({ children }: { children: React.ReactNode }) => (
 // pages have them), all one height: 编辑 (an outline button; its pencil alone on a phone), any
 // other button, then ⋯ (HeadMore: each item with its icon, a destructive one last below a
 // line), then the switch at the far right (DetailHead's toggle). A state that needs a word (已连
-// 接, 未连接) is a dot in the meta line (HeadState), never a badge beside the name.
+// 接, 未连接) is a small status icon in the meta line (HeadState), never a badge beside the name.
 export function HeadEdit({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
@@ -100,12 +101,9 @@ export function HeadMore({ children }: { children: React.ReactNode }) {
   )
 }
 
-const STATE_DOT = { ok: "bg-chart-2", warn: "bg-chart-3", bad: "bg-destructive", idle: "bg-muted-foreground/60" } as const
-export function HeadState({ tone, children }: { tone: keyof typeof STATE_DOT; children: React.ReactNode }) {
+export function HeadState({ tone, children }: { tone: "ok" | "warn" | "bad" | "idle"; children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={cn("size-1.5 shrink-0 rounded-full", STATE_DOT[tone])} aria-hidden="true" />{children}
-    </span>
+    <span className="inline-flex items-center gap-1"><StatusIcon tone={tone} className="size-3.5" />{children}</span>
   )
 }
 
