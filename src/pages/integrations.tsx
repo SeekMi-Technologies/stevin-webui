@@ -101,7 +101,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
         </PageEmpty>
       ) : rows.length ? (
-        <ListTable boxed>
+        <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
@@ -203,8 +203,10 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
         <PageBlock title={tr("能力")} count={caps.length} description={tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}
           action={<span className="text-xs text-muted-foreground tabular-nums">{tr("{0}/{1} 已授权", [caps.length - (i.status === "error" ? 1 : 0), caps.length])}</span>}>
-          <Card className="py-0">
-            <ItemGroup className="gap-0">
+          <Card className="gap-0 py-0">
+            {/* A grey header row, as the permissions table's. */}
+            <div className="flex h-10 items-center bg-muted/50 px-5 text-sm">{tr("能力")}<span className="ml-auto">{tr("授权")}</span></div>
+            <ItemGroup className="gap-0 border-t">
               {caps.map(([t, d], n) => {
                 const missing = i.status === "error" && n === caps.length - 1
                 return (

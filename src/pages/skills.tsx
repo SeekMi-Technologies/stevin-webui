@@ -4,7 +4,7 @@ import { StatusBadge } from "@/components/status"
 import * as React from "react"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, Copy, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
+import { ChevronRight, Copy, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Switch } from "@/components/ui/switch"
@@ -19,7 +19,7 @@ import { skillCatalog, skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
 import { Field, FieldError, FieldGroup } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { tr } from "@/i18n"
 import { useDemo } from "@/demo"
@@ -77,7 +77,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的技能")}</Button>
         </PageEmpty>
       ) : rows.length ? (
-        <ListTable boxed>
+        <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
@@ -234,21 +234,18 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
   )
 }
 
-// A folding card: its title (and a note) is the trigger, the chevron at the right.
-function FoldCard({ title, note, defaultOpen, children }: { title: React.ReactNode; note?: string; defaultOpen?: boolean; children: React.ReactNode }) {
+// A folding card, drawn as a permissions group: a 48-tall grey row (⌄, the title, a note at the
+// right), the whole row the trigger; folded until opened.
+function FoldCard({ title, note, children }: { title: React.ReactNode; note?: string; children: React.ReactNode }) {
   return (
-    <Collapsible defaultOpen={defaultOpen} asChild>
-      <Card>
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-          {note && <CardDescription>{note}</CardDescription>}
-          <CardAction className="flex h-5.5 items-center">
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="group/fold" aria-label={tr("展开或折叠")}><ChevronDown className="transition-transform group-data-[state=closed]/fold:-rotate-90" /></Button>
-            </CollapsibleTrigger>
-          </CardAction>
-        </CardHeader>
-        <CollapsibleContent><CardContent>{children}</CardContent></CollapsibleContent>
+    <Collapsible asChild>
+      <Card className="gap-0 py-0">
+        <CollapsibleTrigger className="group/fold flex h-12 w-full items-center gap-2 bg-muted/30 px-4 text-left text-sm font-medium hover:bg-muted/60 data-[state=open]:border-b">
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
+          {title}
+          {note && <span className="ml-auto truncate text-xs font-normal text-muted-foreground">{note}</span>}
+        </CollapsibleTrigger>
+        <CollapsibleContent><CardContent className="py-4">{children}</CardContent></CollapsibleContent>
       </Card>
     </Collapsible>
   )
@@ -325,7 +322,7 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
             <h3 className="text-xs text-muted-foreground">{tr("做什么")}</h3>
             <p className="text-base">{s.what}</p>
           </section>
-          <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
+          <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")}>
             <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
           </FoldCard>
         </>}

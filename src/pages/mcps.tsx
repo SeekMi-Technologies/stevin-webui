@@ -70,7 +70,7 @@ export function McpsPage({ sub }: { sub?: string }) {
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
         </PageEmpty>
       ) : rows.length ? (
-        <ListTable boxed>
+        <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>

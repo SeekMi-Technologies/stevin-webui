@@ -968,6 +968,7 @@ export const en: Record<string, string> = {
   "先写一下它做什么": "Say what it does first",
   "先添加一个触发条件": "Add a trigger first",
   "先把触发条件填完整": "Finish the trigger first",
+  "授权": "Access",
   "查看": "View",
   "汇总各人 OKR 进度，提醒落后的项。": "Sum up everyone's OKR progress and flag what's behind.",
   "可添加|技能": "Discover",
