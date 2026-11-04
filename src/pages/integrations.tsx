@@ -186,10 +186,11 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
       <DetailHead
         media={<Icon />}
         title={i.name}
-        // The same head as every second-level page: its state a dot in the meta line, then ⋯
-        // (重新连接 also sits on the 连接 card when the connection fails).
-        meta={<><HeadState tone={s.tone}>{s.label}</HeadState><span>{tr("{0} 项能力", [i.caps])}</span></>}
+        // The same head as every second-level page: its state, capabilities and App ID in the
+        // meta line; 重新连接 when the connection fails, then ⋯.
+        meta={<><HeadState tone={s.tone}>{s.label}</HeadState><span>{tr("{0} 项能力", [i.caps])}</span>{i.status !== "off" && <span className="font-mono">cli_a5f2…9c1e</span>}</>}
         actions={i.status === "off" ? undefined : <>
+          {i.status === "error" && <Button variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>}
           <HeadMore>
             <DropdownMenuItem onSelect={onConnect}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -224,17 +225,6 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         </PageBlock>
       ) : <>
         {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
-        <PageBlock title={tr("连接|卡片")}>
-          <Card className="py-0">
-            <Item className="rounded-none px-5 py-4">
-              <ItemContent>
-                <ItemTitle>{tr("{0} 应用", [i.name])}</ItemTitle>
-                <ItemDescription className="flex items-center gap-1.5"><HeadState tone={s.tone}>{s.label}</HeadState><span aria-hidden="true">·</span><span className="font-mono">cli_a5f2…9c1e</span></ItemDescription>
-              </ItemContent>
-              {i.status === "error" && <ItemActions><Button variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button></ItemActions>}
-            </Item>
-          </Card>
-        </PageBlock>
         <PageBlock title={tr("能力")} count={caps.length} description={tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}
           action={<span className="text-xs text-muted-foreground tabular-nums">{tr("{0}/{1} 已授权", [caps.length - (i.status === "error" ? 1 : 0), caps.length])}</span>}>
           <Card className="py-0">
