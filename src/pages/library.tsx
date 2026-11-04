@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { toast } from "sonner"
-import { byName, FillerRows, ListFilterMenu, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { AudioLines, Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
 
@@ -41,9 +41,11 @@ export function LibraryPage({ sub }: { sub?: string }) {
         { value: tr("逐字稿"), label: tr("逐字稿"), count: all.filter((l) => l.kind === tr("逐字稿")).length },
         { value: tr("文件"), label: tr("文件"), count: all.filter((l) => l.kind === tr("文件")).length },
       ]}>
-        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-        <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
-        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((l: LibItem) => l.name)} />
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+          <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((l: LibItem) => l.name)} />
+        </ListIcons>
       </ListToolbar>
 
       {tools.rows.length ? (

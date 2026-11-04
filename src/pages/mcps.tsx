@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, FillerRows, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ChevronDown, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -67,8 +67,10 @@ export function McpsPage({ sub }: { sub?: string }) {
         { value: "yours", label: tr("已接入"), count: installed.length },
         { value: "discover", label: tr("可接入"), count: catalog.length },
       ]}>
-        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
+        </ListIcons>
         {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
         <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
       </ListToolbar>

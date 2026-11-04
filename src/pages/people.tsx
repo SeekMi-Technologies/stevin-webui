@@ -1,5 +1,5 @@
 import { MenuSelect } from "@/components/menu-select"
-import { byName, FillerRows, ListFilterMenu, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronDown, CirclePlus, Download, Mail, UserPlus, X } from "lucide-react"
 import { toast } from "sonner"
@@ -133,9 +133,11 @@ export function PeoplePage() {
         { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
         { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
       ]}>
-        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
-        <ListFilterMenu value={role} onValueChange={setRole} label={tr("按角色筛选")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
-        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
+          <ListFilterMenu value={role} onValueChange={setRole} label={tr("按角色筛选")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
+        </ListIcons>
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
         <Button variant="outline" aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
           <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />

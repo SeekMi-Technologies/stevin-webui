@@ -96,9 +96,15 @@ export function HeadEdit({ onClick }: { onClick: () => void }) {
 export function HeadMore({ children }: { children: React.ReactNode }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={tr("更多操作")} className="data-[state=open]:bg-accent"><Ellipsis /></Button>
-      </DropdownMenuTrigger>
+      {/* A ghost icon with a tooltip, as the list toolbars' 🔍 ⇅ (and the live page's ⋯). */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={tr("更多操作")} className="data-[state=open]:bg-accent"><Ellipsis /></Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{tr("更多操作")}</TooltipContent>
+      </Tooltip>
       <DropdownMenuContent align="end" className="min-w-44">{children}</DropdownMenuContent>
     </DropdownMenu>
   )

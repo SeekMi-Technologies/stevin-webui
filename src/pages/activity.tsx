@@ -18,7 +18,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, FillerRows, ListSearch, ListSort, ListTable, NoMatch, NameCell, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
 import { automations, checklist, tasks as seed, type Task } from "@/data"
@@ -148,8 +148,10 @@ export function ActivityPage() {
           </TabsList>
         </Tabs>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((t: Task) => t.title)} />
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((t: Task) => t.title)} />
+          </ListIcons>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button className="shrink-0" onClick={() => setCreating(true)} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建任务")}</span></Button>

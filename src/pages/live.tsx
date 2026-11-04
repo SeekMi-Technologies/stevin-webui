@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Ellipsis, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
+import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 import { earlierTranscript, liveAsks, transcript } from "@/data"
 import { lang, tr } from "@/i18n"
+import { HeadMore } from "@/components/detail"
 
 type State = "idle" | "connecting" | "live"
 // While a session is live, Stevin is doing one of four things, and the card says which:
@@ -314,17 +315,14 @@ export function LivePage() {
             <TabsTrigger value="transcript" aria-label={tr("文字记录")}><BookOpen /><span className="hidden sm:inline">{tr("文字记录")}</span></TabsTrigger>
           </TabsList>
         </Tabs>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("更多")}><Ellipsis /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
+        <div className="ml-auto">
+          <HeadMore>
             <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
             <DropdownMenuItem><Phone />+86 400 820 1688</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </HeadMore>
+        </div>
       </div>
     <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden",
       // Dead centre reads low, so the voice sits a little above it (space below, up to 96).

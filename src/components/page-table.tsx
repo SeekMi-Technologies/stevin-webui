@@ -185,6 +185,12 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
   )
 }
 
+// The icon buttons sit together, as Claude's (no gap between their hover boxes); the page's
+// own buttons follow after the toolbar's usual gap.
+export function ListIcons({ children }: { children: React.ReactNode }) {
+  return <div className="flex items-center gap-0.5">{children}</div>
+}
+
 // A menu of choices behind an icon (the filter funnel, the sort arrows); a dot on the filter
 // while it narrows the list.
 function IconMenu({ icon, label, value, onValueChange, options, active }: {

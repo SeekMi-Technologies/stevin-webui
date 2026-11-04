@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, FillerRows, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { BookOpen, ChartColumn, ChevronRight, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
@@ -98,8 +98,10 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
         { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
         { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
       ]}>
-        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
-        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
+        </ListIcons>
       </ListToolbar>
       {view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("还没有接入任何集成")} description={tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}>

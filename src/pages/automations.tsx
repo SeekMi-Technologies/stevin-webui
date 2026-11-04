@@ -1,7 +1,7 @@
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
-import { byName, FillerRows, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -474,8 +474,10 @@ export function AutomationsPage({ sub }: { sub?: string }) {
         { value: "discover", label: tr("可添加|自动化"), count: catalog.length },
       ]}>
         {/* 🔍 and ⇅ (as Claude's lists), then 新建自动化, on the segments' line at its right end. */}
-        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
-        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
+        </ListIcons>
         <Button onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
       </ListToolbar>
       {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (

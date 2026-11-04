@@ -38,7 +38,7 @@ npm run build      # 类型检查 + 打包
   - **`CompactTable`**：要读的记录（运行历史、发票），放在 Card 里；行上下各 8，单元格用主文字色。
   - **`NameCell`**：可选的类型图标（16）或 36 方块（`LogoTile`）/ 头像，加名称和下面一行说明。
   - **`RowMenu`**：每行的 ⋯ 菜单（DropdownMenu + ghost 图标按钮），点它不会触发整行的点击。
-  - **`ListToolbar`** + **`ListSearch`** / **`ListFilterMenu`** / **`ListSort`**（`useListTools`）+ **`NoMatch`**：列表页上面那一条。左边分段筛选（每段带数量）；右边照 Claude 的列表放一排 ghost 图标按钮，鼠标停上去有提示：🔍 搜索（也可以按 ⌘F / Ctrl+F，点了原地变成输入框，✕ 或 Esc 收起），漏斗是筛选（成员页按角色、资料库按归属人；筛选生效时图标上有个小圆点），⇅ 是排序（最近 / 名称）；后面才是这一页自己的按钮。所有列表页（活动、自动化、资料库、集成、MCP、技能、成员）都有搜索和排序；搜不到时是「这里没有内容」，按钮可以清掉搜索。
+  - **`ListToolbar`** + **`ListSearch`** / **`ListFilterMenu`** / **`ListSort`**（`useListTools`）+ **`NoMatch`**：列表页上面那一条。左边分段筛选（每段带数量）；右边照 Claude 的列表放一排 ghost 图标按钮，鼠标停上去有提示：🔍 搜索（也可以按 ⌘F / Ctrl+F，点了原地变成输入框，✕ 或 Esc 收起），漏斗是筛选（成员页按角色、资料库按归属人；筛选生效时图标上有个小圆点），⇅ 是排序（最近 / 名称）；图标之间不留空（`ListIcons`），后面才是这一页自己的按钮。所有列表页（活动、自动化、资料库、集成、MCP、技能、成员）都有搜索和排序；搜不到时是「这里没有内容」，按钮可以清掉搜索。
 - `components/brand.tsx`：Stevin 标志，从 Figma「🔺 Brand」（节点 2003:6，Logo/Stevin/Mark/Black）原样导出，`currentColor` 着色。浏览器标签图标是 `public/favicon.svg`（Icon/Stevin/Avatar Dark）。
 - `components/status.tsx`：状态 = 图标 + 文字（无边框，照 shadcn 数据表示例）：完成打勾（绿）、失败打叉（红）、进行中转圈（紫，会转）、需要注意是带感叹号的圈（琥珀）、关闭 / 取消 / 跳过是虚线圈（灰）、提示是带点的圈（蓝）；任务的待审批是手、排队中是时钟（`TaskBadge`）。页头 meta 行里的状态是同一套小一号的图标（`HeadState`）。
 - `components/menu-select.tsx`：**所有下拉框**（`MenuSelect`），不用 shadcn 的 `Select`，而是用和行末 ⋯ 一样的 `DropdownMenu`：触发是描边按钮（值 + 最右的 ⌄，可带图标，`size="sm"` 用在表格行里）；菜单至少和按钮一样宽，每项左边一列 ✓，选中的打勾；长列表（24 个小时）在菜单里滚动；支持整体禁用和单项禁用。用在：筛选（`FilterSelect`）、成员的角色、设置里的模型 / 麦克风 / 主题 / 语言、自动化表单里的模型、频率和时间（时、分两个下拉拼成一个 `ButtonGroup`；shadcn 没有时间选择器，不用浏览器自带的时间输入）。
