@@ -152,12 +152,16 @@ export function FilterSelect({ value, onValueChange, all, options, label }: {
 // can't be shown.
 function EmptyArt({ icon, compact }: { icon: React.ReactNode; compact?: boolean }) {
   const tile = "absolute rounded-[4px] border-2 border-foreground"
+  // The drawing is 108 × 104 (the lifted tile and its shadow included); compact draws it at
+  // three quarters inside a box of that size, so the title keeps its distance below.
   return (
-    <div aria-hidden="true" className={cn("relative", compact ? "h-16 w-[4.75rem] scale-75" : "mb-2 h-24 w-28")}>
-      <span className={cn(tile, "top-0 left-0 size-10 -rotate-2")} />
-      <span className={cn(tile, "top-0 left-[2.375rem] size-10 rotate-1")} />
-      <span className={cn(tile, "top-[2.375rem] left-0 size-10 rotate-1")} />
-      <span className={cn(tile, "top-[3.25rem] left-[3.5rem] grid size-11 -rotate-6 place-items-center bg-muted text-foreground shadow-[3px_3px_0_0_var(--foreground)] [&_svg]:size-5")}>{icon}</span>
+    <div aria-hidden="true" className={cn("relative", compact ? "h-[4.875rem] w-[5.0625rem]" : "h-[6.5rem] w-[6.75rem]")}>
+      <div className={cn("absolute top-0 left-0 h-[6.5rem] w-[6.75rem]", compact && "origin-top-left scale-75")}>
+        <span className={cn(tile, "top-0 left-0 size-10 -rotate-2")} />
+        <span className={cn(tile, "top-0 left-[2.375rem] size-10 rotate-1")} />
+        <span className={cn(tile, "top-[2.375rem] left-0 size-10 rotate-1")} />
+        <span className={cn(tile, "top-[3.25rem] left-[3.5rem] grid size-11 -rotate-6 place-items-center bg-muted text-foreground shadow-[3px_3px_0_0_var(--foreground)] [&_svg]:size-5")}>{icon}</span>
+      </div>
     </div>
   )
 }
@@ -166,7 +170,7 @@ export function PageEmpty({ icon, title, description, children, compact }: { ico
   return (
     <Empty className={cn("border-0 bg-transparent", compact ? "py-8" : "min-h-[60svh]")}>
       <EmptyHeader className="max-w-md gap-3">
-        <EmptyMedia className="mb-1"><EmptyArt icon={icon} compact={compact} /></EmptyMedia>
+        <EmptyMedia className="mb-4"><EmptyArt icon={icon} compact={compact} /></EmptyMedia>
         <EmptyTitle className={cn("font-normal text-muted-foreground", compact ? "text-base" : "text-lg")}>{title}</EmptyTitle>
         <EmptyDescription className="text-sm">{description}</EmptyDescription>
       </EmptyHeader>

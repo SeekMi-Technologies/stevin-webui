@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -35,8 +35,8 @@ const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
 // 已邀请; a wrong one is marked in place and nothing is sent. It folds (shadcn's Collapsible,
 // with the same ⌄ as MCP's tool groups) and starts folded, so the list comes first; 邀请 and
 // the rows show once it is open.
-function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list: Invite[]) => void }) {
-  const [open, setOpen] = useState(false)
+// The invite form, opened by 邀请成员 at the toolbar's right and unfolding under it.
+function InviteCard({ open, members, onInvite }: { open: boolean; members: Person[]; onInvite: (list: Invite[]) => void }) {
   const [rows, setRows] = useState<Invite[]>(() => [blank()])
   const [errors, setErrors] = useState<Record<number, string>>({})
   const set = (key: number, patch: Partial<Invite>) => {
@@ -60,22 +60,15 @@ function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list:
     setRows([blank()])
   }
   return (
-    <Collapsible open={open} onOpenChange={setOpen} asChild>
+    <Collapsible open={open}>
+    <CollapsibleContent>
     <Card>
-      <CardHeader className={cn(open && "border-b")}>
-        <CardTitle className="flex h-5.5 items-center">
-          <CollapsibleTrigger className="group/tg -mx-1 flex items-center gap-2 rounded-md px-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
-            {tr("通过邮箱邀请新成员")}
-          </CollapsibleTrigger>
-        </CardTitle>
-        {open && (
-          <CardAction className="flex h-5.5 items-center">
-            <Button disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
-          </CardAction>
-        )}
+      <CardHeader className="border-b">
+        <CardTitle className="flex h-5.5 items-center">{tr("通过邮箱邀请新成员")}</CardTitle>
+        <CardAction className="flex h-5.5 items-center">
+          <Button disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+        </CardAction>
       </CardHeader>
-      <CollapsibleContent asChild>
       <CardContent className="flex flex-col gap-4">
         {rows.map((r, i) => (
           <div key={r.key} className="grid gap-3 sm:grid-cols-2 sm:gap-4">
@@ -104,8 +97,8 @@ function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list:
         ))}
         <Button variant="outline" className="w-fit" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
       </CardContent>
-      </CollapsibleContent>
     </Card>
+    </CollapsibleContent>
     </Collapsible>
   )
 }
@@ -113,6 +106,7 @@ function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list:
 export function PeoplePage() {
   // A first login: the workspace has only you, its owner.
   const { fresh } = useDemo()
+  const [inviting, setInviting] = useState(false)
   const [items, setItems] = useState(() => (fresh ? seed.filter((p) => p.role === "owner") : seed))
   const [role, setRole] = useState("all")
   const [acct, setAcct] = useState("all")
@@ -138,14 +132,18 @@ export function PeoplePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <InviteCard members={items} onInvite={invite} />
       <ListToolbar value={acct} onValueChange={setAcct} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
         { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
       ]}>
         <FilterSelect value={role} onValueChange={setRole} label={tr("角色")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
+        {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
+        <Button variant="outline" aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
+          <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
+        </Button>
       </ListToolbar>
+      <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />
 
       {rows.length ? (
           <ListTable>

@@ -104,11 +104,12 @@ const REST = ["h-5", "h-10", "h-14", "h-8", "h-5"]
 const STILL = ["motion-reduce:h-5", "motion-reduce:h-10", "motion-reduce:h-14", "motion-reduce:h-8", "motion-reduce:h-5"]
 
 export function LivePage() {
-  const [state, setState] = useState<State>("live")
+  // The page opens at rest (准备好, 开始对话): a call starts only when you start it.
+  const [state, setState] = useState<State>("idle")
   const [view, setView] = useState("voice")
   const [muted, setMuted] = useState(false)
   const [hifi, setHifi] = useState(false)
-  const [secs, setSecs] = useState(47)
+  const [secs, setSecs] = useState(0)
   const [asks, setAsks] = useState(liveAsks)
   const [at, setAt] = useState(0)
   const [ended, setEnded] = useState<number | null>(null)

@@ -953,4 +953,5 @@ export const en: Record<string, string> = {
   "。": ".",
   "还没有技能": "No skills yet",
   "技能教 Stevin 怎么做一类事，比如写周报、整理会议纪要。可以自己写一个，或者从团队的技能仓库同步。": "A skill teaches Stevin how to do one kind of thing, like a weekly report or meeting notes. Write your own, or sync the team's skill repository.",
+  "邀请成员": "Invite members",
 }
