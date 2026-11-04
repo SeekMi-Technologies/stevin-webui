@@ -1,10 +1,8 @@
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { BookOpen, ChartColumn, Code, Ellipsis, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug } from "lucide-react"
+import { BookOpen, ChartColumn, ChevronRight, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -14,12 +12,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, openDetail } from "@/components/detail"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item"
+import { DetailGrid, DetailHead, HeadMore, HeadState, openDetail, PageBlock, Prop, SidePanel } from "@/components/detail"
+import { Card, CardContent } from "@/components/ui/card"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Badge } from "@/components/ui/badge"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
+import { CustomizeNav } from "@/components/customize"
 
 const ICON = { message: MessageSquare, git: GitBranch, chart: ChartColumn, book: BookOpen, globe: Globe, code: Code, package: Package }
 const STATUS = {
@@ -89,25 +89,26 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
   )
   const yours = (i: Integration) => i.status !== "off"
   const rows = items.filter((i) => (view === "yours") === yours(i))
-  const paged = usePaged(rows, view)
+  const tools = useListTools(rows, (i) => `${i.name} ${i.desc}`, byName((i: Integration) => i.name))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(tr("{0} 已连接", [shown.name])) }} onConnect={() => setConnecting(shown)} onDisconnect={() => setDisconnecting(shown)} />{dialogs}</>
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} tabs={[
+      <ListToolbar lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
         { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
-      ]} />
+      ]}>
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
+        </ListIcons>
+      </ListToolbar>
       {view === "yours" && rows.length === 0 ? (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon"><Plug /></EmptyMedia>
-            <EmptyTitle>{tr("还没有接入任何集成")}</EmptyTitle>
-            <EmptyDescription>{tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent><Button size="sm" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button></EmptyContent>
-        </Empty>
-      ) : rows.length ? (
+        <PageEmpty icon={<Plug />} title={tr("还没有接入任何集成")} description={tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
+        </PageEmpty>
+      ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -140,7 +141,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
             <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
-      ) : <NoMatch />}
+      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
       <TablePager paged={paged} />
 
       {dialogs}
@@ -164,31 +165,36 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
   const Icon = ICON[i.icon]
   const s = STATUS[i.status]
   const caps = capsOf(i)
+  const granted = caps.length - (i.status === "error" ? 1 : 0)
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={<Icon />}
         title={i.name}
-        badge={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
-        desc={i.desc}
+        // The same head as every second-level page: its state, capabilities and App ID in the
+        // meta line; 重新连接 when the connection fails, then ⋯.
+        meta={<><HeadState tone={s.tone}>{s.label}</HeadState><span>{tr("{0} 项能力", [i.caps])}</span></>}
         actions={i.status === "off" ? undefined : <>
-          {i.status === "error" && <Button size="sm" variant="outline" onClick={onConnect}>{tr("重新连接")}</Button>}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={tr("更多操作")}><Ellipsis /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuItem onSelect={onConnect}>{tr("重新连接")}</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={onDisconnect}>{tr("断开连接")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {i.status === "error" && <Button variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>}
+          <HeadMore>
+            <DropdownMenuItem onSelect={onConnect}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onDisconnect}><Unplug />{tr("断开连接")}</DropdownMenuItem>
+          </HeadMore>
         </>}
       />
+      {/* As an automation's page: the main column holds 能力 (or, not connected yet, the form),
+          the grey panel at the right what the integration is (简介, its App ID, 能力). */}
+      <DetailGrid aside={
+        <SidePanel>
+          <Prop label={tr("简介")}><span>{i.desc}</span></Prop>
+          {i.status !== "off" && <Prop label="App ID"><span className="font-mono text-xs">cli_a5f2…9c1e</span></Prop>}
+          <Prop label={tr("能力")}><span>{i.status === "off" ? tr("{0} 项", [i.caps]) : tr("{0}/{1} 已授权", [granted, caps.length])}</span></Prop>
+        </SidePanel>
+      }>
       {i.status === "off" ? (
-        <DetailGrid>
+        <PageBlock title={tr("连接 {0}", [i.name])} description={tr("填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {0} 项能力。", [i.caps])}>
           <Card>
-            <CardHeader>
-              <CardTitle>{tr("连接 {0}", [i.name])}</CardTitle>
-              <CardDescription>{tr("填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {0} 项能力。", [i.caps])}</CardDescription>
-            </CardHeader>
             <CardContent>
               <FieldGroup className="max-w-md">
                 <Field>
@@ -207,36 +213,37 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
               </FieldGroup>
             </CardContent>
           </Card>
-        </DetailGrid>
-      ) : (
-        <DetailGrid>
-          {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
-          <Card>
-            <CardHeader>
-              <CardTitle>{tr("能力")}</CardTitle>
-              <CardDescription>{tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}</CardDescription>
-              <CardAction className="flex h-5.5 items-center"><Badge variant="secondary" className="tabular-nums">{tr("{0}/{1} 已授权", [caps.length - (i.status === "error" ? 1 : 0), caps.length])}</Badge></CardAction>
-            </CardHeader>
-            <CardContent>
-              <ItemGroup className="gap-0">
-                {caps.map(([t, d], n) => {
-                  const missing = i.status === "error" && n === caps.length - 1
-                  return (
-                    <div key={t}>
-                      {n > 0 && <ItemSeparator className="my-0" />}
-                      <Item size="sm" className="px-0">
-                        <span className={missing ? "size-2 rounded-full bg-chart-3" : "size-2 rounded-full bg-chart-2"} aria-hidden="true" />
-                        <ItemContent><ItemTitle>{t}</ItemTitle><ItemDescription>{d}</ItemDescription></ItemContent>
-                        <ItemActions>{missing ? <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <span className="text-xs text-muted-foreground">{tr("已授权")}</span>}</ItemActions>
-                      </Item>
-                    </div>
-                  )
-                })}
-              </ItemGroup>
-            </CardContent>
+        </PageBlock>
+      ) : <>
+        {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
+        {/* 能力 as an MCP tool group (and a permissions group): a 48-tall grey row (⌄, 能力, the count,
+            how many are granted at the right), folded until clicked; what it means is the first
+            line when open, then one 48-tall line per capability. */}
+        <Collapsible asChild>
+          <Card className="gap-0 py-0">
+            <CollapsibleTrigger className="group/caps flex h-12 w-full items-center gap-2 bg-muted/30 px-5 text-left text-sm font-medium hover:bg-muted/60">
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/caps:rotate-90" />
+              {tr("能力")}
+              <Badge variant="outline" className="rounded-full font-normal tabular-nums">{caps.length}</Badge>
+              <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0}/{1} 已授权", [granted, caps.length])}</span>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}</p>
+              {caps.map(([t, d], n) => {
+                const missing = i.status === "error" && n === caps.length - 1
+                return (
+                  <div key={t} className="flex h-12 items-center gap-3 border-t pr-5 pl-11 text-sm">
+                    <span className="shrink-0">{t}</span>
+                    <span className="min-w-0 truncate text-muted-foreground">{d}</span>
+                    <span className="ml-auto shrink-0">{missing ? <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <HeadState tone="ok">{tr("已授权")}</HeadState>}</span>
+                  </div>
+                )
+              })}
+            </CollapsibleContent>
           </Card>
-        </DetailGrid>
-      )}
+        </Collapsible>
+      </>}
+      </DetailGrid>
     </div>
   )
 }

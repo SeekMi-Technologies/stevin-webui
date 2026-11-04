@@ -1,30 +1,32 @@
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { ChevronDown, Ellipsis, ExternalLink, Plus, Server } from "lucide-react"
+import { ChevronDown, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, FactsCard, openDetail } from "@/components/detail"
+import { DetailGrid, DetailHead, HeadMore, HeadState, openDetail, Prop, SidePanel } from "@/components/detail"
+import { MenuSelect } from "@/components/menu-select"
+import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
 import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
+import { CustomizeNav } from "@/components/customize"
 
 export function McpsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
-  const [installed, setInstalled] = useState(fresh ? [] : mcpInstalled)
+  const [installed, setInstalled] = useState(() => (fresh ? [] : [...mcpInstalled]))
   const [view, setView] = useState("yours")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
@@ -36,12 +38,14 @@ export function McpsPage({ sub }: { sub?: string }) {
   const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast(tr("已安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") }) }
   const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
   const rows = view === "yours" ? installed : catalog
-  const paged = usePaged(rows, view)
+  type Row = (typeof rows)[number]
+  const tools = useListTools<Row>(rows, (m) => `${m.name} ${m.desc}`, byName((m: Row) => m.name))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   const mine = sub ? installed.find((m) => m.id === sub) : undefined
   const listed = sub && !mine ? mcpCatalog.find((m) => m.id === sub) : undefined
   if (mine || listed) return (
     <>
-      <McpDetail m={mine ?? { ...listed!, source: tr("托管"), enabled: 0, connected: false }} installed={!!mine}
+      <McpDetail key={sub} m={mine ?? { ...listed!, source: tr("托管"), enabled: 0, connected: false }} installed={!!mine}
         onInstall={() => install(listed!)} onRemove={() => setRemoving(mine!)} />
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>
@@ -60,20 +64,22 @@ export function McpsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} tabs={[
+      <ListToolbar lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: installed.length },
         { value: "discover", label: tr("可接入"), count: catalog.length },
-      ]} />
+      ]}>
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
+        </ListIcons>
+        {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
+        <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
+      </ListToolbar>
       {view === "yours" && installed.length === 0 ? (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon"><Server /></EmptyMedia>
-            <EmptyTitle>{tr("还没有安装 MCP")}</EmptyTitle>
-            <EmptyDescription>{tr("MCP 服务给 Stevin 更多工具，比如 Linear、Notion、Sentry。装好、连上账号、逐个审核工具后才会开放。")}</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent><Button size="sm" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button></EmptyContent>
-        </Empty>
-      ) : rows.length ? (
+        <PageEmpty icon={<Server />} title={tr("还没有安装 MCP")} description={tr("MCP 服务给 Stevin 更多工具，比如 Linear、Notion、Sentry。装好、连上账号、逐个审核工具后才会开放。")}>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
+        </PageEmpty>
+      ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -111,7 +117,7 @@ export function McpsPage({ sub }: { sub?: string }) {
             <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
-      ) : <NoMatch />}
+      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
       <TablePager paged={paged} />
 
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
@@ -127,30 +133,73 @@ export function McpsPage({ sub }: { sub?: string }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={custom} onOpenChange={setCustom}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Server className="size-4" />{tr("添加自定义 MCP")}</DialogTitle>
-            <DialogDescription>{tr("按地址注册一个服务器。安装只是记录选择，在连接并审核工具之前不会开放任何工具。")}</DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="m-name">{tr("名称")}</FieldLabel>
-              <Input id="m-name" placeholder={tr("内部 CRM")} />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-              <Input id="m-url" type="url" placeholder="https://mcp.example.com/sse" className="font-mono" />
-              <FieldDescription>{tr("支持 SSE 和 Streamable HTTP。")}</FieldDescription>
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCustom(false)}>{tr("取消")}</Button>
-            <Button onClick={() => { setCustom(false); toast(tr("已注册，等待安装")) }}>{tr("注册")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CustomMcpDialog open={custom} onOpenChange={setCustom} taken={[...installed, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
+        mcpInstalled.push(m)
+        setInstalled((a) => [...a, m])
+        setCustom(false)
+        location.hash = `mcps/${m.id}`
+        toast(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
+      }} />
     </div>
+  )
+}
+
+// 添加自定义 MCP, as Claude's custom-connector dialog: a title and one line, then the fields
+// our console registers a server with, each with a short line under it (the identifier, which
+// prefixes every tool; a description to tell installs apart; the HTTPS address; how it signs
+// in), a note on trusting the server, and 取消 / 注册并安装 (off until the fields are right).
+const IDENT = /^[a-z0-9-]{1,24}$/
+function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; onOpenChange: (v: boolean) => void; taken: string[]; onAdd: (m: Mcp) => void }) {
+  const [id, setId] = useState("")
+  const [desc, setDesc] = useState("")
+  const [url, setUrl] = useState("")
+  const [auth, setAuth] = useState("auto")
+  const i = id.trim(), u = url.trim()
+  const idBad = !!i && (!IDENT.test(i) || taken.includes(i))
+  const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
+  const ready = !!i && !idBad && !!u && !urlBad
+  const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  return (
+    <Dialog open={open} onOpenChange={reset}>
+      <DialogContent className="gap-5 sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
+          <DialogDescription>{tr("按地址接入一个远程 MCP 服务器：厂商的官方服务器，或者你们自己部署的。")}</DialogDescription>
+        </DialogHeader>
+        <FieldGroup className="gap-5">
+          <Field data-invalid={idBad || undefined}>
+            <FieldLabel htmlFor="m-id">{tr("标识")}</FieldLabel>
+            <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
+            <FieldDescription className="flex justify-between gap-3">
+              <span>{i && taken.includes(i) ? tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i]) : idBad ? tr("只能用小写字母、数字和 -。") : tr("小写字母、数字和 -；会成为每个工具名的前缀。")}</span>
+              <span className="shrink-0 tabular-nums">{i.length}/24</span>
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
+            <Input id="m-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("公司 GitHub，acme 组织下的仓库")} />
+            <FieldDescription>{tr("同一个服务装了不止一个时，Stevin 靠它区分。")}</FieldDescription>
+          </Field>
+          <Field data-invalid={urlBad || undefined}>
+            <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
+            <Input id="m-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
+            <FieldDescription>{urlBad ? tr("要以 https:// 开头的完整地址。") : tr("只支持 HTTPS。")}</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>{tr("认证方式")}</FieldLabel>
+            <MenuSelect value={auth} onValueChange={setAuth} label={tr("认证方式")} className="w-full" options={[
+              { value: "auto", label: tr("自动（第一次连接时由服务器决定）") }, { value: "none", label: tr("不需要") }, { value: "bearer", label: "Bearer token" }, { value: "oauth", label: "OAuth" },
+            ]} />
+            <FieldDescription>{tr("额外的请求头在连接时再填。")}</FieldDescription>
+          </Field>
+        </FieldGroup>
+        <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => reset(false)}>{tr("取消")}</Button>
+          <Button disabled={!ready} onClick={() => onAdd({ id: i, name: i, source: tr("自定义"), tools: 0, enabled: 0, connected: false, desc: desc.trim() || u })}>{tr("注册并安装")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -192,90 +241,100 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       <DetailHead
         media={m.name.slice(0, 1)}
         title={m.name}
-        badge={!installed ? <StatusBadge tone="idle">{tr("未安装")}</StatusBadge> : !on ? <StatusBadge tone="idle">{tr("已停用")}</StatusBadge> : m.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>}
-        meta={<><span>{m.source}</span><span>{tr("{0} 个工具", [m.tools])}</span><a href="#mcps" className="hover:text-foreground">{tr("主页")}<ExternalLink className="ml-0.5 inline size-3" /></a></>}
-        desc={m.desc}
+        // The same head as every second-level page: its state a dot in the meta line, ⋯ and the
+        // switch at the far right; not installed yet, one 安装 button there.
+        meta={<>
+          {!installed ? <HeadState tone="idle">{tr("未安装")}</HeadState> : !on ? <HeadState tone="idle">{tr("已停用")}</HeadState> : m.connected ? <HeadState tone="ok">{tr("已连接")}</HeadState> : <HeadState tone="warn">{tr("未连接")}</HeadState>}
+          <span>{tr("{0} 个工具", [m.tools])}</span>
+        </>}
+        toggle={installed ? { checked: on, onCheckedChange: setOn, label: on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name]) } : undefined}
         actions={installed ? <>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={tr("更多操作")}><Ellipsis /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuItem onSelect={() => toast(tr("{0} 连接正常", [m.name]))}>{tr("测试连接")}</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={onRemove}>{tr("卸载")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Switch checked={on} onCheckedChange={setOn} aria-label={on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name])} />
-        </> : <Button size="sm" onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
+          {!m.connected && <Button variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>}
+          <HeadMore>
+            {m.connected && <DropdownMenuItem onSelect={() => toast(tr("正在重新连接 {0}", [m.name]))}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={() => toast(tr("{0} 连接正常", [m.name]))}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2 />{tr("卸载")}</DropdownMenuItem>
+          </HeadMore>
+        </> : <Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
       />
+      {/* As an automation's page: the main column holds 工具, the grey panel at the right what the
+          server is (简介, the account it is connected as, where it comes from, its home page). */}
+      <DetailGrid aside={
+        <SidePanel>
+          <Prop label={tr("简介")}><span>{m.desc}</span></Prop>
+          {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
+          <Prop label={tr("来源")}><span>{installed ? m.source : tr("托管")}</span></Prop>
+          <Prop label={tr("主页")}><a href="#mcps" className="w-fit underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
+        </SidePanel>
+      }>
       {!installed ? (
-        <DetailGrid aside={<FactsCard title={tr("概况")} rows={[[tr("来源"), tr("托管")], [tr("工具"), tr("{0} 个", [m.tools])]]} />}>
           <Card>
             <CardHeader><CardTitle>{tr("安装后")}</CardTitle><CardDescription>{tr("安装只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。")}</CardDescription></CardHeader>
             <CardContent><Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")} {m.name}</Button></CardContent>
           </Card>
-        </DetailGrid>
       ) : (
-        <DetailGrid aside={
-          <FactsCard title={tr("连接|卡片")} action={<Button variant="outline" size="sm">{m.connected ? tr("重新连接") : tr("连接")}</Button>} rows={[
-            [tr("状态"), m.connected ? tr("已连接") : tr("未连接")],
-            [tr("账号"), m.connected ? "lin@stevin.ai" : "—"],
-            [tr("上次检查"), tr("今天 14:02")],
-            [tr("已审核"), tr("{0}/{1} 个工具", [allowed.size, m.tools])],
-          ]} />
-        }>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Tabs value={filter} onValueChange={setFilter}>
-                <TabsList>
-                  <TabsTrigger value="all" className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{tools.length}</span></TabsTrigger>
-                  <TabsTrigger value="on" className="gap-1.5 px-3">{tr("已允许")}<span className="text-muted-foreground tabular-nums">{allowed.size}</span></TabsTrigger>
-                  <TabsTrigger value="off" className="gap-1.5 px-3">{tr("未允许")}<span className="text-muted-foreground tabular-nums">{tools.length - allowed.size}</span></TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-            {ACCESS.map((g) => {
+        // One block: 工具, its count and how many are allowed; the filter; then one card with a
+        // folding section per kind (只读, 写入, 删除): its name and count, a line on what it
+        // means and, at the right, the whole group at once (全部允许 / 全部拒绝, 自定义 when
+        // mixed; never on 删除). Each tool a row: name and what it does, 需确认 when it asks,
+        // its switch; the tool's own id on hover.
+        // No heading over it (the integration page's 能力 has none either): the segments say how
+        // many there are and how many are allowed; each group's own row carries its count.
+        <div className="flex flex-col gap-3">
+          {!tools.length ? <p className="rounded-lg border border-dashed py-6 text-center text-muted-foreground">{tr("连接之后，这里会列出它提供的工具，逐个审核后才开放。")}</p> : <>
+          <Tabs value={filter} onValueChange={setFilter}>
+            <TabsList>
+              <TabsTrigger value="all" className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{tools.length}</span></TabsTrigger>
+              <TabsTrigger value="on" className="gap-1.5 px-3">{tr("已允许")}<span className="text-muted-foreground tabular-nums">{allowed.size}</span></TabsTrigger>
+              <TabsTrigger value="off" className="gap-1.5 px-3">{tr("未允许")}<span className="text-muted-foreground tabular-nums">{tools.length - allowed.size}</span></TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Card className="gap-0 py-0">
+            {ACCESS.map((g, gi) => {
               const rows = shown.filter((t) => t.access === g.id)
-              if (!rows.length) return null
               const all = tools.filter((t) => t.access === g.id)
+              if (!rows.length) return null
+              const n = all.filter((t) => allowed.has(t.name)).length
+              const mode = n === all.length ? "allow" : n === 0 ? "deny" : "custom"
+              const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
               return (
-                <Collapsible key={g.id} defaultOpen asChild>
-                  <Card className="gap-0 py-0">
-                    <CardHeader className="py-3">
-                      <CollapsibleTrigger className="group/tg flex items-center gap-2 text-left text-sm font-medium">
-                        <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
-                        <span className={`size-2 rounded-full ${g.dot}`} aria-hidden="true" />{g.label}
-                        <span className="font-normal text-muted-foreground tabular-nums">{all.filter((t) => allowed.has(t.name)).length} / {all.length}</span>
-                      </CollapsibleTrigger>
-                    </CardHeader>
-                    <CollapsibleContent>
-                      <CardContent className="border-t pb-1">
-                        {/* The group's bulk switches sit with its list, at the end of the hint line
-                            (never on 删除: each of those is asked every time). */}
-                        <div className="flex items-center gap-2 py-3">
-                          <p className="flex-1 text-xs text-muted-foreground">{g.hint}</p>
-                          {g.id !== "delete" && <>
-                            <Button variant="ghost" size="xs" onClick={() => setAllowed((a) => new Set([...a, ...all.map((t) => t.name)]))}>{tr("全部允许")}</Button>
-                            <Button variant="ghost" size="xs" onClick={() => setAllowed((a) => new Set([...a].filter((n) => !all.some((t) => t.name === n))))}>{tr("全部拒绝")}</Button>
-                          </>}
+                <Collapsible key={g.id} className={cn(gi > 0 && "border-t")}>
+                  {/* One line, as Claude's tool groups: ⌄, the kind, its count, the whole-group menu
+                      at the right, all on one centre line; what the kind means is the first line
+                      of the open group, set under the name like the tools. */}
+                  <div className="flex h-12 items-center gap-3 bg-muted/30 px-5">
+                    <CollapsibleTrigger className="group/tg flex min-w-0 flex-1 items-center gap-2 text-left">
+                      <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
+                      <span className="font-medium">{g.label}</span>
+                      <Badge variant="outline" className="rounded-full font-normal tabular-nums">{n}/{all.length}</Badge>
+                    </CollapsibleTrigger>
+                    {g.id !== "delete" && (
+                      <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [g.label])} className="w-28"
+                        options={[{ value: "allow", label: tr("全部允许") }, { value: "deny", label: tr("全部拒绝") }, { value: "custom", label: tr("自定义"), disabled: true }]} />
+                    )}
+                  </div>
+                  <CollapsibleContent>
+                    <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{g.hint}</p>
+                    {rows.map((t) => (
+                      <div key={t.name} className="flex items-center gap-4 border-t py-3 pr-5 pl-11">
+                        <div className="min-w-0 flex-1" title={t.name}>
+                          <div className="truncate">{t.label}</div>
+                          <div className="truncate text-xs text-muted-foreground">{t.desc}</div>
                         </div>
-                        {rows.map((t) => (
-                          <div key={t.name} className="flex items-center gap-4 border-t py-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2"><span className="font-medium">{t.label}</span><Badge variant="outline" className="hidden font-mono font-normal sm:inline-flex">{t.name}</Badge></div>
-                              <div className="truncate text-xs text-text-secondary">{t.desc}</div>
-                            </div>
-                            {t.confirm ? <Badge variant="secondary">{tr("需确认")}</Badge> : <span className="text-xs text-muted-foreground">{tr("自动")}</span>}
-                            <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 {0}", [t.label])} />
-                          </div>
-                        ))}
-                      </CardContent>
-                    </CollapsibleContent>
-                  </Card>
+                        {t.confirm && <Badge variant="secondary" className="font-normal">{tr("需确认")}</Badge>}
+                        <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 {0}", [t.label])} />
+                      </div>
+                    ))}
+                  </CollapsibleContent>
                 </Collapsible>
               )
             })}
-          </div>
-        </DetailGrid>
+          </Card>
+          </>}
+        </div>
       )}
+      </DetailGrid>
     </div>
   )
 }

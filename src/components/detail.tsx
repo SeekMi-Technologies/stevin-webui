@@ -1,3 +1,4 @@
+import { toast } from "sonner"
 // A second-level page (an automation, a file, an integration, an MCP server, a skill), as the
 // console draws one, composed from shadcn's Card only:
 //
@@ -11,42 +12,143 @@
 // stay as they are) and the head's controls become 取消 and 保存 (EditActions; ⌘/Ctrl+Enter
 // saves). Saving writes the change back and says so in a toast; 取消 drops the draft.
 import * as React from "react"
+import { Ellipsis, Pencil } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
+import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { StatusIcon } from "@/components/status"
 import { tr } from "@/i18n"
 
-export function DetailHead({ media, title, editTitle, badge, meta, desc, actions }: {
-  media: React.ReactNode
+export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
+  // The entity's tile.
+  media?: React.ReactNode
   title: React.ReactNode
-  editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean }
+  editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean; placeholder?: string }
   badge?: React.ReactNode
+  // On or off as a switch at the head's far right, after its other controls (⋯), as the
+  // console's skill and plugin pages have it; the page then needs no state badge. `text`
+  // names the state beside it, for a switch that needs saying (新建: 创建后启用).
+  toggle?: { checked: boolean; onCheckedChange: (on: boolean) => void; label: string; text?: string }
   meta?: React.ReactNode
   desc?: React.ReactNode
   actions?: React.ReactNode
 }) {
   return (
     <header className="flex items-start gap-4">
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-base font-medium [&_svg]:size-5">{media}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      {media && <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-base font-medium [&_svg]:size-5">{media}</span>}
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
             <Input value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.label} aria-invalid={editTitle.invalid || undefined}
-              autoFocus className="h-9 max-w-md text-xl font-semibold md:text-xl" />
+              placeholder={editTitle.placeholder} autoFocus
+              // Light, so the head doesn't jump: the title's own size and line, a field's outline
+              // only on hover and focus.
+              className="-ml-2 h-7 max-w-md border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
           ) : (
             <h2 className="truncate text-xl font-semibold">{title}</h2>
           )}
           {badge}
         </div>
-        {meta && <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground [&>*+*]:before:mr-1.5 [&>*+*]:before:content-['·']">{meta}</div>}
+        {meta && <Meta>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
+          description under the name runs. */}
+      {(actions || toggle) && (
+        <div className={cn("flex shrink-0 items-center gap-3", media && "h-12")}>
+          {actions}
+          {toggle && (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              {toggle.text && <span className="hidden sm:inline">{toggle.text}</span>}
+              <Switch checked={toggle.checked} onCheckedChange={toggle.onCheckedChange} aria-label={toggle.label} />
+            </label>
+          )}
+        </div>
+      )}
     </header>
+  )
+}
+
+// Every item has its · in front, in a fixed 12-wide box; the row starts 12 to the left inside a
+// clipped box, so the · that lands at the start of a line (the first, or one wrapped on a
+// phone) falls outside and is never seen.
+const Meta = ({ children }: { children: React.ReactNode }) => (
+  <div className="overflow-hidden">
+    <div className="-ml-3 flex flex-wrap items-center text-xs text-muted-foreground [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']">{children}</div>
+  </div>
+)
+
+// The head's controls, the same on every second-level page (as the console's skill and plugin
+// pages have them), all one height: 编辑 (an outline button; its pencil alone on a phone), any
+// other button, then ⋯ (HeadMore: each item with its icon, a destructive one last below a
+// line), then the switch at the far right (DetailHead's toggle). A state that needs a word (已连
+// 接, 未连接) is a small status icon in the meta line (HeadState), never a badge beside the name.
+export function HeadEdit({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
+      <Pencil data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("编辑")}</span>
+    </Button>
+  )
+}
+
+export function HeadMore({ children }: { children: React.ReactNode }) {
+  return (
+    <DropdownMenu>
+      {/* A ghost icon with a tooltip, as the list toolbars' 🔍 ⇅ (and the live page's ⋯). */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={tr("更多操作")} className="data-[state=open]:bg-accent"><Ellipsis /></Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{tr("更多操作")}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="min-w-44">{children}</DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+export function HeadState({ tone, children }: { tone: "ok" | "warn" | "bad" | "idle"; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center"><StatusIcon tone={tone} className="mr-1 size-3.5" />{children}</span>
+  )
+}
+
+// A block of the page: its heading (and a count beside it, a line under it, something at its
+// right) above its card.
+export function PageBlock({ title, count, description, action, children }: { title: string; count?: number; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h3 className="flex items-center gap-2 text-base font-medium">{title}{count !== undefined && <Badge variant="outline" className="rounded-full font-normal tabular-nums">{count}</Badge>}</h3>
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+// The side of a second-level page: one grey panel (the sidebar's grey), each property a small
+// label over its value (automations, integrations, MCP).
+export function SidePanel({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("flex flex-col gap-5 rounded-xl bg-sidebar p-5", className)}>{children}</div>
+}
+export function Prop({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs text-muted-foreground">{label}</h3>
+      <div className="flex min-w-0 flex-col gap-2 break-words">{children}</div>
+    </section>
   )
 }
 
@@ -87,17 +189,26 @@ export function FactsCard({ title, description, action, rows }: {
 }
 
 // The head's controls while a page is being edited: 取消, then 保存 (also ⌘/Ctrl+Enter).
-export function EditActions({ onCancel, onSave, disabled }: { onCancel: () => void; onSave: () => void; disabled?: boolean }) {
+// With a reason, 保存 is off and the reason says, beside it, what is still missing.
+export function EditActions({ onCancel, onSave, onBlocked, disabled, reason, saveLabel = tr("保存") }: { onCancel: () => void; onSave: () => void; onBlocked?: () => void; disabled?: boolean; reason?: string; saveLabel?: string }) {
+  // 创建 / 保存 stays a solid, clickable button: while something is missing, a click says what
+  // (a toast) and the page marks the field (onBlocked), instead of a greyed-out button and a
+  // line of grey text beside it.
+  const save = React.useCallback(() => {
+    if (!reason) return onSave()
+    onBlocked?.()
+    toast.warning(reason)
+  }, [reason, onSave, onBlocked])
   React.useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSave() } }
+    const on = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !disabled) { e.preventDefault(); save() } }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
-  }, [onSave])
+  }, [save, disabled])
   return <>
-    <Button variant="ghost" size="sm" onClick={onCancel}>{tr("取消")}</Button>
+    <Button variant="outline" onClick={onCancel}>{tr("取消")}</Button>
     <Tooltip>
-      <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>{tr("保存")}</Button></TooltipTrigger>
-      <TooltipContent className="flex items-center gap-2">{tr("保存")}<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>
+      <TooltipTrigger asChild><Button onClick={save} disabled={disabled}>{saveLabel}</Button></TooltipTrigger>
+      <TooltipContent className="flex items-center gap-2">{saveLabel}<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>
     </Tooltip>
   </>
 }

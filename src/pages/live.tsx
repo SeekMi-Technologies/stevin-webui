@@ -1,23 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Ellipsis, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
+import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
-import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toggle } from "@/components/ui/toggle"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { TopBar } from "@/components/top-bar"
 import { cn } from "@/lib/utils"
 import { earlierTranscript, liveAsks, transcript } from "@/data"
 import { lang, tr } from "@/i18n"
+import { HeadMore } from "@/components/detail"
 
 type State = "idle" | "connecting" | "live"
 // While a session is live, Stevin is doing one of four things, and the card says which:
@@ -104,11 +103,12 @@ const REST = ["h-5", "h-10", "h-14", "h-8", "h-5"]
 const STILL = ["motion-reduce:h-5", "motion-reduce:h-10", "motion-reduce:h-14", "motion-reduce:h-8", "motion-reduce:h-5"]
 
 export function LivePage() {
-  const [state, setState] = useState<State>("live")
+  // The page opens at rest (准备好, 开始对话): a call starts only when you start it.
+  const [state, setState] = useState<State>("idle")
   const [view, setView] = useState("voice")
   const [muted, setMuted] = useState(false)
   const [hifi, setHifi] = useState(false)
-  const [secs, setSecs] = useState(47)
+  const [secs, setSecs] = useState(0)
   const [asks, setAsks] = useState(liveAsks)
   const [at, setAt] = useState(0)
   const [ended, setEnded] = useState<number | null>(null)
@@ -301,19 +301,12 @@ export function LivePage() {
   return (
     // One column in the middle of the page, like a voice mode, with no box around it; what
     // waits on your approval shows in the conversation's flow. The page never scrolls: it is exactly the space under the top
-    // bar (the shell's 56 bar and its 1px line, 16 above, 16 below), and when that is short the voice's
+    // bar (the shell's 56 bar and its 1px line, 3 above, 16 below), and when that is short the voice's
     // area gives way first (128 down to 64, the bars' tallest), then the transcript view's record.
-    <div className={cn("mx-auto -mb-14 flex h-[calc(100svh-5.5rem-1px)] w-full max-w-[42rem] flex-col justify-center gap-3 overflow-hidden",
-      // Dead centre reads low, so the voice sits a little above it (space below, up to 96).
-      view === "voice" && "pb-[min(12svh,6rem)]")}>
-    <div className={cn("flex min-h-0 w-full flex-col", view === "transcript" && "flex-1")}>
-      {/* The session's state and the view switch live in the top bar: 进行中 after the page
-          title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
-      <TopBar slot="title">
-        {state === "live" && <Badge variant="ghost" className="px-1 text-sm text-foreground hover:bg-transparent"><Circle className="fill-violet text-violet motion-safe:animate-pulse" />{tr("进行中")}</Badge>}
-        {state === "connecting" && <Badge variant="ghost" className="px-1 text-sm text-foreground hover:bg-transparent"><Spinner />{tr("连接中")}</Badge>}
-      </TopBar>
-      <TopBar slot="actions">
+    <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3">
+      {/* As every other page: the view switch at the left of the first row (level with the
+          sidebar's 搜索), ⋯ at its right; the call's state shows in the voice itself. */}
+      <div className="flex shrink-0 items-center gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
           <TabsList>
             {/* On a phone the two views are their icons (the bar holds the title and state too). */}
@@ -321,18 +314,19 @@ export function LivePage() {
             <TabsTrigger value="transcript" aria-label={tr("文字记录")}><BookOpen /><span className="hidden sm:inline">{tr("文字记录")}</span></TabsTrigger>
           </TabsList>
         </Tabs>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={tr("更多")}><Ellipsis /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
+        <div className="ml-auto">
+          <HeadMore>
             <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
             <DropdownMenuItem><Phone />+86 400 820 1688</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </TopBar>
+          </HeadMore>
+        </div>
+      </div>
+    <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden",
+      // Dead centre reads low, so the voice sits a little above it (space below, up to 96).
+      view === "voice" && "pb-[min(12svh,6rem)]")}>
+    <div className={cn("flex min-h-0 w-full flex-col", view === "transcript" && "flex-1")}>
 
       <div className="flex min-h-0 flex-1 flex-col">
         {view === "voice" ? (
@@ -399,26 +393,28 @@ export function LivePage() {
                 up, the record's foot fades and 回到最新 sits there in the middle, above the
                 call controls. */}
             <ScrollArea ref={record} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
-              <MessageGroup className="gap-5 pt-6 pr-4 pb-2">
+              {/* Each line a shadcn Item: who and when, then what was said (yours in a grey
+                  bubble at the right, Stevin's as plain text at the left). */}
+              <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                 {lines.map((l, i) =>
                   l.who === "work" ? (
                     <WorkStep key={i} text={l.text} step={l.step ?? "done"} />
                   ) : (
-                    <Message key={i} align={l.who === "you" ? "end" : "start"}>
-                      <MessageContent className="gap-1">
-                        <MessageHeader className="px-0 font-normal group-data-[align=end]/message:self-end">{l.who === "you" ? tr("你") : "Stevin"} · {l.at}</MessageHeader>
+                    <Item key={i} size="sm" className="p-0">
+                      <ItemContent className={cn("gap-1", l.who === "you" && "items-end")}>
+                        <ItemDescription className="text-xs">{l.who === "you" ? tr("你") : "Stevin"} · {l.at}</ItemDescription>
                         {l.who === "you"
                           ? (
                             <Item variant="muted" size="sm" className="ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2">
                               <ItemContent><ItemTitle className="line-clamp-none font-normal leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</ItemTitle></ItemContent>
                             </Item>
                           )
-                          : <p className="max-w-[92%] leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</p>}
-                      </MessageContent>
-                    </Message>
+                          : <p className="max-w-[92%] text-sm leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</p>}
+                      </ItemContent>
+                    </Item>
                   ),
                 )}
-              </MessageGroup>
+              </ItemGroup>
             </ScrollArea>
             {away && (
               // It floats over the record, so it is the solid default button (opaque on hover).
@@ -442,6 +438,7 @@ export function LivePage() {
       </div>
     </div>
 
+    </div>
     </div>
   )
 }

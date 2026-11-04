@@ -1,19 +1,18 @@
 import { useDemo } from "@/demo"
 import { toast } from "sonner"
-import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { Download, FileAudio, FileText, Library, Pencil } from "lucide-react"
+import { AudioLines, Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { library, transcriptPreview, type LibItem } from "@/data"
-import { announceSaved, DetailGrid, DetailHead, EditActions, FactsCard, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { tr } from "@/i18n"
 
 export function LibraryPage({ sub }: { sub?: string }) {
@@ -27,18 +26,9 @@ export function LibraryPage({ sub }: { sub?: string }) {
     (l) => (kind === "all" || l.kind === kind) && (owner === "all" || l.owner === owner),
   )
 
-  const paged = usePaged(rows, `${kind}|${owner}`)
+  const tools = useListTools(rows, (l) => l.name, byName((l: LibItem) => l.name))
+  const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
-  if (all.length === 0) return (
-    <Empty className="border">
-      <EmptyHeader>
-        <EmptyMedia variant="icon"><Library /></EmptyMedia>
-        <EmptyTitle>{tr("资料库还是空的")}</EmptyTitle>
-        <EmptyDescription>{tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent><Button size="sm" variant="outline" asChild><a href="#live">{tr("开始一次实时对话")}</a></Button></EmptyContent>
-    </Empty>
-  )
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={kind} onValueChange={setKind} tabs={[
@@ -46,15 +36,23 @@ export function LibraryPage({ sub }: { sub?: string }) {
         { value: tr("逐字稿"), label: tr("逐字稿"), count: all.filter((l) => l.kind === tr("逐字稿")).length },
         { value: tr("文件"), label: tr("文件"), count: all.filter((l) => l.kind === tr("文件")).length },
       ]}>
-        <FilterSelect value={owner} onValueChange={setOwner} label={tr("归属人")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+          <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((l: LibItem) => l.name)} />
+        </ListIcons>
       </ListToolbar>
 
-      {rows.length ? (
+      {/* Nothing saved yet (a first login): the segments stay, all at 0, the empty state under. */}
+      {all.length === 0 ? (
+        <PageEmpty icon={<Library />} title={tr("资料库还是空的")} description={tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}>
+      <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+    </PageEmpty>
+      ) : tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("名称")}</TableHead>
-                <TableHead className="hidden w-24 md:table-cell">{tr("类型")}</TableHead>
                 <TableHead className="hidden w-28 sm:table-cell">{tr("大小")}</TableHead>
                 <TableHead className="w-36">{tr("创建时间")}</TableHead>
                 <TableHead className="w-12" />
@@ -64,9 +62,8 @@ export function LibraryPage({ sub }: { sub?: string }) {
               {paged.rows.map((l) => (
                 <TableRow key={l.id} className="cursor-pointer" onClick={() => openDetail("library", l.id)}>
                   <TableCell className="max-w-0">
-                    <NameCell icon={l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />} title={l.name} sub={`${l.owner} · ${l.kind === tr("逐字稿") ? tr("通话录音") : tr("文件")}`} />
+                    <NameCell media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>} title={l.name} sub={`${l.owner} · ${l.kind === tr("逐字稿") ? tr("逐字稿") : tr("文件")}`} />
                   </TableCell>
-                  <TableCell className="hidden md:table-cell"><Badge variant="outline">{l.kind === tr("逐字稿") ? tr("逐字稿") : tr("文件")}</Badge></TableCell>
                   <TableCell className="hidden sm:table-cell tabular-nums">{l.size}</TableCell>
                   <TableCell className="text-muted-foreground! tabular-nums">{l.created}</TableCell>
                   <TableCell>
@@ -77,10 +74,10 @@ export function LibraryPage({ sub }: { sub?: string }) {
                   </TableCell>
                 </TableRow>
               ))}
-              <FillerRows paged={paged} cols={5} />
+              <FillerRows paged={paged} cols={4} />
             </TableBody>
           </ListTable>
-        ) : <NoMatch onClear={() => { setKind("all"); setOwner("all") }} />}
+        ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}
       <TablePager paged={paged} />
 
     </div>
@@ -116,32 +113,41 @@ function LibraryDetail({ l }: { l: LibItem }) {
         media={isRec ? <FileAudio /> : <FileText />}
         title={l.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
-        badge={<Badge variant="outline">{isRec ? tr("逐字稿") : ext(l.name)}</Badge>}
-        meta={<><span>{l.owner}</span><span>{l.size}</span><span>{l.created}</span></>}
+        // The same head as every second-level page: what kind of file it is first in the meta
+        // line, 编辑 and ⋯ (下载, 复制链接) at the right.
+        meta={<><span>{isRec ? tr("逐字稿") : ext(l.name)}</span><span>{l.size}</span></>}
         actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} disabled={!edit.name.trim()} /> : <>
-          <Button size="sm" variant="outline" onClick={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })}><Pencil data-icon="inline-start" />{tr("编辑")}</Button>
-          {!isRec && <Button size="sm" variant="outline" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>}
+          <HeadEdit onClick={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })} />
+          <HeadMore>
+            {!isRec && <DropdownMenuItem onSelect={() => toast(tr("开始下载 {0}", [l.name]))}><Download />{tr("下载")}</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={() => toast(tr("已复制链接"))}><Link2 />{tr("复制链接")}</DropdownMenuItem>
+          </HeadMore>
         </>}
       />
       {isRec ? (
-        <DetailGrid aside={<>
-          <Card>
-            <CardHeader><CardTitle>{tr("章节")}</CardTitle><CardAction className="flex h-5.5 items-center"><span className="text-xs text-muted-foreground tabular-nums">{tr("{0} 段|章节", [l.parts])}</span></CardAction></CardHeader>
-            <CardContent>
-              <ItemGroup>
-                {Array.from({ length: l.parts ?? 1 }, (_, i) => (
-                  <Item key={i} size="xs" asChild>
-                    <a href={`#library/${l.id}`}>
-                      <ItemContent><ItemTitle className="font-normal tabular-nums"><span className="font-mono text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>{`${String(i * 7).padStart(2, "0")}:00–${String(i * 7 + 7).padStart(2, "0")}:00`}</ItemTitle></ItemContent>
-                      <ItemActions className="text-xs text-muted-foreground tabular-nums">{tr("{0} 段话", [8 + ((i * 5) % 9)])}</ItemActions>
-                    </a>
-                  </Item>
-                ))}
-              </ItemGroup>
-            </CardContent>
-          </Card>
-          <FactsCard title={tr("说话人")} rows={speakers.map((w) => [w, tr("{0} 段", [transcriptPreview.filter((t) => t.who === w).length])])} />
-        </>}>
+        // As every second-level page: the main column holds the summary and transcript, the grey
+        // panel at the right what the recording is, its chapters and its speakers.
+        <DetailGrid aside={
+          <SidePanel>
+            <Prop label={tr("时长")}><span>{l.size}</span></Prop>
+            <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
+            <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
+            <Prop label={tr("章节")}>
+              {Array.from({ length: l.parts ?? 1 }, (_, i) => (
+                <a key={i} href={`#library/${l.id}`} className="flex items-center gap-2 tabular-nums hover:underline">
+                  <span className="font-mono text-xs text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
+                  {`${String(i * 7).padStart(2, "0")}:00–${String(i * 7 + 7).padStart(2, "0")}:00`}
+                  <span className="ml-auto text-xs text-muted-foreground">{tr("{0} 段话", [8 + ((i * 5) % 9)])}</span>
+                </a>
+              ))}
+            </Prop>
+            <Prop label={tr("说话人")}>
+              {speakers.map((w) => (
+                <span key={w} className="flex items-center gap-2">{w}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 段", [transcriptPreview.filter((t) => t.who === w).length])}</span></span>
+              ))}
+            </Prop>
+          </SidePanel>
+        }>
           <Card>
             <CardHeader><CardTitle>{tr("摘要")}</CardTitle></CardHeader>
             <CardContent className="text-text-secondary">
@@ -151,51 +157,40 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Card>
             <CardHeader><CardTitle>{tr("逐字稿")}</CardTitle></CardHeader>
             <CardContent>
-              <MessageGroup className="gap-4">
+              {/* Each line a shadcn Item: the time as its media, who spoke and what they said. */}
+              <ItemGroup className="gap-4">
                 {transcriptPreview.map((t, i) => (
-                  <Message key={i}>
-                    <span className="w-10 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground tabular-nums">{t.at}</span>
-                    <MessageContent className="gap-1">
-                      <MessageHeader className="px-0">{t.who}</MessageHeader>
-                      <p className="text-text-secondary">{t.text}</p>
-                    </MessageContent>
-                  </Message>
+                  <Item key={i} size="sm" className="items-start gap-3 p-0">
+                    <ItemMedia className="w-10 translate-y-0! self-start! font-mono text-xs leading-4 text-muted-foreground tabular-nums">{t.at}</ItemMedia>
+                    <ItemContent className="gap-1">
+                      <ItemTitle className="text-xs leading-4 font-medium text-muted-foreground">{t.who}</ItemTitle>
+                      <ItemDescription className="line-clamp-none text-sm text-text-secondary">{t.text}</ItemDescription>
+                    </ItemContent>
+                  </Item>
                 ))}
-              </MessageGroup>
+              </ItemGroup>
             </CardContent>
           </Card>
         </DetailGrid>
       ) : (
-        <DetailGrid aside={<>
-          <FactsCard title={tr("详情")} rows={[
-            [tr("文件名"), <span className="font-mono text-xs break-all">{l.name}</span>],
-            [tr("类型"), ext(l.name)],
-            [tr("版本"), "v2"],
-            [tr("大小"), l.size],
-            [tr("归属人"), l.owner],
-            [tr("创建于"), l.created],
-          ]} />
-          <Card>
-            <CardHeader><CardTitle>{tr("版本")}</CardTitle></CardHeader>
-            <CardContent>
-              <ItemGroup>
-                <Item size="xs"><ItemContent><ItemTitle className="font-normal">v2 · {l.created}</ItemTitle></ItemContent><ItemActions><Badge variant="secondary">{tr("当前")}</Badge></ItemActions></Item>
-                <Item size="xs" asChild><a href={`#library/${l.id}`}><ItemContent><ItemTitle className="font-normal text-text-secondary">{tr("v1 · 10月20日 09:12")}</ItemTitle></ItemContent></a></Item>
-              </ItemGroup>
-            </CardContent>
-          </Card>
-        </>}>
+        <DetailGrid aside={
+          <SidePanel>
+            <Prop label={tr("文件名")}><span className="font-mono text-xs break-all">{l.name}</span></Prop>
+            <Prop label={tr("大小")}><span>{l.size}</span></Prop>
+            <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
+            <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
+            <Prop label={tr("版本")}>
+              <span className="flex items-center gap-2">v2 · {l.created}<Badge variant="secondary" className="ml-auto bg-background">{tr("当前")}</Badge></span>
+              <a href={`#library/${l.id}`} className="text-muted-foreground hover:underline">{tr("v1 · 10月20日 09:12")}</a>
+            </Prop>
+          </SidePanel>
+        }>
           <Card>
             <CardHeader><CardTitle>{tr("预览")}</CardTitle></CardHeader>
             <CardContent>
-              <Empty className="border border-dashed">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><FileText /></EmptyMedia>
-                  <EmptyTitle>{tr("{0} 文件", [ext(l.name)])}</EmptyTitle>
-                  <EmptyDescription>{tr("这种格式不能在浏览器里预览，下载后在电脑上打开。")}</EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent><Button size="sm" variant="outline" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button></EmptyContent>
-              </Empty>
+              <PageEmpty compact icon={<FileText />} title={tr("{0} 文件", [ext(l.name)])} description={tr("这种格式不能在浏览器里预览，下载后在电脑上打开。")}>
+                <Button variant="secondary" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>
+              </PageEmpty>
             </CardContent>
           </Card>
         </DetailGrid>

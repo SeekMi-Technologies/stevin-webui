@@ -1,18 +1,19 @@
-import { Toggle } from "@/components/ui/toggle"
-import { Check, ChevronRight, CircleHelp, Pencil } from "lucide-react"
+import { ListToolbar, PageEmpty } from "@/components/page-table"
+import { Check, ChevronDown, ChevronRight, CircleHelp, History, Pencil, ShieldCheck } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MenuSelect } from "@/components/menu-select"
 import { cn } from "@/lib/utils"
-import { agentPerms, ASK_LABEL, audit as auditSeed, consolePerms, dataPerms, ROLE_LABEL, ROLES, SCOPE_LABEL, type AskLevel, type Role, type Scope } from "@/data"
+import { agentPerms, ASK_LABEL, permChanges, consolePerms, dataPerms, ROLE_LABEL, ROLES, SCOPE_LABEL, type AskLevel, type Role, type Scope } from "@/data"
 import { tr } from "@/i18n"
+import { useDemo } from "@/demo"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
 // the cards' 12px corners, no card padding), a 40-tall head on a muted band, a column per role
@@ -24,8 +25,8 @@ import { tr } from "@/i18n"
 // Editing is by column: ✎ on a role turns its cells into controls (a checkbox, or a menu of
 // scopes or ask levels) on a faint band, widened to 160 so the menus read in full, and the ✎
 // becomes 完成; the other columns wait. A cell
-// that differs from the default is tinted, in any column, and 自定义权限 counts them (pressed,
-// it shows only the permissions that differ). 完成 saves the column and adds each change to
+// that differs from the default is tinted, in any column, and 已修改 counts them (its segment
+// shows only the permissions that differ). 完成 saves the column and adds each change to
 // 最近的改动.
 type Value = boolean | Scope | AskLevel
 type Row = { id: string; label: string; v: Record<Role, Value> }
@@ -38,7 +39,14 @@ const GROUPS: Group[] = [
   { id: "data", title: tr("数据与 Agent"), on: (v) => v !== "none", show: (v) => <span className="text-xs">{SCOPE_LABEL[v as Scope]}</span>, text: (v) => SCOPE_LABEL[v as Scope], options: SCOPE_LABEL },
 ]
 const DEFAULTS: Record<GroupId, Row[]> = { console: consolePerms, agent: agentPerms, data: dataPerms }
-const copy = () => Object.fromEntries(Object.entries(DEFAULTS).map(([k, rows]) => [k, rows.map((r) => ({ ...r, v: { ...r.v } }))])) as Record<GroupId, Row[]>
+// The workspace's permissions: the defaults with its changes applied (none on a first login).
+const copy = (fresh: boolean) => {
+  const p = Object.fromEntries(Object.entries(DEFAULTS).map(([k, rows]) => [k, rows.map((r) => ({ ...r, v: { ...r.v } }))])) as Record<GroupId, Row[]>
+  if (!fresh) for (const c of permChanges) p[c.group].find((r) => r.id === c.id)!.v[c.role] = c.v
+  return p
+}
+const textOf = (g: GroupId, v: Value) => GROUPS.find((x) => x.id === g)!.text(v)
+const labelOf = (g: GroupId, id: string) => DEFAULTS[g].find((r) => r.id === id)!.label
 const changed = (g: GroupId, row: Row, r: Role) => DEFAULTS[g].find((d) => d.id === row.id)!.v[r] !== row.v[r]
 
 function GroupRows({ g, rows, open, onToggle, editing, onChange }: {
@@ -83,14 +91,19 @@ function GroupRows({ g, rows, open, onToggle, editing, onChange }: {
 
 export function PermissionsPage() {
   const [auditOpen, setAuditOpen] = useState(false)
-  const [openGroups, setOpenGroups] = useState<GroupId[]>(["console"])
-  const [perms, setPerms] = useState(copy)
-  const [audit, setAudit] = useState(auditSeed)
+  // Every group starts folded: the page opens as a list of what can be set.
+  const [openGroups, setOpenGroups] = useState<GroupId[]>([])
+  const { fresh } = useDemo()
+  const [perms, setPerms] = useState(() => copy(fresh))
+  const [audit, setAudit] = useState(() => fresh ? [] : permChanges.map((c) => ({ who: c.who, what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.role], labelOf(c.group, c.id)]), to: textOf(c.group, c.v), at: c.at })))
   const [editing, setEditing] = useState<Role | null>(null)
   const [before, setBefore] = useState(perms)
-  const [onlyCustom, setOnlyCustom] = useState(false)
+  // As every list page: segments over the table, 全部 and 已修改 (only what differs from the default).
+  const [view, setView] = useState("all")
+  const onlyCustom = view === "custom"
 
-  const custom = GROUPS.reduce((n, g) => n + perms[g.id].reduce((m, row) => m + ROLES.filter((r) => changed(g.id, row, r)).length, 0), 0)
+  const total = GROUPS.reduce((n, g) => n + perms[g.id].length, 0)
+  const custom = GROUPS.reduce((n, g) => n + perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))).length, 0)
   const startEdit = (r: Role) => { setBefore(perms); setEditing(r); setOpenGroups(GROUPS.map((g) => g.id)) }
   const done = () => {
     const r = editing!
@@ -105,16 +118,47 @@ export function PermissionsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <Toggle variant="default" pressed={onlyCustom} onPressedChange={setOnlyCustom} disabled={!custom && !onlyCustom} className="gap-1.5 px-3 font-medium">
-          {tr("自定义权限")}<span className="text-muted-foreground tabular-nums">{custom}</span>
-        </Toggle>
+      <ListToolbar value={view} onValueChange={setView} tabs={[
+        { value: "all", label: tr("全部|权限"), count: total },
+        { value: "custom", label: tr("已修改|权限"), count: custom },
+      ]}>
         <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
+          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
           <TooltipContent className="max-w-72">{tr("点角色名旁的笔编辑这一列，改完点「完成」。和默认值不同的格子会着色。")}</TooltipContent>
         </Tooltip>
-      </div>
+        {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
+            unfolding under the toolbar. */}
+        <Button variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
+          <History data-icon="inline-start" />{tr("最近的改动")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/aud:rotate-180" />
+        </Button>
+      </ListToolbar>
 
+      <Collapsible open={auditOpen}>
+        <CollapsibleContent>
+          {/* Drawn as the table below it: the same box, a 40-tall grey header row, 40-tall lines. */}
+          <div className="overflow-hidden rounded-xl border">
+            <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">
+              {tr("最近的改动")}
+              <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
+            </div>
+            <ul className="divide-y border-t">
+              {!audit.length && <li className="flex h-10 items-center px-4 text-sm text-muted-foreground">{tr("还没有改动。")}</li>}
+              {audit.map((a, i) => (
+                <li key={i} className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:flex-nowrap sm:py-0">
+                  <span className="shrink-0 text-foreground">{a.who}</span>
+                  <span className="min-w-0 text-muted-foreground sm:truncate">{a.what}</span>
+                  {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
+                  <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">{a.at}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+
+      {onlyCustom && !custom && !editing ? (
+        <PageEmpty compact icon={<ShieldCheck />} title={tr("都是默认权限")} description={tr("点角色名旁的笔修改；和默认不同的权限会列在这里。")} />
+      ) : (
       <div className="overflow-x-auto rounded-xl border">
         <Table className="min-w-[640px] table-fixed">
           <TableHeader className="bg-muted/50">
@@ -143,28 +187,8 @@ export function PermissionsPage() {
           </TableBody>
         </Table>
       </div>
+      )}
 
-      {/* Recent changes: the same box and the same 48-tall folding row as a group above, the
-          whole row the trigger; the changes are 40-tall lines under it. */}
-      <Collapsible open={auditOpen} onOpenChange={setAuditOpen} className="overflow-hidden rounded-xl border">
-        <CollapsibleTrigger className="flex h-12 w-full items-center gap-2 bg-muted/30 pr-4 pl-3 text-left text-sm font-medium hover:bg-muted/60">
-          <ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${auditOpen ? "rotate-90" : ""}`} />
-          {tr("最近的改动")}
-          <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <ul className="divide-y border-t">
-            {audit.map((a, i) => (
-              <li key={i} className="flex h-10 items-center gap-2 pr-4 pl-9 text-sm">
-                <span className="shrink-0 text-foreground">{a.who}</span>
-                <span className="truncate text-muted-foreground">{a.what}</span>
-                {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{a.at}</span>
-              </li>
-            ))}
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
     </div>
   )
 }

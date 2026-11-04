@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -16,13 +16,13 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { agentPerms, automations, ruleText, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
-import { AccountPage } from "@/pages/account"
+import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
 import { useDemo } from "@/demo"
-import { TOP_BAR_SLOT } from "@/components/top-bar"
+import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
+import { CUSTOMIZE_IDS } from "@/components/customize"
 import { ActivityPage } from "@/pages/activity"
 import { AutomationsPage } from "@/pages/automations"
 import { IntegrationsPage } from "@/pages/integrations"
@@ -32,7 +32,6 @@ import { McpsPage } from "@/pages/mcps"
 import { PeoplePage } from "@/pages/people"
 import { PermissionsPage } from "@/pages/permissions"
 import { SkillsPage } from "@/pages/skills"
-import { UsagePage } from "@/pages/usage"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
 const NAV = [
@@ -46,31 +45,36 @@ const NAV = [
     ],
   },
   {
+    // 技能, 集成 and MCP are one sidebar entry, 自定义 (as Claude's Customize): each keeps its
+    // own address (#skills, #integrations, #mcps), and the page switches between them.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
+      { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
       { id: "integrations", label: tr("集成"), icon: Plug, page: IntegrationsPage },
       { id: "mcps", label: "MCP", icon: Wrench, page: McpsPage },
-      { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
     ],
   },
   {
     id: "org", label: tr("组织"), icon: Building2,
     items: [
       { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
-      { id: "usage", label: tr("用量"), icon: ChartColumn, page: UsagePage },
       { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
     ],
   },
 ]
-const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), { id: "account", label: tr("账户"), icon: User, page: AccountPage, group: tr("个人") }]
+const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
+// The sidebar: every page, but 技能 / 集成 / MCP as the one 自定义 entry (opening 技能).
+type SidebarItem = { id: string; label: string; icon: typeof Plug; href?: string }
+const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
+  .flatMap((i): SidebarItem[] => (i.id === "skills" ? [{ id: "customize", label: tr("自定义|页面"), icon: SlidersHorizontal, href: "skills" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
-  automations: (id) => automations.find((a) => String(a.id) === id)?.name,
+  automations: (id) => (id === "new" ? tr("新建自动化") : automations.find((a) => String(a.id) === id)?.name),
   library: (id) => library.find((l) => String(l.id) === id)?.name,
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
   mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
-  skills: (id) => skills.find((k) => k.id === id)?.name,
+  skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name),
 }
 
 // The status pages (404, no network, failed) and how the demo reaches them.
@@ -124,15 +128,6 @@ function useHashRoute() {
   return route
 }
 
-// The page's own action in the top bar, as the console has it: a + that starts something
-// new, a download, or a ⋯; each page listens for its event.
-const ACTIONS: Record<string, { icon: typeof Plus; label: string; event: string; key?: string; iconOnly?: boolean }> = {
-  activity: { icon: Plus, label: tr("新建任务"), event: "hl:new-task", key: "N" },
-  automations: { icon: Plus, label: tr("新建自动化"), event: "hl:new-automation" },
-  mcps: { icon: Plus, label: tr("添加 MCP"), event: "hl:new-mcp" },
-  people: { icon: Download, label: tr("导出"), event: "hl:export-people" },
-}
-
 // What the one search finds besides pages: every task, automation, file, integration, MCP
 // server, skill, member and permission, each opening its own page (or its list's, when it has
 // none). Listed only once something is typed, so the empty palette stays short.
@@ -184,7 +179,8 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         <CommandSeparator />
         <CommandGroup heading={tr("操作")}>
           <CommandItem onSelect={() => run(() => { location.hash = "activity"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />{tr("新建任务")}<CommandShortcut>N</CommandShortcut></CommandItem>
-          <CommandItem onSelect={() => run(() => { location.hash = "automations"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-automation")), 50) })}><Zap />{tr("新建自动化")}</CommandItem>
+          <CommandItem onSelect={() => run(() => { location.hash = "automations/new" })}><Zap />{tr("新建自动化")}</CommandItem>
+          <CommandItem onSelect={() => run(() => openSettings())}><Settings />{tr("设置")}</CommandItem>
           <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />{tr("添加 MCP")}</CommandItem>
         </CommandGroup>
         <CommandSeparator />
@@ -228,6 +224,21 @@ function AppSidebar({ route }: { route: string }) {
             <a href="#activity" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
               <StevinWordmark className="h-4 w-auto" />
             </a>
+            {/* The organisation you're in, right after the mark (Stevin / Kuei); it opens
+                设置 → 工作区. Hidden with the mark when the sidebar folds. */}
+            <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
+              <span className="ml-1 text-muted-foreground/60" aria-hidden="true">/</span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
+                    // stays centred in its own hover box.
+                    className="h-6 min-w-0 translate-y-[3px] px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
+                    <span className="truncate">Kuei</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Kuei</TooltipContent>
+              </Tooltip>
+            </span>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -241,10 +252,10 @@ function AppSidebar({ route }: { route: string }) {
                   <Search /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              {NAV.flatMap((g) => g.items).map((i) => (
+              {SIDEBAR.map((i) => (
                 <SidebarMenuItem key={i.id}>
-                  <SidebarMenuButton asChild isActive={route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
-                    <a href={`#${i.id}`}><i.icon /><span>{i.label}</span></a>
+                  <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
+                    <a href={`#${i.href ?? i.id}`}><i.icon /><span>{i.label}</span></a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -254,24 +265,27 @@ function AppSidebar({ route }: { route: string }) {
       </SidebarContent>
       <SidebarFooter className="p-2">
         <SidebarMenu>
-          <SidebarMenuItem>
+          {/* As Claude's footer: one line, you and your plan with a ⌄ (the menu), and a gear at
+              the right that opens 设置. The organisation is the menu's first line, under your
+              name. Collapsed, only the avatar is left. */}
+          <SidebarMenuItem className="flex items-center gap-1">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                {/* You, your plan and your organisation, as Claude's "Will · Free". Collapsed, the
-                    button shrinks to the avatar alone (no padding left around it). */}
-                <SidebarMenuButton size="lg" className="rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar className="size-8"><AvatarFallback>{tr("陈")}</AvatarFallback></Avatar>
-                  <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate text-sm"><span className="font-medium">{tr("陈思远")}</span><span className="text-muted-foreground"> · Free</span></span>
-                    <span className="truncate text-xs text-text-secondary">Kuei</span>
-                  </div>
-                  <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+                <SidebarMenuButton className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
+                  <Avatar className="size-7 group-data-[collapsible=icon]:size-8"><AvatarFallback className="text-xs">{tr("陈")}</AvatarFallback></Avatar>
+                  <span className="min-w-0 truncate text-sm"><span className="font-medium">{tr("陈思远")}</span><span className="mx-1.5 text-muted-foreground/60" aria-hidden="true">/</span><span className="text-muted-foreground">Pro</span></span>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
-                <DropdownMenuLabel className="flex items-center gap-2">{tr("陈思远")} <Badge variant="secondary">{tr("所有者")}</Badge></DropdownMenuLabel>
+              <DropdownMenuContent side="top" align="start" className="min-w-60">
+                {/* Who you are: your name with your plan at the right, then the company and your
+                    role in it on one grey line. */}
+                <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+                  <span className="flex items-center justify-between gap-2 font-medium text-foreground">{tr("陈思远")}<Badge variant="secondary" className="font-normal">Pro</Badge></span>
+                  <span className="text-xs text-muted-foreground">{tr("Kuei · 所有者")}</span>
+                </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild><a href="#account"><User />{tr("账户")}</a></DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Sun />{tr("外观")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
@@ -303,6 +317,12 @@ function AppSidebar({ route }: { route: string }) {
                 <DropdownMenuItem variant="destructive" asChild><a href="#login"><LogOut />{tr("退出登录")}</a></DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={tr("设置")} onClick={() => openSettings()} className="shrink-0 text-muted-foreground hover:text-foreground group-data-[collapsible=icon]:hidden"><Settings /></Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("设置")}</TooltipContent>
+            </Tooltip>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -313,17 +333,24 @@ function AppSidebar({ route }: { route: string }) {
 
 export default function App() {
   const route = useHashRoute()
+  // 设置 is a dialog, not a page: an old #account (or #settings) link opens it over 活动.
+  useEffect(() => {
+    // 设置 is a dialog, and 用量 lives in it (套餐与用量): an old #account, #settings or #usage
+    // link opens it over 活动.
+    if (route === "account" || route === "settings" || route === "usage") { history.replaceState(null, "", "#activity"); window.dispatchEvent(new HashChangeEvent("hashchange")); openSettings(route === "usage" ? "billing" : "account") }
+  }, [route])
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
   const scroller = useRef<HTMLDivElement>(null)
-  const [scrolled, setScrolled] = useState(false)
+  // Kept with the route it was measured on, so a new page starts with no line without a reset.
+  const [scrolledOn, setScrolledOn] = useState<string | null>(null)
+  const scrolled = scrolledOn === route
   // (Re-attached on every route: sign-in has no shell, so the viewport comes and goes.)
   useEffect(() => {
     const vp = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
-    setScrolled(false)
     if (!vp) return
     vp.scrollTo(0, 0)
-    const on = () => setScrolled(vp.scrollTop > 0)
+    const on = () => setScrolledOn(vp.scrollTop > 0 ? route : null)
     vp.addEventListener("scroll", on, { passive: true })
     return () => vp.removeEventListener("scroll", on)
   }, [route])
@@ -359,7 +386,6 @@ export default function App() {
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) : undefined
-  const action = detail || status ? undefined : ACTIONS[cur.id]
   return (
     <TooltipProvider>
       <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
@@ -370,49 +396,43 @@ export default function App() {
             until the page scrolls under it; then it stays at the top with a hairline. */}
         <SidebarInset className="h-svh overflow-hidden">
           {/* Radix wraps the content in a display:table div that grows to fit anything wide; as a
-              block, a wide table scrolls in its own box and the page never scrolls sideways. */}
-          <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block!">
+              block, a wide table scrolls in its own box and the page never scrolls sideways. The
+              scrollbar sits above the sticky top bar (z-20 over its z-10), so the bar never covers it. */}
+          <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
             <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
               scrolled ? "border-border" : "border-transparent")}>
               <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
                 {detail ? (
-                  <Breadcrumb className="min-w-0">
-                    <BreadcrumbList className="flex-nowrap text-xl">
-                      <BreadcrumbItem><BreadcrumbLink href={`#${cur.id}`}>{cur.label}</BreadcrumbLink></BreadcrumbItem>
-                      <BreadcrumbSeparator />
-                      <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate font-semibold"><h1>{detail}</h1></BreadcrumbPage></BreadcrumbItem>
-                    </BreadcrumbList>
-                  </Breadcrumb>
+                  // A second-level page: no breadcrumb (its name is in the page's own head right
+                  // under it); as Claude's plugin and connector pages, ← and the list it belongs to.
+                  <>
+                    <a href={`#${cur.id}`} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                      <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
+                      <span className="truncate">{cur.label}</span>
+                    </a>
+                    <h1 className="sr-only">{detail}</h1>
+                  </>
                 ) : (
-                  <h1 className="text-xl font-semibold">{cur.label}</h1>
+                  <h1 className="text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
                 )}
-                <div id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
+                <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
                 <div className="ml-auto flex items-center gap-2">
-                  <div id={TOP_BAR_SLOT.actions} className="contents" />
-                  {action && (action.iconOnly ? (
-                    <Button variant="ghost" size="icon-sm" aria-label={action.label} onClick={() => window.dispatchEvent(new CustomEvent(action.event))}><action.icon /></Button>
-                  ) : (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent(action.event))}>
-                          <action.icon data-icon="inline-start" />{action.label}
-                        </Button>
-                      </TooltipTrigger>
-                      {action.key && <TooltipContent className="flex items-center gap-2">{action.label}<Kbd>{action.key}</Kbd></TooltipContent>}
-                    </Tooltip>
-                  ))}
+                  <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
                 </div>
               </div>
             </header>
-            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-4 pb-18">
+            {/* 3 below the bar's line: the first row of every page (its segments, the head's tile, a card)
+                starts level with the sidebar's 搜索. */}
+            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {status ? <status.page /> : <Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} />}
             </div>
           </ScrollArea>
         </SidebarInset>
       </SidebarProvider>
       <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} />
+      <SettingsDialog />
       <Toaster position="bottom-right" />
     </TooltipProvider>
   )

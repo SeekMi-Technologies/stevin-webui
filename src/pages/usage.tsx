@@ -1,4 +1,7 @@
-import { ExternalLink } from "lucide-react"
+import { ChevronRight, ExternalLink } from "lucide-react"
+import type React from "react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { cn } from "@/lib/utils"
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
@@ -7,13 +10,35 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { byModel, daily } from "@/data"
+import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
-const used = byModel.reduce((n, m) => n + m.credits, 0)
 const included = 10000
 
+// A folding card, as the skill and MCP pages' groups: a 48-tall grey row (⌄, the title, a note
+// at the right), the whole row the trigger; folded until opened.
+function Fold({ title, note, className, children }: { title: string; note?: string; className?: string; children: React.ReactNode }) {
+  return (
+    <Collapsible asChild>
+      <Card className="gap-0 py-0">
+        <CollapsibleTrigger className="group/fold flex h-12 w-full items-center gap-2 bg-muted/30 px-4 text-left text-sm font-medium hover:bg-muted/60 data-[state=open]:border-b">
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
+          {title}
+          {note && <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{note}</span>}
+        </CollapsibleTrigger>
+        <CollapsibleContent><CardContent className={cn("py-4", className)}>{children}</CardContent></CollapsibleContent>
+      </Card>
+    </Collapsible>
+  )
+}
+
 export function UsagePage() {
+  // A first login: nothing used yet this period, every day and every model at 0.
+  const { fresh } = useDemo()
+  const days = fresh ? daily.map((d) => ({ ...d, credits: 0 })) : daily
+  const models = fresh ? byModel.map((m) => ({ ...m, credits: 0 })) : byModel
+  const used = models.reduce((n, m) => n + m.credits, 0)
   const pct = Math.round((used / included) * 100)
   return (
     <div className="flex flex-col gap-6">
@@ -32,25 +57,21 @@ export function UsagePage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
-          <CardHeader><CardTitle>{tr("本期每日用量")}</CardTitle></CardHeader>
-          <CardContent>
+      {/* One card per row (the daily chart, then the models), each the full width. */}
+      <div className="flex flex-col gap-6">
+        <Fold title={tr("本期每日用量")} note={tr("{0} 天", [days.length])}>
             <ChartContainer config={config} className="aspect-auto h-48 w-full">
-              <AreaChart data={daily} margin={{ left: 4, right: 4 }}>
+              <AreaChart data={days} margin={{ left: 4, right: 4 }}>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
                 <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
                 <Area isAnimationActive={false} dataKey="credits" type="monotone" fill="var(--color-credits)" fillOpacity={0.2} stroke="var(--color-credits)" strokeWidth={2} />
               </AreaChart>
             </ChartContainer>
-          </CardContent>
-        </Card>
-        <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>{tr("按模型分解")}</CardTitle></CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {byModel.map((m) => {
-              const share = Math.round((m.credits / used) * 100)
+        </Fold>
+        <Fold title={tr("按模型分解")} note={tr("{0} 个模型", [models.length])} className="flex flex-col gap-4">
+            {models.map((m) => {
+              const share = used ? Math.round((m.credits / used) * 100) : 0
               return (
                 <div key={m.model} className="flex flex-col gap-1.5">
                   <div className="flex justify-between text-sm">
@@ -61,8 +82,7 @@ export function UsagePage() {
                 </div>
               )
             })}
-          </CardContent>
-        </Card>
+        </Fold>
       </div>
 
       <p className="text-sm text-muted-foreground">

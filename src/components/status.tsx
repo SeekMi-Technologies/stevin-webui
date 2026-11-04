@@ -1,24 +1,34 @@
+import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Hand, LoaderCircle } from "lucide-react"
+
 import { cn } from "@/lib/utils"
 import { STATUS_LABEL, type TaskStatus } from "@/data"
 
-type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
+export type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
 
-// A status is a coloured dot and its word, no box: in a long list a row of solid colour blocks
-// is loud and outlined boxes look cramped; a column of dots scans and lines up with the
-// row's other text. Running's dot breathes.
-const DOT = {
-  ok: "bg-chart-2",
-  info: "bg-info-border",
-  warn: "bg-chart-3",
-  bad: "bg-destructive",
-  idle: "bg-muted-foreground/60",
-  running: "bg-violet animate-pulse",
-} as const
+// A status is an icon and its word, no box (as shadcn's data-table example has it): each state
+// its own shape, so a column scans by form as well as colour (and reads without colour) —
+// done a check, failed a cross, running a turning circle, waiting a clock, off a dashed ring,
+// something to look at a ring with a mark. A page may give a status its own icon (a hand for
+// 待审批).
+const ICON: Record<Tone, { icon: typeof CircleCheck; className: string }> = {
+  ok: { icon: CircleCheck, className: "text-chart-2" },
+  info: { icon: CircleDot, className: "text-info-border" },
+  warn: { icon: CircleAlert, className: "text-chart-3" },
+  bad: { icon: CircleX, className: "text-destructive" },
+  idle: { icon: CircleDashed, className: "text-muted-foreground" },
+  running: { icon: LoaderCircle, className: "text-violet motion-safe:animate-spin" },
+}
 
-export function StatusBadge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeof CircleCheck; className?: string }) {
+  const { icon: I, className: c } = ICON[tone]
+  const Icon = icon ?? I
+  return <Icon className={cn("shrink-0", c, className)} aria-hidden="true" />
+}
+
+export function StatusBadge({ tone, icon, children }: { tone: Tone; icon?: typeof CircleCheck; children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-2 text-sm whitespace-nowrap text-foreground">
-      <span className={cn("size-2 shrink-0 rounded-full", DOT[tone])} aria-hidden="true" />
+    <span className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap text-foreground">
+      <StatusIcon tone={tone} icon={icon} className="size-4" />
       {children}
     </span>
   )
@@ -33,8 +43,12 @@ const TASK_TONE: Record<TaskStatus, Tone> = {
   cancelled: "idle",
 }
 
+// A task's own shapes where the generic ones say too little: waiting for you is a hand, queued
+// a clock.
+const TASK_ICON: Partial<Record<TaskStatus, typeof CircleCheck>> = { review: Hand, queued: Clock }
+
 export function TaskBadge({ status }: { status: TaskStatus }) {
-  return <StatusBadge tone={TASK_TONE[status]}>{STATUS_LABEL[status]}</StatusBadge>
+  return <StatusBadge tone={TASK_TONE[status]} icon={TASK_ICON[status]}>{STATUS_LABEL[status]}</StatusBadge>
 }
 
 export function PageToolbar({ children, className }: { children: React.ReactNode; className?: string }) {

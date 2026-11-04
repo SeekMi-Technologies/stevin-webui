@@ -24,6 +24,8 @@ export type Task = {
   steps: string[]
   approval?: string
   result?: string
+  // A run of an automation: its id, for 查看自动化.
+  automation?: number
 }
 
 export const tasks: Task[] = [
@@ -31,9 +33,9 @@ export const tasks: Task[] = [
   { id: 1283, title: tr("删除 Q2 过期的测试日程"), status: "review", requester: tr("周子航"), source: tr("飞书"), day: tr("今天"), time: "14:05", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("清理 Q2 遗留的 17 个测试日程。"), steps: [tr("查询日历：找到 17 个日程"), tr("等待审批：删除 17 个日程")], approval: tr("删除 17 个日程（calendar.events.delete）") },
   { id: 1282, title: tr("给新入职的 3 位同事开通账号"), status: "review", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: "13:48", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("为王一鸣、赵可欣、李想开通控制台账号，并在飞书私信发送临时密码。"), steps: [tr("核对通讯录：3 人均已同步"), tr("等待审批：开通 3 个账号")], approval: tr("开通 3 个账号并发送临时密码（people.provision）") },
   { id: 1281, title: tr("汇总昨天客服群的未读消息"), status: "done", requester: tr("林晓雨"), source: tr("实时对话"), day: tr("今天"), time: "11:20", duration: tr("3 分钟"), model: "gpt-5.1-mini", goal: tr("我离开期间客服群聊了什么？"), steps: [tr("读取 214 条未读"), tr("按话题聚类"), tr("生成速览")], result: tr("共 214 条消息，主要 3 个话题：退款流程变更（58 条）、iOS 18 登录问题（41 条）、周五团建（23 条）。已把速览发到你的飞书私信。") },
-  { id: 1280, title: tr("每日站会纪要"), status: "done", requester: tr("自动化 · 每日站会"), source: tr("自动化|来源"), day: tr("今天"), time: "10:00", duration: tr("4 分钟"), model: "gpt-5.1-mini", goal: tr("根据站会录音生成纪要并发到研发群。"), steps: [tr("转写录音（18 分钟）"), tr("提取待办 7 项"), tr("发送到「研发群」")], result: tr("纪要已发送，7 项待办已建为飞书任务并指派。") },
+  { id: 1280, automation: 41, title: tr("每日站会纪要"), status: "done", requester: tr("自动化 · 每日站会"), source: tr("自动化|来源"), day: tr("今天"), time: "10:00", duration: tr("4 分钟"), model: "gpt-5.1-mini", goal: tr("根据站会录音生成纪要并发到研发群。"), steps: [tr("转写录音（18 分钟）"), tr("提取待办 7 项"), tr("发送到「研发群」")], result: tr("纪要已发送，7 项待办已建为飞书任务并指派。") },
   { id: 1279, title: tr("核对 9 月供应商发票金额"), status: "failed", requester: tr("王佳琪"), source: tr("飞书"), day: tr("今天"), time: "09:41", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("核对 9 月 36 张供应商发票与采购单的金额是否一致。"), steps: [tr("读取发票文件夹"), tr("无法访问「财务/2026-09」：缺少 drive.read 权限")], result: tr("没有执行成功，什么都没做。缺少云文档读取权限，请在「权限」页给成员开启 data:read。") },
-  { id: 1278, title: tr("生成 W43 周报草稿"), status: "queued", requester: tr("自动化 · 周报"), source: tr("自动化|来源"), day: tr("今天"), time: "09:00", duration: "—", model: "gpt-5.1", goal: tr("汇总本周各项目进展生成周报草稿。"), steps: [tr("排队中，等待前一个任务完成")] },
+  { id: 1278, automation: 40, title: tr("生成 W43 周报草稿"), status: "queued", requester: tr("自动化 · 周报"), source: tr("自动化|来源"), day: tr("今天"), time: "09:00", duration: "—", model: "gpt-5.1", goal: tr("汇总本周各项目进展生成周报草稿。"), steps: [tr("排队中，等待前一个任务完成")] },
   { id: 1277, title: tr("把产品需求文档移进知识库"), status: "done", requester: tr("周子航"), source: tr("飞书"), day: tr("昨天"), time: "18:12", duration: tr("5 分钟"), model: "gpt-5.1", goal: tr("把 12 篇 PRD 移到「产品/需求」知识库并整理目录。"), steps: [tr("找到 12 篇文档"), tr("新建 3 个目录"), tr("移动 12 篇文档")], result: tr("12 篇文档已移入知识库，按「增长 / 支付 / 平台」分了 3 个目录。") },
   { id: 1276, title: tr("预订周四下午的大会议室"), status: "done", requester: tr("陈思远"), source: tr("实时对话"), day: tr("昨天"), time: "16:30", duration: tr("1 分钟"), model: "gpt-5.1-mini", goal: tr("周四 14:00–16:00 订一个能坐 12 人的会议室。"), steps: [tr("查询空闲会议室"), tr("预订「长城厅」")], result: tr("已预订长城厅（12 人，带投屏），周四 14:00–16:00。") },
   { id: 1275, title: tr("统计 10 月活跃用户留存"), status: "done", requester: tr("赵可欣"), source: tr("控制台"), day: tr("昨天"), time: "15:02", duration: tr("8 分钟"), model: "gpt-5.1", goal: tr("计算 10 月新用户第 1/7/14 日留存。"), steps: [tr("读取埋点表"), tr("运行 Python 计算"), tr("生成图表")], result: tr("D1 留存 41.2%，D7 22.8%，D14 17.5%；D7 比 9 月提升 2.1 个百分点。") },
@@ -110,21 +112,47 @@ export type Automation = {
   model?: string
   limit?: string
   when?: Schedule
+  // Triggers after the first (any one of them runs it); the first is trigger / rule / when.
+  more?: Trigger[]
+  // 设置: whose Feishu access it runs with, the integrations and MCP servers it may use (ids;
+  // an MCP server's with "mcp:"), who hears when a run finishes, and the two advanced switches.
+  runAs?: "owner" | "stevin"
+  tools?: string[]
+  notify?: Notify[]
+  queue?: boolean
+  memory?: boolean
 }
+
+export type Notify = { to: string; when: "always" | "failed" }
+
+// One trigger: its kind, the rule as written, and for a schedule its fields.
+export type Trigger = { trigger: TriggerKind; rule: string; when?: Schedule }
+export const triggersOf = (a: Automation): Trigger[] => [{ trigger: a.trigger, rule: a.rule, when: a.when }, ...(a.more ?? [])]
+export const triggerText = (t: Trigger) => (t.trigger === "schedule" && t.when ? scheduleText(t.when) : t.rule)
 
 // The trigger's line: a schedule's sentence, or the rule as written (the table and event, the
 // repository event, the webhook's address).
-export const ruleText = (a: Automation) => (a.trigger === "schedule" && a.when ? scheduleText(a.when) : a.rule)
+export const ruleText = (a: Automation) => triggerText(a)
 
 export const automations: Automation[] = [
   { id: 41, name: tr("每日站会纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "10:00" }, enabled: true, last: tr("今天 10:00"), lastOk: true, runs7d: 5, owner: tr("周子航"), goal: tr("转写站会录音，提取待办并发到研发群。") },
-  { id: 40, name: tr("周报草稿"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "09:00" }, enabled: true, last: tr("今天 09:00"), lastOk: true, runs7d: 1, owner: tr("林晓雨"), goal: tr("汇总各项目进展，写成周报草稿发给我审阅。") },
+  { id: 40, name: tr("周报草稿"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "09:00" }, enabled: true, last: tr("今天 09:00"), lastOk: true, runs7d: 1, owner: tr("林晓雨"), goal: tr("汇总各项目进展，写成周报草稿发给我审阅。"), more: [{ trigger: "base", rule: tr("「项目周报素材」新增记录") }], tools: ["feishu", "mcp:linear", "mcp:notion"], notify: [{ to: tr("林晓雨"), when: "always" }] },
   { id: 39, name: tr("新线索自动分配"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: tr("今天 14:12"), lastOk: true, runs7d: 63, owner: tr("林晓雨"), goal: tr("按地区把新线索指派给对应销售，并在飞书提醒。") },
   { id: 38, name: tr("PR 合并后更新发布说明"), trigger: "github", rule: tr("main 分支 PR 合并"), enabled: true, last: tr("昨天 19:44"), lastOk: false, runs7d: 18, owner: tr("李想"), goal: tr("把合并的 PR 标题归类写进「发布说明 - 草稿」文档。") },
   { id: 37, name: tr("工单升级提醒"), trigger: "webhook", rule: "POST /hooks/a8f3…", enabled: true, last: tr("昨天 16:02"), lastOk: true, runs7d: 9, owner: tr("王佳琪"), goal: tr("收到 P1 工单时在客服群 @ 值班人。") },
   { id: 36, name: tr("月初对账提醒"), trigger: "schedule", rule: "", when: { freq: "monthly", days: [1], date: 1, time: "09:30" }, enabled: true, last: tr("10月1日 09:30"), lastOk: true, runs7d: 0, owner: tr("王佳琪"), goal: tr("提醒财务开始对账，附上上月的发票清单。") },
   { id: 35, name: tr("Issue 自动打标签"), trigger: "github", rule: tr("新 issue 创建"), enabled: false, last: tr("10月18日 11:20"), lastOk: true, runs7d: 0, owner: tr("李想"), goal: tr("根据 issue 内容打上 area/* 与 kind/* 标签。") },
   { id: 34, name: tr("周末值班交接"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "18:00" }, enabled: false, last: tr("10月17日 18:00"), lastOk: true, runs7d: 0, owner: tr("陈思远"), goal: tr("把本周未关闭的事项整理给周末值班的同事。") },
+]
+
+// 可添加: automation templates the workspace can add (demo data until a template endpoint exists).
+// Added ones start off, so someone checks the triggers and recipients first.
+export const automationCatalog: (Pick<Automation, "name" | "trigger" | "rule" | "when" | "goal"> & { key: string })[] = [
+  { key: "meeting-minutes", name: tr("会后整理纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "18:00" }, goal: tr("把当天的会议逐字稿整理成纪要，待办发给负责人。") },
+  { key: "okr-weekly", name: tr("OKR 周度跟进"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [1], date: 1, time: "10:00" }, goal: tr("汇总各人 OKR 进度，提醒落后的项。") },
+  { key: "contract-intake", name: tr("新合同初审"), trigger: "base", rule: tr("「合同台账」新增记录"), goal: tr("对照公司模板标出新合同里的风险条款，发给法务。") },
+  { key: "release-notify", name: tr("发版通知"), trigger: "github", rule: tr("发布新的 release"), goal: tr("把 release 说明改写成面向客户的更新通知，发到客户群。") },
+  { key: "alert-digest", name: tr("告警汇总"), trigger: "webhook", rule: "POST /hooks/…", goal: tr("收到监控告警时合并同类项，在值班群里同步一次。") },
 ]
 
 export type LibItem = {
@@ -213,6 +241,15 @@ export const skills = [
   { id: "oncall-handoff", name: tr("值班交接"), on: true, perms: 2, refs: 0, what: tr("整理未关闭事项，生成交接单发给下一班。"), access: [tr("创建并跟进任务"), tr("回顾未读消息")] },
 ]
 
+// Skills the team's repository offers that this workspace hasn't added yet (技能 › 可添加).
+export const skillCatalog: { id: string; name: string; perms: number; refs: number; what: string; access: string[] }[] = [
+  { id: "contract-review", name: tr("合同审阅"), perms: 1, refs: 3, what: tr("对照公司模板标出合同里的风险条款，给出修改建议。"), access: [tr("读取云文档")] },
+  { id: "okr-check", name: tr("OKR 跟进"), perms: 2, refs: 1, what: tr("每周汇总各人 OKR 进度，提醒落后的项。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
+  { id: "expense-audit", name: tr("报销初审"), perms: 1, refs: 2, what: tr("核对报销单和发票，标出超标和缺票的条目。"), access: [tr("读取云文档")] },
+  { id: "customer-faq", name: tr("客服答疑"), perms: 1, refs: 4, what: tr("按知识库回答客户的常见问题，答不了的转人工。"), access: [tr("读取云文档")] },
+  { id: "event-recap", name: tr("活动复盘"), perms: 2, refs: 1, what: tr("汇总活动数据和反馈，写成复盘文档。"), access: [tr("读取多维表格"), tr("创建文档")] },
+]
+
 export type Role = "owner" | "admin" | "member" | "viewer"
 export const ROLE_LABEL: Record<Role, string> = { owner: tr("所有者"), admin: tr("管理员"), member: tr("成员|角色"), viewer: tr("访客") }
 
@@ -266,16 +303,16 @@ export const consolePerms: { id: string; label: string; v: Record<Role, boolean>
 ]
 
 export const dataPerms: { id: string; label: string; v: Record<Role, Scope> }[] = [
-  { id: "artifacts:read", label: tr("可读取谁的通话逐字稿"), v: { owner: "all", admin: "all", member: "own", viewer: "own" } },
+  { id: "artifacts:read", label: tr("可读取谁的通话逐字稿"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
   { id: "artifacts:publish", label: tr("可发布谁的通话逐字稿"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
   { id: "data:write", label: tr("可修改谁的记录"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
-  { id: "data:delete", label: tr("可删除谁的记录"), v: { owner: "all", admin: "own", member: "none", viewer: "none" } },
+  { id: "data:delete", label: tr("可删除谁的记录"), v: { owner: "all", admin: "all", member: "none", viewer: "none" } },
   { id: "memory:recall", label: tr("可召回谁的记忆"), v: { owner: "all", admin: "all", member: "own", viewer: "own" } },
 ]
 
 export const agentPerms: { id: string; label: string; v: Record<Role, AskLevel> }[] = [
   { id: "mcp:install", label: tr("在对话中安装并连接 MCP"), v: { owner: "ask_third_party", admin: "ask_new", member: "ask", viewer: "ask" } },
-  { id: "mcp:tools", label: tr("在对话中启用已装 MCP 的工具"), v: { owner: "auto", admin: "ask_new", member: "ask_new", viewer: "ask" } },
+  { id: "mcp:tools", label: tr("在对话中启用已装 MCP 的工具"), v: { owner: "auto", admin: "ask_new", member: "ask", viewer: "ask" } },
   { id: "message:send", label: tr("以 Stevin 身份在群里发消息"), v: { owner: "auto", admin: "auto", member: "ask", viewer: "ask" } },
   { id: "calendar:write", label: tr("修改别人的日程"), v: { owner: "ask", admin: "ask", member: "ask", viewer: "ask" } },
 ]
@@ -283,10 +320,11 @@ export const agentPerms: { id: string; label: string; v: Record<Role, AskLevel> 
 export const ASK_LABEL: Record<AskLevel, string> = { ask: tr("每次都问"), ask_new: tr("新增才问"), ask_third_party: tr("第三方新增才问"), auto: tr("不用问") }
 export const SCOPE_LABEL: Record<Scope, string> = { none: tr("无"), own: tr("自己"), all: tr("全部") }
 
-export const audit = [
-  { who: tr("陈思远"), what: tr("修改了 管理员 · 可删除谁的记录"), to: tr("自己"), at: tr("今天 13:20") },
-  { who: tr("林晓雨"), what: tr("给 王一鸣 开了账号"), to: "", at: tr("今天 11:05") },
-  { who: tr("周子航"), what: tr("切换了技能 发布说明"), to: tr("已关闭"), at: tr("昨天 18:40") },
-  { who: tr("陈思远"), what: tr("修改了 吴静 的账号状态"), to: tr("已停用"), at: tr("10月22日 09:12") },
-  { who: tr("陈思远"), what: tr("修改了 成员 · 在对话中启用已装 MCP 的工具"), to: tr("新增才问"), at: tr("10月21日 16:48") },
+// The permission tables above are the product's defaults; these are the changes this workspace
+// has made to them, newest first. The permissions page starts from the defaults with these
+// applied (each one a tinted cell, counted by 已修改) and lists them under 最近的改动.
+export const permChanges: { group: "console" | "agent" | "data"; id: string; role: Role; v: boolean | Scope | AskLevel; who: string; at: string }[] = [
+  { group: "data", id: "data:delete", role: "admin", v: "own", who: tr("陈思远"), at: tr("今天 13:20") },
+  { group: "data", id: "artifacts:read", role: "viewer", v: "own", who: tr("林晓雨"), at: tr("昨天 18:40") },
+  { group: "agent", id: "mcp:tools", role: "member", v: "ask_new", who: tr("陈思远"), at: tr("10月21日 16:48") },
 ]

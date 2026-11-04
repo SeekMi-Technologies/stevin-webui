@@ -1,22 +1,21 @@
 import { MenuSelect } from "@/components/menu-select"
-import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
-import { useEffect, useState } from "react"
-import { ChevronDown, CirclePlus, Mail, UserPlus, X } from "lucide-react"
+import { byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { useState } from "react"
+import { ChevronDown, CirclePlus, Download, Mail, UserPlus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusBadge } from "@/components/status"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
+import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
-import { cn } from "@/lib/utils"
 
 type Person = (typeof seed)[number]
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
@@ -34,8 +33,8 @@ const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
 // 已邀请; a wrong one is marked in place and nothing is sent. It folds (shadcn's Collapsible,
 // with the same ⌄ as MCP's tool groups) and starts folded, so the list comes first; 邀请 and
 // the rows show once it is open.
-function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list: Invite[]) => void }) {
-  const [open, setOpen] = useState(false)
+// The invite form, opened by 邀请成员 at the toolbar's right and unfolding under it.
+function InviteCard({ open, members, onInvite }: { open: boolean; members: Person[]; onInvite: (list: Invite[]) => void }) {
   const [rows, setRows] = useState<Invite[]>(() => [blank()])
   const [errors, setErrors] = useState<Record<number, string>>({})
   const set = (key: number, patch: Partial<Invite>) => {
@@ -59,27 +58,20 @@ function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list:
     setRows([blank()])
   }
   return (
-    <Collapsible open={open} onOpenChange={setOpen} asChild>
-    <Card>
-      <CardHeader className={cn(open && "border-b")}>
-        <CardTitle className="flex h-5.5 items-center">
-          <CollapsibleTrigger className="group/tg -mx-1 flex items-center gap-2 rounded-md px-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
-            {tr("通过邮箱邀请新成员")}
-          </CollapsibleTrigger>
-        </CardTitle>
-        {open && (
-          <CardAction className="flex h-5.5 items-center">
-            <Button disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CollapsibleContent asChild>
-      <CardContent className="flex flex-col gap-4">
-        {rows.map((r, i) => (
-          <div key={r.key} className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-            <Field data-invalid={!!errors[r.key] || undefined}>
-              <FieldLabel htmlFor={`invite-${r.key}`} className={cn(i > 0 && "sm:sr-only")}>{tr("邮箱地址")}</FieldLabel>
+    <Collapsible open={open}>
+    <CollapsibleContent>
+    {/* Drawn as the table under it (and as 最近的改动 on the permissions page): a 40-tall grey
+        header row with 邀请 at its end, then one 48-tall line per address. */}
+    <div className="overflow-hidden rounded-xl border">
+      <div className="flex h-10 items-center gap-2 bg-muted/50 pr-1.5 pl-4 text-sm">
+        {tr("通过邮箱邀请新成员")}
+        <Button size="sm" className="ml-auto" disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+      </div>
+      <ul className="divide-y border-t">
+        {rows.map((r) => (
+          <li key={r.key} className="grid gap-2 px-4 py-2 sm:grid-cols-2 sm:gap-4">
+            <Field data-invalid={!!errors[r.key] || undefined} className="gap-1">
+              <FieldLabel htmlFor={`invite-${r.key}`} className="sr-only">{tr("邮箱地址")}</FieldLabel>
               <InputGroup>
                 <InputGroupAddon><Mail /></InputGroupAddon>
                 <InputGroupInput id={`invite-${r.key}`} type="email" inputMode="email" autoComplete="off" placeholder="jane@example.com"
@@ -95,22 +87,27 @@ function InviteCard({ members, onInvite }: { members: Person[]; onInvite: (list:
               {errors[r.key] && <FieldError>{errors[r.key]}</FieldError>}
             </Field>
             <Field>
-              <FieldLabel className={cn(i > 0 && "sm:sr-only")}>{tr("角色")}</FieldLabel>
+              <FieldLabel className="sr-only">{tr("角色")}</FieldLabel>
               <MenuSelect value={r.role} label={tr("角色")} className="w-full" onValueChange={(v) => set(r.key, { role: v as Role })}
                 options={ROLES.filter((x) => x !== "owner").map((x) => ({ value: x, label: ROLE_LABEL[x] }))} />
             </Field>
-          </div>
+          </li>
         ))}
-        <Button variant="outline" className="w-fit" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
-      </CardContent>
-      </CollapsibleContent>
-    </Card>
+        <li className="flex h-10 items-center px-2">
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
+        </li>
+      </ul>
+    </div>
+    </CollapsibleContent>
     </Collapsible>
   )
 }
 
 export function PeoplePage() {
-  const [items, setItems] = useState(seed)
+  // A first login: the workspace has only you, its owner.
+  const { fresh } = useDemo()
+  const [inviting, setInviting] = useState(false)
+  const [items, setItems] = useState(() => (fresh ? seed.filter((p) => p.role === "owner") : seed))
   const [role, setRole] = useState("all")
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)
@@ -119,13 +116,9 @@ export function PeoplePage() {
       (role === "all" || p.role === role) &&
       (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
   )
-  const paged = usePaged(rows, `${acct}|${role}`)
+  const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, byName((p: Person) => p.name))
+  const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
-  useEffect(() => {
-    const on = () => toast(tr("已导出成员列表"), { description: "members.csv" })
-    window.addEventListener("hl:export-people", on)
-    return () => window.removeEventListener("hl:export-people", on)
-  }, [])
 
   const invite = (list: Invite[]) => {
     setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0 })), ...all])
@@ -135,16 +128,28 @@ export function PeoplePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <InviteCard members={items} onInvite={invite} />
       <ListToolbar value={acct} onValueChange={setAcct} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
         { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
       ]}>
-        <FilterSelect value={role} onValueChange={setRole} label={tr("角色")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
+          <ListFilterMenu value={role} onValueChange={setRole} label={tr("按角色筛选")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
+        </ListIcons>
+        {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
+        <Button variant="outline" aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
+          <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
+        </Button>
+        {/* 导出 on the segments' line too (not in the top bar); its icon alone on a phone. */}
+        <Button variant="outline" aria-label={tr("导出")} className="max-sm:w-8 max-sm:px-0" onClick={() => toast(tr("已导出成员列表"), { description: "members.csv" })}>
+          <Download data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("导出")}</span>
+        </Button>
       </ListToolbar>
+      <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />
 
-      {rows.length ? (
+      {tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -194,7 +199,7 @@ export function PeoplePage() {
               <FillerRows paged={paged} cols={5} />
             </TableBody>
           </ListTable>
-        ) : <NoMatch onClear={() => { setAcct("all"); setRole("all") }} />}
+        ) : <NoMatch onClear={() => { setAcct("all"); setRole("all"); tools.setQ("") }} />}
       <TablePager paged={paged} />
 
       <AlertDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)}>

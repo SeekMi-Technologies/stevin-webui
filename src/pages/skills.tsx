@@ -1,47 +1,87 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
-import type React from "react"
-import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import * as React from "react"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, Lightbulb, Pencil, ShieldCheck } from "lucide-react"
+import { ChevronRight, Copy, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
+import { TopBar } from "@/components/top-bar"
+import { SETTING_ROWS, SettingRow } from "@/components/settings"
+import { Switch } from "@/components/ui/switch"
+import { Input } from "@/components/ui/input"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
-import { Switch } from "@/components/ui/switch"
-import { skills as seed } from "@/data"
-import { announceSaved, DetailGrid, DetailHead, EditActions, openDetail } from "@/components/detail"
-import { Field, FieldError } from "@/components/ui/field"
+import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
+import { skillCatalog, skills as seed } from "@/data"
+import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { Field, FieldError, FieldGroup } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { tr } from "@/i18n"
+import { CustomizeNav } from "@/components/customize"
+import { useDemo } from "@/demo"
+import { cn } from "@/lib/utils"
 
 export function SkillsPage({ sub }: { sub?: string }) {
-  const [items, setItems] = useState<Skill[]>(seed)
-  const [view, setView] = useState("all")
+  const { fresh } = useDemo()
+  const [items, setItems] = useState<Skill[]>(() => (fresh ? [] : [...seed]))
+  // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).
+  const [view, setView] = useState("yours")
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
   const shown = sub ? items.find((s) => s.id === sub) : undefined
-  const rows = items.filter((s) => (view === "all" || (view === "on") === s.on))
-  const paged = usePaged(rows, view)
+  const catalog = skillCatalog.filter((k) => !items.some((i) => i.id === k.id))
+  const rows: Skill[] = view === "yours" ? items : catalog.map((k) => ({ ...k, on: false }))
+  const add = (k: (typeof skillCatalog)[number]) => {
+    const s = { ...k, on: true } as Skill
+    seed.unshift(s as (typeof seed)[number])
+    setItems((all) => [s, ...all])
+    toast(tr("已添加 {0}", [k.name]), { description: tr("已经启用，Stevin 遇到相关的请求时会用它。") })
+  }
+  const tools = useListTools(rows, (k) => `${k.name} ${k.id} ${k.what}`, byName((k: Skill) => k.name))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   // A save writes into the skill itself too (the shell's breadcrumb and ⌘K read the same list).
   const save = (id: string, patch: Partial<Skill>) => {
     Object.assign(seed.find((x) => x.id === id)!, patch)
     setItems((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x)))
     announceSaved()
   }
+  // 新建技能: a skill of your own (or the team's), written as its SKILL.md; it opens once saved.
+  const create = (k: Skill) => {
+    seed.unshift(k as (typeof seed)[number])
+    setItems((all) => [k, ...all])
+    location.hash = `skills/${k.id}`
+    toast(tr("技能已创建"), { description: k.name })
+  }
+  if (sub === "new") return <NewSkill taken={items.map((k) => k.id)} onCreate={create} />
   if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} />
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} tabs={[
-        { value: "all", label: tr("全部"), count: items.length },
-        { value: "on", label: tr("已启用"), count: items.filter((s) => s.on).length },
-        { value: "off", label: tr("已关闭"), count: items.filter((s) => !s.on).length },
-      ]} />
-      {rows.length ? (
+      <ListToolbar lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
+        { value: "yours", label: tr("已添加|技能"), count: items.length },
+        { value: "discover", label: tr("可添加|技能"), count: catalog.length },
+      ]}>
+        {/* The page's two actions on the segments' line, at its right end: pull the team's skills
+            from their repository, and write a new one. */}
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.name)} />
+        </ListIcons>
+        <Button variant="outline" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
+          <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
+        </Button>
+        <Button onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
+      </ListToolbar>
+      {/* A first login has no skills yet: say what they are and where to get the first. */}
+      {view === "yours" && !items.length ? (
+        <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("技能教 Stevin 怎么做一类事，比如写周报、整理会议纪要。可以自己写一个，或者从团队的技能仓库添加。")}>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的技能")}</Button>
+        </PageEmpty>
+      ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -52,7 +92,18 @@ export function SkillsPage({ sub }: { sub?: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.rows.map((s) => (
+            {paged.rows.map((s) => view === "discover" ? (
+              <TableRow key={s.id}>
+                <TableCell className="max-w-0">
+                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
+                </TableCell>
+                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
+                <TableCell><Button size="sm" variant="outline" onClick={() => add(skillCatalog.find((k) => k.id === s.id)!)}>{tr("添加")}</Button></TableCell>
+                <TableCell>
+                  <RowMenu items={[{ label: tr("添加"), onSelect: () => add(skillCatalog.find((k) => k.id === s.id)!) }]} />
+                </TableCell>
+              </TableRow>
+            ) : (
               <TableRow key={s.id} className="cursor-pointer" onClick={() => openDetail("skills", s.id)}>
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
@@ -70,33 +121,134 @@ export function SkillsPage({ sub }: { sub?: string }) {
             <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
-      ) : <NoMatch onClear={() => setView("all")} />}
+      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
       <TablePager paged={paged} />
     </div>
   )
 }
 
-type Skill = (typeof seed)[number] & { doc?: string }
+type Skill = (typeof seed)[number] & { doc?: string; team?: boolean }
 
 // The full instructions Stevin reads (a skill's SKILL.md); until someone edits them, a template
 // built from its name.
 const docOf = (s: Skill) => s.doc ?? tr("# {0}\n\n## 何时使用\n用户提到「{1}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问", [s.name, s.name])
 
-// A folding card: its title (and a note) is the trigger, the chevron at the right.
-function FoldCard({ title, note, defaultOpen, children }: { title: React.ReactNode; note?: string; defaultOpen?: boolean; children: React.ReactNode }) {
+const NAME = /^[a-z0-9-]{1,24}$/
+// The instructions a new skill starts from (its SKILL.md body; the frontmatter is built from
+// the name and 做什么).
+const TEMPLATE_BODY = tr("# 我的技能\n\n## 何时使用\n用户提到……的时候。\n\n## 步骤\n1. \n2. \n")
+
+// 新建技能 (#skills/new), laid out as 新建自动化 and a skill's own page: the name in the head
+// (lowercase letters, digits and -, at most 24) with 创建后启用 at the right; in the main
+// column 做什么 (the description Stevin reads to decide when to use it), 完整说明 (the
+// instructions, Markdown) and 补充资料 (添加文件 / 上传文件… in its head; .py files are
+// sandbox helpers); 团队技能 in the 详情 card at the side; 取消 / 创建 in the sticky top bar
+// (创建 says what is missing, and marks it, until the name and 做什么 are right). What is saved is the
+// SKILL.md: its frontmatter (name, description) and then the instructions.
+function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) => void }) {
+  const [name, setName] = useState("")
+  const [what, setWhat] = useState("")
+  const [body, setBody] = useState(TEMPLATE_BODY)
+  const [on, setOn] = useState(true)
+  const [team, setTeam] = useState(false)
+  const [files, setFiles] = useState<{ key: number; name: string }[]>([])
+  const upload = React.useRef<HTMLInputElement>(null)
+  const n = name.trim()
+  // After a blocked 创建, what is still wrong is marked.
+  const [tried, setTried] = useState(false)
+  const reason = !n ? tr("先给它起个名字")
+    : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -，最多 24 个字符。")
+    : taken.includes(n) ? tr("已经有叫 {0} 的技能了。", [n])
+    : !what.trim() ? tr("先写一下它做什么") : undefined
+  const add = (names: string[]) => setFiles((f) => [...f, ...names.map((x, i) => ({ key: Date.now() + i, name: x }))])
+  const create = () => {
+    if (reason) return
+    const doc = `---\nname: ${n}\ndescription: ${what.trim()}\n---\n${body}`
+    onCreate({ id: n, name: n, on, perms: 0, refs: files.filter((f) => f.name.trim()).length, what: what.trim(), access: [], doc, team })
+  }
   return (
-    <Collapsible defaultOpen={defaultOpen} asChild>
-      <Card>
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-          {note && <CardDescription>{note}</CardDescription>}
-          <CardAction className="flex h-5.5 items-center">
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="group/fold" aria-label={tr("展开或折叠")}><ChevronDown className="transition-transform group-data-[state=closed]/fold:-rotate-90" /></Button>
-            </CollapsibleTrigger>
-          </CardAction>
-        </CardHeader>
-        <CollapsibleContent><CardContent>{children}</CardContent></CollapsibleContent>
+    <div className="flex flex-col gap-8">
+      <DetailHead
+        media={<Lightbulb className="text-muted-foreground" />}
+        title={n}
+        editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && (!NAME.test(n) || taken.includes(n)) }}
+        meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
+        toggle={{ checked: on, onCheckedChange: setOn, text: on ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
+      />
+      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "skills" }} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
+      <DetailGrid aside={
+        <SidePanel>
+          <h3 className="text-xs text-muted-foreground">{tr("详情")}</h3>
+          <FieldGroup className={SETTING_ROWS}>
+            <SettingRow inline label={tr("团队技能")} htmlFor="k-team" description={tr("所有人的 Stevin 都会读；不勾选就只有你的 Stevin 会用。")}>
+              <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
+            </SettingRow>
+          </FieldGroup>
+        </SidePanel>
+      }>
+        <Card>
+          <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("一句话说清 Stevin 什么时候该用这个技能，它靠这句话来判断。")}</CardDescription></CardHeader>
+          <CardContent>
+            <Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20 bg-sidebar dark:bg-sidebar" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>{tr("完整说明")}</CardTitle><CardDescription>{tr("Stevin 用这个技能时读到的全文，Markdown。")}</CardDescription></CardHeader>
+          <CardContent>
+            <Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label={tr("完整说明")} spellCheck={false} className="min-h-64 bg-sidebar font-mono text-xs leading-relaxed md:text-xs dark:bg-sidebar" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{tr("补充资料")}</CardTitle>
+            <CardDescription>{tr("技能里让 Stevin 打开的文件；.py 文件会成为沙箱里的辅助脚本。")}</CardDescription>
+          </CardHeader>
+          {/* The head keeps to its title and line; 添加文件 / 上传文件… sit in the body: inside
+              the empty box while there is nothing, under the list once there is. */}
+          <CardContent className="flex flex-col gap-3">
+            {files.length ? (
+              <ItemGroup className="gap-2">
+                {files.map((f) => (
+                  <Item key={f.key} variant="outline" size="sm" className="flex-nowrap py-1.5">
+                    <ItemContent className="min-w-0">
+                      <Input value={f.name} onChange={(e) => setFiles((all) => all.map((x) => (x.key === f.key ? { ...x, name: e.target.value } : x)))} placeholder="references/notes.md"
+                        aria-label={tr("文件名")} autoFocus={!f.name} className="h-8 border-0 px-0 font-mono text-xs shadow-none focus-visible:ring-0 md:text-xs dark:bg-transparent" />
+                    </ItemContent>
+                    <ItemActions>
+                      {f.name.endsWith(".py") && <Badge variant="secondary" className="font-normal">{tr("沙箱脚本")}</Badge>}
+                      <Button variant="ghost" size="icon-sm" aria-label={tr("移除 {0}", [f.name || tr("这个文件")])} onClick={() => setFiles((all) => all.filter((x) => x.key !== f.key))} className="text-muted-foreground hover:text-destructive"><X /></Button>
+                    </ItemActions>
+                  </Item>
+                ))}
+              </ItemGroup>
+            ) : null}
+            <div className={cn("flex flex-wrap items-center gap-2", !files.length && "flex-col justify-center rounded-lg border border-dashed py-6")}>
+              {!files.length && <p className="text-muted-foreground">{tr("还没有补充资料。")}</p>}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => add([""])}><FilePlus data-icon="inline-start" />{tr("添加文件")}</Button>
+                <Button variant="outline" size="sm" onClick={() => upload.current?.click()}><Upload data-icon="inline-start" />{tr("上传文件…")}</Button>
+              </div>
+              <input ref={upload} type="file" multiple hidden onChange={(e) => { add([...(e.target.files ?? [])].map((f) => f.name)); e.target.value = "" }} />
+            </div>
+          </CardContent>
+        </Card>
+      </DetailGrid>
+    </div>
+  )
+}
+
+// A folding card, drawn as a permissions group: a 48-tall grey row (⌄, the title, a note at the
+// right), the whole row the trigger; folded until opened.
+function FoldCard({ title, note, children }: { title: React.ReactNode; note?: string; children: React.ReactNode }) {
+  return (
+    <Collapsible asChild>
+      <Card className="gap-0 py-0">
+        <CollapsibleTrigger className="group/fold flex h-12 w-full items-center gap-2 bg-muted/30 px-4 text-left text-sm font-medium hover:bg-muted/60 data-[state=open]:border-b">
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
+          {title}
+          {note && <span className="ml-auto truncate text-xs font-normal text-muted-foreground">{note}</span>}
+        </CollapsibleTrigger>
+        <CollapsibleContent><CardContent className="py-4">{children}</CardContent></CollapsibleContent>
       </Card>
     </Collapsible>
   )
@@ -124,11 +276,15 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
         media={<Lightbulb className={s.on ? "" : "text-muted-foreground"} />}
         title={s.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: tried && bad?.name } : undefined}
-        badge={s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已关闭")}</StatusBadge>}
-        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}</>}
+        // As the automation's head: one grey line (its id · permissions · references · when it
+        // changed), 编辑 and ⋯, the switch at the far right; while editing, 取消 / 保存.
+        meta={<>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}{!s.on && <span>{tr("已关闭")}</span>}</>}
+        toggle={edit ? undefined : { checked: s.on, onCheckedChange: onToggle, label: tr("启用或关闭 {0}", [s.name]) }}
         actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
-          <Button variant="outline" size="sm" onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }}><Pencil data-icon="inline-start" />{tr("编辑")}</Button>
-          <Switch checked={s.on} onCheckedChange={onToggle} aria-label={tr("启用或关闭 {0}", [s.name])} />
+          <HeadEdit onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }} />
+          <HeadMore>
+              <DropdownMenuItem onSelect={() => toast(tr("已复制，先关闭着"), { description: tr("{0}（副本）", [s.name]) })}><Copy />{tr("复制一份")}</DropdownMenuItem>
+          </HeadMore>
         </>}
       />
       {!s.on && (
@@ -137,20 +293,20 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
           <AlertDescription>{tr("有技能管理权限的人打开之前，Stevin 不会用这个技能。")}</AlertDescription>
         </Alert>
       )}
+      {/* As an automation's, an integration's and an MCP server's page: the main column holds the
+          instructions and references, the grey panel at the right what the skill is. */}
       <DetailGrid aside={
-        <Card>
-          <CardHeader>
-            <CardTitle>{tr("会访问的飞书数据")}</CardTitle>
-            {s.access.length > 0 && <CardDescription>{tr("用这个技能时，Stevin 会按这些权限读写。")}</CardDescription>}
-          </CardHeader>
-          <CardContent>
+        <SidePanel>
+          {!edit && <Prop label={tr("做什么")}><span>{s.what}</span></Prop>}
+          <Prop label={tr("标识")}><span className="font-mono text-xs">{s.id}</span></Prop>
+          <Prop label={tr("会访问的飞书数据")}>
             {s.access.length ? (
-              <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <Badge key={a} variant="outline"><ShieldCheck />{a}</Badge>)}</div>
-            ) : (
-              <p className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</p>
-            )}
-          </CardContent>
-        </Card>
+              <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <Badge key={a} variant="outline" className="bg-background font-normal"><ShieldCheck />{a}</Badge>)}</div>
+            ) : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
+          </Prop>
+          <Prop label={tr("范围|技能")}><span>{s.team ? tr("团队技能") : tr("本工作区")}</span></Prop>
+          <Prop label={tr("更新于")}><span>{tr("{0}月{1}日", [10, 14 + (s.id.length % 10)])}</span></Prop>
+        </SidePanel>
       }>
         {edit ? <>
           <Field data-invalid={tried && bad?.what || undefined}>
@@ -165,19 +321,15 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
             </CardContent>
           </Card>
         </> : <>
-          <section className="flex flex-col gap-1.5">
-            <h3 className="text-xs text-muted-foreground">{tr("做什么")}</h3>
-            <p className="text-base">{s.what}</p>
-          </section>
-          <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
-            <pre className="rounded-lg bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
+          <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")}>
+            <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
           </FoldCard>
         </>}
         {s.refs > 0 && (
           <FoldCard title={tr("补充资料")} note={tr("{0} 份，按需读取", [s.refs])}>
             <ItemGroup>
               {Array.from({ length: s.refs }, (_, i) => (
-                <Item key={i} size="xs" variant="muted"><ItemContent><ItemTitle className="font-mono text-xs font-normal">references/part-{i + 1}.md</ItemTitle></ItemContent></Item>
+                <Item key={i} size="xs" variant="muted" className="bg-sidebar"><ItemContent><ItemTitle className="font-mono text-xs font-normal">references/part-{i + 1}.md</ItemTitle></ItemContent></Item>
               ))}
             </ItemGroup>
           </FoldCard>
