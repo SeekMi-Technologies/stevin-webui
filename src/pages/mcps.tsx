@@ -13,7 +13,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, FactsCard, HeadMore, HeadState, openDetail, PageBlock } from "@/components/detail"
+import { DetailGrid, DetailHead, HeadMore, HeadState, openDetail, PageBlock, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -238,11 +238,8 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
         // switch at the far right; not installed yet, one 安装 button there.
         meta={<>
           {!installed ? <HeadState tone="idle">{tr("未安装")}</HeadState> : !on ? <HeadState tone="idle">{tr("已停用")}</HeadState> : m.connected ? <HeadState tone="ok">{tr("已连接")}</HeadState> : <HeadState tone="warn">{tr("未连接")}</HeadState>}
-          {installed && m.connected && <span>lin@stevin.ai</span>}
-          <span>{m.source}</span><span>{tr("{0} 个工具", [m.tools])}</span>
-          <a href="#mcps" className="hover:text-foreground">{tr("主页")}<ExternalLink className="ml-0.5 inline size-3" /></a>
+          <span>{tr("{0} 个工具", [m.tools])}</span>
         </>}
-        desc={m.desc}
         toggle={installed ? { checked: on, onCheckedChange: setOn, label: on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name]) } : undefined}
         actions={installed ? <>
           {!m.connected && <Button variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>}
@@ -254,13 +251,21 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           </HeadMore>
         </> : <Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
       />
+      {/* As an automation's page: the main column holds 工具, the grey panel at the right what the
+          server is (简介, the account it is connected as, where it comes from, its home page). */}
+      <DetailGrid aside={
+        <SidePanel>
+          <Prop label={tr("简介")}><span>{m.desc}</span></Prop>
+          {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
+          <Prop label={tr("来源")}><span>{installed ? m.source : tr("托管")}</span></Prop>
+          <Prop label={tr("主页")}><a href="#mcps" className="w-fit underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
+        </SidePanel>
+      }>
       {!installed ? (
-        <DetailGrid aside={<FactsCard title={tr("概况")} rows={[[tr("来源"), tr("托管")], [tr("工具"), tr("{0} 个", [m.tools])]]} />}>
           <Card>
             <CardHeader><CardTitle>{tr("安装后")}</CardTitle><CardDescription>{tr("安装只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。")}</CardDescription></CardHeader>
             <CardContent><Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")} {m.name}</Button></CardContent>
           </Card>
-        </DetailGrid>
       ) : (
         // One block: 工具, its count and how many are allowed; the filter; then one card with a
         // folding section per kind (只读, 写入, 删除): its name and count, a line on what it
@@ -321,6 +326,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           </>}
         </PageBlock>
       )}
+      </DetailGrid>
     </div>
   )
 }

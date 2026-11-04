@@ -21,7 +21,7 @@ import { InputGroup, InputGroupAddon } from "@/components/ui/input-group"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
-import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, Prop, SidePanel, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
 import { FilterSelect } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -404,16 +404,6 @@ const runsConfig = {
 const usageConfig = { credits: { label: tr("积分"), color: "var(--chart-1)" } } satisfies ChartConfig
 const PAGE = 8
 
-// A property in the side panel: a small grey label, its value(s) under it.
-function Prop({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-xs text-muted-foreground">{label}</h3>
-      <div className="flex min-w-0 flex-col gap-2 break-words">{children}</div>
-    </section>
-  )
-}
-
 // A person, a group chat or a trigger in the side panel: a small tile, then the name.
 function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNode; note?: string }) {
   return (
@@ -633,7 +623,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       <DetailGrid aside={
         // The side is one grey panel: each property a small label over its value, people and
         // group chats with a small tile, as the console's skill page has it.
-        <div className="flex flex-col gap-5 rounded-xl bg-sidebar p-5">
+        <SidePanel>
           <Prop label={tr("创建人")}><Who name={a.owner} /><span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日", [a.id - 20])}</span></Prop>
           <Prop label={tr("运行身份")}>{st.runAs === "owner" ? <Who name={a.owner} /> : <Who name={tr("Stevin 工作区账号")} icon={<Bot />} />}</Prop>
           <Prop label={tr("触发条件")}>
@@ -653,7 +643,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
               <Who key={n.to} name={n.to} icon={GROUPS.includes(n.to) ? <MessagesSquare /> : undefined} note={n.when === "failed" ? tr("只在失败时") : undefined} />
             )) : <span className="text-muted-foreground">{tr("不通知")}</span>}
           </Prop>
-        </div>
+        </SidePanel>
       }>
         {/* What it does leads the main column, as a skill's description does. */}
         <section className="flex flex-col gap-2">
