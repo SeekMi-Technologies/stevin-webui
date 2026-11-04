@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { tr } from "@/i18n"
+import { cn } from "@/lib/utils"
 
 export function SkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState<Skill[]>(seed)
@@ -158,26 +159,23 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
         <Card>
           <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("一句话说清 Stevin 什么时候该用这个技能，它靠这句话来判断。")}</CardDescription></CardHeader>
           <CardContent>
-            <Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20" />
+            <Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20 bg-sidebar dark:bg-sidebar" />
           </CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle>{tr("完整说明")}</CardTitle><CardDescription>{tr("Stevin 用这个技能时读到的全文，Markdown。")}</CardDescription></CardHeader>
           <CardContent>
-            <Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label={tr("完整说明")} spellCheck={false} className="min-h-64 font-mono text-xs leading-relaxed md:text-xs" />
+            <Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label={tr("完整说明")} spellCheck={false} className="min-h-64 bg-sidebar font-mono text-xs leading-relaxed md:text-xs dark:bg-sidebar" />
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle>{tr("补充资料")}</CardTitle>
             <CardDescription>{tr("技能里让 Stevin 打开的文件；.py 文件会成为沙箱里的辅助脚本。")}</CardDescription>
-            <CardAction className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => add([""])}><FilePlus data-icon="inline-start" />{tr("添加文件")}</Button>
-              <Button variant="outline" size="sm" onClick={() => upload.current?.click()}><Upload data-icon="inline-start" />{tr("上传文件…")}</Button>
-              <input ref={upload} type="file" multiple hidden onChange={(e) => { add([...(e.target.files ?? [])].map((f) => f.name)); e.target.value = "" }} />
-            </CardAction>
           </CardHeader>
-          <CardContent>
+          {/* The head keeps to its title and line; 添加文件 / 上传文件… sit in the body: inside
+              the empty box while there is nothing, under the list once there is. */}
+          <CardContent className="flex flex-col gap-3">
             {files.length ? (
               <ItemGroup className="gap-2">
                 {files.map((f) => (
@@ -193,7 +191,15 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
                   </Item>
                 ))}
               </ItemGroup>
-            ) : <p className="rounded-lg border border-dashed py-5 text-center text-muted-foreground">{tr("还没有补充资料。")}</p>}
+            ) : null}
+            <div className={cn("flex flex-wrap items-center gap-2", !files.length && "flex-col justify-center rounded-lg border border-dashed py-6")}>
+              {!files.length && <p className="text-muted-foreground">{tr("还没有补充资料。")}</p>}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => add([""])}><FilePlus data-icon="inline-start" />{tr("添加文件")}</Button>
+                <Button variant="outline" size="sm" onClick={() => upload.current?.click()}><Upload data-icon="inline-start" />{tr("上传文件…")}</Button>
+              </div>
+              <input ref={upload} type="file" multiple hidden onChange={(e) => { add([...(e.target.files ?? [])].map((f) => f.name)); e.target.value = "" }} />
+            </div>
           </CardContent>
         </Card>
         {/* On a phone the top bar has no room for the reason beside 创建: it is said here. */}
