@@ -235,9 +235,10 @@ function AppSidebar({ route }: { route: string }) {
               <span className="ml-1 text-muted-foreground/60" aria-hidden="true">/</span>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} className="h-7 min-w-0 px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
-                    {/* Sat on the mark's baseline (the boxes centre, the letters don't): 3px down. */}
-                    <span className="translate-y-[3px] truncate">Kuei</span>
+                  <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
+                    // stays centred in its own hover box.
+                    className="h-6 min-w-0 translate-y-[3px] px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
+                    <span className="truncate">Kuei</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{tr("{0} · {1}", ["Kuei", "kuei.stevin.app"])}</TooltipContent>
