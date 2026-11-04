@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MenuSelect } from "@/components/menu-select"
@@ -136,26 +135,24 @@ export function PermissionsPage() {
 
       <Collapsible open={auditOpen}>
         <CollapsibleContent>
-          <Card size="sm">
-            <CardHeader className="border-b">
-              <CardTitle className="flex h-7 items-center">{tr("最近的改动")}</CardTitle>
-              <CardAction className="flex h-7 items-center text-sm text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</CardAction>
-            </CardHeader>
-            <CardContent>
-              {audit.length ? (
-                <ul className="-my-1.5 divide-y">
-                  {audit.map((a, i) => (
-                    <li key={i} className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-sm sm:flex-nowrap">
-                      <span className="shrink-0 text-foreground">{a.who}</span>
-                      <span className="min-w-0 text-muted-foreground sm:truncate">{a.what}</span>
-                      {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
-                      <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">{a.at}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="text-sm text-muted-foreground">{tr("还没有改动。")}</p>}
-            </CardContent>
-          </Card>
+          {/* Drawn as the table below it: the same box, a 40-tall grey header row, 40-tall lines. */}
+          <div className="overflow-hidden rounded-xl border">
+            <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">
+              {tr("最近的改动")}
+              <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
+            </div>
+            <ul className="divide-y border-t">
+              {!audit.length && <li className="flex h-10 items-center px-4 text-sm text-muted-foreground">{tr("还没有改动。")}</li>}
+              {audit.map((a, i) => (
+                <li key={i} className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:flex-nowrap sm:py-0">
+                  <span className="shrink-0 text-foreground">{a.who}</span>
+                  <span className="min-w-0 text-muted-foreground sm:truncate">{a.what}</span>
+                  {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
+                  <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">{a.at}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </CollapsibleContent>
       </Collapsible>
 
