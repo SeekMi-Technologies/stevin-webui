@@ -42,7 +42,10 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
             <Input value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.label} aria-invalid={editTitle.invalid || undefined}
-              placeholder={editTitle.placeholder} autoFocus className="h-9 max-w-md text-xl font-semibold md:text-xl" />
+              placeholder={editTitle.placeholder} autoFocus
+              // Light, so the head doesn't jump: the title's own size and line, a field's outline
+              // only on hover and focus.
+              className="-ml-2 h-7 max-w-md border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
           ) : (
             <h2 className="truncate text-xl font-semibold">{title}</h2>
           )}
@@ -115,7 +118,7 @@ export function EditActions({ onCancel, onSave, disabled: off, reason, saveLabel
   }, [onSave, disabled])
   return <>
     {reason && <p role="status" className="hidden text-xs text-muted-foreground sm:block">{reason}</p>}
-    <Button variant="ghost" size="sm" onClick={onCancel}>{tr("取消")}</Button>
+    <Button variant="outline" size="sm" onClick={onCancel}>{tr("取消")}</Button>
     <Tooltip>
       <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>{saveLabel}</Button></TooltipTrigger>
       <TooltipContent className="flex items-center gap-2">{saveLabel}<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>

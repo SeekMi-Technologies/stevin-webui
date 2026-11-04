@@ -885,4 +885,6 @@ export const en: Record<string, string> = {
   "群聊": "Group chats",
   "创建于 10月{0}日": "Created Oct {0}",
   "模型和频率上限": "Model and rate limit",
+  "还没有改动。": "Nothing changed yet.",
+  "用时 {0}": "Took {0}",
 }
