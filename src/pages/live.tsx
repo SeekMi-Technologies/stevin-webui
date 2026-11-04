@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toggle } from "@/components/ui/toggle"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TopBar } from "@/components/top-bar"
+import { StatusBadge } from "@/components/status"
 import { cn } from "@/lib/utils"
 import { earlierTranscript, liveAsks, transcript } from "@/data"
 import { lang, tr } from "@/i18n"
@@ -310,8 +311,9 @@ export function LivePage() {
       {/* The session's state and the view switch live in the top bar: 进行中 after the page
           title, 语音 / 文字记录 and ⋯ at the right end. The clock is in the call controls. */}
       <TopBar slot="title">
-        {state === "live" && <Badge variant="ghost" className="px-1 text-sm text-foreground hover:bg-transparent"><Circle className="fill-violet text-violet motion-safe:animate-pulse" />{tr("进行中")}</Badge>}
-        {state === "connecting" && <Badge variant="ghost" className="px-1 text-sm text-foreground hover:bg-transparent"><Spinner />{tr("连接中")}</Badge>}
+        {/* The console's one status form: an icon and its word (进行中 turns, as on 活动). */}
+        {state === "live" && <StatusBadge tone="running">{tr("进行中")}</StatusBadge>}
+        {state === "connecting" && <StatusBadge tone="running">{tr("连接中")}</StatusBadge>}
       </TopBar>
       <TopBar slot="actions">
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
