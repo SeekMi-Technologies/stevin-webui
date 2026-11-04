@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, AudioLines, Building2, ChartColumn, ChevronsUpDown, Download, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, AudioLines, Building2, ChartColumn, ChevronDown, Download, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -255,22 +255,23 @@ function AppSidebar({ route }: { route: string }) {
       </SidebarContent>
       <SidebarFooter className="p-2">
         <SidebarMenu>
-          <SidebarMenuItem>
+          {/* As Claude's footer: one line, you and your plan with a ⌄ (the menu), and a gear at
+              the right that opens 设置. The organisation is the menu's first line, under your
+              name. Collapsed, only the avatar is left. */}
+          <SidebarMenuItem className="flex items-center gap-1">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                {/* You, your plan and your organisation, as Claude's "Will · Free". Collapsed, the
-                    button shrinks to the avatar alone (no padding left around it). */}
-                <SidebarMenuButton size="lg" className="rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar className="size-8"><AvatarFallback>{tr("陈")}</AvatarFallback></Avatar>
-                  <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate text-sm"><span className="font-medium">{tr("陈思远")}</span><span className="text-muted-foreground"> · Free</span></span>
-                    <span className="truncate text-xs text-text-secondary">Kuei</span>
-                  </div>
-                  <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+                <SidebarMenuButton className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
+                  <Avatar className="size-7 group-data-[collapsible=icon]:size-8"><AvatarFallback className="text-xs">{tr("陈")}</AvatarFallback></Avatar>
+                  <span className="min-w-0 truncate text-sm"><span className="font-medium">{tr("陈思远")}</span><span className="text-muted-foreground"> · Pro</span></span>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
-                <DropdownMenuLabel className="flex items-center gap-2">{tr("陈思远")} <Badge variant="secondary">{tr("所有者")}</Badge></DropdownMenuLabel>
+              <DropdownMenuContent side="top" align="start" className="min-w-60">
+                <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+                  <span className="flex items-center gap-2 font-medium text-foreground">{tr("陈思远")}<Badge variant="secondary">{tr("所有者")}</Badge></span>
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="size-3.5" />Kuei · kuei.stevin.app</span>
+                </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
                 <DropdownMenuSub>
@@ -304,6 +305,12 @@ function AppSidebar({ route }: { route: string }) {
                 <DropdownMenuItem variant="destructive" asChild><a href="#login"><LogOut />{tr("退出登录")}</a></DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={tr("设置")} onClick={() => openSettings()} className="shrink-0 text-muted-foreground hover:text-foreground group-data-[collapsible=icon]:hidden"><Settings /></Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("设置")}</TooltipContent>
+            </Tooltip>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
