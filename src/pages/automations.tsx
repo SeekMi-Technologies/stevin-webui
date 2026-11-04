@@ -330,15 +330,15 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
 // The last 30 days as a sparkline: one bar a day, green when the day's runs went through, red
 // on a failed day (illustrative data, derived from the automation's id).
 // The list's 近 30 天: shadcn's Chart (the detail page's chart, small): a stacked bar a day,
-// 完成 / 失败 / 跳过 in their colours, a hairline under them; the day's counts on hover.
+// 完成 / 失败 / 跳过 in their colours, a hairline under them. Only a glance: no tooltip here,
+// the counts are on the automation's own page.
 function Spark({ a }: { a: Automation }) {
   const { days } = runsOf(a, 30)
   return (
-    <ChartContainer config={runsConfig} className="aspect-auto h-7 w-28">
+    <ChartContainer config={runsConfig} className="pointer-events-none aspect-auto h-7 w-28">
       <BarChart data={days} margin={{ top: 2, right: 0, bottom: 0, left: 0 }} barCategoryGap={1}>
         <XAxis dataKey="date" hide />
         <ReferenceLine y={0} stroke="var(--border)" />
-        <ChartTooltip cursor={false} wrapperStyle={{ zIndex: 30 }} content={<ChartTooltipContent hideIndicator={false} indicator="dot" />} />
         <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" isAnimationActive={false} />
         <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" isAnimationActive={false} />
         <Bar dataKey="skipped" stackId="r" fill="var(--color-skipped)" radius={[1, 1, 0, 0]} isAnimationActive={false} />
