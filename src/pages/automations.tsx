@@ -4,7 +4,7 @@ import { useDemo } from "@/demo"
 import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
 
@@ -329,12 +329,21 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
 
 // The last 30 days as a sparkline: one bar a day, green when the day's runs went through, red
 // on a failed day (illustrative data, derived from the automation's id).
-function Spark({ seed, runs, ok }: { seed: number; runs: number; ok: boolean }) {
-  const days = Array.from({ length: 30 }, (_, i) => ((seed * 31 + i * 17) % 7 < Math.min(6, runs) ? 1 : 0))
+// The list's 近 30 天: shadcn's Chart (the detail page's chart, small): a stacked bar a day,
+// 完成 / 失败 / 跳过 in their colours, a hairline under them; the day's counts on hover.
+function Spark({ a }: { a: Automation }) {
+  const { days } = runsOf(a, 30)
   return (
-    <svg viewBox="0 0 90 18" className="h-[18px] w-[90px]" aria-hidden="true">
-      {days.map((d, i) => d ? <rect key={i} x={i * 3} y={4} width={2} height={14} rx={1} className={i === 29 && !ok ? "fill-danger" : "fill-success"} /> : <rect key={i} x={i * 3} y={16} width={2} height={2} rx={1} className="fill-border" />)}
-    </svg>
+    <ChartContainer config={runsConfig} className="aspect-auto h-7 w-28">
+      <BarChart data={days} margin={{ top: 2, right: 0, bottom: 0, left: 0 }} barCategoryGap={1}>
+        <XAxis dataKey="date" hide />
+        <ReferenceLine y={0} stroke="var(--border)" />
+        <ChartTooltip cursor={false} wrapperStyle={{ zIndex: 30 }} content={<ChartTooltipContent hideIndicator={false} indicator="dot" />} />
+        <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" isAnimationActive={false} />
+        <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" isAnimationActive={false} />
+        <Bar dataKey="skipped" stackId="r" fill="var(--color-skipped)" radius={[1, 1, 0, 0]} isAnimationActive={false} />
+      </BarChart>
+    </ChartContainer>
   )
 }
 
@@ -506,7 +515,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
             return (
               <TableRow key={a.id} className="cursor-pointer" onClick={() => openDetail("automations", a.id)}>
                 <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : tr(" · 已停用")}`} /></TableCell>
-                <TableCell className="hidden md:table-cell"><Spark seed={a.id} runs={a.runs7d} ok={a.lastOk} /></TableCell>
+                <TableCell className="hidden md:table-cell"><Spark a={a} /></TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
                   <RowMenu items={[
