@@ -1,7 +1,7 @@
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
-import { FillerRows, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -428,7 +428,9 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   const [view, setView] = useState("yours")
   const [added, setAdded] = useState<string[]>([])
   const catalog = automationCatalog.filter((t) => !added.includes(t.key))
-  const paged = usePaged<Automation | (typeof automationCatalog)[number]>(view === "yours" ? items : catalog, view)
+  type Row = Automation | (typeof automationCatalog)[number]
+  const tools = useListTools<Row>(view === "yours" ? items : catalog, (r) => `${r.name} ${r.goal}`, byName((r: Row) => r.name))
+  const paged = usePaged<Row>(tools.rows, `${view}|${tools.key}`)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
   const save = (a: Automation, patch: Partial<Automation>) => { Object.assign(a, patch); setItems((all) => [...all]); announceSaved() }
@@ -471,10 +473,12 @@ export function AutomationsPage({ sub }: { sub?: string }) {
         { value: "yours", label: tr("已添加|自动化"), count: items.length },
         { value: "discover", label: tr("可添加|自动化"), count: catalog.length },
       ]}>
-        {/* 新建自动化 on the segments' line, at its right end (not in the top bar). */}
+        {/* 🔍 and ⇅ (as Claude's lists), then 新建自动化, on the segments' line at its right end. */}
+        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
+        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
         <Button onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
       </ListToolbar>
-      {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch /> : (
+      {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
       <ListTable>
         <TableHeader>
           <TableRow className="hover:bg-transparent">

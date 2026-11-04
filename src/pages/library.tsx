@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { toast } from "sonner"
-import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListFilterMenu, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { AudioLines, Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
 
@@ -26,7 +26,8 @@ export function LibraryPage({ sub }: { sub?: string }) {
     (l) => (kind === "all" || l.kind === kind) && (owner === "all" || l.owner === owner),
   )
 
-  const paged = usePaged(rows, `${kind}|${owner}`)
+  const tools = useListTools(rows, (l) => l.name, byName((l: LibItem) => l.name))
+  const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
   if (all.length === 0) return (
     <PageEmpty icon={<Library />} title={tr("资料库还是空的")} description={tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}>
@@ -40,10 +41,12 @@ export function LibraryPage({ sub }: { sub?: string }) {
         { value: tr("逐字稿"), label: tr("逐字稿"), count: all.filter((l) => l.kind === tr("逐字稿")).length },
         { value: tr("文件"), label: tr("文件"), count: all.filter((l) => l.kind === tr("文件")).length },
       ]}>
-        <FilterSelect value={owner} onValueChange={setOwner} label={tr("归属人")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
+        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+        <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
+        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((l: LibItem) => l.name)} />
       </ListToolbar>
 
-      {rows.length ? (
+      {tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -74,7 +77,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
               <FillerRows paged={paged} cols={5} />
             </TableBody>
           </ListTable>
-        ) : <NoMatch onClear={() => { setKind("all"); setOwner("all") }} />}
+        ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}
       <TablePager paged={paged} />
 
     </div>

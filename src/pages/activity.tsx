@@ -18,7 +18,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { FillerRows, ListTable, NameCell, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListSearch, ListSort, ListTable, NoMatch, NameCell, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
 import { automations, checklist, tasks as seed, type Task } from "@/data"
@@ -50,7 +50,8 @@ export function ActivityPage() {
   }, [])
 
   const all = useMemo(() => items.filter(FILTERS.find((f) => f.id === filter)!.match), [items, filter])
-  const paged = usePaged(all, filter)
+  const tools = useListTools(all, (t) => t.title, byName((t: Task) => t.title))
+  const paged = usePaged(tools.rows, `${filter}|${tools.key}`)
   // A first login starts the checklist at 0/6.
   const steps = fresh ? checklist.map((s) => ({ ...s, done: false })) : checklist
   const done = steps.filter((s) => s.done)
@@ -146,14 +147,19 @@ export function ActivityPage() {
             ))}
           </TabsList>
         </Tabs>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((t: Task) => t.title)} />
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button className="ml-auto shrink-0" onClick={() => setCreating(true)} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建任务")}</span></Button>
+              <Button className="shrink-0" onClick={() => setCreating(true)} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建任务")}</span></Button>
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
           </Tooltip>
+          </div>
         </div>
 
+        {!tools.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -186,6 +192,7 @@ export function ActivityPage() {
             <FillerRows paged={paged} cols={5} />
           </TableBody>
         </ListTable>
+        )}
 
         <TablePager paged={paged} />
       </div>

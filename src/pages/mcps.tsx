@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ChevronDown, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -37,7 +37,9 @@ export function McpsPage({ sub }: { sub?: string }) {
   const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast(tr("已安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") }) }
   const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
   const rows = view === "yours" ? installed : catalog
-  const paged = usePaged(rows, view)
+  type Row = (typeof rows)[number]
+  const tools = useListTools<Row>(rows, (m) => `${m.name} ${m.desc}`, byName((m: Row) => m.name))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   const mine = sub ? installed.find((m) => m.id === sub) : undefined
   const listed = sub && !mine ? mcpCatalog.find((m) => m.id === sub) : undefined
   if (mine || listed) return (
@@ -65,6 +67,8 @@ export function McpsPage({ sub }: { sub?: string }) {
         { value: "yours", label: tr("已接入"), count: installed.length },
         { value: "discover", label: tr("可接入"), count: catalog.length },
       ]}>
+        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
         {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
         <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
       </ListToolbar>
@@ -72,7 +76,7 @@ export function McpsPage({ sub }: { sub?: string }) {
         <PageEmpty icon={<Server />} title={tr("还没有安装 MCP")} description={tr("MCP 服务给 Stevin 更多工具，比如 Linear、Notion、Sentry。装好、连上账号、逐个审核工具后才会开放。")}>
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
         </PageEmpty>
-      ) : rows.length ? (
+      ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -110,7 +114,7 @@ export function McpsPage({ sub }: { sub?: string }) {
             <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
-      ) : <NoMatch />}
+      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
       <TablePager paged={paged} />
 
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>

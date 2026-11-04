@@ -1,5 +1,5 @@
 import { MenuSelect } from "@/components/menu-select"
-import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListFilterMenu, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronDown, CirclePlus, Download, Mail, UserPlus, X } from "lucide-react"
 import { toast } from "sonner"
@@ -116,7 +116,8 @@ export function PeoplePage() {
       (role === "all" || p.role === role) &&
       (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
   )
-  const paged = usePaged(rows, `${acct}|${role}`)
+  const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, byName((p: Person) => p.name))
+  const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
 
   const invite = (list: Invite[]) => {
@@ -132,7 +133,9 @@ export function PeoplePage() {
         { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
         { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
       ]}>
-        <FilterSelect value={role} onValueChange={setRole} label={tr("角色")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
+        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
+        <ListFilterMenu value={role} onValueChange={setRole} label={tr("按角色筛选")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
+        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
         <Button variant="outline" aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
           <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
@@ -144,7 +147,7 @@ export function PeoplePage() {
       </ListToolbar>
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />
 
-      {rows.length ? (
+      {tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -194,7 +197,7 @@ export function PeoplePage() {
               <FillerRows paged={paged} cols={5} />
             </TableBody>
           </ListTable>
-        ) : <NoMatch onClear={() => { setAcct("all"); setRole("all") }} />}
+        ) : <NoMatch onClear={() => { setAcct("all"); setRole("all"); tools.setQ("") }} />}
       <TablePager paged={paged} />
 
       <AlertDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)}>

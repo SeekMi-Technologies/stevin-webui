@@ -10,7 +10,7 @@ import { MenuSelect } from "@/components/menu-select"
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
 import * as React from "react"
-import { Ellipsis, Inbox } from "lucide-react"
+import { ArrowUpDown, Check, Ellipsis, Inbox, ListFilter, Search, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -18,6 +18,9 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Kbd } from "@/components/ui/kbd"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
@@ -109,9 +112,9 @@ export function RowMenu({ items, label = tr("更多操作") }: { items: RowMenuI
   )
 }
 
-// The bar over a list page: the segmented filter with a count on each segment at the left,
-// any more filters (FilterSelect) at the right. There is no search box here: the top bar's one
-// search (⌘K, or /) finds anything on any page.
+// The bar over a list page: the segmented filter with a count on each segment at the left; at
+// the right, as Claude's lists have them, icon buttons (ListSearch, ListFilterMenu, ListSort),
+// then the page's own buttons.
 export function ListToolbar({ tabs, value, onValueChange, children }: {
   tabs: { value: string; label: string; count: number }[]
   value: string
@@ -130,6 +133,87 @@ export function ListToolbar({ tabs, value, onValueChange, children }: {
       {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
     </div>
   )
+}
+
+// Search, filter and sort on a list page, as Claude's: ghost icon buttons with a tooltip.
+// useListTools keeps the query and the order and gives back the rows to show.
+export type SortOption<T> = { value: string; label: string; compare?: (a: T, b: T) => number }
+export function useListTools<T>(rows: T[], text: (r: T) => string, sorts: SortOption<T>[]) {
+  const [q, setQ] = React.useState("")
+  const [sort, setSort] = React.useState(sorts[0].value)
+  const s = q.trim().toLowerCase()
+  let out = s ? rows.filter((r) => text(r).toLowerCase().includes(s)) : rows
+  const compare = sorts.find((o) => o.value === sort)?.compare
+  if (compare) out = [...out].sort(compare)
+  return { q, setQ, sort, setSort, rows: out, key: `${s}|${sort}`, searching: !!s }
+}
+// The two orders every list offers: as it comes (newest first), and by name.
+export const byName = <T,>(name: (r: T) => string): SortOption<T>[] => [
+  { value: "recent", label: tr("最近") },
+  { value: "name", label: tr("名称"), compare: (a, b) => name(a).localeCompare(name(b), "zh-CN") },
+]
+
+const IconTip = ({ label, kbd, children }: { label: string; kbd?: string[]; children: React.ReactNode }) => (
+  <Tooltip>
+    <TooltipTrigger asChild>{children}</TooltipTrigger>
+    <TooltipContent className="flex items-center gap-2">{label}{kbd?.map((k) => <Kbd key={k}>{k}</Kbd>)}</TooltipContent>
+  </Tooltip>
+)
+
+// 🔍: a ghost icon button (⌘F too); pressed, an input in its place, ✕ or Esc to close.
+export function ListSearch({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const [open, setOpen] = React.useState(false)
+  const ref = React.useRef<HTMLInputElement>(null)
+  React.useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === "f" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setOpen(true); setTimeout(() => ref.current?.focus()) } }
+    window.addEventListener("keydown", on)
+    return () => window.removeEventListener("keydown", on)
+  }, [])
+  const close = () => { onChange(""); setOpen(false) }
+  if (!open && !value) return (
+    <IconTip label={label} kbd={["⌘", "F"]}>
+      <Button variant="ghost" size="icon" aria-label={label} onClick={() => { setOpen(true); setTimeout(() => ref.current?.focus()) }}><Search /></Button>
+    </IconTip>
+  )
+  return (
+    <InputGroup className="w-56 max-sm:w-40">
+      <InputGroupAddon><Search /></InputGroupAddon>
+      <InputGroupInput ref={ref} autoFocus value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label}
+        onKeyDown={(e) => { if (e.key === "Escape") close() }} onBlur={() => { if (!value) setOpen(false) }} />
+      <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("关闭搜索")} onClick={close}><X /></InputGroupButton></InputGroupAddon>
+    </InputGroup>
+  )
+}
+
+// A menu of choices behind an icon (the filter funnel, the sort arrows); a dot on the filter
+// while it narrows the list.
+function IconMenu({ icon, label, value, onValueChange, options, active }: {
+  icon: React.ReactNode; label: string; value: string; onValueChange: (v: string) => void; options: { value: string; label: string }[]; active?: boolean
+}) {
+  return (
+    <DropdownMenu>
+      <IconTip label={label}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={label} className="relative data-[state=open]:bg-accent">
+            {icon}{active && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-foreground" />}
+          </Button>
+        </DropdownMenuTrigger>
+      </IconTip>
+      <DropdownMenuContent align="end" className="min-w-40">
+        {options.map((o) => (
+          <DropdownMenuItem key={o.value} role="menuitemradio" aria-checked={o.value === value} onSelect={() => onValueChange(o.value)} className="gap-2">
+            <Check className={cn("size-4", o.value !== value && "invisible")} />{o.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+export function ListFilterMenu({ value, onValueChange, all, options, label }: { value: string; onValueChange: (v: string) => void; all: string; options: { value: string; label: string }[]; label: string }) {
+  return <IconMenu icon={<ListFilter />} label={label} value={value} onValueChange={onValueChange} options={[{ value: "all", label: all }, ...options]} active={value !== "all"} />
+}
+export function ListSort({ value, onValueChange, options }: { value: string; onValueChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  return <IconMenu icon={<ArrowUpDown />} label={tr("排序")} value={value} onValueChange={onValueChange} options={options} />
 }
 
 // A filter beside the segments (owner, role): a MenuSelect as wide as its value, "all" first.

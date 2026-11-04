@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { BookOpen, ChartColumn, ChevronRight, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
@@ -88,7 +88,8 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
   )
   const yours = (i: Integration) => i.status !== "off"
   const rows = items.filter((i) => (view === "yours") === yours(i))
-  const paged = usePaged(rows, view)
+  const tools = useListTools(rows, (i) => `${i.name} ${i.desc}`, byName((i: Integration) => i.name))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(tr("{0} 已连接", [shown.name])) }} onConnect={() => setConnecting(shown)} onDisconnect={() => setDisconnecting(shown)} />{dialogs}</>
 
   return (
@@ -96,12 +97,15 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
       <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
         { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
-      ]} />
+      ]}>
+        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
+        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
+      </ListToolbar>
       {view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("还没有接入任何集成")} description={tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}>
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
         </PageEmpty>
-      ) : rows.length ? (
+      ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -134,7 +138,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
             <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
-      ) : <NoMatch />}
+      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
       <TablePager paged={paged} />
 
       {dialogs}

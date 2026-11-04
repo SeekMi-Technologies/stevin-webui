@@ -2,7 +2,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import * as React from "react"
-import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronRight, Copy, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
@@ -40,7 +40,8 @@ export function SkillsPage({ sub }: { sub?: string }) {
     setItems((all) => [s, ...all])
     toast(tr("已添加 {0}", [k.name]), { description: tr("已经启用，Stevin 遇到相关的请求时会用它。") })
   }
-  const paged = usePaged(rows, view)
+  const tools = useListTools(rows, (k) => `${k.name} ${k.id} ${k.what}`, byName((k: Skill) => k.name))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   // A save writes into the skill itself too (the shell's breadcrumb and ⌘K read the same list).
   const save = (id: string, patch: Partial<Skill>) => {
     Object.assign(seed.find((x) => x.id === id)!, patch)
@@ -65,6 +66,8 @@ export function SkillsPage({ sub }: { sub?: string }) {
       ]}>
         {/* The page's two actions on the segments' line, at its right end: pull the team's skills
             from their repository, and write a new one. */}
+        <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
+        <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.name)} />
         <Button variant="outline" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
           <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
         </Button>
@@ -75,7 +78,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
         <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("技能教 Stevin 怎么做一类事，比如写周报、整理会议纪要。可以自己写一个，或者从团队的技能仓库添加。")}>
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的技能")}</Button>
         </PageEmpty>
-      ) : rows.length ? (
+      ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -115,7 +118,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
             <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
-      ) : <NoMatch />}
+      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
       <TablePager paged={paged} />
     </div>
   )
