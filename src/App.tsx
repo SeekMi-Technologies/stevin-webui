@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, AudioLines, Building2, ChartColumn, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, ArrowLeft, AudioLines, Building2, ChartColumn, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -16,7 +16,6 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { agentPerms, automations, ruleText, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage, SignupPage } from "@/pages/auth"
@@ -398,13 +397,15 @@ export default function App() {
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
                 {detail ? (
-                  <Breadcrumb className="min-w-0">
-                    <BreadcrumbList className="flex-nowrap text-xl">
-                      <BreadcrumbItem><BreadcrumbLink href={`#${cur.id}`}>{cur.label}</BreadcrumbLink></BreadcrumbItem>
-                      <BreadcrumbSeparator />
-                      <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate font-semibold"><h1>{detail}</h1></BreadcrumbPage></BreadcrumbItem>
-                    </BreadcrumbList>
-                  </Breadcrumb>
+                  // A second-level page: no breadcrumb (its name is in the page's own head right
+                  // under it); as Claude's plugin and connector pages, ← and the list it belongs to.
+                  <>
+                    <a href={`#${cur.id}`} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                      <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
+                      <span className="truncate">{cur.label}</span>
+                    </a>
+                    <h1 className="sr-only">{detail}</h1>
+                  </>
                 ) : (
                   <h1 className="text-xl font-semibold">{cur.label}</h1>
                 )}
