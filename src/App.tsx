@@ -66,7 +66,7 @@ const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
-  automations: (id) => automations.find((a) => String(a.id) === id)?.name,
+  automations: (id) => (id === "new" ? tr("新建自动化") : automations.find((a) => String(a.id) === id)?.name),
   library: (id) => library.find((l) => String(l.id) === id)?.name,
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
   mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
@@ -184,7 +184,7 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         <CommandSeparator />
         <CommandGroup heading={tr("操作")}>
           <CommandItem onSelect={() => run(() => { location.hash = "activity"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />{tr("新建任务")}<CommandShortcut>N</CommandShortcut></CommandItem>
-          <CommandItem onSelect={() => run(() => { location.hash = "automations"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-automation")), 50) })}><Zap />{tr("新建自动化")}</CommandItem>
+          <CommandItem onSelect={() => run(() => { location.hash = "automations/new" })}><Zap />{tr("新建自动化")}</CommandItem>
           <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />{tr("添加 MCP")}</CommandItem>
         </CommandGroup>
         <CommandSeparator />

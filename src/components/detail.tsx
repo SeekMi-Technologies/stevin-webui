@@ -23,9 +23,10 @@ import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
-  media: React.ReactNode
+  // The entity's tile; an automation's page goes without one.
+  media?: React.ReactNode
   title: React.ReactNode
-  editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean }
+  editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean; placeholder?: string }
   badge?: React.ReactNode
   // On or off as a switch at the start of the meta line, its state named beside it (an
   // automation: ○ 已启用 | 周子航 创建于 10月21日); the page then needs no state badge.
@@ -36,12 +37,12 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
 }) {
   return (
     <header className="flex items-start gap-4">
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-base font-medium [&_svg]:size-5">{media}</span>
+      {media && <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-base font-medium [&_svg]:size-5">{media}</span>}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
             <Input value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.label} aria-invalid={editTitle.invalid || undefined}
-              autoFocus className="h-9 max-w-md text-xl font-semibold md:text-xl" />
+              placeholder={editTitle.placeholder} autoFocus className="h-9 max-w-md text-xl font-semibold md:text-xl" />
           ) : (
             <h2 className="truncate text-xl font-semibold">{title}</h2>
           )}
@@ -105,7 +106,7 @@ export function FactsCard({ title, description, action, rows }: {
 
 // The head's controls while a page is being edited: 取消, then 保存 (also ⌘/Ctrl+Enter).
 // With a reason, 保存 is off and the reason says, beside it, what is still missing.
-export function EditActions({ onCancel, onSave, disabled: off, reason }: { onCancel: () => void; onSave: () => void; disabled?: boolean; reason?: string }) {
+export function EditActions({ onCancel, onSave, disabled: off, reason, saveLabel = tr("保存") }: { onCancel: () => void; onSave: () => void; disabled?: boolean; reason?: string; saveLabel?: string }) {
   const disabled = off || !!reason
   React.useEffect(() => {
     const on = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !disabled) { e.preventDefault(); onSave() } }
@@ -116,8 +117,8 @@ export function EditActions({ onCancel, onSave, disabled: off, reason }: { onCan
     {reason && <p role="status" className="hidden text-xs text-muted-foreground sm:block">{reason}</p>}
     <Button variant="ghost" size="sm" onClick={onCancel}>{tr("取消")}</Button>
     <Tooltip>
-      <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>{tr("保存")}</Button></TooltipTrigger>
-      <TooltipContent className="flex items-center gap-2">{tr("保存")}<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>
+      <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>{saveLabel}</Button></TooltipTrigger>
+      <TooltipContent className="flex items-center gap-2">{saveLabel}<Kbd>⌘</Kbd><Kbd>Enter</Kbd></TooltipContent>
     </Tooltip>
   </>
 }
