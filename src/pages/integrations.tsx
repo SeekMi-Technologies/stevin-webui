@@ -17,7 +17,7 @@ import { StatusBadge } from "@/components/status"
 import { DetailHead, DetailIntro, HeadMore, HeadState, openDetail } from "@/components/detail"
 import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
 
@@ -227,7 +227,6 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         <PageBlock title={tr("连接|卡片")}>
           <Card className="py-0">
             <Item className="rounded-none px-5 py-4">
-              <ItemMedia variant="icon" className="size-10 rounded-full bg-sidebar [&_svg]:size-5"><Icon /></ItemMedia>
               <ItemContent>
                 <ItemTitle>{tr("{0} 应用", [i.name])}</ItemTitle>
                 <ItemDescription className="flex items-center gap-1.5"><HeadState tone={s.tone}>{s.label}</HeadState><span aria-hidden="true">·</span><span className="font-mono">cli_a5f2…9c1e</span></ItemDescription>
