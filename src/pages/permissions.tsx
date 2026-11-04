@@ -136,16 +136,16 @@ export function PermissionsPage() {
 
       <Collapsible open={auditOpen}>
         <CollapsibleContent>
-          <Card>
+          <Card size="sm">
             <CardHeader className="border-b">
-              <CardTitle className="flex h-5.5 items-center">{tr("最近的改动")}</CardTitle>
-              <CardAction className="flex h-5.5 items-center text-sm text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</CardAction>
+              <CardTitle className="flex h-7 items-center">{tr("最近的改动")}</CardTitle>
+              <CardAction className="flex h-7 items-center text-sm text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</CardAction>
             </CardHeader>
             <CardContent>
               {audit.length ? (
-                <ul className="-my-2 divide-y">
+                <ul className="-my-1.5 divide-y">
                   {audit.map((a, i) => (
-                    <li key={i} className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm sm:flex-nowrap">
+                    <li key={i} className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-sm sm:flex-nowrap">
                       <span className="shrink-0 text-foreground">{a.who}</span>
                       <span className="min-w-0 text-muted-foreground sm:truncate">{a.what}</span>
                       {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}

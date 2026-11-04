@@ -62,14 +62,14 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
   return (
     <Collapsible open={open}>
     <CollapsibleContent>
-    <Card>
+    <Card size="sm">
       <CardHeader className="border-b">
-        <CardTitle className="flex h-5.5 items-center">{tr("通过邮箱邀请新成员")}</CardTitle>
-        <CardAction className="flex h-5.5 items-center">
-          <Button disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+        <CardTitle className="flex h-7 items-center">{tr("通过邮箱邀请新成员")}</CardTitle>
+        <CardAction className="flex h-7 items-center">
+          <Button size="sm" disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-3">
         {rows.map((r, i) => (
           <div key={r.key} className="grid gap-3 sm:grid-cols-2 sm:gap-4">
             <Field data-invalid={!!errors[r.key] || undefined}>
