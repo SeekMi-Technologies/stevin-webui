@@ -10,7 +10,7 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
@@ -240,14 +240,17 @@ export function AutomationsPage({ sub }: { sub?: string }) {
 function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; onToggle: (on: boolean) => void; onSave: (p: Partial<Automation>) => void; onCancel: () => void }) {
   const [confirm, setConfirm] = useState(false)
   const [edit, setEdit] = useState<Draft | null>(null)
-  const [tried, setTried] = useState(false)
   const set = (p: Partial<Draft>) => setEdit((d) => d && { ...d, ...p })
   const Icon = TRIGGER_ICON[edit?.trigger ?? a.trigger]
-  const startEdit = () => { setEdit(draftOf(a)); setTried(false) }
+  const startEdit = () => setEdit(draftOf(a))
+  // What still keeps 保存 off, said beside it (the first thing missing).
+  const missing = edit && (!edit.name.trim() ? tr("写个名称才能保存。")
+    : !edit.goal.trim() ? tr("写一下它做什么才能保存。")
+    : edit.trigger !== "schedule" && edit.trigger !== "webhook" && !edit.rule.trim() ? tr("把触发条件填完才能保存。")
+    : undefined)
+  const run = () => toast(tr("已开始运行：{0}", [a.name]))
   const saveEdit = () => {
-    if (!edit) return
-    setTried(true)
-    if (!edit.name.trim() || !edit.goal.trim() || (edit.trigger !== "schedule" && edit.trigger !== "webhook" && !edit.rule.trim())) return
+    if (!edit || missing) return
     onSave({ name: edit.name.trim(), goal: edit.goal.trim(), trigger: edit.trigger, rule: ruleOf(edit), when: edit.trigger === "schedule" ? whenOf(edit) : undefined, model: edit.model, limit: edit.limit })
     setEdit(null)
     toast(tr("已保存"), { description: edit.name.trim() })
@@ -264,16 +267,15 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
       <DetailHead
         media={<Icon />}
         title={a.name}
-        editTitle={edit ? { value: edit.name, onChange: (v) => set({ name: v }), label: tr("名称"), invalid: tried && !edit.name.trim() } : undefined}
-        badge={a.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}
-        meta={<><span>{TRIGGER_LABEL[a.trigger]} · {ruleText(a)}</span><span>{tr("{0} 创建于 10月{1}日", [a.owner, a.id - 20])}</span></>}
-        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
+        editTitle={edit ? { value: edit.name, onChange: (v) => set({ name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
+        toggle={{ checked: a.enabled, onCheckedChange: onToggle, on: tr("已启用"), off: tr("已停用"), label: tr("启用或停用 {0}", [a.name]) }}
+        meta={<span>{tr("{0} 创建于 10月{1}日", [a.owner, a.id - 20])}</span>}
+        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} reason={missing ?? undefined} /> : <>
           <Button variant="outline" size="sm" onClick={startEdit}><Pencil data-icon="inline-start" />{tr("编辑")}</Button>
-          <Button size="sm" onClick={() => toast(tr("已开始运行：{0}", [a.name]))}><Play data-icon="inline-start" />{tr("立即运行")}</Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={tr("更多操作")}><Ellipsis /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuItem onSelect={() => onToggle(!a.enabled)}>{a.enabled ? tr("停用") : tr("启用")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={run}>{tr("立即运行")}</DropdownMenuItem>
               {a.trigger === "webhook" && <DropdownMenuItem>{tr("轮换密钥")}</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>{tr("取消这条自动化")}</DropdownMenuItem>
@@ -303,13 +305,11 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
             </CardContent>
           </Card>
         }>
-          {tried && !edit.name.trim() && <FieldError>{tr("名称不能为空。")}</FieldError>}
           <Card>
             <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("用平常说话的方式写，Stevin 每次触发时照着做。")}</CardDescription></CardHeader>
             <CardContent>
-              <Field data-invalid={tried && !edit.goal.trim() || undefined}>
-                <Textarea value={edit.goal} onChange={(e) => set({ goal: e.target.value })} aria-label={tr("做什么")} aria-invalid={tried && !edit.goal.trim() || undefined} className="min-h-28" />
-                {tried && !edit.goal.trim() && <FieldError>{tr("写一下它要做什么。")}</FieldError>}
+              <Field data-invalid={!edit.goal.trim() || undefined}>
+                <Textarea value={edit.goal} onChange={(e) => set({ goal: e.target.value })} aria-label={tr("做什么")} aria-invalid={!edit.goal.trim() || undefined} className="min-h-28" />
               </Field>
             </CardContent>
           </Card>
@@ -352,7 +352,11 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>{tr("运行历史")}</CardTitle><CardAction className="flex h-5.5 items-center"><span className="text-xs text-muted-foreground">{tr("最近 {0} 次", [runs.length])}</span></CardAction></CardHeader>
+          <CardHeader>
+            <CardTitle>{tr("运行历史")}</CardTitle>
+            <CardDescription>{tr("最近 {0} 次", [runs.length])}</CardDescription>
+            <CardAction><Button variant="outline" size="sm" onClick={run}><Play data-icon="inline-start" />{tr("立即运行")}</Button></CardAction>
+          </CardHeader>
           <CardContent>
             <CompactTable>
               <TableHeader>

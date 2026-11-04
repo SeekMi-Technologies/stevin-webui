@@ -15,16 +15,21 @@ import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
+import { Separator } from "@/components/ui/separator"
+import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
-export function DetailHead({ media, title, editTitle, badge, meta, desc, actions }: {
+export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
   media: React.ReactNode
   title: React.ReactNode
   editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean }
   badge?: React.ReactNode
+  // On or off as a switch at the start of the meta line, its state named beside it (an
+  // automation: ○ 已启用 | 周子航 创建于 10月21日); the page then needs no state badge.
+  toggle?: { checked: boolean; onCheckedChange: (on: boolean) => void; on: string; off: string; label: string }
   meta?: React.ReactNode
   desc?: React.ReactNode
   actions?: React.ReactNode
@@ -42,13 +47,25 @@ export function DetailHead({ media, title, editTitle, badge, meta, desc, actions
           )}
           {badge}
         </div>
-        {meta && <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground [&>*+*]:before:mr-1.5 [&>*+*]:before:content-['·']">{meta}</div>}
+        {toggle ? (
+          <div className="flex min-h-5 flex-col items-start gap-x-2.5 gap-y-1 text-xs text-muted-foreground sm:flex-row sm:items-center">
+            <label className="flex items-center gap-2">
+              <Switch size="sm" checked={toggle.checked} onCheckedChange={toggle.onCheckedChange} aria-label={toggle.label} />
+              <span className="text-text-secondary">{toggle.checked ? toggle.on : toggle.off}</span>
+            </label>
+            {meta && <><Separator orientation="vertical" className="hidden h-3.5! self-center! sm:block" /><Meta>{meta}</Meta></>}
+          </div>
+        ) : meta && <Meta>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
   )
 }
+
+const Meta = ({ children }: { children: React.ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground [&>*+*]:before:mr-1.5 [&>*+*]:before:content-['·']">{children}</div>
+)
 
 export function DetailGrid({ children, aside, className }: { children: React.ReactNode; aside?: React.ReactNode; className?: string }) {
   return (
@@ -87,13 +104,16 @@ export function FactsCard({ title, description, action, rows }: {
 }
 
 // The head's controls while a page is being edited: 取消, then 保存 (also ⌘/Ctrl+Enter).
-export function EditActions({ onCancel, onSave, disabled }: { onCancel: () => void; onSave: () => void; disabled?: boolean }) {
+// With a reason, 保存 is off and the reason says, beside it, what is still missing.
+export function EditActions({ onCancel, onSave, disabled: off, reason }: { onCancel: () => void; onSave: () => void; disabled?: boolean; reason?: string }) {
+  const disabled = off || !!reason
   React.useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSave() } }
+    const on = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !disabled) { e.preventDefault(); onSave() } }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
-  }, [onSave])
+  }, [onSave, disabled])
   return <>
+    {reason && <p role="status" className="hidden text-xs text-muted-foreground sm:block">{reason}</p>}
     <Button variant="ghost" size="sm" onClick={onCancel}>{tr("取消")}</Button>
     <Tooltip>
       <TooltipTrigger asChild><Button size="sm" onClick={onSave} disabled={disabled}>{tr("保存")}</Button></TooltipTrigger>
