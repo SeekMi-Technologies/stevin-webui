@@ -15,7 +15,6 @@ import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
-import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -28,9 +27,10 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   title: React.ReactNode
   editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean; placeholder?: string }
   badge?: React.ReactNode
-  // On or off as a switch at the start of the meta line, its state named beside it (an
-  // automation: ○ 已启用 | 周子航 创建于 10月21日); the page then needs no state badge.
-  toggle?: { checked: boolean; onCheckedChange: (on: boolean) => void; on: string; off: string; label: string }
+  // On or off as a switch at the head's far right, after its other controls (⋯), as the
+  // console's skill and plugin pages have it; the page then needs no state badge. `text`
+  // names the state beside it, for a switch that needs saying (新建: 创建后启用).
+  toggle?: { checked: boolean; onCheckedChange: (on: boolean) => void; label: string; text?: string }
   meta?: React.ReactNode
   desc?: React.ReactNode
   actions?: React.ReactNode
@@ -51,18 +51,20 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
           )}
           {badge}
         </div>
-        {toggle ? (
-          <div className="flex min-h-5 flex-col items-start gap-x-2.5 gap-y-1 text-xs text-muted-foreground sm:flex-row sm:items-center">
-            <label className="flex items-center gap-2">
-              <Switch size="sm" checked={toggle.checked} onCheckedChange={toggle.onCheckedChange} aria-label={toggle.label} />
-              <span className="text-text-secondary">{toggle.checked ? toggle.on : toggle.off}</span>
-            </label>
-            {meta && <><Separator orientation="vertical" className="hidden h-3.5! self-center! sm:block" /><Meta>{meta}</Meta></>}
-          </div>
-        ) : meta && <Meta>{meta}</Meta>}
+        {meta && <Meta>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {(actions || toggle) && (
+        <div className="flex shrink-0 items-center gap-3">
+          {actions}
+          {toggle && (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              {toggle.text && <span className="hidden sm:inline">{toggle.text}</span>}
+              <Switch checked={toggle.checked} onCheckedChange={toggle.onCheckedChange} aria-label={toggle.label} />
+            </label>
+          )}
+        </div>
+      )}
     </header>
   )
 }

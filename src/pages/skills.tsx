@@ -4,13 +4,13 @@ import { StatusBadge } from "@/components/status"
 import type React from "react"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, Lightbulb, Pencil, ShieldCheck } from "lucide-react"
+import { ChevronDown, Copy, Ellipsis, Lightbulb, Pencil, ShieldCheck } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
-import { Switch } from "@/components/ui/switch"
 import { skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, EditActions, openDetail } from "@/components/detail"
 import { Field, FieldError } from "@/components/ui/field"
@@ -124,12 +124,19 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
         media={<Lightbulb className={s.on ? "" : "text-muted-foreground"} />}
         title={s.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: tried && bad?.name } : undefined}
-        badge={s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已关闭")}</StatusBadge>}
-        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}</>}
-        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
-          <Button variant="outline" size="sm" onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }}><Pencil data-icon="inline-start" />{tr("编辑")}</Button>
-          <Switch checked={s.on} onCheckedChange={onToggle} aria-label={tr("启用或关闭 {0}", [s.name])} />
-        </>}
+        // As the automation's head: one grey line (its id · permissions · references · when it
+        // changed), ⋯ with 编辑 first, the switch at the far right; while editing, 取消 / 保存.
+        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}<span>{tr("{0}月{1}日更新", [10, 14 + (s.id.length % 10)])}</span>{!s.on && <span>{tr("已关闭")}</span>}</>}
+        toggle={edit ? undefined : { checked: s.on, onCheckedChange: onToggle, label: tr("启用或关闭 {0}", [s.name]) }}
+        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("更多操作")} className="data-[state=open]:bg-accent"><Ellipsis /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuItem onSelect={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }}><Pencil />{tr("编辑")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => toast(tr("已复制，先关闭着"), { description: tr("{0}（副本）", [s.name]) })}><Copy />{tr("复制一份")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       />
       {!s.on && (
         <Alert>

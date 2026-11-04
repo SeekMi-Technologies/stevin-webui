@@ -4,7 +4,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { useDemo } from "@/demo"
 import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { ArrowUpRight, Calendar, Clock, Ellipsis, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
+import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, Ellipsis, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
@@ -450,8 +450,16 @@ export function AutomationsPage({ sub }: { sub?: string }) {
     location.hash = `automations/${a.id}`
     toast(tr("自动化已创建"), { description: a.name })
   }
+  // 复制一份: the same automation, off, never run, opened at once.
+  const duplicate = (src: Automation) => {
+    const a: Automation = { ...src, id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: tr("{0}（副本）", [src.name]), enabled: false, last: tr("还没运行"), lastOk: true, runs7d: 0, owner: tr("陈思远") }
+    seed.unshift(a)
+    setItems((all) => [a, ...all])
+    location.hash = `automations/${a.id}`
+    toast(tr("已复制，先停用着"), { description: a.name })
+  }
   if (sub === "new") return <NewAutomation onCreate={create} />
-  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast(tr("已取消这条自动化")) }} />
+  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast(tr("已删除这条自动化")) }} onDuplicate={() => duplicate(shown)} />
 
   if (items.length === 0) return (
       <Empty className="border">
@@ -515,7 +523,7 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
         media={<Icon className={d.triggers.length ? undefined : "text-muted-foreground"} />}
         title={d.name}
         editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("名称"), placeholder: tr("给它起个名字") }}
-        toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), on: tr("创建后启用"), off: tr("创建后先不启用"), label: tr("创建后启用") }}
+        toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), text: d.enabled ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
       {/* 取消 and 创建 sit in the sticky top bar, in reach however far the form scrolls. */}
       <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "automations" }} onSave={() => !missing && onCreate(d)} reason={missing} /></TopBar>
@@ -529,7 +537,7 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
 // by result; 用量: the credits) and the run record below (filter by result, 立即运行, each
 // run's trigger, time and 查看对话); the side is a plain list of its properties, its triggers
 // and what it does, as a quote.
-function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; onToggle: (on: boolean) => void; onSave: (p: Partial<Automation>) => void; onCancel: () => void }) {
+function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: Automation; onToggle: (on: boolean) => void; onSave: (p: Partial<Automation>) => void; onCancel: () => void; onDuplicate: () => void }) {
   const [confirm, setConfirm] = useState(false)
   const [edit, setEdit] = useState<Draft | null>(null)
   const set = (p: Partial<Draft>) => setEdit((d) => d && { ...d, ...p })
@@ -567,20 +575,28 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
         media={<Icon className={first ? undefined : "text-muted-foreground"} />}
         title={a.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => set({ name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
-        toggle={{ checked: a.enabled, onCheckedChange: onToggle, on: tr("已启用"), off: tr("已停用"), label: tr("启用或停用 {0}", [a.name]) }}
-        meta={<span>{tr("{0} 创建于 10月{1}日", [a.owner, a.id - 20])}</span>}
-        actions={edit ? undefined : <>
-          <Button variant="outline" size="sm" onClick={startEdit}><Pencil data-icon="inline-start" />{tr("编辑")}</Button>
+        // As the console's skill and plugin pages: who made it · its triggers · when it changed
+        // on one grey line; ⋯ (编辑 first) and the switch at the far right.
+        toggle={{ checked: a.enabled, onCheckedChange: onToggle, label: a.enabled ? tr("停用 {0}", [a.name]) : tr("启用 {0}", [a.name]) }}
+        meta={<>
+          <span>{tr("{0} 创建", [a.owner])}</span>
+          <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
+          <span>{tr("{0}月{1}日更新", [10, Math.min(TODAY[2], a.id - 20 + (a.id % 5))])}</span>
+          {!a.enabled && <span>{tr("已停用")}</span>}
+        </>}
+        actions={edit ? undefined : (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={tr("更多操作")}><Ellipsis /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuItem onSelect={run}>{tr("立即运行")}</DropdownMenuItem>
-              {ts.some((t) => t.trigger === "webhook") && <DropdownMenuItem>{tr("轮换密钥")}</DropdownMenuItem>}
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("更多操作")} className="data-[state=open]:bg-accent"><Ellipsis /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuItem onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={run}><Play />{tr("立即运行")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
+              {ts.some((t) => t.trigger === "webhook") && <DropdownMenuItem onSelect={() => toast(tr("已轮换密钥"))}><KeyRound />{tr("轮换密钥")}</DropdownMenuItem>}
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>{tr("取消这条自动化")}</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}><Trash2 />{tr("删除")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </>}
+        )}
       />
 
       {/* Edit mode: the page becomes the same form as 新建自动化; the run history steps aside
@@ -741,12 +757,12 @@ function AutomationDetail({ a, onToggle, onSave, onCancel }: { a: Automation; on
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("取消这条自动化？")}</AlertDialogTitle>
+            <AlertDialogTitle>{tr("删除这条自动化？")}</AlertDialogTitle>
             <AlertDialogDescription>{tr("「{0}」会被删除，它建过的 webhook 会一起撤掉。这一步不能撤销。", [a.name])}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("留着")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={onCancel}>{tr("取消自动化")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={onCancel}>{tr("删除")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
