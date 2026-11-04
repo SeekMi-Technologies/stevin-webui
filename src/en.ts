@@ -910,4 +910,8 @@ export const en: Record<string, string> = {
   "小写字母和数字，以字母开头。": "Lowercase letters and digits, starting with a letter.",
   "Kuei · 所有者": "Kuei · Owner",
   "{0} 应用": "{0} app",
+  "{0}/{1} 已允许": "{0}/{1} allowed",
+  "{0}工具": "{0} tools",
+  "正在连接 {0}": "Connecting {0}",
+  "正在重新连接 {0}": "Reconnecting {0}",
 }

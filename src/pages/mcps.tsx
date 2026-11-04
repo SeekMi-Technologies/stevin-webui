@@ -2,7 +2,7 @@ import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { ChevronDown, ExternalLink, Plus, PlugZap, Server, Trash2 } from "lucide-react"
+import { ChevronDown, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -14,7 +14,9 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, DetailIntro, FactsCard, HeadMore, HeadState, openDetail } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailIntro, FactsCard, HeadMore, HeadState, openDetail, PageBlock } from "@/components/detail"
+import { MenuSelect } from "@/components/menu-select"
+import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -41,7 +43,7 @@ export function McpsPage({ sub }: { sub?: string }) {
   const listed = sub && !mine ? mcpCatalog.find((m) => m.id === sub) : undefined
   if (mine || listed) return (
     <>
-      <McpDetail m={mine ?? { ...listed!, source: tr("托管"), enabled: 0, connected: false }} installed={!!mine}
+      <McpDetail key={sub} m={mine ?? { ...listed!, source: tr("托管"), enabled: 0, connected: false }} installed={!!mine}
         onInstall={() => install(listed!)} onRemove={() => setRemoving(mine!)} />
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>
@@ -196,17 +198,20 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
         // switch at the far right; not installed yet, one 安装 button there.
         meta={<>
           {!installed ? <HeadState tone="idle">{tr("未安装")}</HeadState> : !on ? <HeadState tone="idle">{tr("已停用")}</HeadState> : m.connected ? <HeadState tone="ok">{tr("已连接")}</HeadState> : <HeadState tone="warn">{tr("未连接")}</HeadState>}
+          {installed && m.connected && <span>lin@stevin.ai</span>}
           <span>{m.source}</span><span>{tr("{0} 个工具", [m.tools])}</span>
           <a href="#mcps" className="hover:text-foreground">{tr("主页")}<ExternalLink className="ml-0.5 inline size-3" /></a>
         </>}
         toggle={installed ? { checked: on, onCheckedChange: setOn, label: on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name]) } : undefined}
-        actions={installed ? (
+        actions={installed ? <>
+          {!m.connected && <Button variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>}
           <HeadMore>
+            {m.connected && <DropdownMenuItem onSelect={() => toast(tr("正在重新连接 {0}", [m.name]))}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => toast(tr("{0} 连接正常", [m.name]))}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2 />{tr("卸载")}</DropdownMenuItem>
           </HeadMore>
-        ) : <Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
+        </> : <Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
       />
       <DetailIntro>{m.desc}</DetailIntro>
       {!installed ? (
@@ -217,67 +222,60 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           </Card>
         </DetailGrid>
       ) : (
-        <DetailGrid aside={
-          <FactsCard title={tr("连接|卡片")} action={<Button variant="outline" size="sm">{m.connected ? tr("重新连接") : tr("连接")}</Button>} rows={[
-            [tr("状态"), m.connected ? tr("已连接") : tr("未连接")],
-            [tr("账号"), m.connected ? "lin@stevin.ai" : "—"],
-            [tr("上次检查"), tr("今天 14:02")],
-            [tr("已审核"), tr("{0}/{1} 个工具", [allowed.size, m.tools])],
-          ]} />
-        }>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Tabs value={filter} onValueChange={setFilter}>
-                <TabsList>
-                  <TabsTrigger value="all" className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{tools.length}</span></TabsTrigger>
-                  <TabsTrigger value="on" className="gap-1.5 px-3">{tr("已允许")}<span className="text-muted-foreground tabular-nums">{allowed.size}</span></TabsTrigger>
-                  <TabsTrigger value="off" className="gap-1.5 px-3">{tr("未允许")}<span className="text-muted-foreground tabular-nums">{tools.length - allowed.size}</span></TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-            {ACCESS.map((g) => {
+        // One block: 工具, its count and how many are allowed; the filter; then one card with a
+        // folding section per kind (只读, 写入, 删除): its name and count, a line on what it
+        // means and, at the right, the whole group at once (全部允许 / 全部拒绝, 自定义 when
+        // mixed; never on 删除). Each tool a row: name and what it does, 需确认 when it asks,
+        // its switch; the tool's own id on hover.
+        <PageBlock title={tr("工具")} count={tools.length}
+          action={<span className="text-xs text-muted-foreground tabular-nums">{tr("{0}/{1} 已允许", [allowed.size, tools.length])}</span>}>
+          <Tabs value={filter} onValueChange={setFilter}>
+            <TabsList>
+              <TabsTrigger value="all" className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{tools.length}</span></TabsTrigger>
+              <TabsTrigger value="on" className="gap-1.5 px-3">{tr("已允许")}<span className="text-muted-foreground tabular-nums">{allowed.size}</span></TabsTrigger>
+              <TabsTrigger value="off" className="gap-1.5 px-3">{tr("未允许")}<span className="text-muted-foreground tabular-nums">{tools.length - allowed.size}</span></TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Card className="gap-0 py-0">
+            {ACCESS.map((g, gi) => {
               const rows = shown.filter((t) => t.access === g.id)
-              if (!rows.length) return null
               const all = tools.filter((t) => t.access === g.id)
+              if (!rows.length) return null
+              const n = all.filter((t) => allowed.has(t.name)).length
+              const mode = n === all.length ? "allow" : n === 0 ? "deny" : "custom"
+              const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
               return (
-                <Collapsible key={g.id} defaultOpen asChild>
-                  <Card className="gap-0 py-0">
-                    <CardHeader className="py-3">
-                      <CollapsibleTrigger className="group/tg flex items-center gap-2 text-left text-sm font-medium">
-                        <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
-                        <span className={`size-2 rounded-full ${g.dot}`} aria-hidden="true" />{g.label}
-                        <span className="font-normal text-muted-foreground tabular-nums">{all.filter((t) => allowed.has(t.name)).length} / {all.length}</span>
-                      </CollapsibleTrigger>
-                    </CardHeader>
-                    <CollapsibleContent>
-                      <CardContent className="border-t pb-1">
-                        {/* The group's bulk switches sit with its list, at the end of the hint line
-                            (never on 删除: each of those is asked every time). */}
-                        <div className="flex items-center gap-2 py-3">
-                          <p className="flex-1 text-xs text-muted-foreground">{g.hint}</p>
-                          {g.id !== "delete" && <>
-                            <Button variant="ghost" size="xs" onClick={() => setAllowed((a) => new Set([...a, ...all.map((t) => t.name)]))}>{tr("全部允许")}</Button>
-                            <Button variant="ghost" size="xs" onClick={() => setAllowed((a) => new Set([...a].filter((n) => !all.some((t) => t.name === n))))}>{tr("全部拒绝")}</Button>
-                          </>}
+                <Collapsible key={g.id} defaultOpen className={cn(gi > 0 && "border-t")}>
+                  <div className="flex items-center gap-3 px-5 py-3">
+                    <CollapsibleTrigger className="group/tg flex min-w-0 flex-1 items-center gap-2 text-left">
+                      <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="flex items-center gap-2 font-medium">{g.label}<Badge variant="outline" className="rounded-full font-normal tabular-nums">{n}/{all.length}</Badge></span>
+                        <span className="truncate text-xs text-muted-foreground">{g.hint}</span>
+                      </span>
+                    </CollapsibleTrigger>
+                    {g.id !== "delete" && (
+                      <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [g.label])} className="w-28"
+                        options={[{ value: "allow", label: tr("全部允许") }, { value: "deny", label: tr("全部拒绝") }, { value: "custom", label: tr("自定义"), disabled: true }]} />
+                    )}
+                  </div>
+                  <CollapsibleContent>
+                    {rows.map((t) => (
+                      <div key={t.name} className="flex items-center gap-4 border-t py-3 pr-5 pl-11">
+                        <div className="min-w-0 flex-1" title={t.name}>
+                          <div className="truncate">{t.label}</div>
+                          <div className="truncate text-xs text-muted-foreground">{t.desc}</div>
                         </div>
-                        {rows.map((t) => (
-                          <div key={t.name} className="flex items-center gap-4 border-t py-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2"><span className="font-medium">{t.label}</span><Badge variant="outline" className="hidden font-mono font-normal sm:inline-flex">{t.name}</Badge></div>
-                              <div className="truncate text-xs text-text-secondary">{t.desc}</div>
-                            </div>
-                            {t.confirm ? <Badge variant="secondary">{tr("需确认")}</Badge> : <span className="text-xs text-muted-foreground">{tr("自动")}</span>}
-                            <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 {0}", [t.label])} />
-                          </div>
-                        ))}
-                      </CardContent>
-                    </CollapsibleContent>
-                  </Card>
+                        {t.confirm && <Badge variant="secondary" className="font-normal">{tr("需确认")}</Badge>}
+                        <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 {0}", [t.label])} />
+                      </div>
+                    ))}
+                  </CollapsibleContent>
                 </Collapsible>
               )
             })}
-          </div>
-        </DetailGrid>
+          </Card>
+        </PageBlock>
       )}
     </div>
   )

@@ -13,6 +13,7 @@
 import * as React from "react"
 import { Ellipsis, Pencil } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -115,6 +116,23 @@ export function DetailIntro({ label = tr("简介"), children }: { label?: string
     <section className="flex flex-col gap-2">
       <h3 className="text-xs text-muted-foreground">{label}</h3>
       <p className="max-w-prose text-base whitespace-pre-line">{children}</p>
+    </section>
+  )
+}
+
+// A block of the page: its heading (and a count beside it, a line under it, something at its
+// right) above its card.
+export function PageBlock({ title, count, description, action, children }: { title: string; count?: number; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h3 className="flex items-center gap-2 text-base font-medium">{title}{count !== undefined && <Badge variant="outline" className="rounded-full font-normal tabular-nums">{count}</Badge>}</h3>
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
     </section>
   )
 }
