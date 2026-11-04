@@ -6,7 +6,7 @@
 //
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
-import { CreditCard, LogOut, Mic, MessageSquare, Palette, Search, Sparkles, User, X } from "lucide-react"
+import { Building2, CreditCard, LogOut, Mic, MessageSquare, Palette, Search, Sparkles, User, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { MenuSelect } from "@/components/menu-select"
@@ -25,10 +25,11 @@ import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { lang, setLang, tr, type Lang } from "@/i18n"
+import { UsagePage } from "@/pages/usage"
 
-type SectionId = "account" | "billing" | "appearance" | "models" | "identities" | "voice"
+type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice"
 const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
-  [{ id: "account", label: tr("账户"), icon: User }, { id: "billing", label: tr("套餐与用量"), icon: CreditCard }],
+  [{ id: "account", label: tr("账户"), icon: User }, { id: "workspace", label: tr("工作区"), icon: Building2 }, { id: "billing", label: tr("套餐与用量"), icon: CreditCard }],
   [
     { id: "appearance", label: tr("外观"), icon: Palette },
     { id: "models", label: tr("默认模型"), icon: Sparkles },
@@ -132,17 +133,18 @@ function SectionBody({ id }: { id: SectionId }) {
   const [models, setModels] = React.useState<Record<string, string>>(() => Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])))
   const [mic, setMic] = React.useState("default")
 
-  // Only what the console can back: who you are (shown, not edited here), your sign-in email
-  // and password (saved together), and signing out of this device.
+  // Only what the console can back: what you gave at sign-up (your name, work email, password;
+  // the organisation and its address under 工作区), your role and sign-ins, signing out here.
   if (id === "account") return <>
-    <Block title={tr("个人资料")}>
+    <Block title={tr("个人资料")} action={<Button onClick={saved}>{tr("保存")}</Button>}>
       <SettingRow inline label={tr("头像")}>
         <Avatar className="size-10"><AvatarFallback>{tr("陈")}</AvatarFallback></Avatar>
       </SettingRow>
+      <SettingRow label={tr("你的名字")} htmlFor="s-name">
+        <Input id="s-name" defaultValue={tr("陈思远")} autoComplete="name" required className={SETTING_CONTROL} />
+      </SettingRow>
       {([
-        [tr("姓名"), tr("陈思远")],
         [tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>],
-        [tr("工作区"), "Seekmi"],
         [tr("加入于"), tr("2026年3月12日")],
         [tr("上次登录"), tr("今天 09:14 · Chrome")],
       ] as [string, React.ReactNode][]).map(([k, v]) => (
@@ -150,7 +152,7 @@ function SectionBody({ id }: { id: SectionId }) {
       ))}
     </Block>
     <Block title={tr("登录凭据")} action={<Button onClick={saved}>{tr("保存")}</Button>}>
-      <SettingRow label={tr("邮箱")} htmlFor="s-email">
+      <SettingRow label={tr("工作邮箱")} htmlFor="s-email">
         <Input id="s-email" type="email" defaultValue="siyuan.chen@seekmi.ai" autoComplete="email" className={SETTING_CONTROL} />
       </SettingRow>
       <SettingRow label={tr("新密码")} htmlFor="s-pw" description={tr("改了之后，所有设备上的会话都会退出，需要重新登录。")}>
@@ -164,16 +166,10 @@ function SectionBody({ id }: { id: SectionId }) {
     </Block>
   </>
 
-  if (id === "billing") return (
-    <Block title={tr("套餐")} description={tr("额度按月重置，没用完的不累计。")}>
-      <SettingRow inline label={tr("当前套餐")} description={tr("每月 10,000 额度，本月已用 6,840。")}>
-        <Badge variant="secondary">Pro</Badge>
-      </SettingRow>
-      <SettingRow inline label={tr("用量和账单")} description={tr("每天的用量、各模型的消耗和发票。")}>
-        <Button variant="outline" asChild><a href="#usage" onClick={() => window.dispatchEvent(new CustomEvent("hl:settings-close"))}>{tr("查看用量")}</a></Button>
-      </SettingRow>
-    </Block>
-  )
+  if (id === "workspace") return <WorkspaceSection />
+
+  // The same as the 用量 page outside, the very component.
+  if (id === "billing") return <UsagePage />
 
   if (id === "appearance") return (
     <Block title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
@@ -228,4 +224,27 @@ function SectionBody({ id }: { id: SectionId }) {
   )
 
   return null
+}
+
+// 工作区: the organisation's name and its address, as sign-up asked for them. The address is
+// lowercase letters and digits starting with a letter; a wrong one is said under the field and
+// 保存 waits for it.
+const ADDRESS = /^[a-z][a-z0-9]*$/
+function WorkspaceSection() {
+  const [org, setOrg] = React.useState("Kuei")
+  const [addr, setAddr] = React.useState("kuei")
+  const bad = !ADDRESS.test(addr)
+  return (
+    <Block title={tr("工作区")} description={tr("改名称和地址会对工作区里所有人生效。")} action={<Button disabled={bad || !org.trim()} onClick={saved}>{tr("保存")}</Button>}>
+      <SettingRow label={tr("组织名称")} htmlFor="s-org">
+        <Input id="s-org" value={org} onChange={(e) => setOrg(e.target.value)} placeholder={tr("例如 Kuei")} autoComplete="organization" aria-invalid={!org.trim() || undefined} className={SETTING_CONTROL} />
+      </SettingRow>
+      <SettingRow label={tr("工作区地址")} htmlFor="s-addr" description={bad ? <span className="text-destructive">{tr("只能用小写字母和数字，并以字母开头。")}</span> : tr("小写字母和数字，以字母开头。")}>
+        <InputGroup className={SETTING_CONTROL}>
+          <InputGroupInput id="s-addr" value={addr} onChange={(e) => setAddr(e.target.value)} aria-invalid={bad || undefined} spellCheck={false} />
+          <InputGroupAddon align="inline-end" className="border-l pl-2 text-muted-foreground">.stevin.app</InputGroupAddon>
+        </InputGroup>
+      </SettingRow>
+    </Block>
+  )
 }
