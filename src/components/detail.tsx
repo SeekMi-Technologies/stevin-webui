@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
-  // The entity's tile; an automation's page goes without one.
+  // The entity's tile.
   media?: React.ReactNode
   title: React.ReactNode
   editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean; placeholder?: string }
