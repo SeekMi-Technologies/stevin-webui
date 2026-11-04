@@ -908,4 +908,5 @@ export const en: Record<string, string> = {
   "工作区地址": "Workspace address",
   "只能用小写字母和数字，并以字母开头。": "Use only lowercase letters and digits, starting with a letter.",
   "小写字母和数字，以字母开头。": "Lowercase letters and digits, starting with a letter.",
+  "Kuei · 所有者": "Kuei · Owner",
 }

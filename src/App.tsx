@@ -283,9 +283,11 @@ function AppSidebar({ route }: { route: string }) {
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="min-w-60">
+                {/* Who you are: your name with your plan at the right, then the company and your
+                    role in it on one grey line. */}
                 <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-                  <span className="flex items-center gap-2 font-medium text-foreground">{tr("陈思远")}<Badge variant="secondary">{tr("所有者")}</Badge></span>
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="size-3.5" />Kuei</span>
+                  <span className="flex items-center justify-between gap-2 font-medium text-foreground">{tr("陈思远")}<Badge variant="secondary" className="font-normal">Pro</Badge></span>
+                  <span className="text-xs text-muted-foreground">{tr("Kuei · 所有者")}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
