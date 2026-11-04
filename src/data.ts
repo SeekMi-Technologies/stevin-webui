@@ -229,6 +229,15 @@ export const skills = [
   { id: "oncall-handoff", name: tr("值班交接"), on: true, perms: 2, refs: 0, what: tr("整理未关闭事项，生成交接单发给下一班。"), access: [tr("创建并跟进任务"), tr("回顾未读消息")] },
 ]
 
+// Skills the team's repository offers that this workspace hasn't added yet (技能 › 可添加).
+export const skillCatalog: { id: string; name: string; perms: number; refs: number; what: string; access: string[] }[] = [
+  { id: "contract-review", name: tr("合同审阅"), perms: 1, refs: 3, what: tr("对照公司模板标出合同里的风险条款，给出修改建议。"), access: [tr("读取云文档")] },
+  { id: "okr-check", name: tr("OKR 跟进"), perms: 2, refs: 1, what: tr("每周汇总各人 OKR 进度，提醒落后的项。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
+  { id: "expense-audit", name: tr("报销初审"), perms: 1, refs: 2, what: tr("核对报销单和发票，标出超标和缺票的条目。"), access: [tr("读取云文档")] },
+  { id: "customer-faq", name: tr("客服答疑"), perms: 1, refs: 4, what: tr("按知识库回答客户的常见问题，答不了的转人工。"), access: [tr("读取云文档")] },
+  { id: "event-recap", name: tr("活动复盘"), perms: 2, refs: 1, what: tr("汇总活动数据和反馈，写成复盘文档。"), access: [tr("读取多维表格"), tr("创建文档")] },
+]
+
 export type Role = "owner" | "admin" | "member" | "viewer"
 export const ROLE_LABEL: Record<Role, string> = { owner: tr("所有者"), admin: tr("管理员"), member: tr("成员|角色"), viewer: tr("访客") }
 

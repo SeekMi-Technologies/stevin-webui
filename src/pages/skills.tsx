@@ -15,7 +15,7 @@ import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
-import { skills as seed } from "@/data"
+import { skillCatalog, skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
 import { Field, FieldError, FieldGroup } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
@@ -28,10 +28,18 @@ import { cn } from "@/lib/utils"
 export function SkillsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState<Skill[]>(() => (fresh ? [] : seed))
-  const [view, setView] = useState("all")
+  // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).
+  const [view, setView] = useState("yours")
   const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
   const shown = sub ? items.find((s) => s.id === sub) : undefined
-  const rows = items.filter((s) => (view === "all" || (view === "on") === s.on))
+  const catalog = skillCatalog.filter((k) => !items.some((i) => i.id === k.id))
+  const rows: Skill[] = view === "yours" ? items : catalog.map((k) => ({ ...k, on: false }))
+  const add = (k: (typeof skillCatalog)[number]) => {
+    const s = { ...k, on: true } as Skill
+    seed.unshift(s as (typeof seed)[number])
+    setItems((all) => [s, ...all])
+    toast(tr("已添加 {0}", [k.name]), { description: tr("已经启用，Stevin 遇到相关的请求时会用它。") })
+  }
   const paged = usePaged(rows, view)
   // A save writes into the skill itself too (the shell's breadcrumb and ⌘K read the same list).
   const save = (id: string, patch: Partial<Skill>) => {
@@ -59,18 +67,16 @@ export function SkillsPage({ sub }: { sub?: string }) {
         </Button>
         <Button size="sm" onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </TopBar>
-      {/* A first login has no skills yet: say what they are and how to get the first. */}
-      {!items.length ? (
-        <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("技能教 Stevin 怎么做一类事，比如写周报、整理会议纪要。可以自己写一个，或者从团队的技能仓库同步。")}>
-          <Button variant="secondary" onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
-        </PageEmpty>
-      ) : <>
       <ListToolbar value={view} onValueChange={setView} tabs={[
-        { value: "all", label: tr("全部"), count: items.length },
-        { value: "on", label: tr("已启用"), count: items.filter((s) => s.on).length },
-        { value: "off", label: tr("已关闭"), count: items.filter((s) => !s.on).length },
+        { value: "yours", label: tr("已添加|技能"), count: items.length },
+        { value: "discover", label: tr("可添加|技能"), count: catalog.length },
       ]} />
-      {rows.length ? (
+      {/* A first login has no skills yet: say what they are and where to get the first. */}
+      {view === "yours" && !items.length ? (
+        <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("技能教 Stevin 怎么做一类事，比如写周报、整理会议纪要。可以自己写一个，或者从团队的技能仓库添加。")}>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的技能")}</Button>
+        </PageEmpty>
+      ) : rows.length ? (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -81,7 +87,18 @@ export function SkillsPage({ sub }: { sub?: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.rows.map((s) => (
+            {paged.rows.map((s) => view === "discover" ? (
+              <TableRow key={s.id}>
+                <TableCell className="max-w-0">
+                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
+                </TableCell>
+                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
+                <TableCell><Button size="sm" variant="outline" onClick={() => add(skillCatalog.find((k) => k.id === s.id)!)}>{tr("添加")}</Button></TableCell>
+                <TableCell>
+                  <RowMenu items={[{ label: tr("添加"), onSelect: () => add(skillCatalog.find((k) => k.id === s.id)!) }]} />
+                </TableCell>
+              </TableRow>
+            ) : (
               <TableRow key={s.id} className="cursor-pointer" onClick={() => openDetail("skills", s.id)}>
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
@@ -99,9 +116,8 @@ export function SkillsPage({ sub }: { sub?: string }) {
             <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>
-      ) : <NoMatch onClear={() => setView("all")} />}
+      ) : <NoMatch />}
       <TablePager paged={paged} />
-      </>}
     </div>
   )
 }
