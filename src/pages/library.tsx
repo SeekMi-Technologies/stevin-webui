@@ -161,9 +161,9 @@ function LibraryDetail({ l }: { l: LibItem }) {
               <ItemGroup className="gap-4">
                 {transcriptPreview.map((t, i) => (
                   <Item key={i} size="sm" className="items-start gap-3 p-0">
-                    <ItemMedia className="w-10 pt-0.5 font-mono text-xs text-muted-foreground tabular-nums">{t.at}</ItemMedia>
+                    <ItemMedia className="w-10 translate-y-0! self-start! font-mono text-xs leading-4 text-muted-foreground tabular-nums">{t.at}</ItemMedia>
                     <ItemContent className="gap-1">
-                      <ItemTitle className="text-xs font-medium text-muted-foreground">{t.who}</ItemTitle>
+                      <ItemTitle className="text-xs leading-4 font-medium text-muted-foreground">{t.who}</ItemTitle>
                       <ItemDescription className="line-clamp-none text-sm text-text-secondary">{t.text}</ItemDescription>
                     </ItemContent>
                   </Item>
