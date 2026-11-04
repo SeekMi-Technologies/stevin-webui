@@ -630,6 +630,8 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         // The side is one grey panel: each property a small label over its value, people and
         // group chats with a small tile, as the console's skill page has it.
         <SidePanel>
+          {/* What it does heads the panel, as a skill's 做什么 and an integration's 简介. */}
+          <Prop label={tr("做什么")}><span className="whitespace-pre-line">{a.goal}</span></Prop>
           <Prop label={tr("创建人")}><Who name={a.owner} /><span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日", [a.id - 20])}</span></Prop>
           <Prop label={tr("运行身份")}>{st.runAs === "owner" ? <Who name={a.owner} /> : <Who name={tr("Stevin 工作区账号")} icon={<Bot />} />}</Prop>
           <Prop label={tr("触发条件")}>
@@ -651,11 +653,6 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           </Prop>
         </SidePanel>
       }>
-        {/* What it does leads the main column, as a skill's description does. */}
-        <section className="flex flex-col gap-2">
-          <h3 className="text-xs text-muted-foreground">{tr("做什么")}</h3>
-          <p className="text-base whitespace-pre-line">{a.goal}</p>
-        </section>
         <section className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Tabs value={tab} onValueChange={setTab}>
