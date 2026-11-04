@@ -8,7 +8,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
@@ -17,7 +16,6 @@ import { StatusBadge } from "@/components/status"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
-import { cn } from "@/lib/utils"
 
 type Person = (typeof seed)[number]
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
@@ -62,18 +60,18 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
   return (
     <Collapsible open={open}>
     <CollapsibleContent>
-    <Card size="sm">
-      <CardHeader className="border-b">
-        <CardTitle className="flex h-7 items-center">{tr("通过邮箱邀请新成员")}</CardTitle>
-        <CardAction className="flex h-7 items-center">
-          <Button size="sm" disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {rows.map((r, i) => (
-          <div key={r.key} className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-            <Field data-invalid={!!errors[r.key] || undefined}>
-              <FieldLabel htmlFor={`invite-${r.key}`} className={cn(i > 0 && "sm:sr-only")}>{tr("邮箱地址")}</FieldLabel>
+    {/* Drawn as the table under it (and as 最近的改动 on the permissions page): a 40-tall grey
+        header row with 邀请 at its end, then one 48-tall line per address. */}
+    <div className="overflow-hidden rounded-xl border">
+      <div className="flex h-10 items-center gap-2 bg-muted/50 pr-1.5 pl-4 text-sm">
+        {tr("通过邮箱邀请新成员")}
+        <Button size="sm" className="ml-auto" disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+      </div>
+      <ul className="divide-y border-t">
+        {rows.map((r) => (
+          <li key={r.key} className="grid gap-2 px-4 py-2 sm:grid-cols-2 sm:gap-4">
+            <Field data-invalid={!!errors[r.key] || undefined} className="gap-1">
+              <FieldLabel htmlFor={`invite-${r.key}`} className="sr-only">{tr("邮箱地址")}</FieldLabel>
               <InputGroup>
                 <InputGroupAddon><Mail /></InputGroupAddon>
                 <InputGroupInput id={`invite-${r.key}`} type="email" inputMode="email" autoComplete="off" placeholder="jane@example.com"
@@ -89,15 +87,17 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
               {errors[r.key] && <FieldError>{errors[r.key]}</FieldError>}
             </Field>
             <Field>
-              <FieldLabel className={cn(i > 0 && "sm:sr-only")}>{tr("角色")}</FieldLabel>
+              <FieldLabel className="sr-only">{tr("角色")}</FieldLabel>
               <MenuSelect value={r.role} label={tr("角色")} className="w-full" onValueChange={(v) => set(r.key, { role: v as Role })}
                 options={ROLES.filter((x) => x !== "owner").map((x) => ({ value: x, label: ROLE_LABEL[x] }))} />
             </Field>
-          </div>
+          </li>
         ))}
-        <Button variant="outline" className="w-fit" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
-      </CardContent>
-    </Card>
+        <li className="flex h-10 items-center px-2">
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
+        </li>
+      </ul>
+    </div>
     </CollapsibleContent>
     </Collapsible>
   )
