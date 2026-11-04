@@ -19,6 +19,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { tr } from "@/i18n"
 
 export function ListTable({ className, ...props }: React.ComponentProps<typeof Table>) {
@@ -145,17 +146,48 @@ export function FilterSelect({ value, onValueChange, all, options, label }: {
   )
 }
 
+// A page with nothing in it yet (a first login), shadcn's Empty as the console draws it: on the
+// light grey of the side panels, no dashed line; the thing's tile (as in a page head), what will
+// be here and how to start, then the ways in (a main button, a second one, or the first things
+// to pick, each with its own button). `compact` for a filter that leaves nothing.
+export function PageEmpty({ icon, title, description, children, compact }: { icon: React.ReactNode; title: string; description: string; children?: React.ReactNode; compact?: boolean }) {
+  return (
+    <Empty className={cn("rounded-xl border-0 bg-sidebar", compact ? "py-10" : "min-h-96")}>
+      <EmptyHeader className="max-w-md">
+        <EmptyMedia variant="icon" className="size-12 rounded-xl border bg-background text-foreground [&_svg]:size-5">{icon}</EmptyMedia>
+        <EmptyTitle className="text-base">{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      {children && <EmptyContent className="max-w-md">{children}</EmptyContent>}
+    </Empty>
+  )
+}
+
 // What a list shows when a segment or a filter leaves nothing in it.
 export function NoMatch({ onClear }: { onClear?: () => void }) {
   return (
-    <Empty className="border">
-      <EmptyHeader>
-        <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
-        <EmptyTitle>{tr("这里没有内容")}</EmptyTitle>
-        <EmptyDescription>{tr("换个分段或筛选看看。")}</EmptyDescription>
-      </EmptyHeader>
-      {onClear && <EmptyContent><Button variant="outline" size="sm" onClick={onClear}>{tr("清除筛选")}</Button></EmptyContent>}
-    </Empty>
+    <PageEmpty compact icon={<Inbox />} title={tr("这里没有内容")} description={tr("换个分段或筛选看看。")}>
+      {onClear && <Button variant="outline" size="sm" onClick={onClear}>{tr("清除筛选")}</Button>}
+    </PageEmpty>
+  )
+}
+
+// The first few things to pick inside an empty page: each a row with its tile, name and line,
+// and its button; a link to the whole catalogue under them.
+export function EmptyPicks({ items, more }: { items: { key: string; media: React.ReactNode; title: string; sub: string; action: React.ReactNode }[]; more?: React.ReactNode }) {
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <ItemGroup className="gap-2 text-left">
+        {items.map((x) => (
+          <Item key={x.key} variant="outline" size="sm" className="flex-nowrap bg-background">
+            <ItemMedia>{x.media}</ItemMedia>
+            <ItemContent className="min-w-0"><ItemTitle>{x.title}</ItemTitle><ItemDescription className="truncate">{x.sub}</ItemDescription></ItemContent>
+            <ItemActions>{x.action}</ItemActions>
+          </Item>
+        ))}
+      </ItemGroup>
+      {more}
+    </div>
   )
 }
 

@@ -950,4 +950,7 @@ export const en: Record<string, string> = {
   "注册并安装": "Register and install",
   "描述": "Description",
   "连接之后，这里会列出它提供的工具，逐个审核后才开放。": "Once connected, its tools are listed here; each opens once reviewed.",
+  "查看全部 {0} 个集成": "See all {0} integrations",
+  "查看全部 {0} 个 MCP": "See all {0} MCP servers",
+  "。": ".",
 }

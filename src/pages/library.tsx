@@ -1,12 +1,11 @@
 import { useDemo } from "@/demo"
 import { toast } from "sonner"
-import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { FillerRows, FilterSelect, ListTable, ListToolbar, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
+import { AudioLines, Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Message, MessageContent, MessageGroup, MessageHeader } from "@/components/ui/message"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { library, transcriptPreview, type LibItem } from "@/data"
@@ -31,14 +30,9 @@ export function LibraryPage({ sub }: { sub?: string }) {
   const paged = usePaged(rows, `${kind}|${owner}`)
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
   if (all.length === 0) return (
-    <Empty className="border">
-      <EmptyHeader>
-        <EmptyMedia variant="icon"><Library /></EmptyMedia>
-        <EmptyTitle>{tr("资料库还是空的")}</EmptyTitle>
-        <EmptyDescription>{tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent><Button size="sm" variant="outline" asChild><a href="#live">{tr("开始一次实时对话")}</a></Button></EmptyContent>
-    </Empty>
+    <PageEmpty icon={<Library />} title={tr("资料库还是空的")} description={tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}>
+      <Button asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+    </PageEmpty>
   )
   return (
     <div className="flex flex-col gap-4">
@@ -193,14 +187,9 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Card>
             <CardHeader><CardTitle>{tr("预览")}</CardTitle></CardHeader>
             <CardContent>
-              <Empty className="border border-dashed">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><FileText /></EmptyMedia>
-                  <EmptyTitle>{tr("{0} 文件", [ext(l.name)])}</EmptyTitle>
-                  <EmptyDescription>{tr("这种格式不能在浏览器里预览，下载后在电脑上打开。")}</EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent><Button size="sm" variant="outline" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button></EmptyContent>
-              </Empty>
+              <PageEmpty compact icon={<FileText />} title={tr("{0} 文件", [ext(l.name)])} description={tr("这种格式不能在浏览器里预览，下载后在电脑上打开。")}>
+                <Button size="sm" variant="outline" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>
+              </PageEmpty>
             </CardContent>
           </Card>
         </DetailGrid>

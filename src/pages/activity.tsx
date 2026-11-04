@@ -14,12 +14,11 @@ import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { FillerRows, ListTable, NameCell, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
 import { checklist, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { tr } from "@/i18n"
 
 const FILTERS = [
@@ -123,14 +122,12 @@ export function ActivityPage() {
 
       {items.length === 0 ? (
         // No task yet (a first login): what a task is and where one comes from.
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon"><ListTodo /></EmptyMedia>
-            <EmptyTitle>{tr("还没有任务")}</EmptyTitle>
-            <EmptyDescription>{tr("在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。")}</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent><Button size="sm" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />{tr("新建任务")}</Button></EmptyContent>
-        </Empty>
+        <PageEmpty icon={<ListTodo />} title={tr("还没有任务")} description={tr("在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。")}>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
+            <Button variant="outline" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+          </div>
+        </PageEmpty>
       ) : (
       <div className="flex flex-col gap-3">
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}

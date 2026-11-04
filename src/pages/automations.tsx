@@ -1,8 +1,7 @@
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { useDemo } from "@/demo"
-import { FillerRows, ListTable, NameCell, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { FillerRows, ListTable, NameCell, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -462,14 +461,9 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast(tr("已删除这条自动化")) }} onDuplicate={() => duplicate(shown)} />
 
   if (items.length === 0) return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyMedia variant="icon"><Zap /></EmptyMedia>
-          <EmptyTitle>{tr("还没有自动化")}</EmptyTitle>
-          <EmptyDescription>{tr("让 Stevin 到点、或者收到事件时自己去做一件事，比如每周五写周报草稿、新线索进来时分配给销售。")}</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent><Button size="sm" onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button></EmptyContent>
-      </Empty>
+      <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 到点、或者收到事件时自己去做一件事，比如每周五写周报草稿、新线索进来时分配给销售。")}>
+        <Button onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
+      </PageEmpty>
   )
 
   return (

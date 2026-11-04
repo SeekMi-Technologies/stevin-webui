@@ -1,7 +1,6 @@
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { EmptyPicks, FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { BookOpen, ChartColumn, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
@@ -98,14 +97,14 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
         { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
       ]} />
       {view === "yours" && rows.length === 0 ? (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon"><Plug /></EmptyMedia>
-            <EmptyTitle>{tr("还没有接入任何集成")}</EmptyTitle>
-            <EmptyDescription>{tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent><Button size="sm" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button></EmptyContent>
-        </Empty>
+        <PageEmpty icon={<Plug />} title={tr("还没有接入任何集成")} description={tr("先接入飞书或 Lark：Stevin 在那里接收请求、回复结果。其他工具之后随时可以加。")}>
+          <EmptyPicks
+            items={seed.filter((x) => x.id === "feishu" || x.id === "lark").map((x) => {
+              const I = ICON[x.icon]
+              return { key: x.id, media: <LogoTile><I /></LogoTile>, title: x.name, sub: x.desc.split(tr("。"))[0] + tr("。"), action: <Button size="sm" variant="outline" onClick={() => openDetail("integrations", x.id)}>{tr("连接")}</Button> }
+            })}
+            more={<Button variant="link" size="sm" className="self-center" onClick={() => setView("discover")}>{tr("查看全部 {0} 个集成", [seed.length])}</Button>} />
+        </PageEmpty>
       ) : rows.length ? (
         <ListTable>
           <TableHeader>
