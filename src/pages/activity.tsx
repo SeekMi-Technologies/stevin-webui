@@ -2,7 +2,7 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useEffect, useMemo, useState } from "react"
-import { AudioLines, Check, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, Zap } from "lucide-react"
+import { ArrowUpRight, AudioLines, Check, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -13,13 +13,15 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { FillerRows, ListTable, NameCell, PageEmpty, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
-import { checklist, tasks as seed, type Task } from "@/data"
+import { automations, checklist, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
@@ -174,7 +176,7 @@ export function ActivityPage() {
                   <TableCell>
                     <RowMenu items={[
                       { label: tr("查看详情"), onSelect: () => setOpen(t) },
-                      ...(t.source === tr("自动化|来源") ? [{ label: tr("查看来源自动化"), href: "#automations" }] : []),
+                      ...(t.automation ? [{ label: tr("查看自动化"), href: `#automations/${t.automation}` }] : []),
                       ...(t.status === "failed" ? [{ label: tr("复制为新任务"), onSelect: () => setCreating(true) }] : []),
                     ]} />
                   </TableCell>
@@ -189,74 +191,85 @@ export function ActivityPage() {
       </div>
       )}
 
-      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <SheetContent className="sm:max-w-lg">
-          {open && (
-            <>
-              <SheetHeader>
-                <div className="flex items-center gap-2">
-                  <TaskBadge status={open.status} />
-                  <span className="text-xs text-muted-foreground">#{open.id}</span>
+      {/* A task opens as the settings dialog does: a large dialog with a title bar (state, number,
+          title, ✕), a column at the left with what it is (who asked, from where, when, which
+          model), the body at the right (approval, goal, steps, result), its actions in a bar
+          along the bottom. On a phone it fills the screen and the column sits on top. */}
+      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent showCloseButton={false} onOpenAutoFocus={(e) => e.preventDefault()}
+          className="flex h-[min(40rem,calc(100svh-2rem))] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+          {open && <>
+            <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
+              <DialogTitle className="min-w-0 truncate text-base font-medium">{open.title}</DialogTitle>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{open.id}</span>
+              <DialogDescription className="sr-only">{open.goal}</DialogDescription>
+              <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
+            </div>
+            <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
+              <aside className="flex shrink-0 flex-col gap-5 border-r p-6 md:w-64 max-md:grid max-md:grid-cols-2 max-md:gap-4 max-md:border-r-0 max-md:border-b max-md:p-4">
+                <Prop label={tr("状态")}><TaskBadge status={open.status} /></Prop>
+                <Prop label={tr("发起人")}><span>{open.requester}</span></Prop>
+                <Prop label={tr("来源")}><span>{open.automation ? automations.find((a) => a.id === open.automation)?.name ?? open.source : open.source}</span></Prop>
+                <Prop label={tr("时间")}><span className="tabular-nums">{open.day} {open.time}</span></Prop>
+                <Prop label={tr("模型")}><span>{open.model}</span></Prop>
+              </aside>
+              <ScrollArea className="min-h-0 flex-1 max-md:flex-none">
+                <div className="flex flex-col gap-6 px-8 py-6 max-sm:px-4">
+                  {open.approval && (
+                    <Alert>
+                      <AlertTitle>{tr("等待你批准")}</AlertTitle>
+                      <AlertDescription>{open.approval}</AlertDescription>
+                    </Alert>
+                  )}
+                  <Prop label={tr("目标")}><p className="text-base">{open.goal}</p></Prop>
+                  <Prop label={tr("步骤")}>
+                    <ol className="flex flex-col">
+                      {open.steps.map((st, i) => (
+                        <li key={i} className="flex min-h-10 items-center gap-3 border-t text-sm first:border-t-0">
+                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span>{st}
+                        </li>
+                      ))}
+                    </ol>
+                  </Prop>
+                  {open.result && <Prop label={tr("结果")}><div className="rounded-xl bg-sidebar p-4 text-sm">{open.result}</div></Prop>}
                 </div>
-                <SheetTitle>{open.title}</SheetTitle>
-                <SheetDescription>{open.requester} · {open.source} · {open.day} {open.time} · {open.model}</SheetDescription>
-              </SheetHeader>
-              <div className="flex flex-col gap-5 overflow-y-auto px-4">
-                {open.approval && (
-                  <Alert>
-                    <AlertTitle>{tr("等待你批准")}</AlertTitle>
-                    <AlertDescription>{open.approval}</AlertDescription>
-                  </Alert>
-                )}
-                <section className="flex flex-col gap-1.5">
-                  <span className="text-xs text-muted-foreground">{tr("目标")}</span>
-                  <p className="text-sm">{open.goal}</p>
-                </section>
-                <section className="flex flex-col gap-1.5">
-                  <span className="text-xs text-muted-foreground">{tr("步骤")}</span>
-                  <ItemGroup>
-                    {open.steps.map((s, i) => (
-                      <Item key={i} size="xs">
-                        <ItemMedia><span className="flex size-5 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span></ItemMedia>
-                        <ItemContent><ItemTitle className="font-normal">{s}</ItemTitle></ItemContent>
-                      </Item>
-                    ))}
-                  </ItemGroup>
-                </section>
-                {open.result && (
-                  <section className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">{tr("结果")}</span>
-                    <Item variant="muted" className="bg-sidebar"><ItemContent className="text-sm">{open.result}</ItemContent></Item>
-                  </section>
-                )}
-              </div>
-              <SheetFooter className="flex-row justify-end">
-                {open.status === "review" ? (
-                  <>
-                    <Button variant="outline" onClick={() => decide(open, false)}>{tr("拒绝")}</Button>
-                    <Button onClick={() => decide(open, true)}>{tr("批准")}</Button>
-                  </>
-                ) : (
-                  <>
-                    <Button variant="outline" onClick={() => toast(tr("已复制结果"))}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>
-                    <Button variant="outline" onClick={() => { setOpen(null); setCreating(true) }}>{tr("复制为新任务")}</Button>
-                  </>
-                )}
-              </SheetFooter>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
+              </ScrollArea>
+            </div>
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
+              {/* A run of an automation also opens that automation's own page. */}
+              {open.automation && (
+                <Button variant="ghost" className="mr-auto" asChild>
+                  <a href={`#automations/${open.automation}`} onClick={() => setOpen(null)}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                </Button>
+              )}
+              {open.status === "review" ? (
+                <>
+                  <Button variant="outline" onClick={() => decide(open, false)}>{tr("拒绝")}</Button>
+                  <Button onClick={() => decide(open, true)}>{tr("批准")}</Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="outline" onClick={() => toast(tr("已复制结果"))}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>
+                  <Button variant="outline" onClick={() => { setOpen(null); setCreating(true) }}>{tr("复制为新任务")}</Button>
+                </>
+              )}
+            </div>
+          </>}
+        </DialogContent>
+      </Dialog>
 
-      <Sheet open={creating} onOpenChange={setCreating}>
-        <SheetContent className="sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>{tr("新建任务")}</SheetTitle>
-            <SheetDescription>{tr("Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</SheetDescription>
-          </SheetHeader>
+      {/* 新建任务 in the same dialog, narrower and without the column. */}
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent showCloseButton={false}
+          className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+          <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
+            <DialogTitle className="text-base font-medium">{tr("新建任务")}</DialogTitle>
+            <DialogDescription className="sr-only">{tr("Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</DialogDescription>
+            <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
+          </div>
           <form
             id="create"
-            className="flex flex-1 flex-col px-4"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6 max-sm:px-4"
             onSubmit={(e) => {
               e.preventDefault()
               const title = new FormData(e.currentTarget).get("title") as string
@@ -272,17 +285,17 @@ export function ActivityPage() {
               </Field>
               <Field className="flex-1">
                 <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" className="min-h-48 flex-1" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
-                <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。")}</FieldDescription>
+                <Textarea id="f-goal" name="goal" className="min-h-48 flex-1 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
+                <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
               </Field>
             </FieldGroup>
           </form>
-          <SheetFooter className="flex-row justify-end">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
             <Button variant="outline" onClick={() => setCreating(false)}>{tr("取消")}</Button>
             <Button type="submit" form="create">{tr("运行")}</Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

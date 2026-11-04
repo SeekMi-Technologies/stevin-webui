@@ -24,6 +24,8 @@ export type Task = {
   steps: string[]
   approval?: string
   result?: string
+  // A run of an automation: its id, for 查看自动化.
+  automation?: number
 }
 
 export const tasks: Task[] = [
@@ -31,9 +33,9 @@ export const tasks: Task[] = [
   { id: 1283, title: tr("删除 Q2 过期的测试日程"), status: "review", requester: tr("周子航"), source: tr("飞书"), day: tr("今天"), time: "14:05", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("清理 Q2 遗留的 17 个测试日程。"), steps: [tr("查询日历：找到 17 个日程"), tr("等待审批：删除 17 个日程")], approval: tr("删除 17 个日程（calendar.events.delete）") },
   { id: 1282, title: tr("给新入职的 3 位同事开通账号"), status: "review", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: "13:48", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("为王一鸣、赵可欣、李想开通控制台账号，并在飞书私信发送临时密码。"), steps: [tr("核对通讯录：3 人均已同步"), tr("等待审批：开通 3 个账号")], approval: tr("开通 3 个账号并发送临时密码（people.provision）") },
   { id: 1281, title: tr("汇总昨天客服群的未读消息"), status: "done", requester: tr("林晓雨"), source: tr("实时对话"), day: tr("今天"), time: "11:20", duration: tr("3 分钟"), model: "gpt-5.1-mini", goal: tr("我离开期间客服群聊了什么？"), steps: [tr("读取 214 条未读"), tr("按话题聚类"), tr("生成速览")], result: tr("共 214 条消息，主要 3 个话题：退款流程变更（58 条）、iOS 18 登录问题（41 条）、周五团建（23 条）。已把速览发到你的飞书私信。") },
-  { id: 1280, title: tr("每日站会纪要"), status: "done", requester: tr("自动化 · 每日站会"), source: tr("自动化|来源"), day: tr("今天"), time: "10:00", duration: tr("4 分钟"), model: "gpt-5.1-mini", goal: tr("根据站会录音生成纪要并发到研发群。"), steps: [tr("转写录音（18 分钟）"), tr("提取待办 7 项"), tr("发送到「研发群」")], result: tr("纪要已发送，7 项待办已建为飞书任务并指派。") },
+  { id: 1280, automation: 41, title: tr("每日站会纪要"), status: "done", requester: tr("自动化 · 每日站会"), source: tr("自动化|来源"), day: tr("今天"), time: "10:00", duration: tr("4 分钟"), model: "gpt-5.1-mini", goal: tr("根据站会录音生成纪要并发到研发群。"), steps: [tr("转写录音（18 分钟）"), tr("提取待办 7 项"), tr("发送到「研发群」")], result: tr("纪要已发送，7 项待办已建为飞书任务并指派。") },
   { id: 1279, title: tr("核对 9 月供应商发票金额"), status: "failed", requester: tr("王佳琪"), source: tr("飞书"), day: tr("今天"), time: "09:41", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("核对 9 月 36 张供应商发票与采购单的金额是否一致。"), steps: [tr("读取发票文件夹"), tr("无法访问「财务/2026-09」：缺少 drive.read 权限")], result: tr("没有执行成功，什么都没做。缺少云文档读取权限，请在「权限」页给成员开启 data:read。") },
-  { id: 1278, title: tr("生成 W43 周报草稿"), status: "queued", requester: tr("自动化 · 周报"), source: tr("自动化|来源"), day: tr("今天"), time: "09:00", duration: "—", model: "gpt-5.1", goal: tr("汇总本周各项目进展生成周报草稿。"), steps: [tr("排队中，等待前一个任务完成")] },
+  { id: 1278, automation: 40, title: tr("生成 W43 周报草稿"), status: "queued", requester: tr("自动化 · 周报"), source: tr("自动化|来源"), day: tr("今天"), time: "09:00", duration: "—", model: "gpt-5.1", goal: tr("汇总本周各项目进展生成周报草稿。"), steps: [tr("排队中，等待前一个任务完成")] },
   { id: 1277, title: tr("把产品需求文档移进知识库"), status: "done", requester: tr("周子航"), source: tr("飞书"), day: tr("昨天"), time: "18:12", duration: tr("5 分钟"), model: "gpt-5.1", goal: tr("把 12 篇 PRD 移到「产品/需求」知识库并整理目录。"), steps: [tr("找到 12 篇文档"), tr("新建 3 个目录"), tr("移动 12 篇文档")], result: tr("12 篇文档已移入知识库，按「增长 / 支付 / 平台」分了 3 个目录。") },
   { id: 1276, title: tr("预订周四下午的大会议室"), status: "done", requester: tr("陈思远"), source: tr("实时对话"), day: tr("昨天"), time: "16:30", duration: tr("1 分钟"), model: "gpt-5.1-mini", goal: tr("周四 14:00–16:00 订一个能坐 12 人的会议室。"), steps: [tr("查询空闲会议室"), tr("预订「长城厅」")], result: tr("已预订长城厅（12 人，带投屏），周四 14:00–16:00。") },
   { id: 1275, title: tr("统计 10 月活跃用户留存"), status: "done", requester: tr("赵可欣"), source: tr("控制台"), day: tr("昨天"), time: "15:02", duration: tr("8 分钟"), model: "gpt-5.1", goal: tr("计算 10 月新用户第 1/7/14 日留存。"), steps: [tr("读取埋点表"), tr("运行 Python 计算"), tr("生成图表")], result: tr("D1 留存 41.2%，D7 22.8%，D14 17.5%；D7 比 9 月提升 2.1 个百分点。") },
