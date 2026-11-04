@@ -1,19 +1,22 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
-import type React from "react"
+import * as React from "react"
 import { FillerRows, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, Copy, Lightbulb, ShieldCheck } from "lucide-react"
+import { ChevronDown, Copy, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
+import { TopBar } from "@/components/top-bar"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
-import { Field, FieldError } from "@/components/ui/field"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -32,10 +35,27 @@ export function SkillsPage({ sub }: { sub?: string }) {
     setItems((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x)))
     announceSaved()
   }
+  // 新建技能: a skill of your own (or the team's), written as its SKILL.md; it opens once saved.
+  const create = (k: Skill) => {
+    seed.unshift(k as (typeof seed)[number])
+    setItems((all) => [k, ...all])
+    location.hash = `skills/${k.id}`
+    toast(tr("技能已创建"), { description: k.name })
+  }
+  if (sub === "new") return <NewSkill taken={items.map((k) => k.id)} onCreate={create} />
   if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} />
 
   return (
     <div className="flex flex-col gap-4">
+      {/* The page's two actions in the top bar: pull the team's skills from their repository,
+          and write a new one. */}
+      <TopBar slot="actions">
+        <Button variant="outline" size="sm" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
+          <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
+        </Button>
+        <Button size="sm" onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
+      </TopBar>
+      <p className="text-muted-foreground">{tr("Stevin 学会的事：团队的技能，和你自己的。")}</p>
       <ListToolbar value={view} onValueChange={setView} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         { value: "on", label: tr("已启用"), count: items.filter((s) => s.on).length },
@@ -76,7 +96,100 @@ export function SkillsPage({ sub }: { sub?: string }) {
   )
 }
 
-type Skill = (typeof seed)[number] & { doc?: string }
+type Skill = (typeof seed)[number] & { doc?: string; team?: boolean }
+
+// A new SKILL.md: YAML frontmatter with its name and when to read it, then the instructions.
+const TEMPLATE = `---
+name: my-skill
+description: ${tr("一句话说清 Stevin 什么时候该读这个技能。")}
+---
+# ${tr("我的技能")}
+
+${tr("在这里写 Stevin 要照着做的说明。")}
+`
+const NAME = /^[a-z0-9-]{1,24}$/
+// The frontmatter's name and description, or what is wrong with them.
+function parseSkill(doc: string): { name?: string; description?: string; error?: string } {
+  const m = doc.match(/^---\s*\n([\s\S]*?)\n---\s*(\n|$)/)
+  if (!m) return { error: tr("开头要有 --- 包起来的 YAML 头信息。") }
+  const field = (k: string) => m[1].match(new RegExp(`^${k}:\\s*(.*)$`, "m"))?.[1].trim()
+  const name = field("name"), description = field("description")
+  if (!name) return { error: tr("头信息里缺 name。") }
+  if (!NAME.test(name)) return { error: tr("name 只能用小写字母、数字和 -，最多 24 个字符。") }
+  if (!description) return { error: tr("头信息里缺 description。") }
+  return { name, description }
+}
+
+// 新建技能 (#skills/new): its SKILL.md in a large plain editor, the files it may open below
+// (添加文件 makes an empty one to name, 上传文件… takes files from the computer; .py ones run
+// in the sandbox), whether it is the team's, and 取消 / 保存 in the sticky top bar (保存 off,
+// the reason beside it, until the frontmatter is right).
+function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) => void }) {
+  const [doc, setDoc] = useState(TEMPLATE)
+  const [files, setFiles] = useState<{ key: number; name: string }[]>([])
+  const [team, setTeam] = useState(false)
+  const upload = React.useRef<HTMLInputElement>(null)
+  const parsed = parseSkill(doc)
+  const reason = parsed.error ?? (taken.includes(parsed.name!) ? tr("已经有叫 {0} 的技能了。", [parsed.name!]) : undefined)
+  const add = (names: string[]) => setFiles((f) => [...f, ...names.map((name, i) => ({ key: Date.now() + i, name }))])
+  const save = () => {
+    if (reason) return
+    onCreate({ id: parsed.name!, name: parsed.name!, on: true, perms: 0, refs: files.filter((f) => f.name.trim()).length, what: parsed.description!, access: [], doc, team })
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      <TopBar slot="actions"><EditActions onCancel={() => { location.hash = "skills" }} onSave={save} reason={reason} /></TopBar>
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-mono">SKILL.md</CardTitle>
+          <CardDescription>{tr("YAML 头信息里写 name（小写字母、数字和 -，最多 24 个字符）和 description，后面是说明。")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Field>
+            <Textarea value={doc} onChange={(e) => setDoc(e.target.value)} aria-label="SKILL.md" aria-invalid={!!parsed.error || undefined} spellCheck={false}
+              className="min-h-[28rem] font-mono text-xs leading-relaxed md:text-xs" />
+            {parsed.error && <FieldError>{parsed.error}</FieldError>}
+          </Field>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>{tr("补充资料")}</CardTitle>
+          <CardDescription>{tr("技能里让 Stevin 打开的文件；.py 文件会成为沙箱里的辅助脚本。")}</CardDescription>
+          <CardAction className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => add([""])}><FilePlus data-icon="inline-start" />{tr("添加文件")}</Button>
+            <Button variant="outline" size="sm" onClick={() => upload.current?.click()}><Upload data-icon="inline-start" />{tr("上传文件…")}</Button>
+            <input ref={upload} type="file" multiple hidden onChange={(e) => { add([...(e.target.files ?? [])].map((f) => f.name)); e.target.value = "" }} />
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          {files.length ? (
+            <ItemGroup className="gap-2">
+              {files.map((f) => (
+                <Item key={f.key} variant="outline" size="sm" className="flex-nowrap py-1.5">
+                  <ItemContent className="min-w-0">
+                    <Input value={f.name} onChange={(e) => setFiles((all) => all.map((x) => (x.key === f.key ? { ...x, name: e.target.value } : x)))} placeholder="references/notes.md"
+                      aria-label={tr("文件名")} autoFocus={!f.name} className="h-8 border-0 px-0 font-mono text-xs shadow-none focus-visible:ring-0 md:text-xs dark:bg-transparent" />
+                  </ItemContent>
+                  <ItemActions>
+                    {f.name.endsWith(".py") && <Badge variant="secondary" className="font-normal">{tr("沙箱脚本")}</Badge>}
+                    <Button variant="ghost" size="icon-sm" aria-label={tr("移除 {0}", [f.name || tr("这个文件")])} onClick={() => setFiles((all) => all.filter((x) => x.key !== f.key))} className="text-muted-foreground hover:text-destructive"><X /></Button>
+                  </ItemActions>
+                </Item>
+              ))}
+            </ItemGroup>
+          ) : <p className="rounded-lg border border-dashed py-5 text-center text-muted-foreground">{tr("还没有补充资料。")}</p>}
+        </CardContent>
+      </Card>
+      <Field orientation="horizontal">
+        <Checkbox id="k-team" checked={team} onCheckedChange={(v) => setTeam(!!v)} />
+        <FieldLabel htmlFor="k-team" className="font-normal">{tr("设为团队技能（所有人的 Stevin 都会读）")}</FieldLabel>
+      </Field>
+      {/* On a phone the top bar has no room for the reason beside 保存: it is said here. */}
+      {reason && <p className="text-xs text-muted-foreground sm:hidden">{reason}</p>}
+    </div>
+  )
+}
 
 // The full instructions Stevin reads (a skill's SKILL.md); until someone edits them, a template
 // built from its name.
@@ -126,7 +239,7 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: tried && bad?.name } : undefined}
         // As the automation's head: one grey line (its id · permissions · references · when it
         // changed), 编辑 and ⋯, the switch at the far right; while editing, 取消 / 保存.
-        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}<span>{tr("{0}月{1}日更新", [10, 14 + (s.id.length % 10)])}</span>{!s.on && <span>{tr("已关闭")}</span>}</>}
+        meta={<><span className="font-mono">{s.id}</span>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}<span>{tr("{0}月{1}日更新", [10, 14 + (s.id.length % 10)])}</span>{s.team && <span>{tr("团队技能")}</span>}{!s.on && <span>{tr("已关闭")}</span>}</>}
         toggle={edit ? undefined : { checked: s.on, onCheckedChange: onToggle, label: tr("启用或关闭 {0}", [s.name]) }}
         actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
           <HeadEdit onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }} />

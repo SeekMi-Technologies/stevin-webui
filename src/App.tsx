@@ -70,7 +70,7 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
   library: (id) => library.find((l) => String(l.id) === id)?.name,
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
   mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
-  skills: (id) => skills.find((k) => k.id === id)?.name,
+  skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name),
 }
 
 // The status pages (404, no network, failed) and how the demo reaches them.
