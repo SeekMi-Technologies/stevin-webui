@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Hand, LoaderCircle } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { STATUS_LABEL, type TaskStatus } from "@/data"
 
@@ -11,12 +12,12 @@ export type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
 // something to look at a ring with a mark. A page may give a status its own icon (a hand for
 // 待审批).
 const ICON: Record<Tone, { icon: typeof CircleCheck; className: string }> = {
-  ok: { icon: CircleCheck, className: "text-chart-2" },
+  ok: { icon: CircleCheck, className: "text-success" },
   info: { icon: CircleDot, className: "text-info-border" },
-  warn: { icon: CircleAlert, className: "text-chart-3" },
+  warn: { icon: CircleAlert, className: "text-warning" },
   bad: { icon: CircleX, className: "text-destructive" },
   idle: { icon: CircleDashed, className: "text-muted-foreground" },
-  running: { icon: LoaderCircle, className: "text-violet motion-safe:animate-spin" },
+  running: { icon: LoaderCircle, className: "text-info-border motion-safe:animate-spin" },
 }
 
 export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeof CircleCheck; className?: string }) {
@@ -27,10 +28,10 @@ export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeo
 
 export function StatusBadge({ tone, icon, children }: { tone: Tone; icon?: typeof CircleCheck; children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap text-foreground">
+    <Badge variant="ghost" className="h-auto gap-1.5 rounded-none border-0 bg-transparent px-0 text-sm font-normal text-foreground hover:bg-transparent">
       <StatusIcon tone={tone} icon={icon} className="size-4" />
       {children}
-    </span>
+    </Badge>
   )
 }
 

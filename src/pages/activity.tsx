@@ -1,3 +1,4 @@
+import { openSettings } from "@/components/settings-dialog"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -15,10 +16,9 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
 import { automations, checklist, tasks as seed, type Task } from "@/data"
@@ -28,7 +28,7 @@ import { tr } from "@/i18n"
 const FILTERS = [
   { id: "all", label: tr("全部"), match: () => true },
   { id: "routine", label: tr("自动化"), match: (t: Task) => t.source === tr("自动化|来源") },
-  { id: "review", label: tr("待批准"), match: (t: Task) => t.status === "review" },
+  { id: "review", label: tr("待审批"), match: (t: Task) => t.status === "review" },
   { id: "failed", label: tr("失败"), match: (t: Task) => t.status === "failed" },
   { id: "done", label: tr("已完成"), match: (t: Task) => t.status === "done" },
 ]
@@ -40,11 +40,14 @@ export function ActivityPage() {
   const [filter, setFilter] = useState("all")
   const [open, setOpen] = useState<Task | null>(null)
   const [creating, setCreating] = useState(false)
+  const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
+  const createTask = (source?: Task) => { setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" }); setCreating(true) }
   const [setupOpen, setSetupOpen] = useState(true)
-  const [skipped, setSkipped] = useState(false)
+  const setupKey = `stevin-setup-hidden:${fresh ? "fresh" : "demo"}`
+  const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(setupKey) === "1" } catch { return false } })
   const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
-    const on = () => setCreating(true)
+    const on = () => { setTaskDraft({ title: "", goal: "" }); setCreating(true) }
     window.addEventListener("hl:new-task", on)
     return () => window.removeEventListener("hl:new-task", on)
   }, [])
@@ -72,13 +75,13 @@ export function ActivityPage() {
           <Card className="gap-0 py-0">
             <CardHeader className="py-4">
               <CardTitle>{tr("开始使用")}</CardTitle>
-              <CardDescription>{tr("还差 {0} 步，Stevin 就能替团队干活了。", [todo.length])}</CardDescription>
+              <CardDescription>{todo.length ? tr("还有 {0} 项设置待完成，可随时继续。", [todo.length]) : tr("基础设置已完成，可以开始使用。")}</CardDescription>
               <CardAction className="flex h-5.5 items-center gap-3">
                 <div className="hidden items-center gap-2 sm:flex">
                   <Progress value={(done.length / steps.length) * 100} className="h-1.5 w-20" />
                   <span className="text-xs text-muted-foreground tabular-nums">{done.length}/{steps.length}</span>
                 </div>
-                <Button variant="ghost" size="sm" className="text-text-secondary" onClick={() => setSkipped(true)}>{tr("跳过")}</Button>
+                <Button variant="ghost" size="sm" className="text-text-secondary" onClick={() => { setSkipped(true); try { localStorage.setItem(setupKey, "1") } catch { /* private browser */ } }}>{tr("跳过")}</Button>
                 <CollapsibleTrigger asChild>
                   <Button variant="ghost" size="icon-sm" aria-label={setupOpen ? tr("折叠") : tr("展开")}>
                     <ChevronDown className={`transition-transform ${setupOpen ? "" : "-rotate-90"}`} />
@@ -90,7 +93,7 @@ export function ActivityPage() {
               <CardContent className="flex flex-col gap-1 pt-0 pb-3">
                 {todo.map((s, i) => (
                   <Item key={s.key} variant="outline" size="sm" asChild className="hover:bg-accent/60">
-                    <a href="#">
+                    <a href={s.href ?? "#account"} onClick={s.settings ? (e) => { e.preventDefault(); openSettings(s.settings) } : undefined}>
                       <ItemMedia>
                         <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground tabular-nums">{done.length + i + 1}</span>
                       </ItemMedia>
@@ -146,7 +149,7 @@ export function ActivityPage() {
           </ListIcons>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button className="shrink-0" onClick={() => setCreating(true)} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建任务")}</span></Button>
+              <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建任务")}</span></Button>
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
           </Tooltip>
@@ -156,9 +159,9 @@ export function ActivityPage() {
         {/* No task yet (a first login): the segments stay, all at 0, as on every other list;
             under them what a task is and where one comes from. */}
         {items.length === 0 ? (
-          <PageEmpty icon={<ListTodo />} title={tr("还没有任务")} description={tr("在飞书里 @Stevin 说要做什么，或者在这里新建一个。每个任务和它的进度都会出现在这里。")}>
+          <PageEmpty icon={<ListTodo />} title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="secondary" onClick={() => setCreating(true)}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
+            <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
             <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
@@ -167,7 +170,7 @@ export function ActivityPage() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("任务")}</TableHead>
-              <TableHead className="hidden w-48 md:table-cell">{tr("来源")}</TableHead>
+              <TableHead className="hidden w-24 md:table-cell">{tr("来源")}</TableHead>
               <TableHead className="w-32">{tr("状态")}</TableHead>
               <TableHead className="hidden w-24 sm:table-cell">{tr("时间")}</TableHead>
               <TableHead className="w-12" />
@@ -177,19 +180,19 @@ export function ActivityPage() {
             {paged.rows.map((t) => {
               const Icon = SOURCE_ICON[t.source]
               return (
-                <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t)}>
+                <OpenableTableRow key={t.id} onOpen={() => setOpen(t)}>
                   <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={t.title} /></TableCell>
-                  <TableCell className="hidden md:table-cell">{t.source} · {t.model}</TableCell>
+                  <TableCell className="hidden md:table-cell">{t.source}</TableCell>
                   <TableCell><TaskBadge status={t.status} /></TableCell>
                   <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
                   <TableCell>
                     <RowMenu items={[
                       { label: tr("查看详情"), onSelect: () => setOpen(t) },
                       ...(t.automation ? [{ label: tr("查看自动化"), href: `#automations/${t.automation}` }] : []),
-                      ...(t.status === "failed" ? [{ label: tr("复制为新任务"), onSelect: () => setCreating(true) }] : []),
+                      ...(t.status === "failed" ? [{ label: tr("复制为新任务"), onSelect: () => createTask(t) }] : []),
                     ]} />
                   </TableCell>
-                </TableRow>
+                </OpenableTableRow>
               )
             })}
             <FillerRows paged={paged} cols={5} />
@@ -204,8 +207,8 @@ export function ActivityPage() {
           ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
           the grey panel goes under the main column. */}
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent showCloseButton={false} onOpenAutoFocus={(e) => e.preventDefault()}
-          className="flex h-[min(40rem,calc(100svh-2rem))] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+        <DialogContent showCloseButton={false}
+          className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {open && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
               <DialogTitle className="min-w-0 truncate text-base font-medium">{open.title}</DialogTitle>
@@ -216,7 +219,7 @@ export function ActivityPage() {
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
                 the grey panel at the right with what the task is. */}
-            <ScrollArea className="min-h-0 flex-1">
+            <div className="min-h-0 overflow-y-auto max-h-[calc(100svh-10rem)]">
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {open.approval && (
@@ -253,7 +256,7 @@ export function ActivityPage() {
                   <Prop label={tr("模型")}><span>{open.model}</span></Prop>
                 </SidePanel>
               </div>
-            </ScrollArea>
+            </div>
             <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
               {/* A run of an automation also opens that automation's own page. */}
               {open.automation && (
@@ -268,8 +271,8 @@ export function ActivityPage() {
                 </>
               ) : (
                 <>
-                  <Button variant="outline" onClick={() => toast(tr("已复制结果"))}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>
-                  <Button variant="outline" onClick={() => { setOpen(null); setCreating(true) }}>{tr("复制为新任务")}</Button>
+                  {open.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(open.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
+                  <Button variant="outline" onClick={() => { setOpen(null); createTask(open) }}>{tr("复制为新任务")}</Button>
                 </>
               )}
             </div>
@@ -291,8 +294,11 @@ export function ActivityPage() {
             className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6 max-sm:px-4"
             onSubmit={(e) => {
               e.preventDefault()
-              const title = new FormData(e.currentTarget).get("title") as string
-              setItems((all) => [{ ...all[0], id: all[0].id + 1, title, status: "running", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: "14:45", steps: [tr("已开始")], result: undefined }, ...all])
+              const form = new FormData(e.currentTarget)
+              const title = String(form.get("title") ?? "").trim()
+              const goal = String(form.get("goal") ?? "").trim()
+              if (!title || !goal) { toast.error(tr("请输入任务标题和目标。")); return }
+              setItems((all) => [{ id: Math.max(0, ...all.map((t) => t.id), ...seed.map((t) => t.id)) + 1, title, goal, status: "running", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: "gpt-5.1", steps: [tr("已开始")] }, ...all])
               setCreating(false)
               toast(tr("任务已启动"), { description: title })
             }}
@@ -300,11 +306,11 @@ export function ActivityPage() {
             <FieldGroup className="flex-1">
               <Field>
                 <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
-                <Input id="f-title" name="title" placeholder={tr("例如：整理本周客户反馈")} required maxLength={120} />
+                <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("例如：整理本周客户反馈")} required maxLength={120} />
               </Field>
               <Field className="flex-1">
                 <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" className="min-h-48 flex-1 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} className="min-h-48 flex-1 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
                 <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
               </Field>
             </FieldGroup>

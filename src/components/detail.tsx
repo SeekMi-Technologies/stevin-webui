@@ -14,6 +14,7 @@ import { toast } from "sonner"
 import * as React from "react"
 import { Ellipsis, Pencil } from "lucide-react"
 
+import { LogoTile } from "@/components/page-table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -23,7 +24,6 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { StatusIcon } from "@/components/status"
 import { tr } from "@/i18n"
 
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
@@ -41,9 +41,9 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   actions?: React.ReactNode
 }) {
   return (
-    <header className="flex items-start gap-4">
-      {media && <span className="grid size-12 shrink-0 place-items-center rounded-xl border bg-background text-base font-medium [&_svg]:size-5">{media}</span>}
-      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
+    <header className="flex flex-wrap items-start gap-4">
+      {media && <LogoTile size="lg">{media}</LogoTile>}
+      <div className={cn("flex min-w-40 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
             <Input value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.label} aria-invalid={editTitle.invalid || undefined}
@@ -89,7 +89,7 @@ const Meta = ({ children }: { children: React.ReactNode }) => (
 // pages have them), all one height: 编辑 (an outline button; its pencil alone on a phone), any
 // other button, then ⋯ (HeadMore: each item with its icon, a destructive one last below a
 // line), then the switch at the far right (DetailHead's toggle). A state that needs a word (已连
-// 接, 未连接) is a small status icon in the meta line (HeadState), never a badge beside the name.
+// 接, 未连接) is a small status icon in the meta line (StatusBadge), never a badge beside the name.
 export function HeadEdit({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
@@ -115,12 +115,6 @@ export function HeadMore({ children }: { children: React.ReactNode }) {
   )
 }
 
-export function HeadState({ tone, children }: { tone: "ok" | "warn" | "bad" | "idle"; children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center"><StatusIcon tone={tone} className="mr-1 size-3.5" />{children}</span>
-  )
-}
-
 // A block of the page: its heading (and a count beside it, a line under it, something at its
 // right) above its card.
 export function PageBlock({ title, count, description, action, children }: { title: string; count?: number; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
@@ -141,13 +135,13 @@ export function PageBlock({ title, count, description, action, children }: { tit
 // The side of a second-level page: one grey panel (the sidebar's grey), each property a small
 // label over its value (automations, integrations, MCP).
 export function SidePanel({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col gap-5 rounded-xl bg-sidebar p-5", className)}>{children}</div>
+  return <Card className="gap-0 bg-sidebar py-0 ring-0"><CardContent className={cn("flex flex-col gap-5 p-5", className)}>{children}</CardContent></Card>
 }
 export function Prop({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs text-muted-foreground">{label}</h3>
-      <div className="flex min-w-0 flex-col gap-2 break-words">{children}</div>
+      <div className="flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]">{children}</div>
     </section>
   )
 }

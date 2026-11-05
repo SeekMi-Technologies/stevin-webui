@@ -1,3 +1,4 @@
+import { permissionGroups } from "@/permissions-data"
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
 import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
@@ -16,7 +17,7 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { agentPerms, automations, ruleText, consolePerms, dataPerms, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
+import { automations, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
@@ -33,6 +34,10 @@ import { PeoplePage } from "@/pages/people"
 import { PermissionsPage } from "@/pages/permissions"
 import { SkillsPage } from "@/pages/skills"
 import { lang, setLang, tr, type Lang } from "@/i18n"
+
+import { useNavigationGuard } from "@/components/draft-guard"
+
+const SHOW_DEMOS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMOS === "true"
 
 const NAV = [
   {
@@ -120,11 +125,37 @@ function useShortcuts() {
 function useHashRoute() {
   const read = () => location.hash.slice(1) || "activity"
   const [route, setRoute] = useState(read)
+  const current = useRef(route)
+  const guard = useNavigationGuard()
   useEffect(() => {
-    const on = () => setRoute(read())
+    const key = "stevinRouteIndex"
+    let position = Number(history.state?.[key] ?? 0)
+    history.replaceState({ ...history.state, [key]: position }, "")
+    let restoring: { delta: number } | null = null
+    let approved = false
+    const accept = (next: string, index: number) => { position = index; current.current = next; setRoute(next) }
+    const on = () => {
+      const next = read()
+      const index = Number(history.state?.[key] ?? position + 1)
+      history.replaceState({ ...history.state, [key]: index }, "")
+      // Return to the current history entry before asking, retaining both Back and Forward.
+      if (restoring) {
+        const { delta } = restoring
+        restoring = null
+        guard.request(() => { approved = true; history.go(delta) })
+        return
+      }
+      if (approved) { approved = false; accept(next, index); return }
+      if (next === current.current || !guard.dirty.current) { accept(next, index); return }
+      const delta = index - position
+      if (delta) { restoring = { delta }; history.go(-delta); return }
+      // A replaceState-driven navigation has no history step to undo.
+      history.replaceState({ ...history.state, [key]: position }, "", `#${current.current}`)
+      guard.request(() => { history.replaceState({ ...history.state, [key]: index }, "", `#${next}`); accept(next, index) })
+    }
     window.addEventListener("hashchange", on)
     return () => window.removeEventListener("hashchange", on)
-  }, [])
+  }, [guard.dirty, guard.request])
   return route
 }
 
@@ -139,7 +170,7 @@ const CONTENT = [
   { heading: "MCP", items: [...mcpInstalled, ...mcpCatalog].map((m) => ({ key: `m${m.id}`, label: m.name, hint: m.desc, href: `mcps/${m.id}`, icon: Wrench })) },
   { heading: tr("技能"), items: skills.map((k) => ({ key: `k${k.id}`, label: k.name, hint: k.what, href: `skills/${k.id}`, icon: Lightbulb })) },
   { heading: tr("成员"), items: people.map((p) => ({ key: `p${p.email}`, label: p.name, hint: p.email, href: "people", icon: User })) },
-  { heading: tr("权限"), items: [...consolePerms, ...agentPerms, ...dataPerms].map((r) => ({ key: `r${r.id}`, label: r.label, hint: r.id, href: "permissions", icon: Lock })) },
+  { heading: tr("权限"), items: permissionGroups.flatMap((g) => g.rows).map((r) => ({ key: `r${r.id}`, label: r.label, hint: r.id, href: "permissions", icon: Lock })) },
 ]
 
 function ContentGroups({ run }: { run: (fn: () => void) => void }) {
@@ -184,10 +215,10 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
           <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />{tr("添加 MCP")}</CommandItem>
         </CommandGroup>
         <CommandSeparator />
-        <CommandGroup heading={tr("演示")}>
+        {SHOW_DEMOS && <CommandGroup heading={tr("演示")}>
           <CommandItem onSelect={() => run(() => { setFresh(!fresh); location.hash = "activity" })}><Sparkles />{fresh ? tr("回到有数据的工作区") : tr("首次登录（空工作区）")}</CommandItem>
           {DEMO_PAGES.map((d) => <CommandItem key={d.hash} onSelect={() => run(() => { location.hash = d.hash })}><d.icon />{d.label}</CommandItem>)}
-        </CommandGroup>
+        </CommandGroup>}
         <CommandSeparator />
         <CommandGroup heading={tr("外观")}>
           <CommandItem onSelect={() => run(() => setTheme("light"))}><Sun />{tr("浅色")}</CommandItem>
@@ -218,7 +249,7 @@ function AppSidebar({ route }: { route: string }) {
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center gap-1">
-            <SidebarMenuButton tooltip={open ? tr("收起侧栏") : tr("展开侧栏")} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
+            <SidebarMenuButton tooltip={{ children: open ? tr("收起侧栏") : tr("展开侧栏"), hidden: false }} aria-label={open ? tr("收起侧栏") : tr("展开侧栏")} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
               <PanelLeft />
             </SidebarMenuButton>
             <a href="#activity" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
@@ -267,14 +298,14 @@ function AppSidebar({ route }: { route: string }) {
         <SidebarMenu>
           {/* As Claude's footer: one line, you and your plan with a ⌄ (the menu), and a gear at
               the right that opens 设置. The organisation is the menu's first line, under your
-              name. Collapsed, only the avatar is left. */}
-          <SidebarMenuItem className="flex items-center gap-1">
+              name. Collapsed, settings sits above the avatar. */}
+          <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar className="size-7 group-data-[collapsible=icon]:size-8"><AvatarFallback className="text-xs">{tr("陈")}</AvatarFallback></Avatar>
-                  <span className="min-w-0 truncate text-sm"><span className="font-medium">{tr("陈思远")}</span><span className="mx-1.5 text-muted-foreground/60" aria-hidden="true">/</span><span className="text-muted-foreground">Pro</span></span>
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                <SidebarMenuButton size="lg" tooltip={tr("账户")} aria-label={tr("账户")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
+                  <Avatar className="size-7"><AvatarFallback className="text-xs">{tr("陈")}</AvatarFallback></Avatar>
+                  <span className="min-w-0 truncate text-sm group-data-[collapsible=icon]:hidden"><span className="font-medium">{tr("陈思远")}</span><span className="mx-1.5 text-muted-foreground/60" aria-hidden="true">/</span><span className="text-muted-foreground">Pro</span></span>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="min-w-60">
@@ -305,24 +336,19 @@ function AppSidebar({ route }: { route: string }) {
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
-                <DropdownMenuSub>
+                {SHOW_DEMOS && <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Sparkles />{tr("演示")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); location.hash = "activity" }}>{tr("首次登录（空工作区）")}</DropdownMenuCheckboxItem>
                     <DropdownMenuSeparator />
                     {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.hash} asChild><a href={`#${d.hash}`}><d.icon />{d.label}</a></DropdownMenuItem>)}
                   </DropdownMenuSubContent>
-                </DropdownMenuSub>
+                </DropdownMenuSub>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" asChild><a href="#login"><LogOut />{tr("退出登录")}</a></DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={tr("设置")} onClick={() => openSettings()} className="shrink-0 text-muted-foreground hover:text-foreground group-data-[collapsible=icon]:hidden"><Settings /></Button>
-              </TooltipTrigger>
-              <TooltipContent>{tr("设置")}</TooltipContent>
-            </Tooltip>
+            <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first"><Settings /></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

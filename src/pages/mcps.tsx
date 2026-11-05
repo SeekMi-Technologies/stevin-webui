@@ -1,6 +1,6 @@
 import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ChevronDown, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -13,7 +13,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, HeadMore, HeadState, openDetail, Prop, SidePanel } from "@/components/detail"
+import { DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -76,7 +76,7 @@ export function McpsPage({ sub }: { sub?: string }) {
         <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
       </ListToolbar>
       {view === "yours" && installed.length === 0 ? (
-        <PageEmpty icon={<Server />} title={tr("还没有安装 MCP")} description={tr("MCP 服务给 Stevin 更多工具，比如 Linear、Notion、Sentry。装好、连上账号、逐个审核工具后才会开放。")}>
+        <PageEmpty icon={<Server />} title={tr("添加 MCP 工具")} description={tr("连接更多服务，审核后启用需要的工具。")}>
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
         </PageEmpty>
       ) : tools.rows.length ? (
@@ -84,7 +84,7 @@ export function McpsPage({ sub }: { sub?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-24 md:table-cell">{tr("工具")}</TableHead>
+              <TableHead className="hidden w-32 md:table-cell">{view === "yours" ? tr("已启用 / 总工具") : tr("工具数量")}</TableHead>
               <TableHead className="w-32">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -93,8 +93,8 @@ export function McpsPage({ sub }: { sub?: string }) {
             {paged.rows.map((m) => {
               const mine = installed.find((i) => i.id === m.id)
               return (
-                <TableRow key={m.id} className="cursor-pointer" onClick={() => openDetail("mcps", m.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{m.name.slice(0, 1)}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
+                <OpenableTableRow key={m.id} onOpen={() => openDetail("mcps", m.id)}>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Server /></LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
                   <TableCell className="hidden md:table-cell tabular-nums">{mine ? tr("{0}/{1} 个", [mine.enabled, m.tools]) : tr("{0} 个", [m.tools])}</TableCell>
                   <TableCell onClick={(e) => mine || e.stopPropagation()}>
                     {mine ? (mine.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>)
@@ -111,7 +111,7 @@ export function McpsPage({ sub }: { sub?: string }) {
                       { label: tr("安装"), onSelect: () => install(m as (typeof mcpCatalog)[number]) },
                     ]} />
                   </TableCell>
-                </TableRow>
+                </OpenableTableRow>
               )
             })}
             <FillerRows paged={paged} cols={4} />
@@ -244,7 +244,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
         // The same head as every second-level page: its state a dot in the meta line, ⋯ and the
         // switch at the far right; not installed yet, one 安装 button there.
         meta={<>
-          {!installed ? <HeadState tone="idle">{tr("未安装")}</HeadState> : !on ? <HeadState tone="idle">{tr("已停用")}</HeadState> : m.connected ? <HeadState tone="ok">{tr("已连接")}</HeadState> : <HeadState tone="warn">{tr("未连接")}</HeadState>}
+          {!installed ? <StatusBadge tone="idle">{tr("未安装")}</StatusBadge> : !on ? <StatusBadge tone="idle">{tr("已停用")}</StatusBadge> : m.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>}
           <span>{tr("{0} 个工具", [m.tools])}</span>
         </>}
         toggle={installed ? { checked: on, onCheckedChange: setOn, label: on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name]) } : undefined}
@@ -282,7 +282,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
         // No heading over it (the integration page's 能力 has none either): the segments say how
         // many there are and how many are allowed; each group's own row carries its count.
         <div className="flex flex-col gap-3">
-          {!tools.length ? <p className="rounded-lg border border-dashed py-6 text-center text-muted-foreground">{tr("连接之后，这里会列出它提供的工具，逐个审核后才开放。")}</p> : <>
+          {!tools.length ? <InlineEmpty>{tr("连接账号后，审核并启用需要的工具。")}</InlineEmpty> : <>
           <Tabs value={filter} onValueChange={setFilter}>
             <TabsList>
               <TabsTrigger value="all" className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{tools.length}</span></TabsTrigger>

@@ -10,12 +10,14 @@ import { MenuSelect } from "@/components/menu-select"
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
 import * as React from "react"
-import { ArrowUpDown, Check, Ellipsis, Inbox, ListFilter, Search, X } from "lucide-react"
+import { ArrowUpDown, Ellipsis, Inbox, ListFilter, Search, X } from "lucide-react"
 
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
+import { Separator } from "@/components/ui/separator"
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -36,6 +38,22 @@ export function ListTable({ className, ...props }: React.ComponentProps<typeof T
   )
 }
 
+// Keep table semantics while sharing row activation and protecting nested controls.
+export function OpenableTableRow({ onOpen, className, ...props }: Omit<React.ComponentProps<typeof TableRow>, "onClick" | "onKeyDown" | "tabIndex"> & { onOpen: () => void }) {
+  return <TableRow {...props} tabIndex={0}
+    className={cn("cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", className)}
+    onClick={(e) => {
+      const target = e.target as Element
+      if (target.closest("button, a, input, select, textarea, [role=button], [role=checkbox], [role=combobox], [role=switch], [data-row-action]")) return
+      onOpen()
+    }}
+    onKeyDown={(e) => {
+      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+      e.preventDefault()
+      if (!e.repeat) onOpen()
+    }} />
+}
+
 export function CompactTable({ className, ...props }: React.ComponentProps<typeof Table>) {
   return (
     <Table
@@ -50,11 +68,9 @@ export function CompactTable({ className, ...props }: React.ComponentProps<typeo
 }
 
 // A catalogue's tile: 36 square, the controls' 8px corner, a hairline, a mark or initial on it.
-export function LogoTile({ children, className }: { children: React.ReactNode; className?: string }) {
+export function LogoTile({ children, className, size = "default" }: { children: React.ReactNode; className?: string; size?: "sm" | "default" | "lg" }) {
   return (
-    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg border bg-background text-sm font-medium text-foreground [&_svg]:size-4", className)}>
-      {children}
-    </span>
+    <Avatar className={cn("rounded-lg after:rounded-[inherit]", size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] font-medium text-foreground", size === "sm" ? "text-xs [&_svg]:size-3.5" : size === "lg" ? "bg-background text-base [&_svg]:size-5" : "text-sm [&_svg]:size-4")}>{children}</AvatarFallback></Avatar>
   )
 }
 
@@ -73,10 +89,10 @@ export function NameCell({ media, icon, title, sub, badge }: {
       {icon && <span className="text-foreground [&_svg]:size-4">{icon}</span>}
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-medium text-foreground">{title}</span>
+          <span title={typeof title === "string" ? title : undefined} className="truncate text-sm font-medium text-foreground">{title}</span>
           {badge}
         </div>
-        {sub && <div className="truncate text-xs text-text-secondary">{sub}</div>}
+        {sub && <div title={typeof sub === "string" ? sub : undefined} className="truncate text-xs text-text-secondary">{sub}</div>}
       </div>
     </div>
   )
@@ -125,7 +141,7 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead }: {
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {lead && <>{lead}<span aria-hidden="true" className="mx-1.5 h-5 w-px bg-border max-sm:hidden" /></>}
+      {lead && <>{lead}<Separator orientation="vertical" className="mx-1.5 h-5! max-sm:hidden" /></>}
       <Tabs value={value} onValueChange={onValueChange}>
         <TabsList>
           {tabs.map((t) => (
@@ -133,7 +149,7 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead }: {
           ))}
         </TabsList>
       </Tabs>
-      {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
+      {children && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>}
     </div>
   )
 }
@@ -209,11 +225,9 @@ function IconMenu({ icon, label, value, onValueChange, options, active }: {
         </DropdownMenuTrigger>
       </IconTip>
       <DropdownMenuContent align="end" className="min-w-40">
-        {options.map((o) => (
-          <DropdownMenuItem key={o.value} role="menuitemradio" aria-checked={o.value === value} onSelect={() => onValueChange(o.value)} className="gap-2">
-            <Check className={cn("size-4", o.value !== value && "invisible")} />{o.label}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuRadioGroup value={value} onValueChange={onValueChange}>
+          {options.map((o) => <DropdownMenuRadioItem key={o.value} value={o.value}>{o.label}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -221,6 +235,12 @@ function IconMenu({ icon, label, value, onValueChange, options, active }: {
 export function ListFilterMenu({ value, onValueChange, all, options, label }: { value: string; onValueChange: (v: string) => void; all: string; options: { value: string; label: string }[]; label: string }) {
   return <IconMenu icon={<ListFilter />} label={label} value={value} onValueChange={onValueChange} options={[{ value: "all", label: all }, ...options]} active={value !== "all"} />
 }
+// Visible, removable conditions supplement the compact filter menu.
+export function ActiveFilters({ items }: { items: { label: string; onClear: () => void }[] }) {
+  if (!items.length) return null
+  return <div role="group" aria-label={tr("当前筛选")} className="flex flex-wrap gap-2">{items.map((item) => <Button key={item.label} variant="secondary" size="sm" className="h-7 max-w-full gap-1.5 rounded-full text-xs font-normal" aria-label={tr("清除筛选：{0}", [item.label])} onClick={item.onClear}><span className="truncate">{item.label}</span><X className="size-3" aria-hidden="true" /></Button>)}</div>
+}
+
 export function ListSort({ value, onValueChange, options }: { value: string; onValueChange: (v: string) => void; options: { value: string; label: string }[] }) {
   return <IconMenu icon={<ArrowUpDown />} label={tr("排序")} value={value} onValueChange={onValueChange} options={options} />
 }
@@ -272,10 +292,15 @@ export function PageEmpty({ icon, title, description, children, compact }: { ico
   )
 }
 
+// Compact empty states inside cards share one spacing and border treatment.
+export function InlineEmpty({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <Empty className={cn("flex-none rounded-lg border py-5", className)}><EmptyDescription>{children}</EmptyDescription></Empty>
+}
+
 // What a list shows when a segment or a filter leaves nothing in it.
 export function NoMatch({ onClear }: { onClear?: () => void }) {
   return (
-    <PageEmpty compact icon={<Inbox />} title={tr("这里没有内容")} description={tr("换个分段或筛选看看。")}>
+    <PageEmpty compact icon={<Inbox />} title={tr("没有匹配结果")} description={tr("换个关键词，或调整筛选条件。")}>
       {onClear && <Button variant="secondary" onClick={onClear}>{tr("清除筛选")}</Button>}
     </PageEmpty>
   )
@@ -314,15 +339,15 @@ export function TablePager({ paged }: { paged: Paged }) {
   const go = (p: number) => (e: React.MouseEvent) => { e.preventDefault(); if (p >= 1 && p <= paged.pages) paged.setPage(p) }
   const off = "pointer-events-none opacity-50"
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [paged.start + 1, paged.start + paged.rows.length, paged.total])}</span>
-      <Pagination className="mx-0 w-auto">
+      <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
         <PaginationContent>
-          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-disabled={paged.page === 1} className={paged.page === 1 ? off : ""} onClick={go(paged.page - 1)} /></PaginationItem>
+          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={paged.page === 1 ? -1 : undefined} aria-disabled={paged.page === 1} className={paged.page === 1 ? off : ""} onClick={go(paged.page - 1)} /></PaginationItem>
           {Array.from({ length: paged.pages }, (_, i) => (
             <PaginationItem key={i}><PaginationLink href="#" isActive={paged.page === i + 1} className="tabular-nums" onClick={go(i + 1)}>{i + 1}</PaginationLink></PaginationItem>
           ))}
-          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-disabled={paged.page === paged.pages} className={paged.page === paged.pages ? off : ""} onClick={go(paged.page + 1)} /></PaginationItem>
+          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={paged.page === paged.pages ? -1 : undefined} aria-disabled={paged.page === paged.pages} className={paged.page === paged.pages ? off : ""} onClick={go(paged.page + 1)} /></PaginationItem>
         </PaginationContent>
       </Pagination>
     </div>

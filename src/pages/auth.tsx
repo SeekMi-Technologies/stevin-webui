@@ -37,7 +37,7 @@ export function LoginPage() {
       <Card className="bg-background">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">{tr("登录 Stevin")}</CardTitle>
-          <CardDescription>{tr("用飞书，或者你的工作邮箱。")}</CardDescription>
+          <CardDescription>{tr("使用飞书或工作邮箱登录。")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={(e) => { e.preventDefault(); location.hash = "activity" }}>
@@ -72,10 +72,10 @@ export function SignupPage() {
       <Card className="bg-background">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">{tr("创建你的工作区")}</CardTitle>
-          <CardDescription>{tr("免费开始，之后随时可以升级。")}</CardDescription>
+          <CardDescription>{tr("集中管理团队的任务、工具和权限。")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={(e) => { e.preventDefault(); setFresh(true); location.hash = "activity"; toast(tr("工作区已创建"), { description: tr("跟着「开始使用」完成剩下几步。") }) }}>
+          <form onSubmit={(e) => { e.preventDefault(); setFresh(true); location.hash = "activity"; toast(tr("工作区已创建"), { description: tr("从「开始使用」连接团队工具，设置账号和访问权限。") }) }}>
             <FieldGroup>
               <Field><FeishuButton label={tr("使用飞书注册")} /></Field>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">{tr("或")}</FieldSeparator>

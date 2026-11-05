@@ -38,7 +38,7 @@ export function NotFoundPage() {
       <Button asChild><a href="#activity">{tr("回到活动")}</a></Button>
       <Button variant="outline" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}><Search data-icon="inline-start" />{tr("搜索")}</Button>
     </>}>
-      {tr("地址可能输错了，或者它指向的东西已经被删除。")}
+      {tr("请检查地址，或返回活动页。")}
     </StatusPage>
   )
 }
@@ -55,7 +55,7 @@ export function OfflinePage() {
     <StatusPage icon={<WifiOff />} title={tr("网络已断开")} actions={
       <Button onClick={retry} disabled={checking}>{checking ? <Spinner data-icon="inline-start" /> : <RotateCw data-icon="inline-start" />}{checking ? tr("正在检查") : tr("重试")}</Button>
     }>
-      {tr("连上之后这一页会自动恢复。正在进行的任务不受影响：它们在服务器上继续运行。")}
+      {tr("联网后自动恢复，后台任务不受影响。")}
     </StatusPage>
   )
 }

@@ -1,7 +1,7 @@
 import { MenuSelect } from "@/components/menu-select"
-import { byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, CirclePlus, Download, Mail, UserPlus, X } from "lucide-react"
+import { ChevronDown, CirclePlus, Mail, UserPlus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -47,9 +47,9 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     const errs: Record<number, string> = {}
     for (const r of filled) {
       const e = r.email.trim().toLowerCase()
-      if (!EMAIL.test(e)) errs[r.key] = tr("邮箱格式不对")
-      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("已经是成员了")
-      else if (seen.has(e)) errs[r.key] = tr("上面已经填过这个邮箱")
+      if (!EMAIL.test(e)) errs[r.key] = tr("请输入有效的邮箱地址。")
+      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("此用户已是工作区成员。")
+      else if (seen.has(e)) errs[r.key] = tr("此邮箱已在邀请列表中。")
       seen.add(e)
     }
     setErrors(errs)
@@ -139,14 +139,11 @@ export function PeoplePage() {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
         </ListIcons>
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
-        <Button variant="outline" aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
+        <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
           <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
         </Button>
-        {/* 导出 on the segments' line too (not in the top bar); its icon alone on a phone. */}
-        <Button variant="outline" aria-label={tr("导出")} className="max-sm:w-8 max-sm:px-0" onClick={() => toast(tr("已导出成员列表"), { description: "members.csv" })}>
-          <Download data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("导出")}</span>
-        </Button>
       </ListToolbar>
+      <ActiveFilters items={role === "all" ? [] : [{ label: `${tr("角色")}：${ROLE_LABEL[role as Role]}`, onClear: () => setRole("all") }]} />
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />
 
       {tools.rows.length ? (
@@ -165,12 +162,12 @@ export function PeoplePage() {
                 <TableRow key={p.email}>
                   <TableCell className="max-w-0">
                     <NameCell media={<Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>} title={p.name}
-                      badge={p.role === "owner" && <Badge variant="secondary">{tr("拥有者")}</Badge>}
+                      badge={p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}
                       sub={p.email} />
                   </TableCell>
                   <TableCell><StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge></TableCell>
                   <TableCell className="hidden sm:table-cell">
-                    <MenuSelect size="sm" value={p.role} disabled={p.role === "owner"} label={tr("{0} 的角色", [p.name])}
+                    <MenuSelect className="border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted" size="sm" value={p.role} disabled={p.role === "owner"} label={tr("{0} 的角色", [p.name])}
                       onValueChange={(v) => { update(p.email, { role: v as Role }); toast(tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[v as Role]])) }}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>

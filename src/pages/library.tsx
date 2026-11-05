@@ -1,8 +1,9 @@
+import { useDraftGuard } from "@/components/draft-guard"
 import { useDemo } from "@/demo"
 import { toast } from "sonner"
-import { byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, byName, OpenableTableRow, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { AudioLines, Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
+import { Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -43,24 +44,24 @@ export function LibraryPage({ sub }: { sub?: string }) {
         </ListIcons>
       </ListToolbar>
 
+      <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owner}`, onClear: () => setOwner("all") }]} />
+
       {/* Nothing saved yet (a first login): the segments stay, all at 0, the empty state under. */}
       {all.length === 0 ? (
-        <PageEmpty icon={<Library />} title={tr("资料库还是空的")} description={tr("实时对话的录音和逐字稿、Stevin 做出来的文件，都会自动存到这里。")}>
-      <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
-    </PageEmpty>
+        <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("名称")}</TableHead>
-                <TableHead className="hidden w-28 sm:table-cell">{tr("大小")}</TableHead>
+                <TableHead className="hidden w-28 sm:table-cell">{tr("大小 / 时长")}</TableHead>
                 <TableHead className="w-36">{tr("创建时间")}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {paged.rows.map((l) => (
-                <TableRow key={l.id} className="cursor-pointer" onClick={() => openDetail("library", l.id)}>
+                <OpenableTableRow key={l.id} onOpen={() => openDetail("library", l.id)}>
                   <TableCell className="max-w-0">
                     <NameCell media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>} title={l.name} sub={`${l.owner} · ${l.kind === tr("逐字稿") ? tr("逐字稿") : tr("文件")}`} />
                   </TableCell>
@@ -72,7 +73,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
                       ...(l.kind === tr("逐字稿") ? [] : [{ label: tr("下载"), onSelect: () => toast(tr("开始下载 {0}", [l.name])) }]),
                     ]} />
                   </TableCell>
-                </TableRow>
+                </OpenableTableRow>
               ))}
               <FillerRows paged={paged} cols={4} />
             </TableBody>
@@ -97,12 +98,13 @@ function LibraryDetail({ l }: { l: LibItem }) {
   const isRec = l.kind === tr("逐字稿")
   const speakers = [...new Set(transcriptPreview.map((t) => t.who))]
   const [edit, setEdit] = useState<{ name: string; summary: string } | null>(null)
+  const guard = useDraftGuard(!!edit && (edit.name !== l.name || edit.summary !== (l.summary ?? SUMMARY)))
   const saveEdit = () => {
     if (!edit || !edit.name.trim()) return
     const name = edit.name.trim()
     // A file keeps its extension even if the new name drops it.
     const kept = !isRec && !name.includes(".") && l.name.includes(".") ? `${name}.${l.name.split(".").pop()}` : name
-    Object.assign(l, { name: kept, summary: edit.summary.trim() || SUMMARY })
+    guard.commit(() => Object.assign(l, { name: kept, summary: edit.summary.trim() || SUMMARY }))
     setEdit(null)
     announceSaved()
     toast(tr("已保存"), { description: kept })
@@ -116,7 +118,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
         // The same head as every second-level page: what kind of file it is first in the meta
         // line, 编辑 and ⋯ (下载, 复制链接) at the right.
         meta={<><span>{isRec ? tr("逐字稿") : ext(l.name)}</span><span>{l.size}</span></>}
-        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} disabled={!edit.name.trim()} /> : <>
+        actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={saveEdit} disabled={!edit.name.trim()} /> : <>
           <HeadEdit onClick={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })} />
           <HeadMore>
             {!isRec && <DropdownMenuItem onSelect={() => toast(tr("开始下载 {0}", [l.name]))}><Download />{tr("下载")}</DropdownMenuItem>}
@@ -176,7 +178,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
         <DetailGrid aside={
           <SidePanel>
             <Prop label={tr("文件名")}><span className="font-mono text-xs break-all">{l.name}</span></Prop>
-            <Prop label={tr("大小")}><span>{l.size}</span></Prop>
+            <Prop label={l.kind === tr("逐字稿") ? tr("时长") : tr("大小")}><span>{l.size}</span></Prop>
             <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
             <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
             <Prop label={tr("版本")}>
@@ -188,7 +190,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Card>
             <CardHeader><CardTitle>{tr("预览")}</CardTitle></CardHeader>
             <CardContent>
-              <PageEmpty compact icon={<FileText />} title={tr("{0} 文件", [ext(l.name)])} description={tr("这种格式不能在浏览器里预览，下载后在电脑上打开。")}>
+              <PageEmpty compact icon={<FileText />} title={tr("{0} 文件", [ext(l.name)])} description={tr("暂不支持预览，请下载后查看。")}>
                 <Button variant="secondary" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>
               </PageEmpty>
             </CardContent>

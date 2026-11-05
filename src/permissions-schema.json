@@ -1,0 +1,832 @@
+{
+  "sources": [
+    "src/hidden_layer/access/rbac.py",
+    "src/hidden_layer/console/routers/permissions.py",
+    "src/hidden_layer/console/locales/{zh,en}.json"
+  ],
+  "roles": {
+    "owner": {
+      "zh": "所有者",
+      "en": "Owner"
+    },
+    "admin": {
+      "zh": "管理员",
+      "en": "Admin"
+    },
+    "member": {
+      "zh": "成员",
+      "en": "Member"
+    },
+    "viewer": {
+      "zh": "查看者",
+      "en": "Viewer"
+    }
+  },
+  "values": {
+    "allow": {
+      "zh": "开",
+      "en": "On"
+    },
+    "deny": {
+      "zh": "关",
+      "en": "Off"
+    },
+    "none": {
+      "zh": "无",
+      "en": "None"
+    },
+    "own": {
+      "zh": "本人",
+      "en": "Own"
+    },
+    "all": {
+      "zh": "全部",
+      "en": "All"
+    }
+  },
+  "sections": [
+    {
+      "id": "agent",
+      "label": {
+        "zh": "Ola 与对话",
+        "en": "Agent and conversation"
+      },
+      "permissions": [
+        {
+          "id": "agent:use",
+          "scoped": false,
+          "label": {
+            "zh": "和 Ola 对话",
+            "en": "Talk to Ola"
+          },
+          "description": {
+            "zh": "在聊天里给 Ola 发消息；关闭后 Ola 不回应此人。",
+            "en": "Message Ola in chat. Off: Ola ignores this person."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "allow",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "memory:recall",
+          "scoped": true,
+          "label": {
+            "zh": "召回记忆",
+            "en": "Recall memories"
+          },
+          "description": {
+            "zh": "回复这个人时，Ola 可以用上谁的记忆。",
+            "en": "Whose memories Ola may bring into a reply to this person."
+          },
+          "scopeHint": {
+            "zh": "本人：只有自己的记忆 · 全部：本组织任何人的记忆",
+            "en": "Own: only their own memories · All: anyone’s memories in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "own",
+            "member": "own",
+            "admin": "all",
+            "owner": "all"
+          }
+        },
+        {
+          "id": "tools:read",
+          "scoped": false,
+          "label": {
+            "zh": "查看工具",
+            "en": "See tools"
+          },
+          "description": {
+            "zh": "查看 Ola 在集成中可以使用的工具。",
+            "en": "Which tools the agent may use, on the Integrations pages."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "tools:write",
+          "scoped": false,
+          "label": {
+            "zh": "修改工具",
+            "en": "Change tools"
+          },
+          "description": {
+            "zh": "为整个组织开启或关闭 Ola 的工具。",
+            "en": "Turn a tool on or off for the agent, for everyone."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "skills:read",
+          "scoped": false,
+          "label": {
+            "zh": "查看技能",
+            "en": "See skills"
+          },
+          "description": {
+            "zh": "技能目录，包括每个技能的完整说明。",
+            "en": "The skill catalogue, including each skill's full instructions."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "skills:write",
+          "scoped": false,
+          "label": {
+            "zh": "启用或停用技能",
+            "en": "Switch skills"
+          },
+          "description": {
+            "zh": "为整个组织开启或关闭某个技能。",
+            "en": "Turn a skill on or off for the whole organization."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "models:write",
+          "scoped": false,
+          "label": {
+            "zh": "切换模型",
+            "en": "Switch models"
+          },
+          "description": {
+            "zh": "组织默认模型和单个自动化的模型。",
+            "en": "Organization default models and per-automation overrides."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tasks",
+      "label": {
+        "zh": "任务与自动化",
+        "en": "Tasks and automations"
+      },
+      "permissions": [
+        {
+          "id": "tasks:read",
+          "scoped": true,
+          "label": {
+            "zh": "查看任务",
+            "en": "See tasks"
+          },
+          "description": {
+            "zh": "活动和自动化页面上的任务与自动化。",
+            "en": "Tasks and automations on Activity and Automations."
+          },
+          "scopeHint": {
+            "zh": "本人：自己发起的任务 · 全部：本组织所有任务",
+            "en": "Own: tasks they started · All: every task in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "own",
+            "member": "all",
+            "admin": "all",
+            "owner": "all"
+          }
+        },
+        {
+          "id": "tasks:write",
+          "scoped": true,
+          "label": {
+            "zh": "创建和取消任务",
+            "en": "Create and cancel tasks"
+          },
+          "description": {
+            "zh": "发起任务、创建和编辑自动化、取消它们。",
+            "en": "Start tasks, create and edit automations, cancel them."
+          },
+          "scopeHint": {
+            "zh": "本人：自己发起的任务和自动化 · 全部：本组织任何人的",
+            "en": "Own: tasks and automations they started · All: anyone’s in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "none",
+            "member": "own",
+            "admin": "all",
+            "owner": "all"
+          }
+        },
+        {
+          "id": "tasks:approve",
+          "scoped": true,
+          "label": {
+            "zh": "批准待执行的操作",
+            "en": "Approve pending actions"
+          },
+          "description": {
+            "zh": "任务要做某件事之前，确认让它做。",
+            "en": "Confirm what a task is waiting to do before it does it."
+          },
+          "scopeHint": {
+            "zh": "本人：自己发起的任务中的动作 · 全部：本组织任何任务 · 风险规则仍然适用",
+            "en": "Own: actions in tasks they started · All: any task in this organization · risk rules still apply"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "none",
+            "member": "own",
+            "admin": "all",
+            "owner": "all"
+          }
+        }
+      ]
+    },
+    {
+      "id": "records",
+      "label": {
+        "zh": "记录与逐字稿",
+        "en": "Records and transcripts"
+      },
+      "permissions": [
+        {
+          "id": "data:read",
+          "scoped": true,
+          "label": {
+            "zh": "读取记录",
+            "en": "Read records"
+          },
+          "description": {
+            "zh": "打开一条记录的完整内容。",
+            "en": "Open a record in full."
+          },
+          "scopeHint": {
+            "zh": "本人：属于自己的记录 · 全部：本组织所有记录",
+            "en": "Own: records that belong to them · All: every record in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "own",
+            "member": "all",
+            "admin": "all",
+            "owner": "all"
+          }
+        },
+        {
+          "id": "data:write",
+          "scoped": true,
+          "label": {
+            "zh": "修改记录",
+            "en": "Change records"
+          },
+          "description": {
+            "zh": "编辑记录。",
+            "en": "Edit records."
+          },
+          "scopeHint": {
+            "zh": "本人：属于自己的记录 · 全部：本组织所有记录",
+            "en": "Own: records that belong to them · All: every record in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "none",
+            "member": "own",
+            "admin": "all",
+            "owner": "all"
+          }
+        },
+        {
+          "id": "data:delete",
+          "scoped": true,
+          "label": {
+            "zh": "删除记录",
+            "en": "Delete records"
+          },
+          "description": {
+            "zh": "删除记录——总会先要求确认。",
+            "en": "Delete records — always asks for confirmation first."
+          },
+          "scopeHint": {
+            "zh": "本人：属于自己的记录 · 全部：本组织所有记录",
+            "en": "Own: records that belong to them · All: every record in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "none",
+            "member": "own",
+            "admin": "all",
+            "owner": "all"
+          }
+        },
+        {
+          "id": "artifacts:read",
+          "scoped": true,
+          "label": {
+            "zh": "读取逐字稿",
+            "en": "Read transcripts"
+          },
+          "description": {
+            "zh": "Ola 保存的通话逐字稿。",
+            "en": "Call transcripts Ola has stored."
+          },
+          "scopeHint": {
+            "zh": "本人：属于自己的逐字稿 · 全部：本组织所有逐字稿",
+            "en": "Own: transcripts that belong to them · All: every transcript in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "own",
+            "member": "own",
+            "admin": "all",
+            "owner": "all"
+          }
+        },
+        {
+          "id": "artifacts:publish",
+          "scoped": true,
+          "label": {
+            "zh": "发布逐字稿",
+            "en": "Publish transcripts"
+          },
+          "description": {
+            "zh": "把逐字稿连同访问权限分享到飞书——发出后收不回。",
+            "en": "Share a transcript to Feishu with access grants — it cannot be taken back."
+          },
+          "scopeHint": {
+            "zh": "本人：属于自己的逐字稿 · 全部：本组织所有逐字稿",
+            "en": "Own: transcripts that belong to them · All: every transcript in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "none",
+            "member": "own",
+            "admin": "all",
+            "owner": "all"
+          }
+        }
+      ]
+    },
+    {
+      "id": "integrations",
+      "label": {
+        "zh": "集成",
+        "en": "Integrations"
+      },
+      "permissions": [
+        {
+          "id": "integrations:read",
+          "scoped": false,
+          "label": {
+            "zh": "查看集成",
+            "en": "See integrations"
+          },
+          "description": {
+            "zh": "已连接的集成及其详情。",
+            "en": "Connected integrations and their details."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "integrations:write",
+          "scoped": false,
+          "label": {
+            "zh": "连接和配置",
+            "en": "Connect and configure"
+          },
+          "description": {
+            "zh": "连接、断开和配置集成。",
+            "en": "Connect, disconnect and configure integrations."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "people",
+      "label": {
+        "zh": "成员",
+        "en": "Members"
+      },
+      "permissions": [
+        {
+          "id": "people:read",
+          "scoped": true,
+          "label": {
+            "zh": "查看通讯录",
+            "en": "See the directory"
+          },
+          "description": {
+            "zh": "组织通讯录中的成员。",
+            "en": "People in the organization directory."
+          },
+          "scopeHint": {
+            "zh": "本人：只有自己的条目 · 全部：本组织目录中的所有人",
+            "en": "Own: only their own entry · All: everyone in this organization’s directory"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "own",
+            "member": "all",
+            "admin": "all",
+            "owner": "all"
+          }
+        },
+        {
+          "id": "people:accounts",
+          "scoped": false,
+          "label": {
+            "zh": "查看账号",
+            "en": "See accounts"
+          },
+          "description": {
+            "zh": "成员的登录账号信息：邮箱、角色和状态。",
+            "en": "The account behind a person — email, role, status."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "people:sync",
+          "scoped": false,
+          "label": {
+            "zh": "从飞书重新同步",
+            "en": "Re-sync from Feishu"
+          },
+          "description": {
+            "zh": "重新从飞书拉取组织通讯录。",
+            "en": "Pull the organization directory from Feishu again."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "people:whatsapp",
+          "scoped": false,
+          "label": {
+            "zh": "WhatsApp 配对",
+            "en": "WhatsApp pairing"
+          },
+          "description": {
+            "zh": "给成员发送配对码，或解除错误号码的关联。",
+            "en": "Send a member their pairing code; unlink a wrong number."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "users:admin",
+          "scoped": false,
+          "label": {
+            "zh": "修改角色和账号",
+            "en": "Change roles and accounts"
+          },
+          "description": {
+            "zh": "修改成员角色，或启用、停用其登录账号。",
+            "en": "Change a person's role; enable or disable an account."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "deny",
+            "owner": "allow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "billing",
+      "label": {
+        "zh": "用量与账务",
+        "en": "Usage and billing"
+      },
+      "permissions": [
+        {
+          "id": "usage:read",
+          "scoped": false,
+          "label": {
+            "zh": "查看用量",
+            "en": "See usage"
+          },
+          "description": {
+            "zh": "查看用量、套餐和活动消耗。",
+            "en": "The Usage page — credits, plan, activity."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "billing:write",
+          "scoped": false,
+          "label": {
+            "zh": "管理账务",
+            "en": "Manage billing"
+          },
+          "description": {
+            "zh": "发起付款或打开账务管理页面。",
+            "en": "Start a checkout or open the billing portal."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "label": {
+        "zh": "API 接入",
+        "en": "API access"
+      },
+      "permissions": [
+        {
+          "id": "api_access:read",
+          "scoped": false,
+          "label": {
+            "zh": "查看 API 接入",
+            "en": "See API access"
+          },
+          "description": {
+            "zh": "Ola API 上的服务用户和它们的密钥。",
+            "en": "Service users and their keys on Ola API."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "deny",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "api_access:manage",
+          "scoped": false,
+          "label": {
+            "zh": "签发 API 凭据",
+            "en": "Issue API credentials"
+          },
+          "description": {
+            "zh": "签发和撤销成员的 API 凭据。",
+            "en": "Issue and revoke member API credentials."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "deny",
+            "owner": "allow"
+          }
+        },
+        {
+          "id": "sessions:read",
+          "scoped": true,
+          "label": {
+            "zh": "读取 API 会话",
+            "en": "Read API sessions"
+          },
+          "description": {
+            "zh": "私有的 API 会话。",
+            "en": "Private API sessions."
+          },
+          "scopeHint": {
+            "zh": "本人：自己创建的 API 会话 · 全部：本组织所有 API 会话",
+            "en": "Own: API sessions they created · All: every API session in this organization"
+          },
+          "choices": [
+            "none",
+            "own",
+            "all"
+          ],
+          "seed": {
+            "viewer": "none",
+            "member": "own",
+            "admin": "own",
+            "owner": "own"
+          }
+        },
+        {
+          "id": "sessions:write",
+          "scoped": false,
+          "label": {
+            "zh": "创建 API 会话",
+            "en": "Create API sessions"
+          },
+          "description": {
+            "zh": "创建并继续自己的 API 会话。",
+            "en": "Create and continue their own API sessions."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "allow",
+            "admin": "allow",
+            "owner": "allow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "admin",
+      "label": {
+        "zh": "权限管理",
+        "en": "Permission management"
+      },
+      "permissions": [
+        {
+          "id": "rbac:admin",
+          "scoped": false,
+          "label": {
+            "zh": "编辑权限",
+            "en": "Edit permissions"
+          },
+          "description": {
+            "zh": "修改本页。默认只有所有者可以。",
+            "en": "Change this page. Kept to the owner by default."
+          },
+          "scopeHint": null,
+          "choices": [
+            "allow",
+            "deny"
+          ],
+          "seed": {
+            "viewer": "deny",
+            "member": "deny",
+            "admin": "deny",
+            "owner": "allow"
+          }
+        }
+      ]
+    }
+  ]
+}
