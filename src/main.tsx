@@ -2,6 +2,7 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 
 import "./index.css"
+import { DraftGuardProvider } from "@/components/draft-guard"
 import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { DemoProvider } from "@/demo"
@@ -10,7 +11,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
       <DemoProvider>
-        <App />
+        <DraftGuardProvider><App /></DraftGuardProvider>
       </DemoProvider>
     </ThemeProvider>
   </StrictMode>

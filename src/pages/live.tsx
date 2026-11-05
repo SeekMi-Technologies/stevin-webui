@@ -1,8 +1,9 @@
+import { VoiceLens } from "@/components/voice-lens"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -91,17 +92,6 @@ const PHASE_LABEL: Record<Phase, string> = { listening: tr("在听"), thinking: 
 // so, the call waits on you, and what it wants to do takes the transcript's place.
 const ASK_TURN = 1
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
-const DELAY: Record<Phase, number[]> = {
-  listening: [0, 0.18, 0.36, 0.12, 0.3],
-  thinking: [0, 0.15, 0.3, 0.45, 0.6],
-  speaking: [0, 0.22, 0.09, 0.31, 0.15],
-  waiting: [0, 0.12, 0.24, 0.36, 0.48],
-}
-const SPEAK_DURATION = [0.7, 0.62, 0.78, 0.66, 0.74]
-// Under reduced motion the bars stand still, at a voice's shape while listening or speaking.
-const REST = ["h-5", "h-10", "h-14", "h-8", "h-5"]
-const STILL = ["motion-reduce:h-5", "motion-reduce:h-10", "motion-reduce:h-14", "motion-reduce:h-8", "motion-reduce:h-5"]
-
 export function LivePage() {
   // The page opens at rest (准备好, 开始对话): a call starts only when you start it.
   const [state, setState] = useState<State>("idle")
@@ -177,11 +167,8 @@ export function LivePage() {
   const live = state === "live"
   const { phase } = demo
   const heard = phase === "listening" ? demo.n : you.length
-  // At rest (ready, or after a call) the bars keep a voice's shape at full strength and breathe
-  // slowly; they go faint only while muted, or while connecting.
+  // State text remains shared by voice and transcript; the lens is voice-only.
   const waiting = live && phase === "waiting" && asks.length > 0
-  const resting = state === "idle" || waiting
-  const still = !live || (muted && phase === "listening")
   const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("连接中") : tr("准备好")
   // Who the transcript line belongs to: you while it listens (and while it thinks, if it
   // started nothing), the work while it runs, Stevin while it speaks.
@@ -230,44 +217,34 @@ export function LivePage() {
     if (v) v.scrollTop = v.scrollHeight
   }, [grown, view])
 
-  // What Stevin wants your go-ahead on, in the call itself: when it has asked, this sits under
-  // the transcript, which keeps its question in view (shadcn's Item, muted). The action and its tool, what exactly will
-  // happen, then 放弃 / 确认 side by side and a reminder that saying 好 or 不 works too. More
-  // than one waiting: the queue's 1/3 at the top right. The next fades in after you answer;
-  // when none are left the conversation carries on.
   const ask = asks[at]
-  // What Stevin wants your go-ahead on (shadcn's Item, muted), the same card in both views at
-  // the column's full width: the action with its tool, and the queue's 1/3 at the right; what
-  // exactly will happen, in full (it is what you are approving); 放弃 / 确认 side by side; and a reminder that
-  // saying 好 or 不 works too. Something that deletes gets a red 确认删除. The next fades in
-  // after you answer; when none are left the conversation carries on.
   const danger = /\.delete$/.test(ask?.tool ?? "")
   const askPanel = waiting && (
-    <Item key={ask.title} variant="muted" role="group" aria-label={tr("等你确认")}
-      className="w-full shrink-0 gap-2.5 rounded-2xl p-3.5 text-left duration-300 animate-in fade-in zoom-in-95">
-      <ItemContent className="min-w-0 gap-1">
-        <ItemTitle className="w-full">
-          <span className="truncate">{ask.title}</span>
-          <Badge variant="outline" className="hidden max-w-full shrink truncate font-mono font-normal sm:inline-flex">{ask.tool}</Badge>
-        </ItemTitle>
-        <ItemDescription className="line-clamp-none">{ask.detail}</ItemDescription>
-      </ItemContent>
-      {asks.length > 1 && (
-        <ItemActions className="gap-0.5 self-start">
-          <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={tr("上一个")}><ChevronLeft /></Button>
-          <span className="text-xs text-muted-foreground tabular-nums">{at + 1}/{asks.length}</span>
-          <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt(at + 1)} aria-label={tr("下一个")}><ChevronRight /></Button>
-        </ItemActions>
-      )}
-      <ItemFooter className="flex-col gap-2">
-        <div className="grid w-full grid-cols-2 gap-2">
-          <Button variant="outline" className="bg-background" onClick={() => answer(false)}>{tr("放弃")}</Button>
-          <Button variant={danger ? "destructive" : "default"} onClick={() => answer(true)}>{danger ? tr("确认删除") : tr("确认")}</Button>
+    <div className={cn("mx-auto w-full shrink-0", view === "voice" && "max-w-[34rem]")}>
+      <Item key={ask.tool} variant="outline" role="group" aria-label={tr("等你确认")}
+        className="flex-col items-stretch gap-3 rounded-xl bg-background p-4 text-left motion-safe:animate-in motion-safe:fade-in">
+        <div className="flex items-start justify-between gap-3">
+          <ItemTitle className="min-w-0 flex-1 leading-6 [overflow-wrap:anywhere]">{ask.title}</ItemTitle>
+          {asks.length > 1 && <ItemActions className="shrink-0 gap-0.5">
+            <Button variant="ghost" size="icon-xs" disabled={at === 0} onClick={() => setAt((n) => Math.max(0, n - 1))} aria-label={tr("上一个")}><ChevronLeft /></Button>
+            <span className="min-w-7 text-center text-xs text-muted-foreground tabular-nums" aria-label={tr("第 {0} 项，共 {1} 项待确认", [at + 1, asks.length])}>{at + 1}/{asks.length}</span>
+            <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt((n) => Math.min(asks.length - 1, n + 1))} aria-label={tr("下一个")}><ChevronRight /></Button>
+          </ItemActions>}
         </div>
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Mic className="size-3.5" aria-hidden="true" />{tr("也可以直接说「好」或「不」")}</p>
-      </ItemFooter>
-      <p className="sr-only" aria-live="polite">{tr("等你确认")}：{ask.title}</p>
-    </Item>
+        <p className={cn("text-sm leading-6 [overflow-wrap:anywhere]", ask.tool === "im.message.send" ? "rounded-lg bg-muted/50 px-3 py-2.5 text-foreground" : "text-text-secondary")}>{ask.detail}</p>
+        <ItemFooter className="items-start gap-3">
+          <Collapsible className="min-w-0 flex-1 text-xs text-muted-foreground">
+            <CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="group gap-1 px-1 font-normal text-muted-foreground"><ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />{tr("查看详情")}</Button></CollapsibleTrigger>
+            <CollapsibleContent className="mt-1 max-w-56 px-1 pb-1"><span>{tr("工具")}：</span><code className="[overflow-wrap:anywhere]">{ask.tool}</code></CollapsibleContent>
+          </Collapsible>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="ghost" onClick={() => answer(false)}>{tr("放弃")}</Button>
+            <Button variant={danger ? "destructive" : "default"} onClick={() => answer(true)}>{ask.confirmLabel}</Button>
+          </div>
+        </ItemFooter>
+      </Item>
+      <p className="mt-2 flex items-center justify-center gap-1.5 px-2 text-xs leading-5 text-muted-foreground"><Mic className="size-3.5 shrink-0" aria-hidden="true" />{muted ? tr("麦克风已关闭，请使用按钮确认。") : tr("也可以直接说「好」或「不」")}</p>
+    </div>
   )
 
   // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
@@ -291,7 +268,7 @@ export function LivePage() {
       </Tooltip>
     </ButtonGroup>
   ) : (
-    <Button key="rest" ref={startRef} variant="outline" size="lg" className="bg-popover px-4 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
+    <Button key="rest" ref={startRef} size="lg" className=" px-4 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
       {/* Without data-icon, whose shorter padding on the icon's side pushes it off centre. */}
       {state === "connecting" ? <Spinner /> : <Mic />}
       {state === "connecting" ? tr("连接中") : tr("开始对话")}
@@ -333,35 +310,22 @@ export function LivePage() {
           // A voice mode in one centred column: what Stevin is doing at the top, the voice
           // filling the middle, one line of transcript under it, the call controls right below,
           // and a line of small print under 开始对话.
-          <div className="flex min-h-0 flex-col items-center pt-1 pb-1 text-center">
+          <div className={cn("flex min-h-0 flex-col items-center pt-1 pb-1 text-center", !live && "voice-ready")}>
             <p className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground" aria-hidden="true">
               {label}
             </p>
 
-            {/* The voice: five plain bars that say what Stevin is doing — a voice's bounce while it
-                listens, a low wave walking across while it works, taller and quicker while it
-                speaks; still and faint when muted (listening) or not live. Motion is off for
-                anyone who asked their system for less: the bars then hold one shape per state. */}
-            <div className="flex h-32 min-h-16 shrink items-center justify-center">
-              <div role="img" aria-label={label} className="flex h-16 items-center gap-2">
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <span key={i} className={cn("h-3 w-2.5 rounded-full bg-foreground transition-opacity",
-                    resting ? cn("motion-safe:animate-voice-breathe", REST[i])
-                      : still ? "opacity-30"
-                      : phase === "listening" ? cn("motion-safe:animate-voice-bar", STILL[i])
-                      : phase === "thinking" ? "motion-safe:animate-voice-think"
-                      : cn("motion-safe:animate-voice-speak", STILL[i]))}
-                    style={resting ? { animationDelay: `${i * 0.12}s` } : still ? undefined : { animationDelay: `${DELAY[phase][i]}s`, animationDuration: phase === "speaking" ? `${SPEAK_DURATION[i]}s` : undefined }} />
-                ))}
-              </div>
+            {/* Only voice mode mounts the lens; transcript mode keeps its existing layout. */}
+            <div className={cn("flex h-40 min-h-16 shrink items-center justify-center", !live && "voice-ready-visual")}>
+              <VoiceLens label={label} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : phase === "waiting" ? "ready" : phase} />
             </div>
 
             {/* One line of transcript, whoever is talking: you in the secondary colour, the work
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the
                 newest at the bottom, the top fading out; a new speaker crossfades in. At rest it
                 says how long the last call ran. */}
-            <div className="flex h-14 w-full max-w-[36rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-75%">
-              {live ? (
+            <div className={cn("flex h-14 w-full max-w-[36rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-75%", !live && "voice-ready-caption")}>
+              {waiting ? <p key={ask.tool} aria-live="polite" className="max-w-full text-sm leading-6 text-text-secondary">{ask.summary}</p> : live ? (
                 <div key={`${demo.turn}-${speaker}`} className="max-w-full duration-300 animate-in fade-in">
                   {speaker === "you" && <p className="text-base leading-7 text-muted-foreground"><Words parts={you} n={heard} /></p>}
                   {speaker === "work" && <WorkStep text={turn.work ?? ""} step="running" compact />}

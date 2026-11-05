@@ -1,8 +1,9 @@
+import { useDraftGuard } from "@/components/draft-guard"
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
-import { useEffect, useState } from "react"
+import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { useEffect, useRef, useState } from "react"
 import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import type React from "react"
@@ -43,7 +44,7 @@ const label = (opts: { value: string; label: string }[], v: string) => opts.find
 
 // What an automation may use: the connected integrations, then the connected MCP servers.
 const TOOLS = [
-  ...integrations.filter((i) => i.status === "connected").map((i) => ({ id: i.id, name: i.name, kind: tr("集成") })),
+  ...integrations.filter((i) => i.status === "connected").map((i) => ({ id: i.id, name: i.name, kind: tr("集成|类型") })),
   ...mcpInstalled.filter((m) => m.connected).map((m) => ({ id: `mcp:${m.id}`, name: m.name, kind: "MCP" })),
 ]
 // Who can hear when a run finishes: the members with an account, and the group chats.
@@ -93,7 +94,7 @@ function fromTriggers(ts: TriggerDraft[]): Pick<Automation, "trigger" | "rule" |
 const needsRule = (t: TriggerDraft) => (t.trigger === "base" || t.trigger === "github") && !t.rule.trim()
 
 // What a click on 创建 / 保存 says while something is missing: the first thing, top to bottom.
-const MISSING_TEXT = { name: tr("先给它起个名字"), goal: tr("先写一下它做什么"), trigger: tr("先添加一个触发条件"), rule: tr("先把触发条件填完整") }
+const MISSING_TEXT = { name: tr("请输入自动化名称"), goal: tr("请描述需要完成的工作"), trigger: tr("请添加至少一个触发条件"), rule: tr("请补全触发条件") }
 const MISSING = { create: MISSING_TEXT, save: MISSING_TEXT }
 function missingOf(d: Draft, verb: keyof typeof MISSING) {
   const m = MISSING[verb]
@@ -218,7 +219,7 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
       </SidePanel>
     }>
       <Card>
-        <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("用平常说话的方式写，Stevin 每次触发时照着做。")}</CardDescription></CardHeader>
+        <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("描述每次触发后需要完成的工作。")}</CardDescription></CardHeader>
         <CardContent>
           <Field>
             <Textarea value={d.goal} onChange={(e) => set({ goal: e.target.value })} aria-label={tr("做什么")} aria-invalid={strict && !d.goal.trim() || undefined}
@@ -229,7 +230,7 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
       <Card>
         <CardHeader>
           <CardTitle>{tr("触发条件")}</CardTitle>
-          <CardDescription>{d.triggers.length > 1 ? tr("满足任意一个就运行。") : tr("到点或收到事件时运行。")}</CardDescription>
+          <CardDescription>{d.triggers.length > 1 ? tr("满足任一触发条件时运行。") : tr("按计划时间或指定事件运行。")}</CardDescription>
           <CardAction>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -253,13 +254,13 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
                 <TriggerRow key={t.key} d={t} set={(p) => setTrigger(t.key, p)} onRemove={() => set({ triggers: d.triggers.filter((x) => x.key !== t.key) })} />
               ))}
             </ItemGroup>
-          ) : <p className="rounded-lg border border-dashed py-5 text-center text-muted-foreground">{tr("还没有触发条件，从右上角添加。")}</p>}
+          ) : <InlineEmpty>{tr("点击「添加触发条件」开始。")}</InlineEmpty>}
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{tr("用到的集成")}</CardTitle>
-          <CardDescription>{tr("只勾选它需要的；没勾选的，这条自动化碰不到。")}</CardDescription>
+          <CardTitle>{tr("可用工具")}</CardTitle>
+          <CardDescription>{tr("选择此自动化可使用的集成和 MCP 工具。未选择的工具不会被调用。")}</CardDescription>
           <CardAction className="flex h-5.5 items-center"><span className="text-xs text-muted-foreground tabular-nums">{tr("已选 {0} 个", [d.tools.length])}</span></CardAction>
         </CardHeader>
         <CardContent>
@@ -269,19 +270,21 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
               <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索集成和 MCP…")} aria-label={tr("搜索集成和 MCP")} />
             </InputGroup>
             {tools.length ? tools.map((t) => (
-              <label key={t.id} className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-accent/50 [&+&]:border-t">
+              <FieldLabel key={t.id} className="w-full! cursor-pointer gap-0 rounded-none! border-0! font-normal has-data-checked:bg-transparent hover:bg-accent/50 [&+&]:border-t!">
+                <Field orientation="horizontal" className="items-center gap-3 px-3! py-2.5!">
                 <Checkbox checked={d.tools.includes(t.id)} onCheckedChange={(c) => set({ tools: c ? [...d.tools, t.id] : d.tools.filter((x) => x !== t.id) })} />
                 <span className="min-w-0 flex-1 truncate">{t.name}</span>
                 <Badge variant="secondary" className="font-normal">{t.kind}</Badge>
-              </label>
-            )) : <p className="px-3 py-4 text-center text-muted-foreground">{tr("没有叫「{0}」的集成。", [q.trim()])}</p>}
+                </Field>
+              </FieldLabel>
+            )) : <p className="px-3 py-4 text-center text-muted-foreground">{tr("未找到与「{0}」匹配的集成或 MCP。", [q.trim()])}</p>}
           </div>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
           <CardTitle>{tr("完成后通知")}</CardTitle>
-          <CardDescription>{tr("运行完在飞书里提醒谁。")}</CardDescription>
+          <CardDescription>{tr("选择运行结束后接收飞书通知的成员或群聊。")}</CardDescription>
           <CardAction>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -320,7 +323,7 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
                 </Item>
               ))}
             </ItemGroup>
-          ) : <p className="rounded-lg border border-dashed py-5 text-center text-muted-foreground">{tr("还没有设置通知。")}</p>}
+          ) : <InlineEmpty>{tr("尚未设置通知。")}</InlineEmpty>}
         </CardContent>
       </Card>
     </DetailGrid>
@@ -354,7 +357,7 @@ type Run = { id: string; k: number; at: string; result: Result; t: number; note?
 const TODAY = [2026, 9, 25] as const
 const dateOf = (k: number) => new Date(TODAY[0], TODAY[1], TODAY[2] - k)
 const dayName = (k: number) => (k === 0 ? tr("今天") : k === 1 ? tr("昨天") : tr("{0}月{1}日", [dateOf(k).getMonth() + 1, dateOf(k).getDate()]))
-const never = (a: Automation) => a.runs7d === 0 && a.last === tr("还没运行")
+const never = (a: Automation) => a.runs7d === 0 && a.last === tr("尚未运行")
 
 function onSchedule(w: Schedule, k: number) {
   const d = dateOf(k), dow = d.getDay() || 7
@@ -396,10 +399,10 @@ function runsOf(a: Automation, span: number): { days: Day[]; runs: Run[] } {
 }
 
 const RANGES = [{ value: "7", label: tr("近 7 天") }, { value: "30", label: tr("近 30 天") }, { value: "90", label: tr("近 90 天") }]
-const RESULT_LABEL: Record<Result, string> = { ok: tr("完成"), failed: tr("失败"), skipped: tr("跳过|结果") }
+const RESULT_LABEL: Record<Result, string> = { ok: tr("完成|结果"), failed: tr("失败"), skipped: tr("跳过|结果") }
 const RESULT_TONE = { ok: "ok", failed: "bad", skipped: "idle" } as const
 const runsConfig = {
-  ok: { label: tr("完成"), color: "var(--chart-2)" },
+  ok: { label: tr("完成|结果"), color: "var(--chart-2)" },
   failed: { label: tr("失败"), color: "var(--destructive)" },
   skipped: { label: tr("跳过|结果"), color: "var(--chart-3)" },
 } satisfies ChartConfig
@@ -410,7 +413,7 @@ const PAGE = 8
 function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNode; note?: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground [&_svg]:size-3.5">{icon ?? <User />}</span>
+      <LogoTile size="sm" className="text-muted-foreground">{icon ?? <User />}</LogoTile>
       <span className="min-w-0 truncate">{name}</span>
       {note && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
     </span>
@@ -425,7 +428,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
     window.addEventListener("hl:new-automation", on)
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
-  const toggle = (id: number, on: boolean) => setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a)))
+  const toggle = (id: number, on: boolean) => { const source = seed.find((a) => a.id === id); if (source) source.enabled = on; setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a))) }
   // As skills and MCP: 已添加 (yours) and 可添加 (templates the workspace can add).
   const [view, setView] = useState("yours")
   const [added, setAdded] = useState<string[]>([])
@@ -435,9 +438,9 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   const paged = usePaged<Row>(tools.rows, `${view}|${tools.key}`)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
-  const save = (a: Automation, patch: Partial<Automation>) => { Object.assign(a, patch); setItems((all) => [...all]); announceSaved() }
+  const save = (a: Automation, patch: Partial<Automation>) => { Object.assign(a, patch); const source = seed.find((x) => x.id === a.id); if (source) Object.assign(source, patch); setItems((all) => [...all]); announceSaved() }
   const create = (d: Draft) => {
-    const a: Automation = { id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: d.name.trim(), goal: d.goal.trim(), ...fromTriggers(d.triggers), ...settingsFrom(d), enabled: d.enabled, last: tr("还没运行"), lastOk: true, runs7d: 0, owner: tr("陈思远"), model: d.model, limit: d.limit }
+    const a: Automation = { id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: d.name.trim(), goal: d.goal.trim(), ...fromTriggers(d.triggers), ...settingsFrom(d), enabled: d.enabled, last: tr("尚未运行"), lastOk: true, runs7d: 0, owner: tr("陈思远"), model: d.model, limit: d.limit }
     seed.unshift(a)
     setItems((all) => [a, ...all])
     location.hash = `automations/${a.id}`
@@ -445,26 +448,26 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   }
   // 复制一份: the same automation, off, never run, opened at once.
   const duplicate = (src: Automation) => {
-    const a: Automation = { ...src, id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: tr("{0}（副本）", [src.name]), enabled: false, last: tr("还没运行"), lastOk: true, runs7d: 0, owner: tr("陈思远") }
+    const a: Automation = { ...src, id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: tr("{0}（副本）", [src.name]), enabled: false, last: tr("尚未运行"), lastOk: true, runs7d: 0, owner: tr("陈思远") }
     seed.unshift(a)
     setItems((all) => [a, ...all])
     location.hash = `automations/${a.id}`
-    toast(tr("已复制，先停用着"), { description: a.name })
+    toast(tr("副本已创建，默认停用"), { description: a.name })
   }
   // 添加 a template: it joins yours switched off, so its triggers and recipients get a look first.
   const add = (t: (typeof automationCatalog)[number]) => {
     const { key, ...rest } = t
-    const a: Automation = { ...rest, id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, enabled: false, last: tr("还没运行"), lastOk: true, runs7d: 0, owner: tr("陈思远") }
+    const a: Automation = { ...rest, id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, enabled: false, last: tr("尚未运行"), lastOk: true, runs7d: 0, owner: tr("陈思远") }
     seed.unshift(a)
     setItems((all) => [a, ...all])
     setAdded((k) => [...k, key])
-    toast(tr("已添加 {0}", [a.name]), { description: tr("先停用着，检查一下触发条件再启用。"), action: { label: tr("查看"), onClick: () => openDetail("automations", a.id) } })
+    toast(tr("已添加 {0}", [a.name]), { description: tr("默认停用。请检查触发条件后再启用。"), action: { label: tr("查看"), onClick: () => openDetail("automations", a.id) } })
   }
   if (sub === "new") return <NewAutomation onCreate={create} />
-  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast(tr("已删除这条自动化")) }} onDuplicate={() => duplicate(shown)} />
+  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { const index = seed.findIndex((x) => x.id === shown.id); if (index >= 0) seed.splice(index, 1); setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast(tr("已删除这条自动化")) }} onDuplicate={() => duplicate(shown)} />
 
   const empty = (
-    <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 到点、或者收到事件时自己去做一件事，比如每周五写周报草稿、新线索进来时分配给销售。")}>
+    <PageEmpty icon={<Zap />} title={tr("创建第一个自动化")} description={tr("选择模板，设置时间或触发条件，再启用自动化。")}>
       <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的自动化")}</Button>
     </PageEmpty>
   )
@@ -510,8 +513,8 @@ export function AutomationsPage({ sub }: { sub?: string }) {
             )
             const a = r
             return (
-              <TableRow key={a.id} className="cursor-pointer" onClick={() => openDetail("automations", a.id)}>
-                <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : tr(" · 已停用")}`} /></TableCell>
+              <OpenableTableRow key={a.id} className={cn(!a.enabled && "grayscale [&_td]:text-muted-foreground [&_td_.text-foreground]:text-muted-foreground [&_td_svg]:text-muted-foreground")} onOpen={() => openDetail("automations", a.id)}>
+                <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={<span className="flex min-w-0 items-center gap-2"><span className="truncate">{`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}`}</span>{!a.enabled && <span className="shrink-0 text-xs text-muted-foreground">· {tr("已停用")}</span>}</span>} /></TableCell>
                 <TableCell className="hidden md:table-cell"><Spark a={a} /></TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
@@ -521,7 +524,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
                     { label: a.enabled ? tr("停用") : tr("启用"), onSelect: () => toggle(a.id, !a.enabled) },
                   ]} />
                 </TableCell>
-              </TableRow>
+              </OpenableTableRow>
             )
           })}
           <FillerRows paged={paged} cols={4} />
@@ -539,6 +542,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
 function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
   const [d, setD] = useState<Draft>(blank)
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }))
+  const guard = useDraftGuard(JSON.stringify(d) !== JSON.stringify(blank))
   const missing = missingOf(d, "create")
   // After a blocked 创建, the fields still empty are marked.
   const [tried, setTried] = useState(false)
@@ -548,11 +552,11 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
       <DetailHead
         media={<Icon className={d.triggers.length ? undefined : "text-muted-foreground"} />}
         title={d.name}
-        editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("名称"), placeholder: tr("给它起个名字"), invalid: tried && !d.name.trim() }}
+        editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("名称"), placeholder: tr("输入自动化名称"), invalid: tried && !d.name.trim() }}
         toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), text: d.enabled ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
       {/* 取消 and 创建 sit in the sticky top bar, in reach however far the form scrolls. */}
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "automations" }} onSave={() => onCreate(d)} onBlocked={() => setTried(true)} reason={missing} /></TopBar>
+      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { location.hash = "automations" })} onSave={() => guard.commit(() => onCreate(d))} onBlocked={() => setTried(true)} reason={missing} /></TopBar>
       <AutomationForm d={d} set={set} strict={tried} owner={tr("陈思远")} />
     </div>
   )
@@ -570,21 +574,23 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const [base, setBase] = useState("")
   // A draft as text without the rows' keys, to tell whether anything changed.
   const text = (d: Draft) => JSON.stringify(d, (k, v) => (k === "key" ? undefined : v))
+  const guard = useDraftGuard(!!edit && text(edit) !== base)
   const startEdit = () => { const d = draftOf(a); setEdit(d); setBase(text(d)) }
-  const missing = edit ? missingOf(edit, "save") ?? (text(edit) === base ? tr("还没有改动。") : undefined) : undefined
+  const missing = edit ? missingOf(edit, "save") ?? (text(edit) === base ? tr("没有改动") : undefined) : undefined
   // The tile shows the first trigger's kind (while editing, the form's).
   const first = edit ? edit.triggers[0]?.trigger : a.trigger
   const Icon = first ? TRIGGER_ICON[first] : Zap
   const run = () => toast(tr("已开始运行：{0}", [a.name]))
   const saveEdit = () => {
     if (!edit || missing) return
-    onSave({ name: edit.name.trim(), goal: edit.goal.trim(), ...fromTriggers(edit.triggers), ...settingsFrom(edit), model: edit.model, limit: edit.limit })
+    guard.commit(() => onSave({ name: edit.name.trim(), goal: edit.goal.trim(), ...fromTriggers(edit.triggers), ...settingsFrom(edit), model: edit.model, limit: edit.limit }))
     setEdit(null)
     toast(tr("已保存"), { description: edit.name.trim() })
   }
   const [tab, setTab] = useState("runs")
   const [range, setRange] = useState("30")
   const [result, setResult] = useState("all")
+  const runLog = useRef<HTMLDivElement>(null)
   const [shownCount, setShownCount] = useState(PAGE)
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
@@ -593,6 +599,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   // One decimal below 100, so a single failure never reads as 100%.
   const okRate = total ? Math.floor((days.reduce((x, d) => x + d.ok, 0) / total) * 1000) / 10 : 0
   const credits = days.reduce((x, d) => x + d.credits, 0)
+  const failureCount = runs.filter((r) => r.result === "failed").length
   const listed = runs.filter((r) => result === "all" || r.result === result)
   const rangeLabel = label(RANGES, range)
   return (
@@ -624,7 +631,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
 
       {/* Edit mode: the page becomes the same form as 新建自动化; the run history steps aside
           until saved. 取消 and 保存 sit in the sticky top bar. */}
-      {edit && <TopBar slot="actions"><EditActions onCancel={() => setEdit(null)} onSave={saveEdit} reason={missing} /></TopBar>}
+      {edit && <TopBar slot="actions"><EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={saveEdit} reason={missing} /></TopBar>}
       {edit ? (
         <AutomationForm d={edit} set={set} strict owner={a.owner} />
       ) : (
@@ -645,7 +652,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           </Prop>
           <Prop label={tr("上次触发")}><span>{a.last}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</span></Prop>
           <Prop label={tr("模型和频率上限")}><span>{label(MODELS, a.model ?? "default")}</span><span className="text-xs text-muted-foreground">{label(LIMITS, a.limit ?? "5/10m")}</span></Prop>
-          <Prop label={tr("用到的集成")}>
+          <Prop label={tr("可用工具")}>
             <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <Badge key={id} variant="outline" className="bg-background font-normal">{TOOLS.find((t) => t.id === id)?.name ?? id}</Badge>)}</div>
           </Prop>
           <Prop label={tr("完成后通知")}>
@@ -673,6 +680,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   : tr("{0} 积分 · 平均每次 {1}", [credits.toLocaleString(), total ? Math.round(credits / total) : 0])}
               </CardTitle>
               <CardDescription>{rangeLabel}</CardDescription>
+              {tab === "runs" && failureCount > 0 && <CardAction><Button variant="outline" size="sm" onClick={() => { setResult("failed"); setShownCount(PAGE); requestAnimationFrame(() => { runLog.current?.scrollIntoView({ behavior: "smooth", block: "start" }); runLog.current?.focus({ preventScroll: true }) }) }}>{tr("查看失败记录 {0}", [failureCount])}</Button></CardAction>}
             </CardHeader>
             <CardContent>
               {tab === "runs" ? (
@@ -704,10 +712,10 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         </section>
         {/* The run log: a little more room than other cards (20 at the sides, taller rows) and
             one line a run; why a run failed or was skipped is the result's tooltip. */}
-        <Card className="[--card-spacing:--spacing(5)]">
+        <Card ref={runLog} tabIndex={-1} aria-label={tr("运行记录")} className="scroll-mt-16 outline-none focus-visible:ring-2 focus-visible:ring-ring [--card-spacing:--spacing(5)]">
           <CardHeader>
             <CardTitle>{tr("运行记录")}</CardTitle>
-            <CardDescription>{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("还没运行过")}</CardDescription>
+            <CardDescription>{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("尚无运行记录")}</CardDescription>
             <CardAction className="flex items-center gap-2">
               {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownCount(PAGE) }} all={tr("全部结果")} label={tr("结果")}
                 options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}

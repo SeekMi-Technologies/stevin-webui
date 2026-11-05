@@ -1,8 +1,9 @@
+import { useDraftGuard } from "@/components/draft-guard"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import * as React from "react"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronRight, Copy, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
@@ -31,7 +32,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState<Skill[]>(() => (fresh ? [] : [...seed]))
   // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).
   const [view, setView] = useState("yours")
-  const toggle = (id: string, on: boolean) => setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
+  const toggle = (id: string, on: boolean) => { const source = seed.find((s) => s.id === id); if (source) source.on = on; setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s))) }
   const shown = sub ? items.find((s) => s.id === sub) : undefined
   const catalog = skillCatalog.filter((k) => !items.some((i) => i.id === k.id))
   const rows: Skill[] = view === "yours" ? items : catalog.map((k) => ({ ...k, on: false }))
@@ -57,7 +58,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
     toast(tr("技能已创建"), { description: k.name })
   }
   if (sub === "new") return <NewSkill taken={items.map((k) => k.id)} onCreate={create} />
-  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} />
+  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const copy = { ...shown, id: `${shown.id}-copy-${n}`, name: tr("{0}（副本）", [shown.name]), on: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); location.hash = `skills/${copy.id}`; toast(tr("副本已创建，默认停用"), { description: copy.name }) }} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -78,7 +79,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
       </ListToolbar>
       {/* A first login has no skills yet: say what they are and where to get the first. */}
       {view === "yours" && !items.length ? (
-        <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("技能教 Stevin 怎么做一类事，比如写周报、整理会议纪要。可以自己写一个，或者从团队的技能仓库添加。")}>
+        <PageEmpty icon={<Lightbulb />} title={tr("添加第一个技能")} description={tr("从团队技能库添加，或新建技能，告诉 Stevin 怎么做。")}>
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的技能")}</Button>
         </PageEmpty>
       ) : tools.rows.length ? (
@@ -86,7 +87,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-24 md:table-cell">{tr("权限")}</TableHead>
+              <TableHead className="hidden w-24 md:table-cell">{tr("所需权限")}</TableHead>
               <TableHead className="w-24">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -104,19 +105,19 @@ export function SkillsPage({ sub }: { sub?: string }) {
                 </TableCell>
               </TableRow>
             ) : (
-              <TableRow key={s.id} className="cursor-pointer" onClick={() => openDetail("skills", s.id)}>
+              <OpenableTableRow key={s.id} onOpen={() => openDetail("skills", s.id)}>
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
                 </TableCell>
                 <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
-                <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已关闭")}</StatusBadge>}</TableCell>
+                <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
                 <TableCell>
                   <RowMenu items={[
                     { label: tr("查看详情"), onSelect: () => openDetail("skills", s.id) },
-                    { label: s.on ? tr("关闭") : tr("启用"), onSelect: () => toggle(s.id, !s.on) },
+                    { label: s.on ? tr("停用") : tr("启用"), onSelect: () => toggle(s.id, !s.on) },
                   ]} />
                 </TableCell>
-              </TableRow>
+              </OpenableTableRow>
             ))}
             <FillerRows paged={paged} cols={4} />
           </TableBody>
@@ -152,19 +153,20 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
   const [on, setOn] = useState(true)
   const [team, setTeam] = useState(false)
   const [files, setFiles] = useState<{ key: number; name: string }[]>([])
+  const guard = useDraftGuard(!!name || !!what || body !== TEMPLATE_BODY || !on || team || files.length > 0)
   const upload = React.useRef<HTMLInputElement>(null)
   const n = name.trim()
   // After a blocked 创建, what is still wrong is marked.
   const [tried, setTried] = useState(false)
-  const reason = !n ? tr("先给它起个名字")
+  const reason = !n ? tr("请输入自动化名称")
     : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -，最多 24 个字符。")
-    : taken.includes(n) ? tr("已经有叫 {0} 的技能了。", [n])
-    : !what.trim() ? tr("先写一下它做什么") : undefined
+    : taken.includes(n) ? tr("已存在名为「{0}」的技能。", [n])
+    : !what.trim() ? tr("请描述需要完成的工作") : undefined
   const add = (names: string[]) => setFiles((f) => [...f, ...names.map((x, i) => ({ key: Date.now() + i, name: x }))])
   const create = () => {
     if (reason) return
     const doc = `---\nname: ${n}\ndescription: ${what.trim()}\n---\n${body}`
-    onCreate({ id: n, name: n, on, perms: 0, refs: files.filter((f) => f.name.trim()).length, what: what.trim(), access: [], doc, team })
+    guard.commit(() => onCreate({ id: n, name: n, on, perms: 0, refs: files.filter((f) => f.name.trim()).length, what: what.trim(), access: [], doc, team }))
   }
   return (
     <div className="flex flex-col gap-8">
@@ -175,19 +177,19 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
         meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
         toggle={{ checked: on, onCheckedChange: setOn, text: on ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => { location.hash = "skills" }} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
+      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { location.hash = "skills" })} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
       <DetailGrid aside={
         <SidePanel>
           <h3 className="text-xs text-muted-foreground">{tr("详情")}</h3>
           <FieldGroup className={SETTING_ROWS}>
-            <SettingRow inline label={tr("团队技能")} htmlFor="k-team" description={tr("所有人的 Stevin 都会读；不勾选就只有你的 Stevin 会用。")}>
+            <SettingRow inline label={tr("团队技能")} htmlFor="k-team" description={tr("启用后，工作区所有成员均可使用；未启用时仅你可使用。")}>
               <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
             </SettingRow>
           </FieldGroup>
         </SidePanel>
       }>
         <Card>
-          <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("一句话说清 Stevin 什么时候该用这个技能，它靠这句话来判断。")}</CardDescription></CardHeader>
+          <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</CardDescription></CardHeader>
           <CardContent>
             <Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20 bg-sidebar dark:bg-sidebar" />
           </CardContent>
@@ -223,7 +225,7 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
               </ItemGroup>
             ) : null}
             <div className={cn("flex flex-wrap items-center gap-2", !files.length && "flex-col justify-center rounded-lg border border-dashed py-6")}>
-              {!files.length && <p className="text-muted-foreground">{tr("还没有补充资料。")}</p>}
+              {!files.length && <p className="text-muted-foreground">{tr("尚未添加补充资料。")}</p>}
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => add([""])}><FilePlus data-icon="inline-start" />{tr("添加文件")}</Button>
                 <Button variant="outline" size="sm" onClick={() => upload.current?.click()}><Upload data-icon="inline-start" />{tr("上传文件…")}</Button>
@@ -258,15 +260,16 @@ function FoldCard({ title, note, children }: { title: React.ReactNode; note?: st
 // with the switch beside it; what it does, its full instructions and references folding;
 // the Feishu data it reads at the side.
 // 编辑 makes the name, what it does and the full instructions editable in place.
-function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean) => void; onSave: (p: Partial<Skill>) => void }) {
+function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle: (on: boolean) => void; onSave: (p: Partial<Skill>) => void; onDuplicate: () => void }) {
   const [edit, setEdit] = useState<{ name: string; what: string; doc: string } | null>(null)
   const [tried, setTried] = useState(false)
+  const guard = useDraftGuard(!!edit && (edit.name !== s.name || edit.what !== s.what || edit.doc !== docOf(s)))
   const bad = edit && { name: !edit.name.trim(), what: !edit.what.trim() }
   const saveEdit = () => {
     if (!edit) return
     setTried(true)
     if (bad?.name || bad?.what) return
-    onSave({ name: edit.name.trim(), what: edit.what.trim(), doc: edit.doc })
+    guard.commit(() => onSave({ name: edit.name.trim(), what: edit.what.trim(), doc: edit.doc }))
     setEdit(null)
     toast(tr("已保存"), { description: edit.name.trim() })
   }
@@ -278,19 +281,19 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: tried && bad?.name } : undefined}
         // As the automation's head: one grey line (its id · permissions · references · when it
         // changed), 编辑 and ⋯, the switch at the far right; while editing, 取消 / 保存.
-        meta={<>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}{!s.on && <span>{tr("已关闭")}</span>}</>}
+        meta={<>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}{!s.on && <span>{tr("已停用")}</span>}</>}
         toggle={edit ? undefined : { checked: s.on, onCheckedChange: onToggle, label: tr("启用或关闭 {0}", [s.name]) }}
-        actions={edit ? <EditActions onCancel={() => setEdit(null)} onSave={saveEdit} /> : <>
+        actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={saveEdit} /> : <>
           <HeadEdit onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }} />
           <HeadMore>
-              <DropdownMenuItem onSelect={() => toast(tr("已复制，先关闭着"), { description: tr("{0}（副本）", [s.name]) })}><Copy />{tr("复制一份")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
           </HeadMore>
         </>}
       />
       {!s.on && (
         <Alert>
-          <AlertTitle>{tr("本工作区已关闭")}</AlertTitle>
-          <AlertDescription>{tr("有技能管理权限的人打开之前，Stevin 不会用这个技能。")}</AlertDescription>
+          <AlertTitle>{tr("本工作区已停用")}</AlertTitle>
+          <AlertDescription>{tr("具有技能管理权限的成员启用后，Stevin 才会使用此技能。")}</AlertDescription>
         </Alert>
       )}
       {/* As an automation's, an integration's and an MCP server's page: the main column holds the
@@ -312,7 +315,7 @@ function SkillDetail({ s, onToggle, onSave }: { s: Skill; onToggle: (on: boolean
           <Field data-invalid={tried && bad?.what || undefined}>
             <h3 className="text-xs text-muted-foreground">{tr("做什么")}</h3>
             <Textarea value={edit.what} onChange={(e) => setEdit({ ...edit, what: e.target.value })} aria-label={tr("做什么")} aria-invalid={tried && bad?.what || undefined} className="min-h-20" />
-            {tried && bad?.what && <FieldError>{tr("写一句它做什么。")}</FieldError>}
+            {tried && bad?.what && <FieldError>{tr("简要描述技能的用途。")}</FieldError>}
           </Field>
           <Card>
             <CardHeader><CardTitle>{tr("完整说明")}</CardTitle><CardDescription>{tr("Stevin 用这个技能时读到的全文，Markdown。")}</CardDescription></CardHeader>

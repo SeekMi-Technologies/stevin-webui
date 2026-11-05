@@ -46,12 +46,12 @@ export const tasks: Task[] = [
 ]
 
 export const checklist = [
-  { key: tr("连接飞书或 Lark"), done: true },
-  { key: tr("设置登录密码"), done: true },
-  { key: tr("同步通讯录"), done: true },
-  { key: tr("关联你的身份"), done: true },
-  { key: tr("批准权限"), done: false },
-  { key: tr("安装第一个 MCP"), done: false },
+  { key: tr("连接飞书或 Lark"), href: "#integrations", done: true },
+  { key: tr("设置登录密码"), settings: "account" as const, done: true },
+  { key: tr("邀请团队成员"), href: "#people", done: true },
+  { key: tr("关联你的聊天账号"), settings: "identities" as const, done: true },
+  { key: tr("检查并配置访问权限"), href: "#permissions", done: false },
+  { key: tr("选择并安装 MCP 服务"), href: "#mcps", done: false },
 ]
 
 // Earlier in the same call: shown above the replayed turns in the transcript view, so the
@@ -81,9 +81,9 @@ export const transcript = [
 ] as const
 
 export const liveAsks = [
-  { title: tr("改期「客户周会」"), detail: tr("从 今天 16:30 改到 10月26日 16:30，并给林晓雨、周子航、陈思远、Tom Lee 发送通知。"), tool: "calendar.events.update" },
-  { title: tr("删除「Q2 测试日程」17 个"), detail: tr("删除 4 月–6 月标记为「测试」的 17 个日程。删除不可撤销。"), tool: "calendar.events.delete" },
-  { title: tr("在研发群发送消息"), detail: tr("「16:30 的客户周会改到明天同一时间，请留意新邀请。」"), tool: "im.message.send" },
+  { title: tr("改期「客户周会」"), detail: tr("从 今天 16:30 改到 10月26日 16:30，并给林晓雨、周子航、陈思远、Tom Lee 发送通知。"), tool: "calendar.events.update", summary: tr("请确认：把客户周会改到明天 16:30，并通知参会人。"), confirmLabel: tr("确认改期") },
+  { title: tr("删除「Q2 测试日程」17 个"), detail: tr("删除 4 月–6 月标记为「测试」的 17 个日程。删除不可撤销。"), tool: "calendar.events.delete", summary: tr("请确认：删除 17 个 Q2 测试日程，此操作不可撤销。"), confirmLabel: tr("确认删除") },
+  { title: tr("在研发群发送消息"), detail: tr("「16:30 的客户周会改到明天同一时间，请留意新邀请。」"), tool: "im.message.send", summary: tr("请确认：向研发群发送下面这条会议改期通知。"), confirmLabel: tr("确认发送") },
 ]
 
 export type TriggerKind = "schedule" | "base" | "github" | "webhook"
@@ -187,6 +187,18 @@ export const transcriptPreview = [
   { who: tr("林晓雨"), at: "00:31", text: tr("迁移我们建议放在 11 月 8 号凌晨，预计 3 个小时，期间只读。") },
   { who: tr("张总（星河）"), at: "01:05", text: tr("3 个小时可以接受。回滚方案有吗？") },
   { who: tr("林晓雨"), at: "01:14", text: tr("有，全量快照加增量日志，回滚 20 分钟以内。文档会后发您。") },
+  { who: tr("张总（星河）"), at: "02:00", text: tr("销售团队需要在周三前确认最终的客户名单。") },
+  { who: tr("林晓雨"), at: "02:30", text: tr("我会把责任人和截止时间一起整理进会议纪要。") },
+  { who: tr("张总（星河）"), at: "03:00", text: tr("上线前请再检查一次移动端和英文版本。") },
+  { who: tr("林晓雨"), at: "03:30", text: tr("我们会安排两轮验证，并单独记录发现的问题。") },
+  { who: tr("张总（星河）"), at: "04:00", text: tr("如果迁移期间出现异常，先暂停写入并通知值班同事。") },
+  { who: tr("林晓雨"), at: "04:30", text: tr("好的，我把这项加入上线检查清单。") },
+  { who: tr("张总（星河）"), at: "05:00", text: tr("客户培训材料也需要在本周完成。") },
+  { who: tr("林晓雨"), at: "05:30", text: tr("培训材料会包含操作步骤、常见问题和反馈入口。") },
+  { who: tr("张总（星河）"), at: "06:00", text: tr("下周我们再看一次试用团队的反馈。") },
+  { who: tr("林晓雨"), at: "06:30", text: tr("我会提前汇总反馈，并区分阻塞问题和改进建议。") },
+  { who: tr("张总（星河）"), at: "07:00", text: tr("今天没有其他问题了，谢谢大家。") },
+  { who: tr("林晓雨"), at: "07:30", text: tr("会后我会发送纪要和待办链接。") },
 ]
 
 export type Integration = {
@@ -217,15 +229,12 @@ export const mcpInstalled = [
 ]
 
 export const mcpCatalog = [
+  { id: "notion", name: "Notion", tools: 15, desc: tr("读写页面与数据库。") },
+  { id: "linear", name: "Linear", tools: 23, desc: tr("查询和创建 issue、管理项目与周期。") },
   { id: "figma", name: "Figma", tools: 9, desc: tr("读取设计文件、组件和注释。") },
   { id: "slack", name: "Slack", tools: 14, desc: tr("搜索频道消息、发送消息。") },
-  { id: "jira", name: "Jira", tools: 20, desc: tr("管理 issue、看板与冲刺。") },
   { id: "gdrive", name: "Google Drive", tools: 8, desc: tr("搜索与读取云端文档。") },
-  { id: "stripe", name: "Stripe", tools: 17, desc: tr("查询客户、订阅与付款。") },
   { id: "postgres", name: "PostgreSQL", tools: 5, desc: tr("对只读副本执行查询。") },
-  { id: "hubspot", name: "HubSpot", tools: 12, desc: tr("联系人、公司与交易管道。") },
-  { id: "asana", name: "Asana", tools: 10, desc: tr("任务、项目与里程碑。") },
-  { id: "zendesk", name: "Zendesk", tools: 13, desc: tr("工单查询、回复与分配。") },
 ]
 
 export const skills = [
@@ -251,6 +260,7 @@ export const skillCatalog: { id: string; name: string; perms: number; refs: numb
 ]
 
 export type Role = "owner" | "admin" | "member" | "viewer"
+export const ROLES: Role[] = ["owner", "admin", "member", "viewer"]
 export const ROLE_LABEL: Record<Role, string> = { owner: tr("所有者"), admin: tr("管理员"), member: tr("成员|角色"), viewer: tr("访客") }
 
 export const people: { name: string; email: string; dept: string; role: Role; account: "active" | "disabled" | "none" | "invited"; ids: number }[] = [
@@ -288,43 +298,18 @@ export const plans = [
   { name: "Max", credits: "100,000", tag: tr("适合重度依赖它的团队"), state: "upgrade", bullets: [tr("包含 Pro 全部功能"), tr("Pro 的 10 倍额度"), tr("优先支持")] },
 ] as const
 
-export type Scope = "none" | "own" | "all"
-export type AskLevel = "ask" | "ask_new" | "ask_third_party" | "auto"
-export const ROLES: Role[] = ["owner", "admin", "member", "viewer"]
+// Extended workspace records for pagination, long content and mixed states.
+// Addable catalogs and integrations stay curated; do not expand them with density fixtures.
+const densityNames = [tr("客户续约提醒"),tr("每月项目进度汇总"),tr("整理跨部门评审反馈并生成待办清单"),tr("供应商交付追踪"),tr("产品反馈分类"),tr("季度预算核对"),tr("支持工单日报"),tr("海外客户会议准备"),tr("知识库内容巡检"),tr("研发发布风险汇总"),tr("市场活动效果分析"),tr("新同事入职指引"),tr("采购申请整理"),tr("合作伙伴周度跟进"),tr("移动端问题回访"),tr("销售预测与机会复盘")]
+densityNames.forEach((name, n) => {
+  const base = tasks[n % tasks.length]
+  tasks.push({ ...base, id: 1200 - n, title: name, goal: name, automation: undefined })
+  automations.push({ ...automations[n % 8], id: 100 + n, name, goal: name, enabled: n % 4 !== 1, more: undefined, runs7d: n % 4 === 1 ? 0 : n + 2 })
+  skills.push({ id: `density-skill-${n}`, name, on: n % 4 !== 1, what: name, perms: 1, refs: n % 5, access: [tr("读取云文档")] })
+  library.push({ id: 100 + n * 2, name: `${name}.md`, kind: tr("文件"), owner: people[n % people.length].name, size: `${(n + 1) * 17} KB`, created: tr("昨天 15:10"), summary: name })
+  library.push({ id: 101 + n * 2, name, kind: tr("逐字稿"), owner: people[n % people.length].name, size: `${18 + n} ${tr("分钟")}`, created: tr("今天 11:02"), parts: 5 })
+})
+const densityPeople = [tr("许知远"),tr("沈佳宁"),tr("陆星辰"),tr("程雨桐"),tr("顾言"),tr("苏沐"),tr("唐可"),tr("夏宁"),tr("叶晨"),tr("方予安"),tr("宋清和"),tr("季明"),tr("许诺"),tr("林若溪"),tr("温言"),tr("韩予")]
+densityPeople.forEach((name, n) => people.push({ name, email: `demo.member.${n + 1}@example.com`, dept: tr("研发"), role: n % 5 === 0 ? "viewer" : n % 7 === 0 ? "admin" : "member", account: n % 5 === 0 ? "none" : n % 6 === 0 ? "disabled" : n % 7 === 0 ? "invited" : "active", ids: 1 + n % 3 }))
 
-export const consolePerms: { id: string; label: string; v: Record<Role, boolean> }[] = [
-  { id: "tasks:write", label: tr("创建和管理任务"), v: { owner: true, admin: true, member: true, viewer: false } },
-  { id: "integrations:write", label: tr("连接、断开和配置集成"), v: { owner: true, admin: true, member: false, viewer: false } },
-  { id: "resources:write", label: tr("安装和授权 MCP"), v: { owner: true, admin: true, member: false, viewer: false } },
-  { id: "skills:write", label: tr("启用或关闭技能"), v: { owner: true, admin: true, member: false, viewer: false } },
-  { id: "people:write", label: tr("开账号、改角色"), v: { owner: true, admin: true, member: false, viewer: false } },
-  { id: "models:write", label: tr("切换模型"), v: { owner: true, admin: false, member: false, viewer: false } },
-  { id: "billing:write", label: tr("发起支付或打开账单页面"), v: { owner: true, admin: false, member: false, viewer: false } },
-]
-
-export const dataPerms: { id: string; label: string; v: Record<Role, Scope> }[] = [
-  { id: "artifacts:read", label: tr("可读取谁的通话逐字稿"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
-  { id: "artifacts:publish", label: tr("可发布谁的通话逐字稿"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
-  { id: "data:write", label: tr("可修改谁的记录"), v: { owner: "all", admin: "all", member: "own", viewer: "none" } },
-  { id: "data:delete", label: tr("可删除谁的记录"), v: { owner: "all", admin: "all", member: "none", viewer: "none" } },
-  { id: "memory:recall", label: tr("可召回谁的记忆"), v: { owner: "all", admin: "all", member: "own", viewer: "own" } },
-]
-
-export const agentPerms: { id: string; label: string; v: Record<Role, AskLevel> }[] = [
-  { id: "mcp:install", label: tr("在对话中安装并连接 MCP"), v: { owner: "ask_third_party", admin: "ask_new", member: "ask", viewer: "ask" } },
-  { id: "mcp:tools", label: tr("在对话中启用已装 MCP 的工具"), v: { owner: "auto", admin: "ask_new", member: "ask", viewer: "ask" } },
-  { id: "message:send", label: tr("以 Stevin 身份在群里发消息"), v: { owner: "auto", admin: "auto", member: "ask", viewer: "ask" } },
-  { id: "calendar:write", label: tr("修改别人的日程"), v: { owner: "ask", admin: "ask", member: "ask", viewer: "ask" } },
-]
-
-export const ASK_LABEL: Record<AskLevel, string> = { ask: tr("每次都问"), ask_new: tr("新增才问"), ask_third_party: tr("第三方新增才问"), auto: tr("不用问") }
-export const SCOPE_LABEL: Record<Scope, string> = { none: tr("无"), own: tr("自己"), all: tr("全部") }
-
-// The permission tables above are the product's defaults; these are the changes this workspace
-// has made to them, newest first. The permissions page starts from the defaults with these
-// applied (each one a tinted cell, counted by 已修改) and lists them under 最近的改动.
-export const permChanges: { group: "console" | "agent" | "data"; id: string; role: Role; v: boolean | Scope | AskLevel; who: string; at: string }[] = [
-  { group: "data", id: "data:delete", role: "admin", v: "own", who: tr("陈思远"), at: tr("今天 13:20") },
-  { group: "data", id: "artifacts:read", role: "viewer", v: "own", who: tr("林晓雨"), at: tr("昨天 18:40") },
-  { group: "agent", id: "mcp:tools", role: "member", v: "ask_new", who: tr("陈思远"), at: tr("10月21日 16:48") },
-]
+for (const model of ["claude-sonnet-4.5", "claude-haiku-4.5", "deepseek-v3.2", "gemini-2.5-pro", "gemini-2.5-flash", "qwen3-235b", "gpt-5.1-codex", "text-embedding-3-large"]) byModel.push({ model, credits: 25 })

@@ -212,3 +212,17 @@
     @apply font-sans;
     }
 }
+
+/* Idle voice layout: reference spacing only; existing components stay unchanged. */
+.voice-ready { gap: 0; }
+.voice-ready > p:first-child { margin-bottom: clamp(1.5rem, 5svh, 3rem); }
+.voice-ready .voice-ready-visual { height: clamp(8rem, 20svh, 10rem); flex-shrink: 0; }
+.voice-ready .voice-ready-caption { height: auto; min-height: 3.5rem; margin-top: clamp(1.5rem, 5svh, 3rem); justify-content: center; }
+.voice-ready .voice-ready-caption + div { margin-top: 1rem; }
+.voice-ready > p:last-child { margin-top: 1.5rem; max-width: 30rem; padding-inline: 1rem; }
+@media (max-height: 640px) {
+  .voice-ready > p:first-child { margin-bottom: .75rem; }
+  .voice-ready .voice-ready-visual { height: 6rem; }
+  .voice-ready .voice-ready-caption { margin-top: .75rem; }
+  .voice-ready > p:last-child { margin-top: .75rem; }
+}
