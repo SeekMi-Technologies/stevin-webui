@@ -49,9 +49,9 @@ const NAV = [
     // own address (#skills, #integrations, #mcps), and the page switches between them.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
-      { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
       { id: "integrations", label: tr("集成"), icon: Plug, page: IntegrationsPage },
-      { id: "mcps", label: "MCP", icon: Wrench, page: McpsPage },
+      { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
+      { id: "mcps", label: tr("MCP|列表"), icon: Wrench, page: McpsPage },
     ],
   },
   {
@@ -63,10 +63,10 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
-// The sidebar: every page, but 技能 / 集成 / MCP as the one 自定义 entry (opening 技能).
+// The sidebar: every page, but 集成 / 技能 / MCP as the one 自定义 entry (opening 集成).
 type SidebarItem = { id: string; label: string; icon: typeof Plug; href?: string }
 const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
-  .flatMap((i): SidebarItem[] => (i.id === "skills" ? [{ id: "customize", label: tr("自定义|页面"), icon: SlidersHorizontal, href: "skills" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
+  .flatMap((i): SidebarItem[] => (i.id === "integrations" ? [{ id: "customize", label: tr("自定义|页面"), icon: SlidersHorizontal, href: "integrations" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {

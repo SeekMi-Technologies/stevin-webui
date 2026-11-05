@@ -1,4 +1,4 @@
-// 自定义 (Customize) holds three lists, as Claude's Customize page does: 技能, 集成 and MCP. One
+// 自定义 (Customize) holds three lists, as Claude's Customize page does: 集成 (Plugins), 技能 and MCP. One
 // sidebar entry opens it; on each list the first row starts with these three as plain buttons
 // (the current one on a grey ground), a short line, then the list's own 已添加 / 可添加.
 import { Button } from "@/components/ui/button"
@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
 export const CUSTOMIZE = [
-  { id: "skills", label: tr("技能") },
   { id: "integrations", label: tr("集成") },
-  { id: "mcps", label: "MCP" },
+  { id: "skills", label: tr("技能") },
+  { id: "mcps", label: tr("MCP|列表") },
 ] as const
 export const CUSTOMIZE_IDS: string[] = CUSTOMIZE.map((c) => c.id)
 
