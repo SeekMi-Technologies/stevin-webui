@@ -131,7 +131,7 @@
     --destructive: #b53333;
     --border: rgb(31 30 29 / .15);
     --input: rgb(31 30 29 / .15);
-    --ring: #4682d5;
+    --ring: color-mix(in oklch, var(--foreground) 40%, transparent);
     --info: #2e62a7;
     --info-soft: #d6e4f6;
     --info-border: #4682d5;
@@ -155,7 +155,7 @@
     --sidebar-accent: rgb(20 20 19 / .06);
     --sidebar-accent-foreground: #141413;
     --sidebar-border: rgb(31 30 29 / .15);
-    --sidebar-ring: #4682d5;
+    --sidebar-ring: color-mix(in oklch, var(--foreground) 40%, transparent);
 }
 
 .dark {
@@ -177,7 +177,7 @@
     --destructive: #dd5353;
     --border: rgb(222 220 209 / .15);
     --input: rgb(222 220 209 / .15);
-    --ring: #80aadd;
+    --ring: color-mix(in oklch, var(--foreground) 40%, transparent);
     --info: #80aadd;
     --info-soft: #253e5f;
     --info-border: #4682d5;
@@ -201,7 +201,7 @@
     --sidebar-accent: rgb(250 249 245 / .06);
     --sidebar-accent-foreground: #faf9f5;
     --sidebar-border: rgb(222 220 209 / .15);
-    --sidebar-ring: #80aadd;
+    --sidebar-ring: color-mix(in oklch, var(--foreground) 40%, transparent);
 }
 
 @layer base {
