@@ -363,7 +363,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="max-h-72 w-72 overflow-y-auto">
                     {library.slice(0, 8).map((item) => (
-                      <DropdownMenuCheckboxItem key={item.id} checked={references.includes(item.id)} onCheckedChange={(checked) => setReferences((all) => checked ? [...all, item.id] : all.filter((id) => id !== item.id))}>
+                      <DropdownMenuCheckboxItem key={item.id} checked={references.includes(String(item.id))} onCheckedChange={(checked) => setReferences((all) => checked ? [...all, String(item.id)] : all.filter((id) => id !== String(item.id)))}>
                         {item.name}
                       </DropdownMenuCheckboxItem>
                     ))}
@@ -371,7 +371,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 </DropdownMenu>
                 {references.length > 0 && <div className="flex flex-wrap gap-1.5">
                   {references.map((id) => {
-                    const item = library.find((entry) => entry.id === id)
+                    const item = library.find((entry) => String(entry.id) === id)
                     return item && <Badge key={id} variant="outline" className="max-w-full gap-1.5 bg-background font-normal">
                       <span className="truncate">{item.name}</span>
                       <button type="button" aria-label={tr("移除 {0}", [item.name])} onClick={() => setReferences((all) => all.filter((entry) => entry !== id))} className="flex size-4 shrink-0 items-center justify-center rounded hover:bg-muted"><X className="size-3" /></button>
