@@ -311,14 +311,17 @@ export function LivePage() {
           // filling the middle, one line of transcript under it, the call controls right below,
           // and a line of small print under 开始对话.
           <div className={cn("flex min-h-0 flex-col items-center pt-1 pb-1 text-center", !live && "voice-ready")}>
-            <p className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground" aria-hidden="true">
-              {label}
-            </p>
-
             {/* Only voice mode mounts the lens; transcript mode keeps its existing layout. */}
-            <div className={cn("flex h-40 min-h-16 shrink items-center justify-center", !live && "voice-ready-visual")}>
-              <VoiceLens label={label} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : phase === "waiting" ? "ready" : phase} />
+            <div className={cn(
+              "flex h-40 min-h-16 shrink items-center justify-center",
+              !live && "voice-ready-visual",
+              live && phase === "listening" && !muted && "motion-safe:animate-lens-listening",
+              live && phase === "speaking" && "motion-safe:animate-lens-speaking",
+              waiting && "rounded-full bg-warning-soft/30 ring-2 ring-warning/60",
+            )}>
+              <VoiceLens label={label} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : waiting ? "waiting" : phase} />
             </div>
+            <p className={cn("mt-2 flex shrink-0 items-center gap-2 text-sm font-medium text-muted-foreground", waiting && "text-warning")} aria-hidden="true">{label}</p>
 
             {/* One line of transcript, whoever is talking: you in the secondary colour, the work
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the

@@ -82,6 +82,16 @@
       0%, 100% { transform: scaleY(0.82); }
       50% { transform: scaleY(1); }
     }
+    --animate-lens-listening: lens-listening 4s ease-in-out infinite;
+    @keyframes lens-listening {
+      0%, 100% { transform: scale(0.97); opacity: 0.78; }
+      50% { transform: scale(1); opacity: 1; }
+    }
+    --animate-lens-speaking: lens-speaking 1.2s ease-in-out infinite;
+    @keyframes lens-speaking {
+      0%, 100% { transform: scale(0.96); opacity: 0.75; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
     /* A transcript word settles in from a soft blur. */
     --animate-word-in: word-in 0.4s ease-out both;
     @keyframes word-in {

@@ -1,6 +1,6 @@
 // Canvas field/spring renderer adapted from the supplied “Stevin 透镜三点.html”.
 // Only the voice visual is imported; no gallery controls, fonts or external dependencies.
-export type LensState = "ready" | "connecting" | "listening" | "thinking" | "speaking" | "interrupted" | "muted" | "error"
+export type LensState = "ready" | "connecting" | "listening" | "thinking" | "speaking" | "waiting" | "interrupted" | "muted" | "error"
 type Spring = { x: number; v: number }
 type Signal = { level: number; bands: number[] }
 type Palette = "mono" | "blue"
@@ -54,6 +54,7 @@ export class LensRenderer {
       case 'listening':{const m=17-L*6;D=[m,m,m];const rr=28+L*6;R=[rr,rr,rr];ringOp=.08+L*.32;ringSc=1+L*1.1;w0=12;break;}
       case 'thinking': D=[35,35,35];R=[19,19,19];ringOp=.04;spin=TAU/1.6*(.55+.45*Math.sin(TAU*t/2.6)**2);break;
       case 'speaking': D=[0,1,2].map(()=>32+O*3);R=B.map(b=>21+b*10);ringOp=.06;ringSc=1+O*.25;w0=13;break;
+      case 'waiting': D=[38,38,38];R=[18,18,18];ringOp=0;drift=0;break;
       case 'interrupted': D=[5,5,5];R=[30,30,30];ringOp=.3;ringSc=1.5;w0=18;z=.85;break;
       case 'muted': case 'error': D=[38,38,38];R=[18,18,18];ringOp=0;drift=0;break;
     }
@@ -64,7 +65,7 @@ export class LensRenderer {
     else{const step=TAU/3,T=Math.round(this.ang.x/step)*step+(drift?.06*Math.sin(.21*t):0);this.spring(this.ang,T,dt,7,.8);}
     this.ring.op+=(ringOp-this.ring.op)*(1-Math.exp(-dt/.09));this.ring.sc+=(ringSc-this.ring.sc)*(1-Math.exp(-dt/.09));
     this.op+=(op-this.op)*(1-Math.exp(-dt/.25));
-    this.draw(small, s==='muted'||s==='error');
+    this.draw(small, s==='waiting'||s==='muted'||s==='error');
   }
   draw(small: boolean, dim: boolean){
     const N=this.N,ctx=this.c.getContext('2d')!;if(!this.img)this.img=ctx.createImageData(N,N);
@@ -96,4 +97,3 @@ export class LensRenderer {
     ctx.putImageData(this.img,0,0);
   }
 }
-
