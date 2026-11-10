@@ -20,6 +20,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
@@ -303,6 +304,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           <Card className="gap-0 py-0">
             {ACCESS.map((g, gi) => {
               const rows = shown.filter((t) => t.access === g.id)
+              const requiresConfirmation = rows.some((t) => t.confirm)
               const all = tools.filter((t) => t.access === g.id)
               if (!rows.length) return null
               const n = all.filter((t) => allowed.has(t.name)).length
@@ -325,7 +327,8 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                     )}
                   </div>
                   <CollapsibleContent>
-                    <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{g.hint}</p>
+                    {requiresConfirmation && <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{tr("标有「需确认」的工具，Stevin 每次调用前都会先问你。")}</p>}
+                    <p className={cn("py-2.5 pr-5 pl-11 text-xs text-muted-foreground", !requiresConfirmation && "border-t")}>{g.hint}</p>
                     {rows.map((t) => (
                       <div key={t.name} className="flex items-center gap-4 border-t py-3 pr-5 pl-11">
                         <div className="min-w-0 flex-1" title={t.name}>
@@ -333,7 +336,12 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                           <div className="truncate text-xs text-muted-foreground">{t.desc}</div>
                         </div>
                         {t.confirm && <Badge variant="secondary" className="font-normal">{tr("需确认")}</Badge>}
-                        <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 {0}", [t.label])} />
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 Stevin 使用 {0}", [t.label])} />
+                          </TooltipTrigger>
+                          <TooltipContent>{tr("允许 Stevin 使用")}</TooltipContent>
+                        </Tooltip>
                       </div>
                     ))}
                   </CollapsibleContent>
