@@ -106,6 +106,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
   const paragraphRefs = useRef<(HTMLDivElement | null)[]>([])
   const highlightTimer = useRef<number | undefined>(undefined)
   const totalSeconds = Math.max(60, Number(l.size.match(/\d+/)?.[0] ?? 38) * 60)
+  const isPlaying = playing && playerTime < totalSeconds
   const guard = useDraftGuard(!!edit && (edit.name !== l.name || edit.summary !== (l.summary ?? SUMMARY)))
   const jumpTo = (index: number, time: number) => {
     setPlayerTime(Math.min(time, totalSeconds))
@@ -115,11 +116,10 @@ function LibraryDetail({ l }: { l: LibItem }) {
     paragraphRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
   useEffect(() => {
-    if (!playing) return
-    if (playerTime >= totalSeconds) { setPlaying(false); return }
-    const timer = window.setTimeout(() => setPlayerTime((current) => current + 1), 1000)
+    if (!isPlaying) return
+    const timer = window.setTimeout(() => setPlayerTime((current) => Math.min(current + 1, totalSeconds)), 1000)
     return () => window.clearTimeout(timer)
-  }, [playing, playerTime, totalSeconds])
+  }, [isPlaying, playerTime, totalSeconds])
   const saveEdit = () => {
     if (!edit || !edit.name.trim()) return
     const name = edit.name.trim()
@@ -181,8 +181,14 @@ function LibraryDetail({ l }: { l: LibItem }) {
             <CardHeader><CardTitle>{tr("逐字稿")}</CardTitle></CardHeader>
             <CardContent>
               <div className="mb-5 flex items-center gap-3 rounded-lg border bg-background px-3 py-2">
-                <Button variant="ghost" size="icon-sm" aria-label={playing ? tr("暂停录音") : tr("播放录音")} onClick={() => setPlaying((current) => !current)}>
-                  {playing ? <Pause /> : <Play />}
+                <Button variant="ghost" size="icon-sm" aria-label={isPlaying ? tr("暂停录音") : tr("播放录音")} onClick={() => {
+                  if (isPlaying) setPlaying(false)
+                  else {
+                    if (playerTime >= totalSeconds) setPlayerTime(0)
+                    setPlaying(true)
+                  }
+                }}>
+                  {isPlaying ? <Pause /> : <Play />}
                 </Button>
                 <div role="progressbar" aria-label={tr("播放进度")} aria-valuemin={0} aria-valuemax={totalSeconds} aria-valuenow={playerTime} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
                   <div className="h-full rounded-full bg-foreground/70 transition-[width]" style={{ width: `${(playerTime / totalSeconds) * 100}%` }} />
