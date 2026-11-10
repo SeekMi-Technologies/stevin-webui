@@ -236,3 +236,13 @@
   .voice-ready .voice-ready-caption { margin-top: .75rem; }
   .voice-ready > p:last-child { margin-top: .75rem; }
 }
+
+.auth-size-a [data-slot="card"] { padding-block: 28px; font-size: 15px; line-height: 22px; }
+.auth-size-a [data-slot="card-content"] { padding-inline: 28px; gap: 24px; }
+.auth-size-a h1 { font-size: 24px; line-height: 32px; font-weight: 500; }
+.auth-size-a [data-slot="field-group"] { gap: 20px; }
+.auth-size-a [data-slot="field"] { gap: 10px; }
+.auth-size-a [data-slot="card"] p, .auth-size-a [data-slot="field-label"] { font-size: 15px; line-height: 22px; }
+.auth-size-a [data-slot="card"] p.text-xs { font-size: 13px; line-height: 20px; }
+.auth-size-a [data-slot="input"], .auth-size-a [data-slot="card"] [data-slot="button"] { height: 40px; font-size: 15px; line-height: 22px; }
+.auth-size-a [data-slot="card"] [data-variant="ghost"] { font-size: 14px; line-height: 20px; }

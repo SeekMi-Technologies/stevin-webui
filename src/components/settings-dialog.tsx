@@ -27,6 +27,7 @@ import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
+import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 import { UsagePage } from "@/pages/usage"
 
@@ -66,7 +67,7 @@ export function SettingsDialog() {
   const [open, setOpen] = React.useState(false)
   const [section, setSection] = React.useState<SectionId>("account")
   const [q, setQ] = React.useState("")
-  const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: "kuei", models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default", duck: true }))
+  const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default", duck: true }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
   const dirtyRef = React.useRef(false)
