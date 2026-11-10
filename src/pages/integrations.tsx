@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
+import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
 
 const ICON = { message: MessageSquare, git: GitBranch, chart: ChartColumn, book: BookOpen, globe: Globe, code: Code, package: Package }
 const STATUS = {
@@ -127,7 +128,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
               const s = stateOf(i)
               return (
                 <OpenableTableRow key={i.id} onOpen={() => openDetail("integrations", i.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={i.name} sub={i.status === "error" ? i.issue?.summary : i.desc} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[i.id] ? <BrandIcon icon={BRAND_ICONS[i.id]} /> : <Icon />}</LogoTile>} title={i.name} sub={i.status === "error" ? i.issue?.summary : i.desc} /></TableCell>
                   <TableCell className="hidden md:table-cell tabular-nums">{tr("{0} 项", [i.caps])}</TableCell>
                   <TableCell onClick={(e) => yours(i) || e.stopPropagation()}>
                     {yours(i) ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" onClick={() => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i)}>{isBuiltin(i) ? tr("启用") : tr("连接")}</Button>}
@@ -172,7 +173,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<Icon />}
+        media={BRAND_ICONS[i.id] ? <BrandIcon icon={BRAND_ICONS[i.id]} className="size-5" /> : <Icon />}
         title={i.name}
         // The same head as every second-level page: its state, capabilities and App ID in the
         // meta line; 重新连接 when the connection fails, then ⋯.

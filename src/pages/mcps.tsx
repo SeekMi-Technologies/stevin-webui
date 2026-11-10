@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch"
 import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
+import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
 
 export function McpsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
@@ -94,7 +95,7 @@ export function McpsPage({ sub }: { sub?: string }) {
               const mine = installed.find((i) => i.id === m.id)
               return (
                 <OpenableTableRow key={m.id} onOpen={() => openDetail("mcps", m.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Server /></LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} /> : <Server />}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
                   <TableCell className="hidden md:table-cell tabular-nums">{mine ? tr("{0}/{1} 个", [mine.enabled, m.tools]) : tr("{0} 个", [m.tools])}</TableCell>
                   <TableCell onClick={(e) => mine || e.stopPropagation()}>
                     {mine ? (mine.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>)
@@ -240,7 +241,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={m.name.slice(0, 1)}
+        media={BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} className="size-5" /> : <Server />}
         title={m.name}
         // The same head as every second-level page: its state a dot in the meta line, ⋯ and the
         // switch at the far right; not installed yet, one 安装 button there.
