@@ -205,7 +205,7 @@ export function LivePage() {
   // The record so far. Not live: the last call in full. Live: every turn before this one,
   // then this turn as far as it has got (your words while it listens, the work once it
   // thinks, its answer as it speaks).
-  type Shown = (typeof LINES)[number] & { parts?: string[]; n?: number; step?: Step }
+  type Shown = { turn: number; who: string; text: string; at: string; parts?: string[]; n?: number; step?: Step }
   const lines: Shown[] = [
     ...(!live ? LINES : [
       ...LINES.filter((l) => l.turn < demo.turn),
