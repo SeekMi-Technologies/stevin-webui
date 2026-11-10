@@ -164,10 +164,19 @@ export function LivePage() {
 
   const start = () => {
     moved.current = true
+    setEnded(null)
     setState("connecting")
     setTimeout(() => { setSecs(0); setAsks(liveAsks); setAt(0); setDemo({ turn: 0, phase: "listening", n: 0 }); setState("live") }, 1200)
   }
-  const end = () => { moved.current = true; setEnded(secs); setState("idle") }
+  const end = () => {
+    moved.current = true
+    setEnded(secs)
+    setState("idle")
+    toast(tr("通话已结束"), {
+      duration: 3000,
+      action: { label: tr("撤销"), onClick: () => { setEnded(null); start() } },
+    })
+  }
   const answer = (ok: boolean) => {
     toast(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
     const next = asks.filter((_, i) => i !== at)
@@ -178,6 +187,12 @@ export function LivePage() {
   }
   const clock = mmss(secs)
   const live = state === "live"
+  const savedNotice = ended !== null && (
+    <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+      {tr("本次对话已保存到资料库")}
+      <a href="#library/1" className="text-foreground underline underline-offset-4">{tr("查看")}</a>
+    </p>
+  )
   const { phase } = demo
   const heard = phase === "listening" ? demo.n : you.length
   // State text remains shared by voice and transcript; the lens is voice-only.
@@ -358,6 +373,7 @@ export function LivePage() {
               )}
               <p className="sr-only" aria-live="polite">{live && phase === "speaking" && demo.n >= said.length ? `Stevin：${turn.said}` : ""}</p>
             </div>
+            {savedNotice}
             {/* While it waits on you, its question stays readable above what it wants to do. */}
             {waiting && <div className="mt-3 w-full shrink-0">{askPanel}</div>}
 
@@ -400,6 +416,7 @@ export function LivePage() {
                 )}
               </ItemGroup>
             </ScrollArea>
+            {savedNotice}
             {away && (
               // It floats over the record, so it is the solid default button (opaque on hover).
               <Tooltip>
