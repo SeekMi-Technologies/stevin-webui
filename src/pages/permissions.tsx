@@ -53,13 +53,13 @@ function GroupRows({ g, rows, open, onToggle, editing, onChange, last }: {
   return (
     <>
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
-      <TableRow className="h-12 bg-muted/30 hover:bg-muted/60">
-        <TableCell className="pl-2 font-medium text-foreground">
+      <TableRow className="h-12 hover:bg-transparent">
+        <TableCell className="rounded-l-lg bg-muted/30 pl-2 font-medium text-foreground">
           <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
             <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span>
           </Button>
         </TableCell>
-        {ROLES.map((r) => <TableCell key={r} className="text-center text-muted-foreground tabular-nums">{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
+        {ROLES.map((r, index) => <TableCell key={r} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", index === ROLES.length - 1 && "rounded-r-lg")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
       </TableRow>
       </TableBody>
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
