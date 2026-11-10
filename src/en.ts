@@ -1121,7 +1121,6 @@ export const en: Record<string, string> = {
   "删除后不可撤销。": "Deletion can't be undone.",
   "展开其余 {0} 个": "Show {0} more",
   "「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。": "Authorization to write evaluation scores was revoked. Stevin can now only read traces and cannot score runs.",
-  "今天 09:12": "Today 09:12",
-  "连接异常 · 自 {0}": "Connection error · since {0}",
+  "{0} 起": "since {0}",
   "最近一次检查失败，重新连接后再试。": "The latest check failed. Reconnect and try again.",
 }

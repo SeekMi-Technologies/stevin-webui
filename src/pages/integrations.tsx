@@ -221,13 +221,13 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
       ) : <>
         {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
         {i.status === "error" && (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-3 dark:bg-destructive/10">
             <TriangleAlert />
-            <AlertTitle>{i.issue ? tr("连接异常 · 自 {0}", [i.issue.since]) : tr("连接异常")}</AlertTitle>
-            <AlertDescription>{i.issue?.summary ?? tr("最近一次检查失败，重新连接后再试。")}</AlertDescription>
-            <div className="col-start-2 flex flex-wrap gap-2">
-              <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button>
-              <Button size="sm" variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>
+            <AlertTitle>{tr("连接异常")}{i.issue && <>{" "}<span className="ml-2 text-xs font-normal text-muted-foreground">{tr("{0} 起", [i.issue.since])}</span></>}</AlertTitle>
+            <AlertDescription className="!text-foreground/80">{i.issue?.summary ?? tr("最近一次检查失败，重新连接后再试。")}</AlertDescription>
+            <div className="col-start-2 mt-2 flex flex-wrap gap-2">
+              <Button size="sm" variant="outline">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button>
+              <Button size="sm" variant="ghost" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>
             </div>
           </Alert>
         )}

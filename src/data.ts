@@ -236,7 +236,7 @@ export const integrations: Integration[] = [
   { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message" },
   { id: "lark", name: "Lark", desc: tr("在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。"), status: "off", caps: 9, icon: "message" },
   { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git" },
-  { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: tr("今天 09:12") } },
+  { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: "今天 09:12" } },
   { id: "web_search", name: tr("网页搜索"), desc: tr("搜索公开网络上的最新信息。无需账号或 API key；默认关闭，启用后才会使用。"), status: "connected", caps: 1, icon: "globe" },
   { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code" },
   { id: "code_packages", name: tr("安装 Python 包"), desc: tr("程序缺少某个库时，把预编译的 wheel 安装进代码沙箱，只在那一次运行可用。"), status: "off", caps: 1, icon: "package" },
