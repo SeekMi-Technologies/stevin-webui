@@ -507,6 +507,7 @@ export const en: Record<string, string> = {
   "创建第一个自动化": "Create your first automation",
   "选择模板，设置时间或触发条件，再启用自动化。": "Choose a template, set a schedule or trigger, then enable it.",
   "近 30 天": "Last 30 days",
+  "近 30 天 {0} 次，{1} 次失败": "{0} runs in the last 30 days, {1} failed",
   "留空则由 Stevin 根据描述生成": "Leave blank and Stevin will generate it from the description",
   "跟随设置": "Follow settings",
   "引用资料": "Reference materials",

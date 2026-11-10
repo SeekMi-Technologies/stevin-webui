@@ -5,7 +5,7 @@ import { useDemo } from "@/demo"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
 
@@ -330,20 +330,18 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
   )
 }
 
-// The last 30 days as a sparkline: one bar a day, green when the day's runs went through, red
-// on a failed day (illustrative data, derived from the automation's id).
-// The list's 近 30 天: a shadcn Chart line (as the detail page's chart, small): how many runs
-// each day, a flat line on quiet days. Only a glance, no tooltip; the counts are on its page.
-const sparkConfig = { runs: { label: tr("运行"), color: "var(--chart-1)" } } satisfies ChartConfig
-function Spark({ a }: { a: Automation }) {
-  const data = runsOf(a, 30).days.map((d) => ({ date: d.date, runs: d.ok + d.failed + d.skipped }))
+// The list's 近 30 天 strip uses the same result colors as the detail chart.
+function RunStrip({ a }: { a: Automation }) {
+  const days = runsOf(a, 30).days
+  const total = days.reduce((n, d) => n + d.ok + d.failed + d.skipped, 0)
+  const failures = days.reduce((n, d) => n + d.failed, 0)
   return (
-    <ChartContainer config={sparkConfig} className="pointer-events-none aspect-auto h-7 w-28">
-      <LineChart data={data} margin={{ top: 3, right: 2, bottom: 3, left: 2 }}>
-        <YAxis hide domain={[0, (max: number) => Math.max(1, max)]} />
-        <Line dataKey="runs" type="linear" stroke="var(--color-runs)" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-      </LineChart>
-    </ChartContainer>
+    <div role="img" aria-label={tr("近 30 天 {0} 次，{1} 次失败", [total, failures])} className="flex w-28 items-center gap-0.5">
+      {days.map((d) => {
+        const tone = d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted"
+        return <span key={d.k} aria-hidden="true" className={cn("h-2.5 min-w-0 flex-1 rounded-xs", tone)} />
+      })}
+    </div>
   )
 }
 
@@ -515,7 +513,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
             return (
               <OpenableTableRow key={a.id} className={cn(!a.enabled && "grayscale [&_td]:text-muted-foreground [&_td_.text-foreground]:text-muted-foreground [&_td_svg]:text-muted-foreground")} onOpen={() => openDetail("automations", a.id)}>
                 <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={<span className="flex min-w-0 items-center gap-2"><span className="truncate">{`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}`}</span>{!a.enabled && <span className="shrink-0 text-xs text-muted-foreground">· {tr("已停用")}</span>}</span>} /></TableCell>
-                <TableCell className="hidden md:table-cell"><Spark a={a} /></TableCell>
+              <TableCell className="hidden md:table-cell">{a.enabled ? <RunStrip a={a} /> : <span className="text-xs text-muted-foreground">{tr("已停用")}</span>}</TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
                   <RowMenu items={[
