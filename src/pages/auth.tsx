@@ -1,24 +1,32 @@
+import type { ReactNode } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
+import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { StevinLogo } from "@/components/brand"
-import { useDemo } from "@/demo"
-import { tr } from "@/i18n"
+import { StevinMark } from "@/components/brand"
+import { lang, setLang, tr } from "@/i18n"
+import { marketingUrl } from "@/lib/marketing"
+import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 
-// Sign in and sign up, outside the console's shell (shadcn's login block): the full logo in a
-// light grey over
-// one centred Card, 380 wide, on the sidebar's grey. Feishu first (most teams arrive from
-// it), then email and password behind an "或" rule; the other page's link under the card.
-function AuthShell({ children, foot }: { children: React.ReactNode; foot: React.ReactNode }) {
+function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-sidebar p-6">
-      <a href="#activity" aria-label="Stevin" className="text-muted-foreground/40"><StevinLogo className="h-7 w-auto" /></a>
-      <div className="w-full max-w-[380px]">{children}</div>
-      <p className="max-w-[380px] text-center text-xs text-muted-foreground">{foot}</p>
-    </div>
+    <main className="grid min-h-svh grid-cols-[minmax(0,1fr)] place-items-center bg-sidebar px-5 py-6">
+      <div className="flex w-full min-w-0 max-w-[400px] flex-col gap-6">
+        {children}
+        <nav aria-label={tr("语言")} className="flex justify-center">
+          <div className="flex rounded-full bg-sidebar p-0.5">
+            {(["zh", "en"] as const).map((value) => (
+              <button key={value} type="button" aria-pressed={lang === value} onClick={() => setLang(value)}
+                className="flex h-6 items-center rounded-full border-[0.5px] border-transparent px-3 text-xs font-semibold text-muted-foreground outline-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                {value === "zh" ? "中文" : "English"}
+              </button>
+            ))}
+          </div>
+        </nav>
+      </div>
+    </main>
   )
 }
 
@@ -32,14 +40,21 @@ function FeishuButton({ label }: { label: string }) {
 }
 
 export function LoginPage() {
+  const helperClass = "text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-2"
   return (
-    <AuthShell foot={<>{tr("还没有账号？")}<a href="#signup" className="text-foreground underline underline-offset-4">{tr("注册")}</a></>}>
+    <AuthShell>
       <Card className="bg-background">
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">{tr("登录 Stevin")}</CardTitle>
-          <CardDescription>{tr("使用飞书或工作邮箱登录。")}</CardDescription>
+        <CardHeader className="gap-4 text-center">
+          <a href="#activity" aria-label="Stevin" className="justify-self-center text-muted-foreground/20">
+            <StevinMark className="size-12" />
+          </a>
+          <div className="flex flex-col gap-2">
+            <CardTitle><h1 className="text-xl font-medium">{tr("登录 Stevin")}</h1></CardTitle>
+            <p className="text-sm text-text-secondary">{DEMO_WORKSPACE_ADDR}.stevin.app</p>
+            <CardDescription>{tr("使用飞书或工作邮箱登录。")}</CardDescription>
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-5">
           <form onSubmit={(e) => { e.preventDefault(); location.hash = "activity" }}>
             <FieldGroup>
               <Field><FeishuButton label={tr("使用飞书登录")} /></Field>
@@ -58,47 +73,15 @@ export function LoginPage() {
               <Field><Button type="submit" className="w-full">{tr("登录")}</Button></Field>
             </FieldGroup>
           </form>
-        </CardContent>
-      </Card>
-    </AuthShell>
-  )
-}
-
-// A new account lands on a first-login workspace (the demo's empty one).
-export function SignupPage() {
-  const { setFresh } = useDemo()
-  return (
-    <AuthShell foot={<>{tr("已有账号？")}<a href="#login" className="text-foreground underline underline-offset-4">{tr("登录")}</a> {tr("· 注册即表示同意服务条款和隐私政策。")}</>}>
-      <Card className="bg-background">
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">{tr("创建你的工作区")}</CardTitle>
-          <CardDescription>{tr("集中管理团队的任务、工具和权限。")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={(e) => { e.preventDefault(); setFresh(true); location.hash = "activity"; toast(tr("工作区已创建"), { description: tr("从「开始使用」连接团队工具，设置账号和访问权限。") }) }}>
-            <FieldGroup>
-              <Field><FeishuButton label={tr("使用飞书注册")} /></Field>
-              <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">{tr("或")}</FieldSeparator>
-              <Field>
-                <FieldLabel htmlFor="su-name">{tr("你的名字")}</FieldLabel>
-                <Input id="su-name" autoComplete="name" required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="su-org">{tr("组织名称")}</FieldLabel>
-                <Input id="su-org" placeholder={tr("例如 Kuei")} autoComplete="organization" required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="su-email">{tr("工作邮箱")}</FieldLabel>
-                <Input id="su-email" type="email" placeholder="you@company.com" autoComplete="email" required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="su-pw">{tr("密码")}</FieldLabel>
-                <Input id="su-pw" type="password" autoComplete="new-password" minLength={8} required />
-                <FieldDescription>{tr("至少 8 位。")}</FieldDescription>
-              </Field>
-              <Field><Button type="submit" className="w-full">{tr("创建工作区")}</Button></Field>
-            </FieldGroup>
-          </form>
+          <p className={helperClass}>
+            {tr("继续即表示你同意 Stevin 的")}<a href={marketingUrl("/legal/terms-conditions")}>{tr("服务条款")}</a>{tr("并知悉我们的")}<a href={marketingUrl("/legal/privacy-policy")}>{tr("隐私政策")}</a>{tr("。")}
+          </p>
+          <p className={helperClass}>
+            {tr("不是你的工作区？")}{" "}<a href={marketingUrl("/signin")}>{tr("登录其他工作区")}</a>
+          </p>
+          <p className={helperClass}>
+            {tr("需要新工作区？")}{" "}<a href={marketingUrl("/get-started")}>{tr("创建新工作区")}</a>
+          </p>
         </CardContent>
       </Card>
     </AuthShell>

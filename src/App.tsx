@@ -19,7 +19,8 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { automations, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
-import { LoginPage, SignupPage } from "@/pages/auth"
+import { LoginPage } from "@/pages/auth"
+import { marketingUrl } from "@/lib/marketing"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
 import { useDemo } from "@/demo"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
@@ -89,11 +90,11 @@ const STATUS = {
   error: { label: tr("出错了"), page: ErrorPage },
 }
 const DEMO_PAGES = [
-  { hash: "login", label: tr("登录页"), icon: LogIn },
-  { hash: "signup", label: tr("注册页"), icon: UserPlus },
-  { hash: "nowhere", label: tr("404 页面"), icon: FileQuestion },
-  { hash: "offline", label: tr("断网"), icon: WifiOff },
-  { hash: "error", label: tr("加载出错"), icon: TriangleAlert },
+  { href: "#login", label: tr("登录页"), icon: LogIn },
+  { href: marketingUrl("/get-started"), label: tr("创建新工作区"), icon: UserPlus },
+  { href: "#nowhere", label: tr("404 页面"), icon: FileQuestion },
+  { href: "#offline", label: tr("断网"), icon: WifiOff },
+  { href: "#error", label: tr("加载出错"), icon: TriangleAlert },
 ]
 
 // Whether the browser has a network; the shell shows the offline page while it has none.
@@ -217,7 +218,7 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         <CommandSeparator />
         {SHOW_DEMOS && <CommandGroup heading={tr("演示")}>
           <CommandItem onSelect={() => run(() => { setFresh(!fresh); location.hash = "activity" })}><Sparkles />{fresh ? tr("回到有数据的工作区") : tr("首次登录（空工作区）")}</CommandItem>
-          {DEMO_PAGES.map((d) => <CommandItem key={d.hash} onSelect={() => run(() => { location.hash = d.hash })}><d.icon />{d.label}</CommandItem>)}
+          {DEMO_PAGES.map((d) => <CommandItem key={d.href} onSelect={() => run(() => { location.assign(d.href) })}><d.icon />{d.label}</CommandItem>)}
         </CommandGroup>}
         <CommandSeparator />
         <CommandGroup heading={tr("外观")}>
@@ -341,7 +342,7 @@ function AppSidebar({ route }: { route: string }) {
                   <DropdownMenuSubContent>
                     <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); location.hash = "activity" }}>{tr("首次登录（空工作区）")}</DropdownMenuCheckboxItem>
                     <DropdownMenuSeparator />
-                    {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.hash} asChild><a href={`#${d.hash}`}><d.icon />{d.label}</a></DropdownMenuItem>)}
+                    {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.href} asChild><a href={d.href}><d.icon />{d.label}</a></DropdownMenuItem>)}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>}
                 <DropdownMenuSeparator />
@@ -402,9 +403,8 @@ export default function App() {
     return () => window.removeEventListener("hl:saved", on)
   }, [])
   const [base, sub] = route.split("/")
-  // Sign in and sign up stand alone, outside the shell.
+  // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
-  if (base === "signup") return <><SignupPage /><Toaster position="bottom-right" /></>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)
