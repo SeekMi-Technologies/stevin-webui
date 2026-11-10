@@ -3,11 +3,13 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useEffect, useMemo, useState } from "react"
-import { ArrowUpRight, AudioLines, Check, Hand, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowUpRight, AudioLines, BookOpen, Check, Hand, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,7 +23,8 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge } from "@/components/status"
-import { automations, checklist, tasks as seed, type Task } from "@/data"
+import { MenuSelect } from "@/components/menu-select"
+import { automations, checklist, library, people, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
@@ -33,6 +36,9 @@ const FILTERS = [
   { id: "done", label: tr("已完成"), match: (t: Task) => t.status === "done" },
 ]
 const SOURCE_ICON: Record<string, typeof Zap> = { [tr("飞书")]: MessagesSquare, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: AudioLines }
+const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"].map((model) => ({ value: model, label: model }))]
+const currentUser = people.find((member) => member.role === "owner") ?? people[0]
+const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
 export function ActivityPage() {
   const { fresh } = useDemo()
@@ -42,13 +48,28 @@ export function ActivityPage() {
   const [showAllAffected, setShowAllAffected] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
-  const createTask = (source?: Task) => { setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" }); setCreating(true) }
+  const [model, setModel] = useState("default")
+  const [runAs, setRunAs] = useState(currentUser.email)
+  const [references, setReferences] = useState<string[]>([])
+  const createTask = (source?: Task) => {
+    setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
+    setModel("default")
+    setRunAs(currentUser.email)
+    setReferences([])
+    setCreating(true)
+  }
   const [setupOpen, setSetupOpen] = useState(true)
   const setupKey = `stevin-setup-hidden:${fresh ? "fresh" : "demo"}`
   const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(setupKey) === "1" } catch { return false } })
   const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
-    const on = () => { setTaskDraft({ title: "", goal: "" }); setCreating(true) }
+    const on = () => {
+      setTaskDraft({ title: "", goal: "" })
+      setModel("default")
+      setRunAs(currentUser.email)
+      setReferences([])
+      setCreating(true)
+    }
     window.addEventListener("hl:new-task", on)
     return () => window.removeEventListener("hl:new-task", on)
   }, [])
@@ -310,20 +331,55 @@ export function ActivityPage() {
               const form = new FormData(e.currentTarget)
               const title = String(form.get("title") ?? "").trim()
               const goal = String(form.get("goal") ?? "").trim()
-              if (!title || !goal) { toast.error(tr("请输入任务标题和目标。")); return }
-              setItems((all) => [{ id: Math.max(0, ...all.map((t) => t.id), ...seed.map((t) => t.id)) + 1, title, goal, status: "running", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: "gpt-5.1", steps: [tr("已开始")] }, ...all])
+              if (!goal) { toast.error(tr("请输入任务目标。")); return }
+              const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
+              const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
+              setItems((all) => [{ id: Math.max(0, ...all.map((t) => t.id), ...seed.map((t) => t.id)) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }, ...all])
               setCreating(false)
-              toast(tr("任务已启动"), { description: title })
+              toast(tr("任务已启动"), { description: taskTitle })
             }}
           >
-            <FieldGroup className="flex-1">
+            <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
-                <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("例如：整理本周客户反馈")} required maxLength={120} />
+                <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("留空则由 Stevin 根据描述生成")} maxLength={120} />
               </Field>
-              <Field className="flex-1">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="f-model">{tr("模型")}</FieldLabel>
+                  <MenuSelect id="f-model" value={model} onValueChange={setModel} label={tr("模型")} options={TASK_MODEL_OPTIONS} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="f-run-as">{tr("运行身份")}</FieldLabel>
+                  <MenuSelect id="f-run-as" value={runAs} onValueChange={setRunAs} label={tr("运行身份")} options={RUN_AS_OPTIONS} />
+                </Field>
+              </div>
+              <div className="flex flex-col gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" className="w-fit"><BookOpen data-icon="inline-start" />{tr("引用资料")}</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-72 w-72 overflow-y-auto">
+                    {library.slice(0, 8).map((item) => (
+                      <DropdownMenuCheckboxItem key={item.id} checked={references.includes(item.id)} onCheckedChange={(checked) => setReferences((all) => checked ? [...all, item.id] : all.filter((id) => id !== item.id))}>
+                        {item.name}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {references.length > 0 && <div className="flex flex-wrap gap-1.5">
+                  {references.map((id) => {
+                    const item = library.find((entry) => entry.id === id)
+                    return item && <Badge key={id} variant="outline" className="max-w-full gap-1.5 bg-background font-normal">
+                      <span className="truncate">{item.name}</span>
+                      <button type="button" aria-label={tr("移除 {0}", [item.name])} onClick={() => setReferences((all) => all.filter((entry) => entry !== id))} className="flex size-4 shrink-0 items-center justify-center rounded hover:bg-muted"><X className="size-3" /></button>
+                    </Badge>
+                  })}
+                </div>}
+              </div>
+              <Field>
                 <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} className="min-h-48 flex-1 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
                 <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
               </Field>
             </FieldGroup>
