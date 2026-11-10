@@ -18,9 +18,9 @@ const included = 10000
 
 // A folding card, as the skill and MCP pages' groups: a 48-tall grey row (⌄, the title, a note
 // at the right), the whole row the trigger; folded until opened.
-function Fold({ title, note, className, children }: { title: string; note?: string; className?: string; children: React.ReactNode }) {
+function Fold({ title, note, className, defaultOpen, children }: { title: string; note?: string; className?: string; defaultOpen?: boolean; children: React.ReactNode }) {
   return (
-    <Collapsible asChild>
+    <Collapsible asChild defaultOpen={defaultOpen}>
       <Card className="gap-0 py-0">
         <CollapsibleTrigger className="group/fold flex h-12 w-full items-center gap-2 bg-muted/30 px-4 text-left text-sm font-medium hover:bg-muted/60 data-[state=open]:border-b">
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
@@ -59,7 +59,7 @@ export function UsagePage() {
 
       {/* One card per row (the daily chart, then the models), each the full width. */}
       <div className="flex flex-col gap-6">
-        <Fold title={tr("本期每日用量")} note={tr("{0} 天", [days.length])}>
+        <Fold title={tr("本期每日用量")} note={tr("{0} 天", [days.length])} defaultOpen>
             <ChartContainer config={config} className="aspect-auto h-48 w-full">
               <AreaChart data={days} margin={{ left: 4, right: 4 }}>
                 <CartesianGrid vertical={false} />

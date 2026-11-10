@@ -5,6 +5,7 @@ import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronD
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
@@ -17,7 +18,7 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { automations, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
+import { automations, byModel, daily, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage, SignupPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
@@ -240,6 +241,9 @@ function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
   const { open, toggleSidebar } = useSidebar()
   const { fresh, setFresh } = useDemo()
+  const used = fresh ? 0 : byModel.reduce((n, model) => n + model.credits, 0)
+  const quotaPercent = Math.round((used / 10000) * 10) * 10
+  const daysRemaining = Math.max(0, 31 - daily.length)
   return (
     <Sidebar collapsible="icon">
       {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
@@ -295,6 +299,13 @@ function AppSidebar({ route }: { route: string }) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-2">
+        <button type="button" onClick={() => openSettings("billing")} aria-label={tr("打开套餐与用量")} className="mb-2 flex w-full flex-col gap-1.5 rounded-lg px-2 py-1.5 text-left hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden">
+          <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
+            <span>{tr("剩 {0} 天", [daysRemaining])}</span>
+          </span>
+          <Progress value={quotaPercent} className="h-1 [&_[data-slot=progress-indicator]]:bg-info-border" />
+        </button>
         <SidebarMenu>
           {/* As Claude's footer: one line, you and your plan with a ⌄ (the menu), and a gear at
               the right that opens 设置. The organisation is the menu's first line, under your
