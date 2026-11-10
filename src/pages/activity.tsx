@@ -22,7 +22,7 @@ import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
-import { TaskBadge } from "@/components/status"
+import { TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
 import { automations, checklist, library, people, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
@@ -193,7 +193,7 @@ export function ActivityPage() {
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("任务")}</TableHead>
               <TableHead className="hidden w-24 md:table-cell">{tr("来源")}</TableHead>
-              <TableHead className="w-32">{tr("状态")}</TableHead>
+              <TableHead className="hidden w-32 sm:table-cell">{tr("状态")}</TableHead>
               <TableHead className="hidden w-24 sm:table-cell">{tr("时间")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -203,9 +203,9 @@ export function ActivityPage() {
               const Icon = SOURCE_ICON[t.source]
               return (
                 <OpenableTableRow key={t.id} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={t.title} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day}</span>} /></TableCell>
                   <TableCell className="hidden md:table-cell">{t.source}</TableCell>
-                  <TableCell><TaskBadge status={t.status} /></TableCell>
+                  <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
                   <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
                   <TableCell>
                     <RowMenu items={[
