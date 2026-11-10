@@ -159,6 +159,14 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
   const idBad = !!i && (!IDENT.test(i) || taken.includes(i))
   const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
+  const reason = !i ? tr("请填写标识。")
+    : idBad ? taken.includes(i) ? tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i]) : tr("只能用小写字母、数字和 -。")
+    : !u ? tr("请输入服务器地址。")
+    : urlBad ? tr("要以 https:// 开头的完整地址。") : undefined
+  const register = () => {
+    if (!ready) { toast.warning(reason ?? tr("请输入服务器地址。")); return }
+    onAdd({ id: i, name: i, source: tr("自定义"), tools: 0, enabled: 0, connected: false, desc: desc.trim() || u })
+  }
   const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
   return (
     <Dialog open={open} onOpenChange={reset}>
@@ -197,7 +205,7 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
         <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
         <DialogFooter>
           <Button variant="outline" onClick={() => reset(false)}>{tr("取消")}</Button>
-          <Button disabled={!ready} onClick={() => onAdd({ id: i, name: i, source: tr("自定义"), tools: 0, enabled: 0, connected: false, desc: desc.trim() || u })}>{tr("注册并安装")}</Button>
+          <Button onClick={register}>{tr("注册并安装")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

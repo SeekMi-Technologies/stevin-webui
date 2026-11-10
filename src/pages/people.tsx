@@ -46,6 +46,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
   }
   const filled = rows.filter((r) => r.email.trim())
   const invite = () => {
+    if (!filled.length) { toast.warning(tr("至少填写一个邮箱地址。")); return }
     const seen = new Set<string>()
     const errs: Record<number, string> = {}
     for (const r of filled) {
@@ -68,7 +69,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     <div className="overflow-hidden rounded-xl border">
       <div className="flex h-10 items-center gap-2 bg-muted/50 pr-1.5 pl-4 text-sm">
         {tr("通过邮箱邀请新成员")}
-        <Button size="sm" className="ml-auto" disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+        <Button size="sm" className="ml-auto" onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
       </div>
       <ul className="divide-y border-t">
         {rows.map((r) => (
