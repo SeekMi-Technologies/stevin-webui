@@ -293,7 +293,7 @@ export type Role = "owner" | "admin" | "member" | "viewer"
 export const ROLES: Role[] = ["owner", "admin", "member", "viewer"]
 export const ROLE_LABEL: Record<Role, string> = { owner: tr("所有者"), admin: tr("管理员"), member: tr("成员|角色"), viewer: tr("访客") }
 
-export const people: { name: string; email: string; dept: string; role: Role; account: "active" | "disabled" | "none" | "invited"; ids: number }[] = [
+export const people: { name: string; email: string; dept: string; role: Role; account: "active" | "disabled" | "none" | "invited"; ids: number; channels?: { id: string; account: string }[] }[] = [
   { name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", dept: tr("管理层"), role: "owner", account: "active", ids: 2 },
   { name: tr("林晓雨"), email: "xiaoyu.lin@seekmi.ai", dept: tr("销售"), role: "admin", account: "active", ids: 2 },
   { name: tr("周子航"), email: "zihang.zhou@seekmi.ai", dept: tr("研发"), role: "admin", account: "active", ids: 3 },
@@ -341,5 +341,26 @@ densityNames.forEach((name, n) => {
 })
 const densityPeople = [tr("许知远"),tr("沈佳宁"),tr("陆星辰"),tr("程雨桐"),tr("顾言"),tr("苏沐"),tr("唐可"),tr("夏宁"),tr("叶晨"),tr("方予安"),tr("宋清和"),tr("季明"),tr("许诺"),tr("林若溪"),tr("温言"),tr("韩予")]
 densityPeople.forEach((name, n) => people.push({ name, email: `demo.member.${n + 1}@example.com`, dept: tr("研发"), role: n % 5 === 0 ? "viewer" : n % 7 === 0 ? "admin" : "member", account: n % 5 === 0 ? "none" : n % 6 === 0 ? "disabled" : n % 7 === 0 ? "invited" : "active", ids: 1 + n % 3 }))
+const channelBindings: Record<string, { id: string; account: string }[]> = {
+  "siyuan.chen@seekmi.ai": [{ id: "feishu", account: "陈思远" }, { id: "github", account: "chen-siyuan" }],
+  "xiaoyu.lin@seekmi.ai": [{ id: "feishu", account: "林晓雨" }, { id: "github", account: "xiaoyu-lin" }],
+  "zihang.zhou@seekmi.ai": [{ id: "feishu", account: "周子航" }, { id: "github", account: "zihang-zhou" }, { id: "telegram", account: "@zihang" }],
+  "jiaqi.wang@seekmi.ai": [{ id: "feishu", account: "王佳琪" }],
+  "kexin.zhao@seekmi.ai": [{ id: "github", account: "kexin-zhao" }],
+  "xiang.li@seekmi.ai": [{ id: "feishu", account: "李想" }, { id: "github", account: "xiang-li" }],
+  "yiming.wang@seekmi.ai": [{ id: "feishu", account: "王一鸣" }],
+  "yue.sun@seekmi.ai": [{ id: "feishu", account: "孙悦" }],
+  "tom.lee@seekmi.ai": [{ id: "github", account: "tom-lee" }, { id: "whatsapp", account: "+1 415 555 0182" }],
+  "jing.wu@seekmi.ai": [{ id: "feishu", account: "吴静" }],
+  "hao.zheng@seekmi.ai": [{ id: "feishu", account: "郑浩" }],
+  "meilin.he@seekmi.ai": [{ id: "feishu", account: "何美琳" }],
+  "ava.chen@seekmi.ai": [{ id: "telegram", account: "@ava-chen" }],
+}
+people.forEach((person, n) => {
+  person.channels = channelBindings[person.email] ?? Array.from({ length: person.ids }, (_, i) => {
+    const id = (["feishu", "github", "telegram", "whatsapp"] as const)[(n + i) % 4]
+    return { id, account: id === "feishu" ? person.name : `@${person.email.split("@")[0]}` }
+  })
+})
 
 for (const model of ["claude-sonnet-4.5", "claude-haiku-4.5", "deepseek-v3.2", "gemini-2.5-pro", "gemini-2.5-flash", "qwen3-235b", "gpt-5.1-codex", "text-embedding-3-large"]) byModel.push({ model, credits: 25 })
