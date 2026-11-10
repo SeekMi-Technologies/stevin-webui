@@ -263,6 +263,9 @@ function FoldCard({ title, note, children, defaultOpen = false }: { title: React
 function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle: (on: boolean) => void; onSave: (p: Partial<Skill>) => void; onDuplicate: () => void }) {
   const [edit, setEdit] = useState<{ name: string; what: string; doc: string } | null>(null)
   const [tried, setTried] = useState(false)
+  const [expandedDoc, setExpandedDoc] = useState(false)
+  const doc = docOf(s)
+  const longDoc = doc.split("\n").length > 20
   const guard = useDraftGuard(!!edit && (edit.name !== s.name || edit.what !== s.what || edit.doc !== docOf(s)))
   const bad = edit && { name: !edit.name.trim(), what: !edit.what.trim() }
   const saveEdit = () => {
@@ -301,7 +304,7 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
       <DetailGrid aside={
         <SidePanel>
           <Prop label={tr("标识")}><span className="font-mono text-xs">{s.id}</span></Prop>
-          <Prop label={tr("会访问的飞书数据")}>
+          <Prop label={tr("权限")}>
             {s.access.length ? (
               <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <Badge key={a} variant="outline" className="bg-background font-normal"><ShieldCheck />{a}</Badge>)}</div>
             ) : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
@@ -325,7 +328,8 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
         </> : <>
           <Prop label={tr("做什么")}><p className="text-base">{s.what}</p></Prop>
           <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
-            <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
+            <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap" style={longDoc && !expandedDoc ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 20, overflow: "hidden" } : undefined}>{doc}</pre>
+            {longDoc && <Button variant="ghost" size="sm" className="mt-2" onClick={() => setExpandedDoc((expanded) => !expanded)}>{expandedDoc ? tr("收起") : tr("展开全部")}</Button>}
           </FoldCard>
         </>}
         {s.refs > 0 && (

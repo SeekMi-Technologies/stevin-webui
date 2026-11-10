@@ -860,6 +860,8 @@ export const en: Record<string, string> = {
   "至少填写一个邮箱地址。": "Enter at least one email address.",
   "请填写标识。": "Enter an identifier.",
   "请输入服务器地址。": "Enter a server URL.",
+  "展开全部": "Show all",
+  "收起": "Collapse",
   "满足任意一个就运行": "Runs when any one is met",
   "积分": "Credits",
   "触发条件": "Triggers",
