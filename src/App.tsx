@@ -414,6 +414,20 @@ export default function App() {
     return () => window.removeEventListener("hl:saved", on)
   }, [])
   const [base, sub] = route.split("/")
+  useEffect(() => {
+    let label: string
+    if (base === "login") label = tr("登录")
+    else if (base === "signup") label = tr("注册")
+    else if (base === "account" || base === "settings" || base === "usage") label = tr("活动")
+    else if (!online || base === "offline") label = STATUS.offline.label
+    else if (base === "error") label = STATUS.error.label
+    else {
+      const page = ALL.find((item) => item.id === base)
+      label = !page ? STATUS.notfound.label : !sub && CUSTOMIZE_IDS.includes(base) ? tr("自定义|页面") : page.label
+    }
+    if (cmdOpen && base !== "login" && base !== "signup") label = tr("搜索")
+    document.title = `${label} - Stevin`
+  }, [base, sub, cmdOpen, online])
   // Sign in and sign up stand alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
   if (base === "signup") return <><SignupPage /><Toaster position="bottom-right" /></>
