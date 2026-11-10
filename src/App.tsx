@@ -300,13 +300,6 @@ function AppSidebar({ route }: { route: string }) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-2">
-        <button type="button" onClick={() => openSettings("billing")} aria-label={tr("打开套餐与用量")} className="mb-2 flex w-full flex-col gap-1.5 rounded-lg px-2 py-1.5 text-left hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden">
-          <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
-            <span>{tr("剩 {0} 天", [daysRemaining])}</span>
-          </span>
-          <Progress value={quotaPercent} className="h-1 [&_[data-slot=progress-indicator]]:bg-info-border" />
-        </button>
         <SidebarMenu>
           {/* As Claude's footer: one line, you and your plan with a ⌄ (the menu), and a gear at
               the right that opens 设置. The organisation is the menu's first line, under your
@@ -327,6 +320,14 @@ function AppSidebar({ route }: { route: string }) {
                   <span className="flex items-center justify-between gap-2 font-medium text-foreground">{tr("陈思远")}<Badge variant="secondary" className="font-normal">Pro</Badge></span>
                   <span className="text-xs text-muted-foreground">{tr("Kuei · 所有者")}</span>
                 </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 py-2">
+                  <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
+                    <span>{tr("剩 {0} 天", [daysRemaining])}</span>
+                  </span>
+                  <Progress value={quotaPercent} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
                 <DropdownMenuSub>
