@@ -49,9 +49,8 @@ export function UsagePage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">{tr("本计费周期")}<Badge variant="info">{tr("Pro 套餐")}</Badge></CardTitle>
-          <CardAction className="flex flex-col items-end gap-2 text-sm">
-            <Button variant="outline" size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
-            <span className="text-xs text-text-secondary">{tr("2026年10月1日 – 10月31日")}</span>
+          <CardAction className="text-xs text-muted-foreground">
+            {tr("2026年10月1日 – 10月31日")}
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -93,7 +92,9 @@ export function UsagePage() {
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {tr("升级后立即生效，账单日不变。支付方式、账单、取消订阅——")}
+        {tr("升级后立即生效，账单日不变。")}
+        <Button variant="link" className="h-auto px-1" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级套餐")}</Button>
+        {tr(" · 支付方式、账单、取消订阅——")}
         <Button variant="link" className="h-auto px-1">{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>
       </p>
     </div>
