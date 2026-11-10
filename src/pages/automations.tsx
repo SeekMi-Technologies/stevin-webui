@@ -4,7 +4,7 @@ import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
+import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
@@ -615,8 +615,11 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           {!a.enabled && <span>{tr("已停用")}</span>}
         </>}
         actions={edit ? undefined : <>
-          <HeadEdit onClick={startEdit} />
+          <span className="max-sm:hidden"><HeadEdit onClick={startEdit} /></span>
+          <Button variant="outline" size="sm" onClick={run} className="sm:hidden"><Play data-icon="inline-start" />{tr("立即运行")}</Button>
           <HeadMore>
+              <DropdownMenuItem className="sm:hidden" onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
+              <DropdownMenuSeparator className="sm:hidden" />
               <DropdownMenuItem onSelect={run}><Play />{tr("立即运行")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
               {ts.some((t) => t.trigger === "webhook") && <DropdownMenuItem onSelect={() => toast(tr("已轮换密钥"))}><KeyRound />{tr("轮换密钥")}</DropdownMenuItem>}
