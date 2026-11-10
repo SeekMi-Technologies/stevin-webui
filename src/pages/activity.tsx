@@ -39,6 +39,7 @@ export function ActivityPage() {
   const [items, setItems] = useState(fresh ? [] : seed)
   const [filter, setFilter] = useState("all")
   const [open, setOpen] = useState<Task | null>(null)
+  const [showAllAffected, setShowAllAffected] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
   const createTask = (source?: Task) => { setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" }); setCreating(true) }
@@ -180,14 +181,14 @@ export function ActivityPage() {
             {paged.rows.map((t) => {
               const Icon = SOURCE_ICON[t.source]
               return (
-                <OpenableTableRow key={t.id} onOpen={() => setOpen(t)}>
+                <OpenableTableRow key={t.id} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
                   <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={t.title} /></TableCell>
                   <TableCell className="hidden md:table-cell">{t.source}</TableCell>
                   <TableCell><TaskBadge status={t.status} /></TableCell>
                   <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: tr("查看详情"), onSelect: () => setOpen(t) },
+                      { label: tr("查看详情"), onSelect: () => { setShowAllAffected(false); setOpen(t) } },
                       ...(t.automation ? [{ label: tr("查看自动化"), href: `#automations/${t.automation}` }] : []),
                       ...(t.status === "failed" ? [{ label: tr("复制为新任务"), onSelect: () => createTask(t) }] : []),
                     ]} />
@@ -206,7 +207,7 @@ export function ActivityPage() {
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
           ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
           the grey panel goes under the main column. */}
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={!!open} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false) } }}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {open && <>
@@ -223,10 +224,22 @@ export function ActivityPage() {
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {open.approval && (
-                    <Alert>
+                    <Alert variant={open.destructive ? "destructive" : "default"}>
                       <Hand />
                       <AlertTitle>{tr("等待你批准")}</AlertTitle>
-                      <AlertDescription>{open.approval}</AlertDescription>
+                      <AlertDescription>{open.approval}{open.destructive && <> {tr("删除后不可撤销。")}</>}</AlertDescription>
+                      {open.affected && (
+                        <div className="col-start-2">
+                          <ul className="divide-y text-sm tabular-nums">
+                            {(showAllAffected ? open.affected : open.affected.slice(0, 5)).map((item) => <li key={item} className="py-1.5">{item}</li>)}
+                          </ul>
+                          {!showAllAffected && open.affected.length > 5 && (
+                            <Button variant="ghost" size="sm" className="mt-1 h-auto px-0 text-muted-foreground" onClick={() => setShowAllAffected(true)}>
+                              {tr("展开其余 {0} 个", [open.affected.length - 5])}
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </Alert>
                   )}
                   <Prop label={tr("目标")}><p className="text-base">{open.goal}</p></Prop>
@@ -261,18 +274,18 @@ export function ActivityPage() {
               {/* A run of an automation also opens that automation's own page. */}
               {open.automation && (
                 <Button variant="ghost" className="mr-auto" asChild>
-                  <a href={`#automations/${open.automation}`} onClick={() => setOpen(null)}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`#automations/${open.automation}`} onClick={() => { setOpen(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
               {open.status === "review" ? (
                 <>
                   <Button variant="outline" onClick={() => decide(open, false)}>{tr("拒绝")}</Button>
-                  <Button onClick={() => decide(open, true)}>{tr("批准")}</Button>
+                  <Button variant={open.destructive ? "destructive" : "default"} onClick={() => decide(open, true)}>{open.approveLabel ?? tr("批准")}</Button>
                 </>
               ) : (
                 <>
                   {open.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(open.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  <Button variant="outline" onClick={() => { setOpen(null); createTask(open) }}>{tr("复制为新任务")}</Button>
+                  <Button variant="outline" onClick={() => { setOpen(null); setShowAllAffected(false); createTask(open) }}>{tr("复制为新任务")}</Button>
                 </>
               )}
             </div>

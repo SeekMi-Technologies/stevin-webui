@@ -236,6 +236,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
   const [allowed, setAllowed] = useState(() => new Set(tools.slice(0, m.enabled).map((t) => t.name)))
   const flip = (name: string, v: boolean) => setAllowed((a) => { const n = new Set(a); if (v) n.add(name); else n.delete(name); return n })
   const shown = tools.filter((t) => (filter === "all" || (filter === "on") === allowed.has(t.name)))
+  const firstGroupId = ACCESS.find((g) => shown.some((t) => t.access === g.id))?.id
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
@@ -299,7 +300,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
               const mode = n === all.length ? "allow" : n === 0 ? "deny" : "custom"
               const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
               return (
-                <Collapsible key={g.id} className={cn(gi > 0 && "border-t")}>
+                <Collapsible key={g.id} defaultOpen={g.id === firstGroupId} className={cn(gi > 0 && "border-t")}>
                   {/* One line, as Claude's tool groups: ⌄, the kind, its count, the whole-group menu
                       at the right, all on one centre line; what the kind means is the first line
                       of the open group, set under the name like the tools. */}

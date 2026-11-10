@@ -2,10 +2,10 @@ import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { BookOpen, ChartColumn, ChevronRight, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
+import { BookOpen, ChartColumn, ChevronRight, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -127,7 +127,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
               const s = stateOf(i)
               return (
                 <OpenableTableRow key={i.id} onOpen={() => openDetail("integrations", i.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={i.name} sub={i.desc} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={i.name} sub={i.status === "error" ? i.issue?.summary : i.desc} /></TableCell>
                   <TableCell className="hidden md:table-cell tabular-nums">{tr("{0} 项", [i.caps])}</TableCell>
                   <TableCell onClick={(e) => yours(i) || e.stopPropagation()}>
                     {yours(i) ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" onClick={() => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i)}>{isBuiltin(i) ? tr("启用") : tr("连接")}</Button>}
@@ -220,10 +220,21 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         </PageBlock>
       ) : <>
         {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
+        {i.status === "error" && (
+          <Alert variant="destructive">
+            <TriangleAlert />
+            <AlertTitle>{i.issue ? tr("连接异常 · 自 {0}", [i.issue.since]) : tr("连接异常")}</AlertTitle>
+            <AlertDescription>{i.issue?.summary ?? tr("最近一次检查失败，重新连接后再试。")}</AlertDescription>
+            <div className="col-start-2 flex flex-wrap gap-2">
+              <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button>
+              <Button size="sm" variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>
+            </div>
+          </Alert>
+        )}
         {/* 能力 as an MCP tool group (and a permissions group): a 48-tall grey row (⌄, 能力, the count,
             how many are granted at the right), folded until clicked; what it means is the first
             line when open, then one 48-tall line per capability. */}
-        <Collapsible asChild>
+        <Collapsible asChild defaultOpen>
           <Card className="gap-0 py-0">
             <CollapsibleTrigger className="group/caps flex h-12 w-full items-center gap-2 bg-muted/30 px-5 text-left text-sm font-medium hover:bg-muted/60">
               <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/caps:rotate-90" />

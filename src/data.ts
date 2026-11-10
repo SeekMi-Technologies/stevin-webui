@@ -23,6 +23,9 @@ export type Task = {
   goal: string
   steps: string[]
   approval?: string
+  affected?: string[]
+  approveLabel?: string
+  destructive?: boolean
   result?: string
   // A run of an automation: its id, for 查看自动化.
   automation?: number
@@ -30,8 +33,26 @@ export type Task = {
 
 export const tasks: Task[] = [
   { id: 1284, title: tr("整理本周销售线索并同步到多维表格"), status: "running", requester: tr("林晓雨"), source: tr("飞书"), day: tr("今天"), time: "14:32", duration: tr("6 分钟"), model: "gpt-5.1", goal: tr("把本周 CRM 里新增的 42 条线索按地区和意向度整理，写入「销售线索 W43」多维表格。"), steps: [tr("读取 CRM 导出（42 条）"), tr("按地区归类"), tr("评估意向度"), tr("写入多维表格（进行中 28/42）")] },
-  { id: 1283, title: tr("删除 Q2 过期的测试日程"), status: "review", requester: tr("周子航"), source: tr("飞书"), day: tr("今天"), time: "14:05", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("清理 Q2 遗留的 17 个测试日程。"), steps: [tr("查询日历：找到 17 个日程"), tr("等待审批：删除 17 个日程")], approval: tr("删除 17 个日程（calendar.events.delete）") },
-  { id: 1282, title: tr("给新入职的 3 位同事开通账号"), status: "review", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: "13:48", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("为王一鸣、赵可欣、李想开通控制台账号，并在飞书私信发送临时密码。"), steps: [tr("核对通讯录：3 人均已同步"), tr("等待审批：开通 3 个账号")], approval: tr("开通 3 个账号并发送临时密码（people.provision）") },
+  { id: 1283, title: tr("删除 Q2 过期的测试日程"), status: "review", requester: tr("周子航"), source: tr("飞书"), day: tr("今天"), time: "14:05", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("清理 Q2 遗留的 17 个测试日程。"), steps: [tr("查询日历：找到 17 个日程"), tr("等待审批：删除 17 个日程")], approval: tr("删除 17 个日程（calendar.events.delete）"), destructive: true, approveLabel: tr("删除 17 个日程"), affected: [
+    tr("4月8日 10:00 · 【测试】接口联调"),
+    tr("4月12日 14:30 · 【测试】支付回归"),
+    tr("4月16日 09:00 · 【测试】移动端验收"),
+    tr("4月21日 15:00 · 【测试】消息推送"),
+    tr("4月26日 11:30 · 【测试】权限检查"),
+    tr("5月3日 10:00 · 【测试】日历同步"),
+    tr("5月7日 16:00 · 【测试】文件上传"),
+    tr("5月12日 13:30 · 【测试】登录流程"),
+    tr("5月18日 09:30 · 【测试】搜索索引"),
+    tr("5月22日 14:00 · 【测试】审批通知"),
+    tr("5月27日 11:00 · 【测试】账号回收"),
+    tr("6月2日 10:30 · 【测试】表格导入"),
+    tr("6月8日 15:30 · 【测试】数据导出"),
+    tr("6月13日 09:00 · 【测试】机器人提醒"),
+    tr("6月17日 14:30 · 【测试】会议室预订"),
+    tr("6月23日 16:00 · 【测试】周报生成"),
+    tr("6月29日 10:00 · 【测试】Webhook 重试"),
+  ] },
+  { id: 1282, title: tr("给新入职的 3 位同事开通账号"), status: "review", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: "13:48", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("为王一鸣、赵可欣、李想开通控制台账号，并在飞书私信发送临时密码。"), steps: [tr("核对通讯录：3 人均已同步"), tr("等待审批：开通 3 个账号")], approval: tr("开通 3 个账号并发送临时密码（people.provision）"), approveLabel: tr("开通 3 个账号"), affected: ["王一鸣 · wangyiming@kuei.cn", "赵可欣 · zhaokexin@kuei.cn", "李想 · lixiang@kuei.cn"] },
   { id: 1281, title: tr("汇总昨天客服群的未读消息"), status: "done", requester: tr("林晓雨"), source: tr("实时对话"), day: tr("今天"), time: "11:20", duration: tr("3 分钟"), model: "gpt-5.1-mini", goal: tr("我离开期间客服群聊了什么？"), steps: [tr("读取 214 条未读"), tr("按话题聚类"), tr("生成速览")], result: tr("共 214 条消息，主要 3 个话题：退款流程变更（58 条）、iOS 18 登录问题（41 条）、周五团建（23 条）。已把速览发到你的飞书私信。") },
   { id: 1280, automation: 41, title: tr("每日站会纪要"), status: "done", requester: tr("自动化 · 每日站会"), source: tr("自动化|来源"), day: tr("今天"), time: "10:00", duration: tr("4 分钟"), model: "gpt-5.1-mini", goal: tr("根据站会录音生成纪要并发到研发群。"), steps: [tr("转写录音（18 分钟）"), tr("提取待办 7 项"), tr("发送到「研发群」")], result: tr("纪要已发送，7 项待办已建为飞书任务并指派。") },
   { id: 1279, title: tr("核对 9 月供应商发票金额"), status: "failed", requester: tr("王佳琪"), source: tr("飞书"), day: tr("今天"), time: "09:41", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("核对 9 月 36 张供应商发票与采购单的金额是否一致。"), steps: [tr("读取发票文件夹"), tr("无法访问「财务/2026-09」：缺少 drive.read 权限")], result: tr("没有执行成功，什么都没做。缺少云文档读取权限，请在「权限」页给成员开启 data:read。") },
@@ -208,13 +229,14 @@ export type Integration = {
   status: "connected" | "off" | "error" | "deprecated"
   caps: number
   icon: "message" | "git" | "chart" | "book" | "globe" | "code" | "package"
+  issue?: { summary: string; since: string }
 }
 
 export const integrations: Integration[] = [
   { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message" },
   { id: "lark", name: "Lark", desc: tr("在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。"), status: "off", caps: 9, icon: "message" },
   { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git" },
-  { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart" },
+  { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: tr("今天 09:12") } },
   { id: "web_search", name: tr("网页搜索"), desc: tr("搜索公开网络上的最新信息。无需账号或 API key；默认关闭，启用后才会使用。"), status: "connected", caps: 1, icon: "globe" },
   { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code" },
   { id: "code_packages", name: tr("安装 Python 包"), desc: tr("程序缺少某个库时，把预编译的 wheel 安装进代码沙箱，只在那一次运行可用。"), status: "off", caps: 1, icon: "package" },

@@ -241,9 +241,9 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
 
 // A folding card, drawn as a permissions group: a 48-tall grey row (⌄, the title, a note at the
 // right), the whole row the trigger; folded until opened.
-function FoldCard({ title, note, children }: { title: React.ReactNode; note?: string; children: React.ReactNode }) {
+function FoldCard({ title, note, children, defaultOpen = false }: { title: React.ReactNode; note?: string; children: React.ReactNode; defaultOpen?: boolean }) {
   return (
-    <Collapsible asChild>
+    <Collapsible asChild defaultOpen={defaultOpen}>
       <Card className="gap-0 py-0">
         <CollapsibleTrigger className="group/fold flex h-12 w-full items-center gap-2 bg-muted/30 px-4 text-left text-sm font-medium hover:bg-muted/60 data-[state=open]:border-b">
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
@@ -300,7 +300,6 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
           instructions and references, the grey panel at the right what the skill is. */}
       <DetailGrid aside={
         <SidePanel>
-          {!edit && <Prop label={tr("做什么")}><span>{s.what}</span></Prop>}
           <Prop label={tr("标识")}><span className="font-mono text-xs">{s.id}</span></Prop>
           <Prop label={tr("会访问的飞书数据")}>
             {s.access.length ? (
@@ -324,7 +323,8 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
             </CardContent>
           </Card>
         </> : <>
-          <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")}>
+          <Prop label={tr("做什么")}><p className="text-base">{s.what}</p></Prop>
+          <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
             <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{docOf(s)}</pre>
           </FoldCard>
         </>}
