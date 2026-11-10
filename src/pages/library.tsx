@@ -54,7 +54,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("名称")}</TableHead>
-                <TableHead className="hidden w-28 sm:table-cell">{tr("大小 / 时长")}</TableHead>
+                <TableHead className="hidden w-28 text-right sm:table-cell">{tr("时长 / 大小")}</TableHead>
                 <TableHead className="w-36">{tr("创建时间")}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
@@ -63,9 +63,9 @@ export function LibraryPage({ sub }: { sub?: string }) {
               {paged.rows.map((l) => (
                 <OpenableTableRow key={l.id} onOpen={() => openDetail("library", l.id)}>
                   <TableCell className="max-w-0">
-                    <NameCell media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>} title={l.name} sub={`${l.owner} · ${l.kind === tr("逐字稿") ? tr("逐字稿") : tr("文件")}`} />
+                    <NameCell media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>} title={l.name} sub={l.owner} />
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell tabular-nums">{l.size}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{l.size}</TableCell>
                   <TableCell className="text-muted-foreground! tabular-nums">{l.created}</TableCell>
                   <TableCell>
                     <RowMenu items={[

@@ -853,6 +853,7 @@ export const en: Record<string, string> = {
   "收到 Webhook 请求": "Webhook request",
   "时间范围": "Time range",
   "查看对话": "View conversation",
+  "时长 / 大小": "Duration / Size",
   "满足任意一个就运行": "Runs when any one is met",
   "积分": "Credits",
   "触发条件": "Triggers",
