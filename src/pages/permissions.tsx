@@ -110,7 +110,7 @@ export function PermissionsPage() {
   const total = GROUPS.reduce((n, g) => n + perms[g.id].length, 0)
   const custom = GROUPS.reduce((n, g) => n + perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))).length, 0)
   const visibleGroups = GROUPS.map((g) => ({ g, rows: onlyCustom ? perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))) : perms[g.id] })).filter(({ rows }) => rows.length > 0)
-  const startEdit = (r: Role) => { setAuditOpen(false); setBefore(perms); setEditing(r); setOpenGroups(GROUPS.map((g) => g.id)) }
+  const startEdit = (r: Role) => { setBefore(perms); setEditing(r); setOpenGroups(GROUPS.map((g) => g.id)) }
   const done = () => {
     const r = editing!
     const changes = GROUPS.flatMap((g) => perms[g.id].filter((row, i) => before[g.id][i].v[r] !== row.v[r]).map((row) => ({ who: tr("陈思远"), what: tr("修改了 {0} · {1}", [ROLE_LABEL[r], row.label]), to: VALUE_LABEL[row.v[r]], at: tr("刚刚") })))
@@ -134,12 +134,9 @@ export function PermissionsPage() {
         </Tooltip>
         {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
             unfolding under the toolbar. */}
-        {editing ? <>
-          <Button variant="outline" onClick={cancel}>{tr("取消")}</Button>
-          <Button disabled={!dirty} onClick={done}>{tr("保存")}</Button>
-        </> : <Button variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
+        <Button variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
           <History data-icon="inline-start" />{tr("最近的改动")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/aud:rotate-180" />
-        </Button>}
+        </Button>
       </ListToolbar>
 
       <Collapsible open={auditOpen}>
@@ -168,16 +165,19 @@ export function PermissionsPage() {
       {onlyCustom && !custom && !editing ? (
         <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，点击角色旁的编辑图标即可修改。")} />
       ) : (
-      <>
       <div className="overflow-x-auto rounded-xl border">
         <Table className="min-w-[640px] table-fixed">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-10 w-[40%] pl-4">{tr("权限")}</TableHead>
               {ROLES.map((r) => (
-                <TableHead key={r} className="h-10 text-center">
-                  <span className={cn("inline-flex items-center gap-1", editing === r && "rounded-md bg-muted px-2 py-1 text-foreground")}>{ROLE_LABEL[r]}
-                    {editing !== r && <Button variant="ghost" size="icon-xs" disabled={editing !== null} aria-label={tr("编辑{0}的权限", [ROLE_LABEL[r]])} onClick={() => startEdit(r)}><Pencil /></Button>}
+                <TableHead key={r} className={cn("h-10 text-center", editing === r && "w-48")}>
+                  <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
+                    {editing === r ? (
+                      <span className="flex items-center gap-1"><Button variant="ghost" size="xs" onClick={cancel}>{tr("取消")}</Button><Button size="xs" disabled={!dirty} onClick={done}>{tr("保存")}</Button></span>
+                    ) : (
+                      <Button variant="ghost" size="icon-xs" disabled={editing !== null} aria-label={tr("编辑{0}的权限", [ROLE_LABEL[r]])} onClick={() => startEdit(r)}><Pencil /></Button>
+                    )}
                   </span>
                 </TableHead>
               ))}
@@ -189,14 +189,6 @@ export function PermissionsPage() {
             })}
         </Table>
       </div>
-      <div className="flex flex-wrap items-center gap-2 px-1 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><Check className="size-3.5" aria-hidden="true" />{tr("有")}</span>
-        <span aria-hidden="true">·</span>
-        <span className="inline-flex items-center gap-1"><Checkbox checked={false} disabled aria-hidden="true" className="size-3.5" />{tr("没有")}</span>
-        <span aria-hidden="true">·</span>
-        <span>— {tr("不适用")}</span>
-      </div>
-      </>
       )}
 
     </div>
