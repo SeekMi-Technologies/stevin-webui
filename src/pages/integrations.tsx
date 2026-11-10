@@ -194,7 +194,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
       <DetailGrid aside={
         <SidePanel>
           <Prop label={tr("简介")}><span>{i.desc}</span></Prop>
-          {!isBuiltin(i) && i.status !== "off" && <Prop label="App ID"><span className="font-mono text-xs">cli_a5f2…9c1e</span></Prop>}
+          {!isBuiltin(i) && i.status !== "off" && i.appId && <Prop label="App ID"><span className="font-mono text-xs">{i.appId}</span></Prop>}
           {i.status === "connected" && i.lastUsed && <Prop label={tr("上次使用")}><span>{i.lastUsed}</span></Prop>}
         </SidePanel>
       }>

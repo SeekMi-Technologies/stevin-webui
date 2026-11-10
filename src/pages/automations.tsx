@@ -367,16 +367,19 @@ function runsOf(a: Automation, span: number): { days: Day[]; runs: Run[] } {
   const ts = triggersOf(a)
   const days: Day[] = []
   const runs: Run[] = []
+  const firedFor = (k: number) => never(a) ? ts.map(() => 0) : ts.map((t, i) => {
+    if (t.trigger === "schedule" && t.when) return onSchedule(t.when, k) ? 1 : 0
+    const rate = (i === 0 ? a.runs7d : 2) / 7
+    return rate >= 1 ? Math.round(rate * (0.6 + ((a.id * 13 + k * 7 + i) % 9) / 10)) : (a.id * 31 + k * 17 + i * 5) % 7 < rate * 7 ? 1 : 0
+  })
+  const newestK = Array.from({ length: span }, (_, k) => k).find((k) => firedFor(k).some(Boolean))
   for (let k = span - 1; k >= 0; k--) {
     // How many times each trigger fired that day.
-    const fired = never(a) ? ts.map(() => 0) : ts.map((t, i) => {
-      if (t.trigger === "schedule" && t.when) return onSchedule(t.when, k) ? 1 : 0
-      const rate = (i === 0 ? a.runs7d : 2) / 7
-      return rate >= 1 ? Math.round(rate * (0.6 + ((a.id * 13 + k * 7 + i) % 9) / 10)) : (a.id * 31 + k * 17 + i * 5) % 7 < rate * 7 ? 1 : 0
-    })
+    const fired = firedFor(k)
     const total = fired.reduce((x, y) => x + y, 0)
-    const failed = total && ((k === 1 && !a.lastOk) || (a.id + k * 11) % 29 === 0) ? 1 : 0
     const skipped = a.runs7d >= 20 && (a.id + k * 5) % 13 === 0 ? 2 : 0
+    const failed = total && (k === newestK ? !a.lastOk : (a.id + k * 11) % 29 === 0) ? 1 : 0
+    const failureIndex = k === newestK && !a.lastOk ? total + skipped - 1 : 0
     days.push({ k, date: `${dateOf(k).getMonth() + 1}/${dateOf(k).getDate()}`, ok: total - failed, failed, skipped, credits: total * (3 + (a.id % 5)) })
     // That day's runs, newest first once reversed below.
     let n = 0
@@ -384,10 +387,10 @@ function runsOf(a: Automation, span: number): { days: Day[]; runs: Run[] } {
       for (let j = 0; j < c + (t === 0 ? skipped : 0); j++) {
         const sched = ts[t].trigger === "schedule" && ts[t].when
         const h = sched ? ts[t].when!.time : `${String(9 + ((a.id + k * 3 + j * 2) % 9)).padStart(2, "0")}:${String((a.id * 7 + k * 13 + j * 17) % 60).padStart(2, "0")}`
-        const result: Result = j >= c ? "skipped" : n === 0 && failed ? "failed" : "ok"
+        const result: Result = failed && (k === newestK && !a.lastOk ? n === failureIndex : n === 0) ? "failed" : j >= c ? "skipped" : "ok"
         runs.push({
           id: `${k}-${t}-${j}`, k, at: `${dayName(k)} ${h}`, result, t,
-          note: result === "failed" ? tr("写入「发布说明 - 草稿」时没有权限") : result === "skipped" ? tr("超过频率上限，已跳过") : undefined,
+          note: result === "failed" ? tr("写入操作没有权限") : result === "skipped" ? tr("超过频率上限，已跳过") : undefined,
           took: result === "skipped" ? "—" : tr("{0} 秒", [12 + ((a.id * 7 + k * 13 + j) % 40)]),
         })
         n++
