@@ -5,6 +5,7 @@ import { toast } from "sonner"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -102,6 +103,8 @@ export function LivePage() {
   const [asks, setAsks] = useState(liveAsks)
   const [at, setAt] = useState(0)
   const [ended, setEnded] = useState<number | null>(null)
+  const [message, setMessage] = useState("")
+  const [messages, setMessages] = useState<{ who: "you" | "stevin"; at: string; text: string; turn: number }[]>([])
   const [demo, setDemo] = useState<{ turn: number; phase: Phase; n: number }>({ turn: 0, phase: "listening", n: 0 })
   const turn = TURNS[demo.turn]
   const you = useMemo(() => pieces(turn.you), [turn])
@@ -109,6 +112,16 @@ export function LivePage() {
   const muteRef = useRef<HTMLButtonElement>(null)
   const startRef = useRef<HTMLButtonElement>(null)
   const moved = useRef(false)
+  const sendMessage = () => {
+    const text = message.trim()
+    if (!text) return
+    const sentAt = mmss(secs)
+    setMessages((current) => [...current, { who: "you", at: sentAt, text, turn: demo.turn }])
+    setMessage("")
+    window.setTimeout(() => {
+      setMessages((current) => [...current, { who: "stevin", at: mmss(secs + 1), text: tr("好的，我会把这点也记下来。"), turn: demo.turn }])
+    }, 800)
+  }
 
   useEffect(() => {
     const on = () => setMuted((m) => !m)
@@ -178,15 +191,18 @@ export function LivePage() {
   // then this turn as far as it has got (your words while it listens, the work once it
   // thinks, its answer as it speaks).
   type Shown = (typeof LINES)[number] & { parts?: string[]; n?: number; step?: Step }
-  const lines: Shown[] = !live ? LINES : [
-    ...LINES.filter((l) => l.turn < demo.turn),
-    ...LINES.filter((l) => l.turn === demo.turn).flatMap((l): Shown[] => {
-      if (l.who === "you") return heard > 0 ? [{ ...l, parts: you, n: heard }] : []
-      if (phase === "listening") return []
-      if (l.who === "work") return [{ ...l, step: phase === "thinking" ? "running" : waiting ? "waiting" : "done" }]
-      if (phase === "thinking") return []
-      return [{ ...l, parts: said, n: phase === "waiting" ? said.length : demo.n }]
-    }),
+  const lines: Shown[] = [
+    ...(!live ? LINES : [
+      ...LINES.filter((l) => l.turn < demo.turn),
+      ...LINES.filter((l) => l.turn === demo.turn).flatMap((l): Shown[] => {
+        if (l.who === "you") return heard > 0 ? [{ ...l, parts: you, n: heard }] : []
+        if (phase === "listening") return []
+        if (l.who === "work") return [{ ...l, step: phase === "thinking" ? "running" : waiting ? "waiting" : "done" }]
+        if (phase === "thinking") return []
+        return [{ ...l, parts: said, n: phase === "waiting" ? said.length : demo.n }]
+      }),
+    ]),
+    ...messages,
   ]
   // The record scrolls inside itself. At the bottom it keeps to the newest line as the record
   // grows; scroll up to read and it stays where you are, with 最新 to jump back down.
@@ -398,7 +414,20 @@ export function LivePage() {
             </div>
             {waiting && askPanel}
             {/* The call controls. */}
-            <div className="flex w-full shrink-0 justify-center pb-1">
+            <div className="flex w-full shrink-0 items-center gap-3 pb-1">
+              <Input
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault()
+                    sendMessage()
+                  }
+                }}
+                placeholder={tr("输入消息，Enter 发送")}
+                aria-label={tr("输入消息，Enter 发送")}
+                className="min-w-0 flex-1"
+              />
               {controls}
             </div>
           </div>

@@ -631,6 +631,8 @@ export const en: Record<string, string> = {
   "准备好": "Ready",
   "正在接通…": "Connecting…",
   "通话已结束，用时 {0}。": "Call ended after {0}.",
+  "输入消息，Enter 发送": "Type a message, press Enter to send",
+  "好的，我会把这点也记下来。": "Okay, I'll note that too.",
   "直接跟 Stevin 说要做什么。": "Tell Stevin what to do.",
   "开始后会使用你的麦克风，你允许了才会开启。": "Uses your microphone, only once you allow it.",
   "已进行 {0} 分 {1} 秒": "{0} min {1} s in",
