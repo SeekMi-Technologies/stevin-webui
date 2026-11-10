@@ -489,7 +489,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
           <TableRow className="hover:bg-transparent">
             <TableHead>{tr("名称")}</TableHead>
             {view === "yours" ? (<>
-              <TableHead className="hidden w-32 md:table-cell">{tr("近 30 天")}</TableHead>
+              <TableHead className="hidden w-36 md:table-cell">{tr("近 30 天")}</TableHead>
               <TableHead className="hidden w-36 sm:table-cell">{tr("上次触发")}</TableHead>
             </>) : (
               <TableHead className="hidden w-56 md:table-cell">{tr("触发条件")}</TableHead>
