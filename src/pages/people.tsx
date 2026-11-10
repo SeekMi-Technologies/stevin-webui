@@ -61,7 +61,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     setRows([blank()])
   }
   return (
-    <Collapsible open={open}>
+    <Collapsible open={open} className={open ? undefined : "hidden"}>
     <CollapsibleContent>
     {/* Drawn as the table under it (and as 最近的改动 on the permissions page): a 40-tall grey
         header row with 邀请 at its end, then one 48-tall line per address. */}
