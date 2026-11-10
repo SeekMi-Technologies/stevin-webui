@@ -2,8 +2,8 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { useDemo } from "@/demo"
 import { toast } from "sonner"
 import { ActiveFilters, byName, OpenableTableRow, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
-import { useState } from "react"
-import { Download, FileAudio, FileText, Library, Link2 } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { Download, FileAudio, FileText, Library, Link2, Pause, Play } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -93,12 +93,33 @@ const ext = (name: string) => name.split(".").pop()?.toUpperCase() ?? tr("文件
 //
 // 编辑 renames it (a file keeps its extension) and, for a recording, opens its summary.
 const SUMMARY = tr("确定 11 月 8 日凌晨做数据迁移，预计 3 小时、期间只读；回滚靠全量快照加增量日志，20 分钟内完成。会后由林晓雨把迁移和回滚文档发给星河科技。")
+const secondsOf = (value: string) => value.split(":").reduce((sum, part) => sum * 60 + Number(part), 0)
+const timeLabel = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 
 function LibraryDetail({ l }: { l: LibItem }) {
   const isRec = l.kind === tr("逐字稿")
   const speakers = [...new Set(transcriptPreview.map((t) => t.who))]
   const [edit, setEdit] = useState<{ name: string; summary: string } | null>(null)
+  const [playerTime, setPlayerTime] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [activeLine, setActiveLine] = useState<number | null>(null)
+  const paragraphRefs = useRef<(HTMLDivElement | null)[]>([])
+  const highlightTimer = useRef<number | undefined>(undefined)
+  const totalSeconds = Math.max(60, Number(l.size.match(/\d+/)?.[0] ?? 38) * 60)
   const guard = useDraftGuard(!!edit && (edit.name !== l.name || edit.summary !== (l.summary ?? SUMMARY)))
+  const jumpTo = (index: number, time: number) => {
+    setPlayerTime(Math.min(time, totalSeconds))
+    setActiveLine(index)
+    if (highlightTimer.current !== undefined) window.clearTimeout(highlightTimer.current)
+    highlightTimer.current = window.setTimeout(() => setActiveLine(null), 1300)
+    paragraphRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }
+  useEffect(() => {
+    if (!playing) return
+    if (playerTime >= totalSeconds) { setPlaying(false); return }
+    const timer = window.setTimeout(() => setPlayerTime((current) => current + 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [playing, playerTime, totalSeconds])
   const saveEdit = () => {
     if (!edit || !edit.name.trim()) return
     const name = edit.name.trim()
@@ -136,11 +157,11 @@ function LibraryDetail({ l }: { l: LibItem }) {
             <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
             <Prop label={tr("章节")}>
               {Array.from({ length: l.parts ?? 1 }, (_, i) => (
-                <a key={i} href={`#library/${l.id}`} className="flex items-center gap-2 tabular-nums hover:underline">
+                <Button key={i} variant="ghost" size="sm" className="h-auto w-full justify-start gap-2 px-1 py-1 font-normal tabular-nums" onClick={() => jumpTo(Math.min(Math.round(i * (transcriptPreview.length - 1) / Math.max(1, (l.parts ?? 1) - 1)), transcriptPreview.length - 1), i * 7 * 60)}>
                   <span className="font-mono text-xs text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
                   {`${String(i * 7).padStart(2, "0")}:00–${String(i * 7 + 7).padStart(2, "0")}:00`}
                   <span className="ml-auto text-xs text-muted-foreground">{tr("{0} 段话", [8 + ((i * 5) % 9)])}</span>
-                </a>
+                </Button>
               ))}
             </Prop>
             <Prop label={tr("说话人")}>
@@ -159,16 +180,29 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Card>
             <CardHeader><CardTitle>{tr("逐字稿")}</CardTitle></CardHeader>
             <CardContent>
+              <div className="mb-5 flex items-center gap-3 rounded-lg border bg-background px-3 py-2">
+                <Button variant="ghost" size="icon-sm" aria-label={playing ? tr("暂停录音") : tr("播放录音")} onClick={() => setPlaying((current) => !current)}>
+                  {playing ? <Pause /> : <Play />}
+                </Button>
+                <div role="progressbar" aria-label={tr("播放进度")} aria-valuemin={0} aria-valuemax={totalSeconds} aria-valuenow={playerTime} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-foreground/70 transition-[width]" style={{ width: `${(playerTime / totalSeconds) * 100}%` }} />
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{timeLabel(playerTime)} / {timeLabel(totalSeconds)}</span>
+              </div>
               {/* Each line a shadcn Item: the time as its media, who spoke and what they said. */}
               <ItemGroup className="gap-4">
                 {transcriptPreview.map((t, i) => (
-                  <Item key={i} size="sm" className="items-start gap-3 p-0">
-                    <ItemMedia className="w-10 translate-y-0! self-start! font-mono text-xs leading-4 text-muted-foreground tabular-nums">{t.at}</ItemMedia>
-                    <ItemContent className="gap-1">
-                      <ItemTitle className="text-xs leading-4 font-medium text-muted-foreground">{t.who}</ItemTitle>
-                      <ItemDescription className="line-clamp-none text-sm text-text-secondary">{t.text}</ItemDescription>
-                    </ItemContent>
-                  </Item>
+                  <div key={i} ref={(element) => { paragraphRefs.current[i] = element }} className={`rounded-md transition-colors duration-500 ${activeLine === i ? "bg-muted" : ""}`}>
+                    <Item size="sm" className="items-start gap-3 p-1">
+                      <ItemMedia className="w-10 translate-y-0! self-start!">
+                        <Button variant="ghost" size="sm" className="h-auto px-0 py-0 font-mono text-xs leading-4 text-muted-foreground tabular-nums" onClick={() => jumpTo(i, secondsOf(t.at))}>{t.at}</Button>
+                      </ItemMedia>
+                      <ItemContent className="gap-1">
+                        <ItemTitle className="text-xs leading-4 font-medium text-muted-foreground">{t.who}</ItemTitle>
+                        <ItemDescription className="line-clamp-none text-sm text-text-secondary">{t.text}</ItemDescription>
+                      </ItemContent>
+                    </Item>
+                  </div>
                 ))}
               </ItemGroup>
             </CardContent>
