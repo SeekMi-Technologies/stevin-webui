@@ -232,7 +232,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           the grey panel goes under the main column. */}
       <Dialog open={!!taskOpen} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false); if (sub) location.hash = "activity" } }}>
         <DialogContent showCloseButton={false}
-          className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+          className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
               <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>
@@ -243,7 +243,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
                 the grey panel at the right with what the task is. */}
-            <div className="min-h-0 overflow-y-auto max-h-[calc(100svh-10rem)]">
+            <div className="min-h-0 overflow-y-auto max-h-[calc(90vh-8rem)] max-sm:max-h-[calc(100svh-8rem)]">
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {taskOpen.approval && (
