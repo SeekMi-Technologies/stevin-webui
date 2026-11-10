@@ -1,0 +1,120 @@
+export type AuthProvider = "feishu" | "google" | "slack"
+export type SsoProvider =
+  | { provider: "feishu"; brand: "feishu" | "lark" }
+  | { provider: "google"; brand: "google" }
+  | { provider: "slack"; brand: "slack" }
+
+export type AuthUser = { id: string; email: string; role: string; must_change_password: boolean }
+export type TokenPair = { access_token: string; refresh_token: string; token_type: "bearer" }
+export type AuthResponse = TokenPair & { user: AuthUser }
+export type SessionUser = Pick<AuthUser, "id" | "role">
+export type EmailStartResponse = { status: string }
+
+export const AUTH_ENDPOINTS = {
+  login: "/auth/login",
+  emailStart: "/auth/email/start",
+  emailVerify: "/auth/email/verify",
+  me: "/auth/me",
+  refresh: "/auth/refresh",
+  logout: "/auth/logout",
+} as const
+
+export const isLiveAuth = import.meta.env.VITE_AUTH_MODE === "live"
+
+export class AuthApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = "AuthApiError"
+    this.status = status
+  }
+}
+
+async function request<T>(path: string, method: "GET" | "POST", body?: object): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    credentials: "include",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    cache: "no-store",
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  const data: unknown = await response.json()
+  if (!response.ok) {
+    const detail = data && typeof data === "object" && "detail" in data ? data.detail : null
+    throw new AuthApiError(typeof detail === "string" ? detail : "Authentication request failed", response.status)
+  }
+  return data as T
+}
+
+const demoPause = () => new Promise<void>((resolve) => setTimeout(resolve, 350))
+const demoTokens: TokenPair = { access_token: "", refresh_token: "", token_type: "bearer" }
+const demoResponse = (email: string): AuthResponse => ({
+  ...demoTokens,
+  user: { id: "demo", email, role: "owner", must_change_password: false },
+})
+
+export async function passwordLogin(body: { email: string; password: string }): Promise<AuthResponse> {
+  if (isLiveAuth) return request(AUTH_ENDPOINTS.login, "POST", body)
+  await demoPause()
+  if (body.email.trim().toLowerCase() === "wrong@example.com" || body.password === "wrong") {
+    throw new AuthApiError("invalid email or password", 401)
+  }
+  return demoResponse(body.email)
+}
+
+export async function sendEmailCode(body: { email: string }): Promise<EmailStartResponse> {
+  if (isLiveAuth) return request(AUTH_ENDPOINTS.emailStart, "POST", body)
+  await demoPause()
+  return { status: "If the account can sign in, a code has been sent." }
+}
+
+export async function verifyEmailCode(body: { email: string; code: string }): Promise<AuthResponse> {
+  if (isLiveAuth) return request(AUTH_ENDPOINTS.emailVerify, "POST", body)
+  await demoPause()
+  if (!/^[0-9]{6}$/.test(body.code) || body.code === "000000") {
+    throw new AuthApiError("invalid or expired code", 401)
+  }
+  return demoResponse(body.email)
+}
+
+export async function getSession(): Promise<SessionUser> {
+  if (isLiveAuth) return request(AUTH_ENDPOINTS.me, "GET")
+  return { id: "demo", role: "owner" }
+}
+
+export async function refreshSession(body: { refresh_token?: string } = {}): Promise<TokenPair> {
+  if (isLiveAuth) return request(AUTH_ENDPOINTS.refresh, "POST", body)
+  return demoTokens
+}
+
+export async function logout(): Promise<{ status: string }> {
+  if (isLiveAuth) return request(AUTH_ENDPOINTS.logout, "POST")
+  return { status: "logged out" }
+}
+
+export function sanitizeNext(raw: string | null): string {
+  if (!raw) return "/"
+  try {
+    const decoded = decodeURIComponent(raw)
+    const unsafeCharacter = [...decoded].some((char) => char === "\\" || char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
+    if (!decoded.startsWith("/") || decoded.startsWith("//") || unsafeCharacter) return "/"
+    const url = new URL(raw, window.location.origin)
+    const decodedUrl = new URL(decoded, window.location.origin)
+    if ([url, decodedUrl].some((candidate) => candidate.origin !== window.location.origin || candidate.pathname.startsWith("//") || /^\/(login|auth)(\/|$)/.test(candidate.pathname))) return "/"
+    return url.pathname + url.search + url.hash
+  } catch {
+    return "/"
+  }
+}
+
+export function ssoStartUrl(provider: AuthProvider, next: string | null = null): string {
+  return "/auth/sso/" + provider + "/start?next=" + encodeURIComponent(sanitizeNext(next))
+}
+
+export function completeSignIn(response: AuthResponse, next: string | null) {
+  if (isLiveAuth) {
+    window.location.assign(response.user.must_change_password ? "/account" : sanitizeNext(next))
+  } else {
+    window.location.hash = "activity"
+  }
+}
