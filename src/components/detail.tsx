@@ -65,7 +65,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
       {(actions || toggle) && (
         <div className={cn("flex shrink-0 items-center gap-3", media && "h-12")}>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
-          {actions && toggle && <Separator orientation="vertical" className="h-5" />}
+          {actions && toggle && <Separator orientation="vertical" className="h-5 data-vertical:self-center" />}
           {toggle && (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               {toggle.text && <span className="hidden sm:inline">{toggle.text}</span>}
@@ -87,7 +87,11 @@ const Meta = ({ children }: { children: React.ReactNode }) => (
   </div>
 )
 
-// ⋯ is an outline icon button; a thin divider separates the actions from the switch.
+// The head's controls, the same on every second-level page, all one height: 编辑 (an outline
+// button; its pencil alone on a phone), any other button, then ⋯ (HeadMore, an outline icon:
+// each item with its icon, a destructive one last below a line), then a thin divider and the
+// switch at the far right (DetailHead's toggle). A state that needs a word (已连接, 未连接) is a
+// small status icon in the meta line (StatusBadge), never a badge beside the name.
 export function HeadEdit({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
