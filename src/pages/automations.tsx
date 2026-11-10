@@ -681,11 +681,11 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
             </CardHeader>
             <CardContent>
               {tab === "runs" ? (
-                <ChartContainer config={runsConfig} className="aspect-auto h-44 w-full">
+                <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
                   <BarChart data={days} margin={{ left: -8, right: 4 }}>
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+                    <YAxis domain={[0, (dataMax: number) => Math.max(2, dataMax)]} allowDecimals={false} tickLine={false} axisLine={false} width={40} />
                     <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
                     <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" maxBarSize={18} />
                     <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" maxBarSize={18} />
