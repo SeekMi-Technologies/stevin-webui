@@ -87,7 +87,12 @@ const Meta = ({ children }: { children: React.ReactNode }) => (
   </div>
 )
 
-// Keep head actions h-8; ⋯ is bordered only when grouped with another outline action.
+// The head's controls, the same on every second-level page, all one height: 编辑 (an outline
+// button; its pencil alone on a phone), any other button, then ⋯ (HeadMore: each item with its
+// icon, a destructive one last below a line; bordered only beside another outline button, a
+// ghost icon when alone), then a thin divider and the switch at the far right (DetailHead's
+// toggle). A state that needs a word (已连接, 未连接) is a small status icon in the meta line
+// (StatusBadge), never a badge beside the name.
 export function HeadEdit({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
