@@ -76,6 +76,7 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
+  activity: (id) => tasks.find((task) => String(task.id) === id)?.title,
   automations: (id) => (id === "new" ? tr("新建自动化") : automations.find((a) => String(a.id) === id)?.name),
   library: (id) => library.find((l) => String(l.id) === id)?.name,
   integrations: (id) => integrations.find((i) => i.id === id)?.name,

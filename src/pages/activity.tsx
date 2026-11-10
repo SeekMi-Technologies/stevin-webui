@@ -2,7 +2,7 @@ import { openSettings } from "@/components/settings-dialog"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { ArrowUpRight, AudioLines, BookOpen, Check, Hand, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
@@ -45,7 +45,6 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(fresh ? [] : seed)
   const [filter, setFilter] = useState("all")
   const [open, setOpen] = useState<Task | null>(null)
-  const openedRoute = useRef<string | null>(null)
   const [showAllAffected, setShowAllAffected] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
@@ -78,17 +77,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const all = useMemo(() => items.filter(FILTERS.find((f) => f.id === filter)!.match), [items, filter])
   const tools = useListTools(all, (t) => t.title, byName((t: Task) => t.title))
   const paged = usePaged(tools.rows, `${filter}|${tools.key}`)
+  const taskOpen = sub ? items.find((t) => String(t.id) === sub) ?? null : open
   // A first login starts the checklist at 0/6.
   const steps = fresh ? checklist.map((s) => ({ ...s, done: false })) : checklist
   const done = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
-
-  useEffect(() => {
-    if (!sub) { openedRoute.current = null; return }
-    if (openedRoute.current === sub) return
-    const task = items.find((t) => t.id === Number(sub))
-    if (task) { openedRoute.current = sub; setOpen(task) }
-  }, [sub, items])
 
   const decide = (task: Task, ok: boolean) => {
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
@@ -237,14 +230,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
           ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
           the grey panel goes under the main column. */}
-      <Dialog open={!!open} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false); if (sub) location.hash = "activity" } }}>
+      <Dialog open={!!taskOpen} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false); if (sub) location.hash = "activity" } }}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
-          {open && <>
+          {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
-              <DialogTitle className="min-w-0 truncate text-base font-medium">{open.title}</DialogTitle>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{open.id}</span>
-              <DialogDescription className="sr-only">{open.goal}</DialogDescription>
+              <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{taskOpen.id}</span>
+              <DialogDescription className="sr-only">{taskOpen.goal}</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
@@ -253,69 +246,69 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <div className="min-h-0 overflow-y-auto max-h-[calc(100svh-10rem)]">
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
-                  {open.approval && (
-                    <Alert variant={open.destructive ? "destructive" : "default"}>
+                  {taskOpen.approval && (
+                    <Alert variant={taskOpen.destructive ? "destructive" : "default"}>
                       <Hand />
                       <AlertTitle>{tr("等待你批准")}</AlertTitle>
-                      <AlertDescription>{open.approval}{open.destructive && <> {tr("删除后不可撤销。")}</>}</AlertDescription>
-                      {open.affected && (
+                      <AlertDescription>{taskOpen.approval}{taskOpen.destructive && <> {tr("删除后不可撤销。")}</>}</AlertDescription>
+                      {taskOpen.affected && (
                         <div className="col-start-2">
                           <ul className="divide-y text-sm tabular-nums">
-                            {(showAllAffected ? open.affected : open.affected.slice(0, 5)).map((item) => <li key={item} className="py-1.5">{item}</li>)}
+                            {(showAllAffected ? taskOpen.affected : taskOpen.affected.slice(0, 5)).map((item) => <li key={item} className="py-1.5">{item}</li>)}
                           </ul>
-                          {!showAllAffected && open.affected.length > 5 && (
+                          {!showAllAffected && taskOpen.affected.length > 5 && (
                             <Button variant="ghost" size="sm" className="mt-1 h-auto px-0 text-muted-foreground" onClick={() => setShowAllAffected(true)}>
-                              {tr("展开其余 {0} 个", [open.affected.length - 5])}
+                              {tr("展开其余 {0} 个", [taskOpen.affected.length - 5])}
                             </Button>
                           )}
                         </div>
                       )}
                     </Alert>
                   )}
-                  <Prop label={tr("目标")}><p className="text-base">{open.goal}</p></Prop>
+                  <Prop label={tr("目标")}><p className="text-base">{taskOpen.goal}</p></Prop>
                   <div className="overflow-hidden rounded-xl border">
-                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [open.steps.length])}</span></div>
+                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
                     <ol className="divide-y border-t">
-                      {open.steps.map((st, i) => (
+                      {taskOpen.steps.map((st, i) => (
                         <li key={i} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
                           <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span>{st}
                         </li>
                       ))}
                     </ol>
                   </div>
-                  {open.result && (
+                  {taskOpen.result && (
                     <div className="overflow-hidden rounded-xl border">
                       <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
-                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed">{open.result}</p>
+                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed">{taskOpen.result}</p>
                     </div>
                   )}
                 </div>
                 <SidePanel className="max-md:grid max-md:grid-cols-2 max-md:gap-4">
-                  <Prop label={tr("状态")}><TaskBadge status={open.status} /></Prop>
-                  <Prop label={tr("发起人")}><span>{open.requester}</span></Prop>
-                  <Prop label={tr("来源")}><span>{open.automation ? automations.find((a) => a.id === open.automation)?.name ?? open.source : open.source}</span></Prop>
-                  <Prop label={tr("时间")}><span className="tabular-nums">{open.day} {open.time}</span></Prop>
-                  <Prop label={tr("用时")}><span className="tabular-nums">{open.duration}</span></Prop>
-                  <Prop label={tr("模型")}><span>{open.model}</span></Prop>
+                  <Prop label={tr("状态")}><TaskBadge status={taskOpen.status} /></Prop>
+                  <Prop label={tr("发起人")}><span>{taskOpen.requester}</span></Prop>
+                  <Prop label={tr("来源")}><span>{taskOpen.automation ? automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source : taskOpen.source}</span></Prop>
+                  <Prop label={tr("时间")}><span className="tabular-nums">{taskOpen.day} {taskOpen.time}</span></Prop>
+                  <Prop label={tr("用时")}><span className="tabular-nums">{taskOpen.duration}</span></Prop>
+                  <Prop label={tr("模型")}><span>{taskOpen.model}</span></Prop>
                 </SidePanel>
               </div>
             </div>
             <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
               {/* A run of an automation also opens that automation's own page. */}
-              {open.automation && (
+              {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto" asChild>
-                  <a href={`#automations/${open.automation}`} onClick={() => { setOpen(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`#automations/${taskOpen.automation}`} onClick={() => { setOpen(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
-              {open.status === "review" ? (
+              {taskOpen.status === "review" ? (
                 <>
-                  <Button variant="outline" onClick={() => decide(open, false)}>{tr("拒绝")}</Button>
-                  <Button variant={open.destructive ? "destructive" : "default"} onClick={() => decide(open, true)}>{open.approveLabel ?? tr("批准")}</Button>
+                  <Button variant="outline" onClick={() => decide(taskOpen, false)}>{tr("拒绝")}</Button>
+                  <Button variant={taskOpen.destructive ? "destructive" : "default"} onClick={() => decide(taskOpen, true)}>{taskOpen.approveLabel ?? tr("批准")}</Button>
                 </>
               ) : (
                 <>
-                  {open.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(open.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  <Button variant="outline" onClick={() => { setOpen(null); setShowAllAffected(false); createTask(open) }}>{tr("复制为新任务")}</Button>
+                  {taskOpen.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
+                  <Button variant="outline" onClick={() => { setOpen(null); setShowAllAffected(false); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>
                 </>
               )}
             </div>
