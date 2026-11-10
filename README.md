@@ -82,22 +82,21 @@ npm run build      # 类型检查 + 打包
 都可以从账户菜单的「演示」或 ⌘K 的「演示」打开：
 
 - **首次登录（空工作区）**：开关，记在这个浏览器里（`src/demo.tsx`）。打开后：「开始使用」从 0/6 开始，六步都列出来；每个空页面是同一个 `PageEmpty`（`components/page-table.tsx`，shadcn `Empty`，照 Claude 项目页的空状态）：没有框也没有底色，上面一幅小线稿（三块描边方块，第四块被拿出来、浅灰、里面是这一页的图标），灰色标题、一句说明，下面是浅灰的 secondary 按钮。活动是「新建任务」+「开始一次实时对话」，自动化是「新建自动化」，资料库是「开始一次实时对话」，集成和 MCP 是「查看可接入的集成 / MCP」，技能是「新建技能」。成员只有所有者一个人，用量全是 0，权限页的分组默认都折叠（不只首次登录）。筛选后没东西（`NoMatch`）和资料库不能预览的文件也用它，线稿小一号。
-- **登录**（`pages/auth.tsx`，`#login`）：参照生产控制台的结构：Stevin 字标在 420px 卡片上方，卡片内为飞书 / Google / Slack、密码 / 邮箱验证码标签和演示工作区地址。验证码用一个六位输入框，重发倒计时为 60 秒。卡片下方是中文 / EN 和系统 / 浅色 / 深色切换，再下方是切换工作区、创建新工作区的官网链接；不显示法律条款或忘记密码链接。飞书 provider 也支持 Lark 品牌（复用飞书占位图）。默认列表展示飞书、Google、Slack。
+- **登录**（`pages/auth.tsx`，`#login`）：Slack 风格的两屏流程，Stevin 字标在 420px 卡片上方。第一屏输入邮箱并点「继续」，下方为飞书 / Google / Slack；第二屏是「查收邮箱验证码」、生产的防账号枚举提示和六格 shadcn InputOTP，填满自动验证，也可点「验证并登录」。重发倒计时为 60 秒，期间禁用；「换一个邮箱」返回第一屏。无密码表单或标签。卡片下方保留中文 / EN、主题 ToggleGroup 和工作区官网链接。飞书 provider 支持 Lark 品牌（复用飞书占位图）。
 - **404 / 断网 / 出错**（`pages/status.tsx`）：在正常的侧栏和顶栏里，内容区中间一个 shadcn `Empty`：48 的图标块、代码（404 / 500）、20 半粗标题、一两句说明，然后主按钮在前、次按钮在后。任何不存在的地址都是 404（「回到活动」「搜索」）；浏览器断网时自动显示断网页（「重试」，连上后自动恢复）；出错页给出错误编号（「重试」「复制错误编号」）。
 
 ### 登录模式与 API
 
-默认是纯演示模式，不发送认证请求：密码登录进入 `#activity`；邮箱 `wrong@example.com` 或密码 `wrong` 报错；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 预填邮箱并选择验证码标签，`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
+默认是纯演示模式，不发送认证请求：输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
 
 `VITE_AUTH_MODE=live npm run dev` 或 `VITE_AUTH_MODE=live npm run build` 启用真实登录（Vite 构建时变量）。`src/lib/auth-api.ts` 使用同源相对路径、JSON 和 `credentials: "include"`：
 
-- `POST /auth/login`：`{ email, password }`
 - `POST /auth/email/start`：`{ email }`
 - `POST /auth/email/verify`：`{ email, code }`
 - `GET /auth/me`；`POST /auth/refresh`：`{ refresh_token? }`（默认 `{}`，用 Cookie）；`POST /auth/logout`
 - SSO：`/auth/sso/{feishu|google|slack}/start?next=...`，Lark 仍用 `feishu` provider。
 
-登录 / 验证成功返回 `{ access_token, refresh_token, token_type, user: { id, email, role, must_change_password } }`。浏览器依赖后端 HttpOnly Cookie，不保存返回的 token；跳转到安全的同源 `next`（默认 `/`），需要修改密码时到 `/account`。这只是登录入口接线，不会把其余演示页面变成生产控制台，也不启用自动会话恢复。Live 模式需要同源后端或反向代理提供这些端点；Vite / Python 静态服务器本身不提供认证后端。未新增依赖或 API 代理。
+验证码验证成功返回 `{ access_token, refresh_token, token_type, user: { id, email, role, must_change_password } }`。浏览器依赖后端 HttpOnly Cookie，不保存返回的 token；跳转到安全的同源 `next`（默认 `/`），需要修改密码时到 `/account`。这只是登录入口接线，不会把其余演示页面变成生产控制台，也不启用自动会话恢复。Live 模式需要同源后端或反向代理提供这些端点；Vite / Python 静态服务器本身不提供认证后端。InputOTP 使用 radix-nova 注册表组件及 `input-otp` 依赖；未新增 API 代理。
 
 认证契约测试：`node --test scripts/auth-api.test.mjs`。
 

@@ -2,6 +2,8 @@
 // as in English. Generated once from the source, then kept by hand; a string missing here shows
 // in Chinese and is logged to the console ([i18n] no English for …).
 export const en: Record<string, string> = {
+  "继续|登录": "Continue",
+  "查收邮箱验证码": "Check your email",
   "邮箱或密码不正确。": "Invalid email or password.",
   "查看 Stevin 的活动、集成、成员与用量。": "See Stevin's activity, integrations, people and usage.",
   "网络错误，请重试。": "Network error — try again.",

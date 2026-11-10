@@ -39,7 +39,6 @@ test("live helpers send exact endpoint, verb, credentials and JSON contracts", a
     return new Response(JSON.stringify({ ok: true }), { status: 200 })
   }
   try {
-    await live.passwordLogin({ email: "member@example.test", password: "password" })
     await live.sendEmailCode({ email: "member@example.test" })
     await live.verifyEmailCode({ email: "member@example.test", code: "123456" })
     await live.getSession()
@@ -47,7 +46,6 @@ test("live helpers send exact endpoint, verb, credentials and JSON contracts", a
     await live.refreshSession({ refresh_token: "test-refresh" })
     await live.logout()
     assert.deepEqual(calls.map(({ path, method, body }) => ({ path, method, body: body === undefined ? undefined : JSON.parse(body) })), [
-      { path: "/auth/login", method: "POST", body: { email: "member@example.test", password: "password" } },
       { path: "/auth/email/start", method: "POST", body: { email: "member@example.test" } },
       { path: "/auth/email/verify", method: "POST", body: { email: "member@example.test", code: "123456" } },
       { path: "/auth/me", method: "GET", body: undefined },
@@ -68,8 +66,8 @@ test("live helpers send exact endpoint, verb, credentials and JSON contracts", a
 test("live failures preserve status/detail and reject malformed or unavailable responses", async () => {
   const original = globalThis.fetch
   try {
-    globalThis.fetch = async () => new Response(JSON.stringify({ detail: "invalid email or password" }), { status: 401 })
-    await assert.rejects(live.passwordLogin({ email: "", password: "" }), (error) => error instanceof live.AuthApiError && error.status === 401 && error.message === "invalid email or password")
+    globalThis.fetch = async () => new Response(JSON.stringify({ detail: "invalid or expired code" }), { status: 401 })
+    await assert.rejects(live.verifyEmailCode({ email: "", code: "" }), (error) => error instanceof live.AuthApiError && error.status === 401 && error.message === "invalid or expired code")
     globalThis.fetch = async () => new Response("unavailable", { status: 503 })
     await assert.rejects(live.getSession(), SyntaxError)
     globalThis.fetch = async () => { throw new TypeError("Network error") }
@@ -79,14 +77,12 @@ test("live failures preserve status/detail and reject malformed or unavailable r
   }
 })
 
-test("demo accepts valid login/code, rejects documented failures and makes no requests", async () => {
+test("demo email code rejects invalid codes and makes no requests", async () => {
   const original = globalThis.fetch
   globalThis.fetch = () => { throw new Error("Demo must not fetch") }
   try {
-    assert.equal((await demo.passwordLogin({ email: "member@example.test", password: "password" })).user.email, "member@example.test")
-    for (const body of [{ email: "wrong@example.com", password: "password" }, { email: "member@example.test", password: "wrong" }]) {
-      await assert.rejects(demo.passwordLogin(body), { message: "invalid email or password" })
-    }
+    assert.equal("passwordLogin" in demo, false)
+    assert.equal("login" in demo.AUTH_ENDPOINTS, false)
     assert.equal((await demo.sendEmailCode({ email: "unknown@example.test" })).status, "If the account can sign in, a code has been sent.")
     for (const code of ["000000", "", "12345", "abcdef"]) {
       await assert.rejects(demo.verifyEmailCode({ email: "member@example.test", code }), { message: "invalid or expired code" })
