@@ -257,14 +257,14 @@ export function LivePage() {
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
         </TooltipTrigger>
-        <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
+        <TooltipContent side="bottom" className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
       <ButtonGroupText role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{clock}</ButtonGroupText>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="outline" size="icon-lg" className="bg-popover text-destructive hover:text-destructive" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
-        <TooltipContent>{tr("结束对话")}</TooltipContent>
+        <TooltipContent side="bottom">{tr("结束对话")}</TooltipContent>
       </Tooltip>
     </ButtonGroup>
   ) : (
