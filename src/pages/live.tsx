@@ -5,6 +5,7 @@ import { toast } from "sonner"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -102,6 +103,8 @@ export function LivePage() {
   const [asks, setAsks] = useState(liveAsks)
   const [at, setAt] = useState(0)
   const [ended, setEnded] = useState<number | null>(null)
+  const [message, setMessage] = useState("")
+  const [messages, setMessages] = useState<{ who: "you" | "stevin"; at: string; text: string; turn: number }[]>([])
   const [demo, setDemo] = useState<{ turn: number; phase: Phase; n: number }>({ turn: 0, phase: "listening", n: 0 })
   const turn = TURNS[demo.turn]
   const you = useMemo(() => pieces(turn.you), [turn])
@@ -109,6 +112,16 @@ export function LivePage() {
   const muteRef = useRef<HTMLButtonElement>(null)
   const startRef = useRef<HTMLButtonElement>(null)
   const moved = useRef(false)
+  const sendMessage = () => {
+    const text = message.trim()
+    if (!text) return
+    const sentAt = mmss(secs)
+    setMessages((current) => [...current, { who: "you", at: sentAt, text, turn: demo.turn }])
+    setMessage("")
+    window.setTimeout(() => {
+      setMessages((current) => [...current, { who: "stevin", at: mmss(secs + 1), text: tr("好的，我会把这点也记下来。"), turn: demo.turn }])
+    }, 800)
+  }
 
   useEffect(() => {
     const on = () => setMuted((m) => !m)
@@ -177,16 +190,19 @@ export function LivePage() {
   // The record so far. Not live: the last call in full. Live: every turn before this one,
   // then this turn as far as it has got (your words while it listens, the work once it
   // thinks, its answer as it speaks).
-  type Shown = (typeof LINES)[number] & { parts?: string[]; n?: number; step?: Step }
-  const lines: Shown[] = !live ? LINES : [
-    ...LINES.filter((l) => l.turn < demo.turn),
-    ...LINES.filter((l) => l.turn === demo.turn).flatMap((l): Shown[] => {
-      if (l.who === "you") return heard > 0 ? [{ ...l, parts: you, n: heard }] : []
-      if (phase === "listening") return []
-      if (l.who === "work") return [{ ...l, step: phase === "thinking" ? "running" : waiting ? "waiting" : "done" }]
-      if (phase === "thinking") return []
-      return [{ ...l, parts: said, n: phase === "waiting" ? said.length : demo.n }]
-    }),
+  type Shown = { turn: number; who: string; text: string; at: string; parts?: string[]; n?: number; step?: Step }
+  const lines: Shown[] = [
+    ...(!live ? LINES : [
+      ...LINES.filter((l) => l.turn < demo.turn),
+      ...LINES.filter((l) => l.turn === demo.turn).flatMap((l): Shown[] => {
+        if (l.who === "you") return heard > 0 ? [{ ...l, parts: you, n: heard }] : []
+        if (phase === "listening") return []
+        if (l.who === "work") return [{ ...l, step: phase === "thinking" ? "running" : waiting ? "waiting" : "done" }]
+        if (phase === "thinking") return []
+        return [{ ...l, parts: said, n: phase === "waiting" ? said.length : demo.n }]
+      }),
+    ]),
+    ...messages,
   ]
   // The record scrolls inside itself. At the bottom it keeps to the newest line as the record
   // grows; scroll up to read and it stays where you are, with 最新 to jump back down.
@@ -257,14 +273,14 @@ export function LivePage() {
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
         </TooltipTrigger>
-        <TooltipContent className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
+        <TooltipContent side="bottom" className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
       <ButtonGroupText role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{clock}</ButtonGroupText>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="outline" size="icon-lg" className="bg-popover text-destructive hover:text-destructive" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
-        <TooltipContent>{tr("结束对话")}</TooltipContent>
+        <TooltipContent side="bottom">{tr("结束对话")}</TooltipContent>
       </Tooltip>
     </ButtonGroup>
   ) : (
@@ -311,14 +327,18 @@ export function LivePage() {
           // filling the middle, one line of transcript under it, the call controls right below,
           // and a line of small print under 开始对话.
           <div className={cn("flex min-h-0 flex-col items-center pt-1 pb-1 text-center", !live && "voice-ready")}>
-            <p className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground" aria-hidden="true">
-              {label}
-            </p>
-
             {/* Only voice mode mounts the lens; transcript mode keeps its existing layout. */}
-            <div className={cn("flex h-40 min-h-16 shrink items-center justify-center", !live && "voice-ready-visual")}>
-              <VoiceLens label={label} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : phase === "waiting" ? "ready" : phase} />
+            <div className={cn(
+              "relative flex size-36 shrink-0 items-center justify-center",
+              !live && "voice-ready-visual",
+              live && phase === "listening" && !muted && "motion-safe:animate-lens-listening",
+              live && phase === "speaking" && "motion-safe:animate-lens-speaking",
+              waiting && "rounded-full bg-warning-soft/30",
+            )}>
+              {waiting && <span aria-hidden="true" data-lens-ring="" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[140px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-warning/60" />}
+              <VoiceLens label={label} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : waiting ? "waiting" : phase} />
             </div>
+            <p className={cn("mt-2 flex shrink-0 items-center gap-2 text-sm font-medium text-muted-foreground", waiting && "text-warning")} aria-hidden="true">{label}</p>
 
             {/* One line of transcript, whoever is talking: you in the secondary colour, the work
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the
@@ -394,7 +414,20 @@ export function LivePage() {
             </div>
             {waiting && askPanel}
             {/* The call controls. */}
-            <div className="flex w-full shrink-0 justify-center pb-1">
+            <div className="flex w-full shrink-0 items-center gap-3 px-1 pb-1">
+              <Input
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault()
+                    sendMessage()
+                  }
+                }}
+                placeholder={tr("输入消息，Enter 发送")}
+                aria-label={tr("输入消息，Enter 发送")}
+                className="min-w-0 flex-1"
+              />
               {controls}
             </div>
           </div>

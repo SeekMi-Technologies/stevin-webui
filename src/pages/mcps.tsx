@@ -20,9 +20,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
+import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
 
 export function McpsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
@@ -94,7 +96,7 @@ export function McpsPage({ sub }: { sub?: string }) {
               const mine = installed.find((i) => i.id === m.id)
               return (
                 <OpenableTableRow key={m.id} onOpen={() => openDetail("mcps", m.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Server /></LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} /> : <Server />}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
                   <TableCell className="hidden md:table-cell tabular-nums">{mine ? tr("{0}/{1} 个", [mine.enabled, m.tools]) : tr("{0} 个", [m.tools])}</TableCell>
                   <TableCell onClick={(e) => mine || e.stopPropagation()}>
                     {mine ? (mine.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>)
@@ -158,6 +160,14 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
   const idBad = !!i && (!IDENT.test(i) || taken.includes(i))
   const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
+  const reason = !i ? tr("请填写标识。")
+    : idBad ? taken.includes(i) ? tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i]) : tr("只能用小写字母、数字和 -。")
+    : !u ? tr("请输入服务器地址。")
+    : urlBad ? tr("要以 https:// 开头的完整地址。") : undefined
+  const register = () => {
+    if (!ready) { toast.warning(reason ?? tr("请输入服务器地址。")); return }
+    onAdd({ id: i, name: i, source: tr("自定义"), tools: 0, enabled: 0, connected: false, desc: desc.trim() || u })
+  }
   const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
   return (
     <Dialog open={open} onOpenChange={reset}>
@@ -196,7 +206,7 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
         <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
         <DialogFooter>
           <Button variant="outline" onClick={() => reset(false)}>{tr("取消")}</Button>
-          <Button disabled={!ready} onClick={() => onAdd({ id: i, name: i, source: tr("自定义"), tools: 0, enabled: 0, connected: false, desc: desc.trim() || u })}>{tr("注册并安装")}</Button>
+          <Button onClick={register}>{tr("注册并安装")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -236,10 +246,11 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
   const [allowed, setAllowed] = useState(() => new Set(tools.slice(0, m.enabled).map((t) => t.name)))
   const flip = (name: string, v: boolean) => setAllowed((a) => { const n = new Set(a); if (v) n.add(name); else n.delete(name); return n })
   const shown = tools.filter((t) => (filter === "all" || (filter === "on") === allowed.has(t.name)))
+  const firstGroupId = ACCESS.find((g) => shown.some((t) => t.access === g.id))?.id
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={m.name.slice(0, 1)}
+        media={BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} className="size-5" /> : <Server />}
         title={m.name}
         // The same head as every second-level page: its state a dot in the meta line, ⋯ and the
         // switch at the far right; not installed yet, one 安装 button there.
@@ -293,13 +304,14 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           <Card className="gap-0 py-0">
             {ACCESS.map((g, gi) => {
               const rows = shown.filter((t) => t.access === g.id)
+              const requiresConfirmation = rows.some((t) => t.confirm)
               const all = tools.filter((t) => t.access === g.id)
               if (!rows.length) return null
               const n = all.filter((t) => allowed.has(t.name)).length
               const mode = n === all.length ? "allow" : n === 0 ? "deny" : "custom"
               const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
               return (
-                <Collapsible key={g.id} className={cn(gi > 0 && "border-t")}>
+                <Collapsible key={g.id} defaultOpen={g.id === firstGroupId} className={cn(gi > 0 && "border-t")}>
                   {/* One line, as Claude's tool groups: ⌄, the kind, its count, the whole-group menu
                       at the right, all on one centre line; what the kind means is the first line
                       of the open group, set under the name like the tools. */}
@@ -315,7 +327,8 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                     )}
                   </div>
                   <CollapsibleContent>
-                    <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{g.hint}</p>
+                    {requiresConfirmation && <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{tr("标有「需确认」的工具，Stevin 每次调用前都会先问你。")}</p>}
+                    <p className={cn("py-2.5 pr-5 pl-11 text-xs text-muted-foreground", !requiresConfirmation && "border-t")}>{g.hint}</p>
                     {rows.map((t) => (
                       <div key={t.name} className="flex items-center gap-4 border-t py-3 pr-5 pl-11">
                         <div className="min-w-0 flex-1" title={t.name}>
@@ -323,7 +336,12 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                           <div className="truncate text-xs text-muted-foreground">{t.desc}</div>
                         </div>
                         {t.confirm && <Badge variant="secondary" className="font-normal">{tr("需确认")}</Badge>}
-                        <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 {0}", [t.label])} />
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 Stevin 使用 {0}", [t.label])} />
+                          </TooltipTrigger>
+                          <TooltipContent>{tr("允许 Stevin 使用")}</TooltipContent>
+                        </Tooltip>
                       </div>
                     ))}
                   </CollapsibleContent>

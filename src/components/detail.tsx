@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
+import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -63,7 +64,8 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
           description under the name runs. */}
       {(actions || toggle) && (
         <div className={cn("flex shrink-0 items-center gap-3", media && "h-12")}>
-          {actions}
+          {actions && <div className="group/head-actions flex items-center gap-2">{actions}</div>}
+          {actions && toggle && <Separator orientation="vertical" className="h-5 data-vertical:self-center" />}
           {toggle && (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               {toggle.text && <span className="hidden sm:inline">{toggle.text}</span>}
@@ -85,11 +87,12 @@ const Meta = ({ children }: { children: React.ReactNode }) => (
   </div>
 )
 
-// The head's controls, the same on every second-level page (as the console's skill and plugin
-// pages have them), all one height: 编辑 (an outline button; its pencil alone on a phone), any
-// other button, then ⋯ (HeadMore: each item with its icon, a destructive one last below a
-// line), then the switch at the far right (DetailHead's toggle). A state that needs a word (已连
-// 接, 未连接) is a small status icon in the meta line (StatusBadge), never a badge beside the name.
+// The head's controls, the same on every second-level page, all one height: 编辑 (an outline
+// button; its pencil alone on a phone), any other button, then ⋯ (HeadMore: each item with its
+// icon, a destructive one last below a line; bordered only beside another outline button, a
+// ghost icon when alone), then a thin divider and the switch at the far right (DetailHead's
+// toggle). A state that needs a word (已连接, 未连接) is a small status icon in the meta line
+// (StatusBadge), never a badge beside the name.
 export function HeadEdit({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
@@ -101,11 +104,17 @@ export function HeadEdit({ onClick }: { onClick: () => void }) {
 export function HeadMore({ children }: { children: React.ReactNode }) {
   return (
     <DropdownMenu>
-      {/* A ghost icon with a tooltip, as the list toolbars' 🔍 ⇅ (and the live page's ⋯). */}
+      {/* A lone ⋯ stays ghost; its action group supplies an outline only beside another outline action. */}
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={tr("更多操作")} className="data-[state=open]:bg-accent"><Ellipsis /></Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={tr("更多操作")}
+              data-head-more=""
+              className="data-[state=open]:bg-muted group-has-[[data-variant=outline]]/head-actions:border-border group-has-[[data-variant=outline]]/head-actions:bg-background dark:group-has-[[data-variant=outline]]/head-actions:border-input dark:group-has-[[data-variant=outline]]/head-actions:bg-input/30"
+            ><Ellipsis /></Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent>{tr("更多操作")}</TooltipContent>

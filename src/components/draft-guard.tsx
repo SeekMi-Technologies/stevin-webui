@@ -2,12 +2,14 @@ import * as React from "react"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { tr } from "@/i18n"
 
-type Guard = { dirty: React.RefObject<boolean>; request: (action: () => void) => void }
+type Guard = { dirty: React.RefObject<boolean>; setDirty: (dirty: boolean) => void; clearDirty: () => void; request: (action: () => void) => void }
 const Context = React.createContext<Guard | null>(null)
 
 export function DraftGuardProvider({ children }: { children: React.ReactNode }) {
   const dirty = React.useRef(false)
   const [pending, setPending] = React.useState<(() => void) | null>(null)
+  const setDirty = React.useCallback((value: boolean) => { dirty.current = value }, [])
+  const clearDirty = React.useCallback(() => { dirty.current = false }, [])
   const request = React.useCallback((action: () => void) => {
     if (dirty.current) { setPending(() => action); return }
     action()
@@ -17,7 +19,7 @@ export function DraftGuardProvider({ children }: { children: React.ReactNode }) 
     window.addEventListener("beforeunload", warn)
     return () => window.removeEventListener("beforeunload", warn)
   }, [])
-  return <Context.Provider value={{ dirty, request }}>
+  return <Context.Provider value={{ dirty, setDirty, clearDirty, request }}>
     {children}
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent>
@@ -31,7 +33,7 @@ export function DraftGuardProvider({ children }: { children: React.ReactNode }) 
 export const useNavigationGuard = () => React.useContext(Context)!
 
 export function useDraftGuard(changed: boolean) {
-  const guard = useNavigationGuard()
-  React.useLayoutEffect(() => { guard.dirty.current = changed; return () => { guard.dirty.current = false } }, [changed, guard.dirty])
-  return { discard: guard.request, commit: (action: () => void) => { guard.dirty.current = false; action() } }
+  const { setDirty, clearDirty, request } = useNavigationGuard()
+  React.useLayoutEffect(() => { setDirty(changed); return () => { clearDirty() } }, [changed, setDirty, clearDirty])
+  return { discard: request, commit: (action: () => void) => { clearDirty(); action() } }
 }

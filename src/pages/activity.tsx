@@ -3,11 +3,13 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useEffect, useMemo, useState } from "react"
-import { ArrowUpRight, AudioLines, Check, Hand, ChevronDown, ChevronRight, Copy, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowUpRight, AudioLines, BookOpen, Check, Hand, ChevronDown, ChevronRight, Copy, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -20,8 +22,9 @@ import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
-import { TaskBadge } from "@/components/status"
-import { automations, checklist, tasks as seed, type Task } from "@/data"
+import { TaskBadge, TaskStatusIcon } from "@/components/status"
+import { MenuSelect } from "@/components/menu-select"
+import { automations, checklist, library, people, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
@@ -32,22 +35,41 @@ const FILTERS = [
   { id: "failed", label: tr("失败"), match: (t: Task) => t.status === "failed" },
   { id: "done", label: tr("已完成"), match: (t: Task) => t.status === "done" },
 ]
-const SOURCE_ICON: Record<string, typeof Zap> = { [tr("飞书")]: MessagesSquare, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: AudioLines }
+const SOURCE_ICON: Record<string, typeof Zap> = { [tr("飞书")]: MessagesSquare, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: AudioLines, [tr("GitHub")]: GitBranch }
+const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"].map((model) => ({ value: model, label: model }))]
+const currentUser = people.find((member) => member.role === "owner") ?? people[0]
+const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
-export function ActivityPage() {
+export function ActivityPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState(fresh ? [] : seed)
   const [filter, setFilter] = useState("all")
   const [open, setOpen] = useState<Task | null>(null)
+  const [showAllAffected, setShowAllAffected] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
-  const createTask = (source?: Task) => { setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" }); setCreating(true) }
+  const [model, setModel] = useState("default")
+  const [runAs, setRunAs] = useState(currentUser.email)
+  const [references, setReferences] = useState<string[]>([])
+  const createTask = (source?: Task) => {
+    setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
+    setModel("default")
+    setRunAs(currentUser.email)
+    setReferences([])
+    setCreating(true)
+  }
   const [setupOpen, setSetupOpen] = useState(true)
   const setupKey = `stevin-setup-hidden:${fresh ? "fresh" : "demo"}`
   const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(setupKey) === "1" } catch { return false } })
   const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
-    const on = () => { setTaskDraft({ title: "", goal: "" }); setCreating(true) }
+    const on = () => {
+      setTaskDraft({ title: "", goal: "" })
+      setModel("default")
+      setRunAs(currentUser.email)
+      setReferences([])
+      setCreating(true)
+    }
     window.addEventListener("hl:new-task", on)
     return () => window.removeEventListener("hl:new-task", on)
   }, [])
@@ -55,6 +77,7 @@ export function ActivityPage() {
   const all = useMemo(() => items.filter(FILTERS.find((f) => f.id === filter)!.match), [items, filter])
   const tools = useListTools(all, (t) => t.title, byName((t: Task) => t.title))
   const paged = usePaged(tools.rows, `${filter}|${tools.key}`)
+  const taskOpen = sub ? items.find((t) => String(t.id) === sub) ?? null : open
   // A first login starts the checklist at 0/6.
   const steps = fresh ? checklist.map((s) => ({ ...s, done: false })) : checklist
   const done = steps.filter((s) => s.done)
@@ -63,6 +86,7 @@ export function ActivityPage() {
   const decide = (task: Task, ok: boolean) => {
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     setOpen(null)
+    if (sub) location.hash = "activity"
     toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
   }
 
@@ -171,7 +195,7 @@ export function ActivityPage() {
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("任务")}</TableHead>
               <TableHead className="hidden w-24 md:table-cell">{tr("来源")}</TableHead>
-              <TableHead className="w-32">{tr("状态")}</TableHead>
+              <TableHead className="hidden w-32 sm:table-cell">{tr("状态")}</TableHead>
               <TableHead className="hidden w-24 sm:table-cell">{tr("时间")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -180,14 +204,14 @@ export function ActivityPage() {
             {paged.rows.map((t) => {
               const Icon = SOURCE_ICON[t.source]
               return (
-                <OpenableTableRow key={t.id} onOpen={() => setOpen(t)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={t.title} /></TableCell>
+                <OpenableTableRow key={t.id} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
+                  <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day}</span>} /></TableCell>
                   <TableCell className="hidden md:table-cell">{t.source}</TableCell>
-                  <TableCell><TaskBadge status={t.status} /></TableCell>
+                  <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
                   <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: tr("查看详情"), onSelect: () => setOpen(t) },
+                      { label: tr("查看详情"), onSelect: () => { setShowAllAffected(false); setOpen(t) } },
                       ...(t.automation ? [{ label: tr("查看自动化"), href: `#automations/${t.automation}` }] : []),
                       ...(t.status === "failed" ? [{ label: tr("复制为新任务"), onSelect: () => createTask(t) }] : []),
                     ]} />
@@ -206,73 +230,85 @@ export function ActivityPage() {
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
           ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
           the grey panel goes under the main column. */}
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={!!taskOpen} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false); if (sub) location.hash = "activity" } }}>
         <DialogContent showCloseButton={false}
-          className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
-          {open && <>
+          className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+          {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
-              <DialogTitle className="min-w-0 truncate text-base font-medium">{open.title}</DialogTitle>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{open.id}</span>
-              <DialogDescription className="sr-only">{open.goal}</DialogDescription>
+              <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{taskOpen.id}</span>
+              <DialogDescription className="sr-only">{taskOpen.goal}</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
                 the grey panel at the right with what the task is. */}
-            <div className="min-h-0 overflow-y-auto max-h-[calc(100svh-10rem)]">
+            <div className="min-h-0 overflow-y-auto max-h-[calc(90vh-8rem)] max-sm:max-h-[calc(100svh-8rem)]">
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
-                  {open.approval && (
-                    <Alert>
+                  {taskOpen.approval && (
+                    <Alert variant={taskOpen.destructive ? "destructive" : "default"}>
                       <Hand />
                       <AlertTitle>{tr("等待你批准")}</AlertTitle>
-                      <AlertDescription>{open.approval}</AlertDescription>
+                      <AlertDescription>{taskOpen.approval}{taskOpen.destructive && <> {tr("删除后不可撤销。")}</>}</AlertDescription>
+                      {taskOpen.affected && (
+                        <div className="col-start-2">
+                          <ul className="divide-y text-sm tabular-nums">
+                            {(showAllAffected ? taskOpen.affected : taskOpen.affected.slice(0, 5)).map((item) => <li key={item} className="py-1.5">{item}</li>)}
+                          </ul>
+                          {!showAllAffected && taskOpen.affected.length > 5 && (
+                            <Button variant="ghost" size="sm" className="mt-1 h-auto px-0 text-muted-foreground" onClick={() => setShowAllAffected(true)}>
+                              {tr("展开其余 {0} 个", [taskOpen.affected.length - 5])}
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </Alert>
                   )}
-                  <Prop label={tr("目标")}><p className="text-base">{open.goal}</p></Prop>
+                  <Prop label={tr("目标")}><p className="text-base">{taskOpen.goal}</p></Prop>
                   <div className="overflow-hidden rounded-xl border">
-                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [open.steps.length])}</span></div>
+                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
                     <ol className="divide-y border-t">
-                      {open.steps.map((st, i) => (
+                      {taskOpen.steps.map((st, i) => (
                         <li key={i} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
                           <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span>{st}
                         </li>
                       ))}
                     </ol>
                   </div>
-                  {open.result && (
+                  {taskOpen.result && (
                     <div className="overflow-hidden rounded-xl border">
                       <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
-                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed">{open.result}</p>
+                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed">{taskOpen.result}</p>
                     </div>
                   )}
                 </div>
                 <SidePanel className="max-md:grid max-md:grid-cols-2 max-md:gap-4">
-                  <Prop label={tr("状态")}><TaskBadge status={open.status} /></Prop>
-                  <Prop label={tr("发起人")}><span>{open.requester}</span></Prop>
-                  <Prop label={tr("来源")}><span>{open.automation ? automations.find((a) => a.id === open.automation)?.name ?? open.source : open.source}</span></Prop>
-                  <Prop label={tr("时间")}><span className="tabular-nums">{open.day} {open.time}</span></Prop>
-                  <Prop label={tr("用时")}><span className="tabular-nums">{open.duration}</span></Prop>
-                  <Prop label={tr("模型")}><span>{open.model}</span></Prop>
+                  <Prop label={tr("状态")}><TaskBadge status={taskOpen.status} /></Prop>
+                  <Prop label={tr("发起人")}><span>{taskOpen.requester}</span></Prop>
+                  <Prop label={tr("来源")}><span>{taskOpen.automation ? automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source : taskOpen.source}</span></Prop>
+                  <Prop label={tr("时间")}><span className="tabular-nums">{taskOpen.day} {taskOpen.time}</span></Prop>
+                  <Prop label={tr("用时")}><span className="tabular-nums">{taskOpen.duration}</span></Prop>
+                  <Prop label={tr("模型")}><span>{taskOpen.model}</span></Prop>
                 </SidePanel>
               </div>
             </div>
             <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
               {/* A run of an automation also opens that automation's own page. */}
-              {open.automation && (
+              {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto" asChild>
-                  <a href={`#automations/${open.automation}`} onClick={() => setOpen(null)}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`#automations/${taskOpen.automation}`} onClick={() => { setOpen(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
-              {open.status === "review" ? (
+              {taskOpen.status === "review" ? (
                 <>
-                  <Button variant="outline" onClick={() => decide(open, false)}>{tr("拒绝")}</Button>
-                  <Button onClick={() => decide(open, true)}>{tr("批准")}</Button>
+                  <Button variant="outline" onClick={() => decide(taskOpen, false)}>{tr("拒绝")}</Button>
+                  <Button variant={taskOpen.destructive ? "destructive" : "default"} onClick={() => decide(taskOpen, true)}>{taskOpen.approveLabel ?? tr("批准")}</Button>
                 </>
               ) : (
                 <>
-                  {open.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(open.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  <Button variant="outline" onClick={() => { setOpen(null); createTask(open) }}>{tr("复制为新任务")}</Button>
+                  {taskOpen.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
+                  <Button variant="outline" onClick={() => { setOpen(null); setShowAllAffected(false); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>
                 </>
               )}
             </div>
@@ -297,20 +333,55 @@ export function ActivityPage() {
               const form = new FormData(e.currentTarget)
               const title = String(form.get("title") ?? "").trim()
               const goal = String(form.get("goal") ?? "").trim()
-              if (!title || !goal) { toast.error(tr("请输入任务标题和目标。")); return }
-              setItems((all) => [{ id: Math.max(0, ...all.map((t) => t.id), ...seed.map((t) => t.id)) + 1, title, goal, status: "running", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: "gpt-5.1", steps: [tr("已开始")] }, ...all])
+              if (!goal) { toast.error(tr("请输入任务目标。")); return }
+              const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
+              const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
+              setItems((all) => [{ id: Math.max(0, ...all.map((t) => t.id), ...seed.map((t) => t.id)) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }, ...all])
               setCreating(false)
-              toast(tr("任务已启动"), { description: title })
+              toast(tr("任务已启动"), { description: taskTitle })
             }}
           >
-            <FieldGroup className="flex-1">
+            <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
-                <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("例如：整理本周客户反馈")} required maxLength={120} />
+                <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("留空则由 Stevin 根据描述生成")} maxLength={120} />
               </Field>
-              <Field className="flex-1">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="f-model">{tr("模型")}</FieldLabel>
+                  <MenuSelect id="f-model" value={model} onValueChange={setModel} label={tr("模型")} options={TASK_MODEL_OPTIONS} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="f-run-as">{tr("运行身份")}</FieldLabel>
+                  <MenuSelect id="f-run-as" value={runAs} onValueChange={setRunAs} label={tr("运行身份")} options={RUN_AS_OPTIONS} />
+                </Field>
+              </div>
+              <div className="flex flex-col gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" className="w-fit"><BookOpen data-icon="inline-start" />{tr("引用资料")}</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-72 w-72 overflow-y-auto">
+                    {library.slice(0, 8).map((item) => (
+                      <DropdownMenuCheckboxItem key={item.id} checked={references.includes(String(item.id))} onCheckedChange={(checked) => setReferences((all) => checked ? [...all, String(item.id)] : all.filter((id) => id !== String(item.id)))}>
+                        {item.name}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {references.length > 0 && <div className="flex flex-wrap gap-1.5">
+                  {references.map((id) => {
+                    const item = library.find((entry) => String(entry.id) === id)
+                    return item && <Badge key={id} variant="outline" className="max-w-full gap-1.5 bg-background font-normal">
+                      <span className="truncate">{item.name}</span>
+                      <button type="button" aria-label={tr("移除 {0}", [item.name])} onClick={() => setReferences((all) => all.filter((entry) => entry !== id))} className="flex size-4 shrink-0 items-center justify-center rounded hover:bg-muted"><X className="size-3" /></button>
+                    </Badge>
+                  })}
+                </div>}
+              </div>
+              <Field>
                 <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} className="min-h-48 flex-1 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
                 <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
               </Field>
             </FieldGroup>

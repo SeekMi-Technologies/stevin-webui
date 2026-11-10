@@ -1,9 +1,10 @@
 import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, CirclePlus, Mail, UserPlus, X } from "lucide-react"
+import { ChevronDown, CirclePlus, Mail, MessagesSquare, UserPlus, X } from "lucide-react"
 import { toast } from "sonner"
 
+import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -13,11 +14,13 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusBadge } from "@/components/status"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
 type Person = (typeof seed)[number]
+const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp") }
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Can sign in to the console (or could, if re-enabled): not roster-only, not an invitation yet.
@@ -43,6 +46,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
   }
   const filled = rows.filter((r) => r.email.trim())
   const invite = () => {
+    if (!filled.length) { toast.warning(tr("至少填写一个邮箱地址。")); return }
     const seen = new Set<string>()
     const errs: Record<number, string> = {}
     for (const r of filled) {
@@ -58,14 +62,14 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     setRows([blank()])
   }
   return (
-    <Collapsible open={open}>
+    <Collapsible open={open} className={open ? undefined : "hidden"}>
     <CollapsibleContent>
     {/* Drawn as the table under it (and as 最近的改动 on the permissions page): a 40-tall grey
         header row with 邀请 at its end, then one 48-tall line per address. */}
     <div className="overflow-hidden rounded-xl border">
       <div className="flex h-10 items-center gap-2 bg-muted/50 pr-1.5 pl-4 text-sm">
         {tr("通过邮箱邀请新成员")}
-        <Button size="sm" className="ml-auto" disabled={!filled.length} onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+        <Button size="sm" className="ml-auto" onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
       </div>
       <ul className="divide-y border-t">
         {rows.map((r) => (
@@ -100,6 +104,28 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     </div>
     </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+function ChannelIdentities({ person }: { person: Person }) {
+  const channels = person.channels ?? []
+  if (!channels.length) return <span className="text-muted-foreground">—</span>
+  return (
+    <div className="flex items-center gap-2">
+      {channels.map(({ id, account }) => {
+        const label = CHANNEL_LABEL[id] ?? id
+        return (
+          <Tooltip key={`${id}-${account}`}>
+            <TooltipTrigger asChild>
+              <span role="img" tabIndex={0} aria-label={tr("{0}：{1}", [label, account])} className="inline-flex size-5 items-center justify-center text-muted-foreground">
+                {BRAND_ICONS[id] ? <BrandIcon icon={BRAND_ICONS[id]} className="size-4" /> : <MessagesSquare className="size-4" />}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="flex flex-col gap-0.5"><span className="font-medium">{label}</span><span>{account}</span></TooltipContent>
+          </Tooltip>
+        )
+      })}
+    </div>
   )
 }
 
@@ -153,7 +179,7 @@ export function PeoplePage() {
                 <TableHead>{tr("成员")}</TableHead>
                 <TableHead className="w-28">{tr("状态")}</TableHead>
                 <TableHead className="hidden w-28 sm:table-cell">{tr("角色")}</TableHead>
-                <TableHead className="hidden w-28 md:table-cell">{tr("渠道身份")}</TableHead>
+                <TableHead className="hidden w-28 md:table-cell">{tr("已绑定渠道")}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -171,7 +197,7 @@ export function PeoplePage() {
                       onValueChange={(v) => { update(p.email, { role: v as Role }); toast(tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[v as Role]])) }}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">{p.ids ? tr("{0} 个身份", [p.ids]) : tr("无飞书身份")}</TableCell>
+                  <TableCell className="hidden md:table-cell"><ChannelIdentities person={p} /></TableCell>
                   <TableCell>
                     <RowMenu items={[
                       { label: tr("复制邮箱"), onSelect: () => { navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },

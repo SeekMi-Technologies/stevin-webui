@@ -6,8 +6,8 @@
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
     --text-xs: 13px;
     --text-xs--line-height: 18.2px;
     --text-sm: 14px;
@@ -82,6 +82,16 @@
       0%, 100% { transform: scaleY(0.82); }
       50% { transform: scaleY(1); }
     }
+    --animate-lens-listening: lens-listening 4s ease-in-out infinite;
+    @keyframes lens-listening {
+      0%, 100% { transform: scale(0.97); opacity: 0.78; }
+      50% { transform: scale(1); opacity: 1; }
+    }
+    --animate-lens-speaking: lens-speaking 1.2s ease-in-out infinite;
+    @keyframes lens-speaking {
+      0%, 100% { transform: scale(0.96); opacity: 0.75; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
     /* A transcript word settles in from a soft blur. */
     --animate-word-in: word-in 0.4s ease-out both;
     @keyframes word-in {
@@ -121,7 +131,7 @@
     --destructive: #b53333;
     --border: rgb(31 30 29 / .15);
     --input: rgb(31 30 29 / .15);
-    --ring: #4682d5;
+    --ring: color-mix(in oklch, var(--foreground) 40%, transparent);
     --info: #2e62a7;
     --info-soft: #d6e4f6;
     --info-border: #4682d5;
@@ -145,7 +155,7 @@
     --sidebar-accent: rgb(20 20 19 / .06);
     --sidebar-accent-foreground: #141413;
     --sidebar-border: rgb(31 30 29 / .15);
-    --sidebar-ring: #4682d5;
+    --sidebar-ring: color-mix(in oklch, var(--foreground) 40%, transparent);
 }
 
 .dark {
@@ -167,7 +177,7 @@
     --destructive: #dd5353;
     --border: rgb(222 220 209 / .15);
     --input: rgb(222 220 209 / .15);
-    --ring: #80aadd;
+    --ring: color-mix(in oklch, var(--foreground) 40%, transparent);
     --info: #80aadd;
     --info-soft: #253e5f;
     --info-border: #4682d5;
@@ -184,14 +194,14 @@
     --chart-3: #a97e2c;
     --chart-4: #9076be;
     --chart-5: #009b95;
-    --sidebar: #262624;
+    --sidebar: #1c1c1a;
     --sidebar-foreground: #c2c0b6;
     --sidebar-primary: #faf9f5;
     --sidebar-primary-foreground: #141413;
     --sidebar-accent: rgb(250 249 245 / .06);
     --sidebar-accent-foreground: #faf9f5;
     --sidebar-border: rgb(222 220 209 / .15);
-    --sidebar-ring: #80aadd;
+    --sidebar-ring: color-mix(in oklch, var(--foreground) 40%, transparent);
 }
 
 @layer base {

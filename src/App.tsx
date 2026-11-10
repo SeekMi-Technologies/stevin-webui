@@ -5,6 +5,7 @@ import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronD
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
@@ -17,7 +18,7 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { automations, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
+import { automations, byModel, daily, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
 import { marketingUrl } from "@/lib/marketing"
@@ -76,6 +77,7 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
+  activity: (id) => tasks.find((task) => String(task.id) === id)?.title,
   automations: (id) => (id === "new" ? tr("新建自动化") : automations.find((a) => String(a.id) === id)?.name),
   library: (id) => library.find((l) => String(l.id) === id)?.name,
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
@@ -241,6 +243,9 @@ function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
   const { open, toggleSidebar } = useSidebar()
   const { fresh, setFresh } = useDemo()
+  const used = fresh ? 0 : byModel.reduce((n, model) => n + model.credits, 0)
+  const quotaPercent = Math.round((used / 10000) * 10) * 10
+  const daysRemaining = Math.max(0, 31 - daily.length)
   return (
     <Sidebar collapsible="icon">
       {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
@@ -316,6 +321,14 @@ function AppSidebar({ route }: { route: string }) {
                   <span className="flex items-center justify-between gap-2 font-medium text-foreground">{tr("陈思远")}<Badge variant="secondary" className="font-normal">Pro</Badge></span>
                   <span className="text-xs text-muted-foreground">{tr("Kuei · 所有者")}</span>
                 </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 py-2">
+                  <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
+                    <span>{tr("剩 {0} 天", [daysRemaining])}</span>
+                  </span>
+                  <Progress value={quotaPercent} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
                 <DropdownMenuSub>
@@ -403,6 +416,19 @@ export default function App() {
     return () => window.removeEventListener("hl:saved", on)
   }, [])
   const [base, sub] = route.split("/")
+  useEffect(() => {
+    let label: string
+    if (base === "login") label = tr("登录")
+    else if (base === "account" || base === "settings" || base === "usage") label = tr("活动")
+    else if (!online || base === "offline") label = STATUS.offline.label
+    else if (base === "error") label = STATUS.error.label
+    else {
+      const page = ALL.find((item) => item.id === base)
+      label = !page ? STATUS.notfound.label : !sub && CUSTOMIZE_IDS.includes(base) ? tr("自定义|页面") : page.label
+    }
+    if (cmdOpen && base !== "login") label = tr("搜索")
+    document.title = `${label} - Stevin`
+  }, [base, sub, cmdOpen, online])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
   // An address that is no page, no network, a page that failed (#offline, #error show the

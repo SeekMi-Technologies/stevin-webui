@@ -4,12 +4,13 @@ import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
+import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, TriangleAlert, Webhook, Zap } from "lucide-react"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -27,7 +28,7 @@ import { FilterSelect } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { automationCatalog, automations as seed, DAY_LABEL, integrations, mcpInstalled, people, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
+import { automationCatalog, automations as seed, DAY_LABEL, integrations, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -330,20 +331,18 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
   )
 }
 
-// The last 30 days as a sparkline: one bar a day, green when the day's runs went through, red
-// on a failed day (illustrative data, derived from the automation's id).
-// The list's 近 30 天: a shadcn Chart line (as the detail page's chart, small): how many runs
-// each day, a flat line on quiet days. Only a glance, no tooltip; the counts are on its page.
-const sparkConfig = { runs: { label: tr("运行"), color: "var(--chart-1)" } } satisfies ChartConfig
-function Spark({ a }: { a: Automation }) {
-  const data = runsOf(a, 30).days.map((d) => ({ date: d.date, runs: d.ok + d.failed + d.skipped }))
+// The list's 近 30 天 strip uses the same result colors as the detail chart.
+function RunStrip({ a }: { a: Automation }) {
+  const days = runsOf(a, 30).days
+  const total = days.reduce((n, d) => n + d.ok + d.failed + d.skipped, 0)
+  const failures = days.reduce((n, d) => n + d.failed, 0)
   return (
-    <ChartContainer config={sparkConfig} className="pointer-events-none aspect-auto h-7 w-28">
-      <LineChart data={data} margin={{ top: 3, right: 2, bottom: 3, left: 2 }}>
-        <YAxis hide domain={[0, (max: number) => Math.max(1, max)]} />
-        <Line dataKey="runs" type="linear" stroke="var(--color-runs)" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-      </LineChart>
-    </ChartContainer>
+    <div role="img" aria-label={tr("近 30 天 {0} 次，{1} 次失败", [total, failures])} className="flex w-32 items-center gap-px">
+      {days.map((d) => {
+        const tone = d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted-foreground/15"
+        return <span key={d.k} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", tone)} />
+      })}
+    </div>
   )
 }
 
@@ -368,16 +367,19 @@ function runsOf(a: Automation, span: number): { days: Day[]; runs: Run[] } {
   const ts = triggersOf(a)
   const days: Day[] = []
   const runs: Run[] = []
+  const firedFor = (k: number) => never(a) ? ts.map(() => 0) : ts.map((t, i) => {
+    if (t.trigger === "schedule" && t.when) return onSchedule(t.when, k) ? 1 : 0
+    const rate = (i === 0 ? a.runs7d : 2) / 7
+    return rate >= 1 ? Math.round(rate * (0.6 + ((a.id * 13 + k * 7 + i) % 9) / 10)) : (a.id * 31 + k * 17 + i * 5) % 7 < rate * 7 ? 1 : 0
+  })
+  const newestK = Array.from({ length: span }, (_, k) => k).find((k) => firedFor(k).some(Boolean))
   for (let k = span - 1; k >= 0; k--) {
     // How many times each trigger fired that day.
-    const fired = never(a) ? ts.map(() => 0) : ts.map((t, i) => {
-      if (t.trigger === "schedule" && t.when) return onSchedule(t.when, k) ? 1 : 0
-      const rate = (i === 0 ? a.runs7d : 2) / 7
-      return rate >= 1 ? Math.round(rate * (0.6 + ((a.id * 13 + k * 7 + i) % 9) / 10)) : (a.id * 31 + k * 17 + i * 5) % 7 < rate * 7 ? 1 : 0
-    })
+    const fired = firedFor(k)
     const total = fired.reduce((x, y) => x + y, 0)
-    const failed = total && ((k === 1 && !a.lastOk) || (a.id + k * 11) % 29 === 0) ? 1 : 0
     const skipped = a.runs7d >= 20 && (a.id + k * 5) % 13 === 0 ? 2 : 0
+    const failed = total && (k === newestK ? !a.lastOk : (a.id + k * 11) % 29 === 0) ? 1 : 0
+    const failureIndex = k === newestK && !a.lastOk ? total + skipped - 1 : 0
     days.push({ k, date: `${dateOf(k).getMonth() + 1}/${dateOf(k).getDate()}`, ok: total - failed, failed, skipped, credits: total * (3 + (a.id % 5)) })
     // That day's runs, newest first once reversed below.
     let n = 0
@@ -385,10 +387,10 @@ function runsOf(a: Automation, span: number): { days: Day[]; runs: Run[] } {
       for (let j = 0; j < c + (t === 0 ? skipped : 0); j++) {
         const sched = ts[t].trigger === "schedule" && ts[t].when
         const h = sched ? ts[t].when!.time : `${String(9 + ((a.id + k * 3 + j * 2) % 9)).padStart(2, "0")}:${String((a.id * 7 + k * 13 + j * 17) % 60).padStart(2, "0")}`
-        const result: Result = j >= c ? "skipped" : n === 0 && failed ? "failed" : "ok"
+        const result: Result = failed && (k === newestK && !a.lastOk ? n === failureIndex : n === 0) ? "failed" : j >= c ? "skipped" : "ok"
         runs.push({
           id: `${k}-${t}-${j}`, k, at: `${dayName(k)} ${h}`, result, t,
-          note: result === "failed" ? tr("写入「发布说明 - 草稿」时没有权限") : result === "skipped" ? tr("超过频率上限，已跳过") : undefined,
+          note: result === "failed" ? tr("写入操作没有权限") : result === "skipped" ? tr("超过频率上限，已跳过") : undefined,
           took: result === "skipped" ? "—" : tr("{0} 秒", [12 + ((a.id * 7 + k * 13 + j) % 40)]),
         })
         n++
@@ -491,7 +493,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
           <TableRow className="hover:bg-transparent">
             <TableHead>{tr("名称")}</TableHead>
             {view === "yours" ? (<>
-              <TableHead className="hidden w-32 md:table-cell">{tr("近 30 天")}</TableHead>
+              <TableHead className="hidden w-36 md:table-cell">{tr("近 30 天")}</TableHead>
               <TableHead className="hidden w-36 sm:table-cell">{tr("上次触发")}</TableHead>
             </>) : (
               <TableHead className="hidden w-56 md:table-cell">{tr("触发条件")}</TableHead>
@@ -515,7 +517,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
             return (
               <OpenableTableRow key={a.id} className={cn(!a.enabled && "grayscale [&_td]:text-muted-foreground [&_td_.text-foreground]:text-muted-foreground [&_td_svg]:text-muted-foreground")} onOpen={() => openDetail("automations", a.id)}>
                 <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={<span className="flex min-w-0 items-center gap-2"><span className="truncate">{`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}`}</span>{!a.enabled && <span className="shrink-0 text-xs text-muted-foreground">· {tr("已停用")}</span>}</span>} /></TableCell>
-                <TableCell className="hidden md:table-cell"><Spark a={a} /></TableCell>
+              <TableCell className="hidden md:table-cell">{a.enabled ? <RunStrip a={a} /> : <span className="text-xs text-muted-foreground">{tr("已停用")}</span>}</TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
                   <RowMenu items={[
@@ -595,6 +597,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
   const st = settingsOf(a)
+  const failedTask = !a.lastOk ? tasks.find((task) => task.automation === a.id && task.status === "failed") : undefined
   const total = days.reduce((x, d) => x + d.ok + d.failed, 0)
   // One decimal below 100, so a single failure never reads as 100%.
   const okRate = total ? Math.floor((days.reduce((x, d) => x + d.ok, 0) / total) * 1000) / 10 : 0
@@ -612,14 +615,17 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         // on one grey line; 编辑, ⋯ and the switch at the far right, all one height.
         toggle={{ checked: a.enabled, onCheckedChange: onToggle, label: a.enabled ? tr("停用 {0}", [a.name]) : tr("启用 {0}", [a.name]) }}
         meta={<>
-          <span>{tr("{0} 创建", [a.owner])}</span>
+          {!a.lastOk && <span className="text-destructive">{tr("上次失败 · {0}", [a.last])}</span>}
           <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
           <span>{tr("{0}月{1}日更新", [10, Math.min(TODAY[2], a.id - 20 + (a.id % 5))])}</span>
           {!a.enabled && <span>{tr("已停用")}</span>}
         </>}
         actions={edit ? undefined : <>
-          <HeadEdit onClick={startEdit} />
+          <span className="max-sm:hidden"><HeadEdit onClick={startEdit} /></span>
+          <Button variant="outline" size="sm" onClick={run} className="sm:hidden"><Play data-icon="inline-start" />{tr("立即运行")}</Button>
           <HeadMore>
+              <DropdownMenuItem className="sm:hidden" onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
+              <DropdownMenuSeparator className="sm:hidden" />
               <DropdownMenuItem onSelect={run}><Play />{tr("立即运行")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
               {ts.some((t) => t.trigger === "webhook") && <DropdownMenuItem onSelect={() => toast(tr("已轮换密钥"))}><KeyRound />{tr("轮换密钥")}</DropdownMenuItem>}
@@ -662,6 +668,14 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           </Prop>
         </SidePanel>
       }>
+        {!a.lastOk && (
+          <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-3 dark:bg-destructive/10">
+            <TriangleAlert />
+            <AlertTitle>{tr("上次运行失败")}</AlertTitle>
+            <AlertDescription className="!text-foreground/80">{tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。")}</AlertDescription>
+            {failedTask && <Button variant="outline" size="sm" asChild className="col-start-2 w-fit"><a href={`#activity/${failedTask.id}`}>{tr("查看对话")}<ArrowUpRight data-icon="inline-end" /></a></Button>}
+          </Alert>
+        )}
         <section className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Tabs value={tab} onValueChange={setTab}>
@@ -684,11 +698,11 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
             </CardHeader>
             <CardContent>
               {tab === "runs" ? (
-                <ChartContainer config={runsConfig} className="aspect-auto h-44 w-full">
+                <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
                   <BarChart data={days} margin={{ left: -8, right: 4 }}>
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+                    <YAxis domain={[0, (dataMax: number) => Math.max(2, dataMax)]} allowDecimals={false} tickLine={false} axisLine={false} width={40} />
                     <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
                     <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" maxBarSize={18} />
                     <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" maxBarSize={18} />

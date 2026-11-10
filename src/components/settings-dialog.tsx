@@ -97,7 +97,7 @@ export function SettingsDialog() {
     <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => setOpen(false) }}>
     <Dialog open={open} onOpenChange={(next) => next ? setOpen(true) : request(() => setOpen(false))}>
       <DialogContent showCloseButton={false}
-        className="flex h-[min(52rem,calc(100svh-2rem))] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
           <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账户、外观、模型和语音")}</DialogDescription>

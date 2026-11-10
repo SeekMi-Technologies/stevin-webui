@@ -23,19 +23,43 @@ export type Task = {
   goal: string
   steps: string[]
   approval?: string
+  affected?: string[]
+  approveLabel?: string
+  destructive?: boolean
   result?: string
   // A run of an automation: its id, for 查看自动化.
   automation?: number
 }
 
 export const tasks: Task[] = [
+  { id: 1270, automation: 38, title: tr("整理本周销售线索并同步到多维表格"), status: "failed", requester: tr("自动化 · 线索分配"), source: tr("自动化|来源"), day: tr("今天"), time: "17:17", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("把本周 CRM 里新增的 42 条线索按地区和意向度整理，写入「销售线索 W43」多维表格。"), steps: [tr("尝试写入销售线索多维表格"), tr("写入失败：403")], result: tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。") },
+  { id: 1286, title: tr("检查 GitHub PR #593"), status: "done", requester: tr("陈思远"), source: tr("GitHub"), day: tr("今天"), time: "15:02", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("确认 PR #593 的合并状态并整理变更摘要。"), steps: [tr("读取 PR #593"), tr("整理变更摘要")], result: tr("PR #593 已合并，变更摘要已整理。") },
+  { id: 1285, title: tr("为 GitHub issue #497 添加标签"), status: "done", requester: tr("陈思远"), source: tr("GitHub"), day: tr("今天"), time: "14:50", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("为 issue #497 添加 area/console 与 kind/bug 标签。"), steps: [tr("检查 issue #497"), tr("添加两个标签")], result: tr("已为 issue #497 添加两个标签。") },
   { id: 1284, title: tr("整理本周销售线索并同步到多维表格"), status: "running", requester: tr("林晓雨"), source: tr("飞书"), day: tr("今天"), time: "14:32", duration: tr("6 分钟"), model: "gpt-5.1", goal: tr("把本周 CRM 里新增的 42 条线索按地区和意向度整理，写入「销售线索 W43」多维表格。"), steps: [tr("读取 CRM 导出（42 条）"), tr("按地区归类"), tr("评估意向度"), tr("写入多维表格（进行中 28/42）")] },
-  { id: 1283, title: tr("删除 Q2 过期的测试日程"), status: "review", requester: tr("周子航"), source: tr("飞书"), day: tr("今天"), time: "14:05", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("清理 Q2 遗留的 17 个测试日程。"), steps: [tr("查询日历：找到 17 个日程"), tr("等待审批：删除 17 个日程")], approval: tr("删除 17 个日程（calendar.events.delete）") },
-  { id: 1282, title: tr("给新入职的 3 位同事开通账号"), status: "review", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: "13:48", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("为王一鸣、赵可欣、李想开通控制台账号，并在飞书私信发送临时密码。"), steps: [tr("核对通讯录：3 人均已同步"), tr("等待审批：开通 3 个账号")], approval: tr("开通 3 个账号并发送临时密码（people.provision）") },
+  { id: 1283, title: tr("删除 Q2 过期的测试日程"), status: "review", requester: tr("周子航"), source: tr("飞书"), day: tr("今天"), time: "14:05", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("清理 Q2 遗留的 17 个测试日程。"), steps: [tr("查询日历：找到 17 个日程"), tr("等待审批：删除 17 个日程")], approval: tr("删除 17 个日程（calendar.events.delete）"), destructive: true, approveLabel: tr("删除 17 个日程"), affected: [
+    tr("4月8日 10:00 · 【测试】接口联调"),
+    tr("4月12日 14:30 · 【测试】支付回归"),
+    tr("4月16日 09:00 · 【测试】移动端验收"),
+    tr("4月21日 15:00 · 【测试】消息推送"),
+    tr("4月26日 11:30 · 【测试】权限检查"),
+    tr("5月3日 10:00 · 【测试】日历同步"),
+    tr("5月7日 16:00 · 【测试】文件上传"),
+    tr("5月12日 13:30 · 【测试】登录流程"),
+    tr("5月18日 09:30 · 【测试】搜索索引"),
+    tr("5月22日 14:00 · 【测试】审批通知"),
+    tr("5月27日 11:00 · 【测试】账号回收"),
+    tr("6月2日 10:30 · 【测试】表格导入"),
+    tr("6月8日 15:30 · 【测试】数据导出"),
+    tr("6月13日 09:00 · 【测试】机器人提醒"),
+    tr("6月17日 14:30 · 【测试】会议室预订"),
+    tr("6月23日 16:00 · 【测试】周报生成"),
+    tr("6月29日 10:00 · 【测试】Webhook 重试"),
+  ] },
+  { id: 1282, title: tr("给新入职的 3 位同事开通账号"), status: "review", requester: tr("陈思远"), source: tr("控制台"), day: tr("今天"), time: "13:48", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("为王一鸣、赵可欣、李想开通控制台账号，并在飞书私信发送临时密码。"), steps: [tr("核对通讯录：3 人均已同步"), tr("等待审批：开通 3 个账号")], approval: tr("开通 3 个账号并发送临时密码（people.provision）"), approveLabel: tr("开通 3 个账号"), affected: ["王一鸣 · wangyiming@kuei.cn", "赵可欣 · zhaokexin@kuei.cn", "李想 · lixiang@kuei.cn"] },
   { id: 1281, title: tr("汇总昨天客服群的未读消息"), status: "done", requester: tr("林晓雨"), source: tr("实时对话"), day: tr("今天"), time: "11:20", duration: tr("3 分钟"), model: "gpt-5.1-mini", goal: tr("我离开期间客服群聊了什么？"), steps: [tr("读取 214 条未读"), tr("按话题聚类"), tr("生成速览")], result: tr("共 214 条消息，主要 3 个话题：退款流程变更（58 条）、iOS 18 登录问题（41 条）、周五团建（23 条）。已把速览发到你的飞书私信。") },
-  { id: 1280, automation: 41, title: tr("每日站会纪要"), status: "done", requester: tr("自动化 · 每日站会"), source: tr("自动化|来源"), day: tr("今天"), time: "10:00", duration: tr("4 分钟"), model: "gpt-5.1-mini", goal: tr("根据站会录音生成纪要并发到研发群。"), steps: [tr("转写录音（18 分钟）"), tr("提取待办 7 项"), tr("发送到「研发群」")], result: tr("纪要已发送，7 项待办已建为飞书任务并指派。") },
   { id: 1279, title: tr("核对 9 月供应商发票金额"), status: "failed", requester: tr("王佳琪"), source: tr("飞书"), day: tr("今天"), time: "09:41", duration: tr("2 分钟"), model: "gpt-5.1", goal: tr("核对 9 月 36 张供应商发票与采购单的金额是否一致。"), steps: [tr("读取发票文件夹"), tr("无法访问「财务/2026-09」：缺少 drive.read 权限")], result: tr("没有执行成功，什么都没做。缺少云文档读取权限，请在「权限」页给成员开启 data:read。") },
-  { id: 1278, automation: 40, title: tr("生成 W43 周报草稿"), status: "queued", requester: tr("自动化 · 周报"), source: tr("自动化|来源"), day: tr("今天"), time: "09:00", duration: "—", model: "gpt-5.1", goal: tr("汇总本周各项目进展生成周报草稿。"), steps: [tr("排队中，等待前一个任务完成")] },
+  { id: 1280, automation: 41, title: tr("每日站会纪要"), status: "done", requester: tr("自动化 · 每日站会"), source: tr("自动化|来源"), day: tr("10月23日"), time: "10:00", duration: tr("4 分钟"), model: "gpt-5.1-mini", goal: tr("根据站会录音生成纪要并发到研发群。"), steps: [tr("转写录音（18 分钟）"), tr("提取待办 7 项"), tr("发送到「研发群」")], result: tr("纪要已发送，7 项待办已建为飞书任务并指派。") },
+  { id: 1278, automation: 40, title: tr("生成 W43 周报草稿"), status: "done", requester: tr("自动化 · 周报"), source: tr("自动化|来源"), day: tr("10月23日"), time: "09:00", duration: tr("4 分钟"), model: "gpt-5.1", goal: tr("汇总本周各项目进展生成周报草稿。"), steps: [tr("整理周报素材"), tr("生成 W43 周报草稿")], result: tr("周报草稿已生成，等待审阅。") },
   { id: 1277, title: tr("把产品需求文档移进知识库"), status: "done", requester: tr("周子航"), source: tr("飞书"), day: tr("昨天"), time: "18:12", duration: tr("5 分钟"), model: "gpt-5.1", goal: tr("把 12 篇 PRD 移到「产品/需求」知识库并整理目录。"), steps: [tr("找到 12 篇文档"), tr("新建 3 个目录"), tr("移动 12 篇文档")], result: tr("12 篇文档已移入知识库，按「增长 / 支付 / 平台」分了 3 个目录。") },
   { id: 1276, title: tr("预订周四下午的大会议室"), status: "done", requester: tr("陈思远"), source: tr("实时对话"), day: tr("昨天"), time: "16:30", duration: tr("1 分钟"), model: "gpt-5.1-mini", goal: tr("周四 14:00–16:00 订一个能坐 12 人的会议室。"), steps: [tr("查询空闲会议室"), tr("预订「长城厅」")], result: tr("已预订长城厅（12 人，带投屏），周四 14:00–16:00。") },
   { id: 1275, title: tr("统计 10 月活跃用户留存"), status: "done", requester: tr("赵可欣"), source: tr("控制台"), day: tr("昨天"), time: "15:02", duration: tr("8 分钟"), model: "gpt-5.1", goal: tr("计算 10 月新用户第 1/7/14 日留存。"), steps: [tr("读取埋点表"), tr("运行 Python 计算"), tr("生成图表")], result: tr("D1 留存 41.2%，D7 22.8%，D14 17.5%；D7 比 9 月提升 2.1 个百分点。") },
@@ -135,14 +159,14 @@ export const triggerText = (t: Trigger) => (t.trigger === "schedule" && t.when ?
 export const ruleText = (a: Automation) => triggerText(a)
 
 export const automations: Automation[] = [
-  { id: 41, name: tr("每日站会纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "10:00" }, enabled: true, last: tr("今天 10:00"), lastOk: true, runs7d: 5, owner: tr("周子航"), goal: tr("转写站会录音，提取待办并发到研发群。") },
-  { id: 40, name: tr("周报草稿"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "09:00" }, enabled: true, last: tr("今天 09:00"), lastOk: true, runs7d: 1, owner: tr("林晓雨"), goal: tr("汇总各项目进展，写成周报草稿发给我审阅。"), more: [{ trigger: "base", rule: tr("「项目周报素材」新增记录") }], tools: ["feishu", "mcp:linear", "mcp:notion"], notify: [{ to: tr("林晓雨"), when: "always" }] },
-  { id: 39, name: tr("新线索自动分配"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: tr("今天 14:12"), lastOk: true, runs7d: 63, owner: tr("林晓雨"), goal: tr("按地区把新线索指派给对应销售，并在飞书提醒。") },
-  { id: 38, name: tr("PR 合并后更新发布说明"), trigger: "github", rule: tr("main 分支 PR 合并"), enabled: true, last: tr("昨天 19:44"), lastOk: false, runs7d: 18, owner: tr("李想"), goal: tr("把合并的 PR 标题归类写进「发布说明 - 草稿」文档。") },
-  { id: 37, name: tr("工单升级提醒"), trigger: "webhook", rule: "POST /hooks/a8f3…", enabled: true, last: tr("昨天 16:02"), lastOk: true, runs7d: 9, owner: tr("王佳琪"), goal: tr("收到 P1 工单时在客服群 @ 值班人。") },
-  { id: 36, name: tr("月初对账提醒"), trigger: "schedule", rule: "", when: { freq: "monthly", days: [1], date: 1, time: "09:30" }, enabled: true, last: tr("10月1日 09:30"), lastOk: true, runs7d: 0, owner: tr("王佳琪"), goal: tr("提醒财务开始对账，附上上月的发票清单。") },
-  { id: 35, name: tr("Issue 自动打标签"), trigger: "github", rule: tr("新 issue 创建"), enabled: false, last: tr("10月18日 11:20"), lastOk: true, runs7d: 0, owner: tr("李想"), goal: tr("根据 issue 内容打上 area/* 与 kind/* 标签。") },
-  { id: 34, name: tr("周末值班交接"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "18:00" }, enabled: false, last: tr("10月17日 18:00"), lastOk: true, runs7d: 0, owner: tr("陈思远"), goal: tr("把本周未关闭的事项整理给周末值班的同事。") },
+  { id: 41, name: tr("每日站会纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "10:00" }, enabled: true, last: tr("10月23日 {0}", ["10:00"]), lastOk: true, runs7d: 5, owner: tr("周子航"), goal: tr("转写站会录音，提取待办并发到研发群。") },
+  { id: 40, name: tr("周报草稿"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "09:00" }, enabled: true, last: tr("10月23日 {0}", ["09:00"]), lastOk: true, runs7d: 1, owner: tr("林晓雨"), goal: tr("汇总各项目进展，写成周报草稿发给我审阅。"), more: [{ trigger: "base", rule: tr("「项目周报素材」新增记录") }], tools: ["feishu", "mcp:linear", "mcp:notion"], notify: [{ to: tr("林晓雨"), when: "always" }] },
+  { id: 39, name: tr("新线索自动分配"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: tr("今天 {0}", ["12:06"]), lastOk: true, runs7d: 63, owner: tr("林晓雨"), goal: tr("按地区把新线索指派给对应销售，并在飞书提醒。") },
+  { id: 38, name: tr("销售线索同步"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: tr("今天 {0}", ["17:17"]), lastOk: false, runs7d: 18, owner: tr("李想"), goal: tr("把本周 CRM 里新增的 42 条线索按地区和意向度整理，写入「销售线索 W43」多维表格。") },
+  { id: 37, name: tr("工单升级提醒"), trigger: "webhook", rule: "POST /hooks/a8f3…", enabled: true, last: tr("今天 {0}", ["10:19"]), lastOk: true, runs7d: 9, owner: tr("王佳琪"), goal: tr("收到 P1 工单时在客服群 @ 值班人。") },
+  { id: 36, name: tr("月初对账提醒"), trigger: "schedule", rule: "", when: { freq: "monthly", days: [1], date: 1, time: "09:30" }, enabled: true, last: tr("10月1日 {0}", ["09:30"]), lastOk: true, runs7d: 0, owner: tr("王佳琪"), goal: tr("提醒财务开始对账，附上上月的发票清单。") },
+  { id: 35, name: tr("Issue 自动打标签"), trigger: "github", rule: tr("新 issue 创建"), enabled: false, last: tr("尚未运行"), lastOk: true, runs7d: 0, owner: tr("李想"), goal: tr("根据 issue 内容打上 area/* 与 kind/* 标签。") },
+  { id: 34, name: tr("周末值班交接"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "18:00" }, enabled: false, last: tr("10月23日 {0}", ["18:00"]), lastOk: true, runs7d: 0, owner: tr("陈思远"), goal: tr("把本周未关闭的事项整理给周末值班的同事。") },
 ]
 
 // 可添加: automation templates the workspace can add (demo data until a template endpoint exists).
@@ -208,23 +232,33 @@ export type Integration = {
   status: "connected" | "off" | "error" | "deprecated"
   caps: number
   icon: "message" | "git" | "chart" | "book" | "globe" | "code" | "package"
+  appId?: string
+  issue?: { summary: string; since: string }
+  lastUsed?: string
+  recentCalls?: { time: string; taskId?: number; title: string }[]
 }
 
+const recentCall = (time: string, taskId: number, day = "今天") => ({
+  time: day === "今天" ? tr("今天 {0}", [time]) : tr("昨天 {0}", [time]),
+  taskId,
+  title: tasks.find((task) => task.id === taskId)!.title,
+})
+
 export const integrations: Integration[] = [
-  { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message" },
+  { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message", appId: "cli_a5f2…9c1e", lastUsed: tr("今天 {0}", ["14:32"]), recentCalls: [recentCall("14:32", 1284), recentCall("14:05", 1283), recentCall("11:20", 1281)] },
   { id: "lark", name: "Lark", desc: tr("在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。"), status: "off", caps: 9, icon: "message" },
-  { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git" },
-  { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart" },
-  { id: "web_search", name: tr("网页搜索"), desc: tr("搜索公开网络上的最新信息。无需账号或 API key；默认关闭，启用后才会使用。"), status: "connected", caps: 1, icon: "globe" },
-  { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code" },
+  { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git", appId: "Iv1.9a6b…d4f2", lastUsed: tr("今天 {0}", ["15:02"]), recentCalls: [recentCall("15:02", 1286), recentCall("14:50", 1285), recentCall("11:47", 1274, "昨天")] },
+  { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", appId: "pk-lf-82a4…b901", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: tr("今天 09:12") } },
+  { id: "web_search", name: tr("网页搜索"), desc: tr("搜索公开网络上的最新信息。无需账号或 API key；默认关闭，启用后才会使用。"), status: "connected", caps: 1, icon: "globe", lastUsed: tr("今天 {0}", ["08:30"]), recentCalls: [recentCall("08:30", 1271), recentCall("08:12", 1276), recentCall("07:55", 1275)] },
+  { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code", lastUsed: tr("今天 {0}", ["08:05"]), recentCalls: [recentCall("08:05", 1275), recentCall("07:42", 1279), recentCall("07:20", 1272)] },
   { id: "code_packages", name: tr("安装 Python 包"), desc: tr("程序缺少某个库时，把预编译的 wheel 安装进代码沙箱，只在那一次运行可用。"), status: "off", caps: 1, icon: "package" },
-  { id: "notion", name: "Notion", desc: tr("已弃用——请改到 MCP 页面安装 Notion。已有连接在断开前可继续使用。"), status: "deprecated", caps: 3, icon: "book" },
+  { id: "notion", name: "Notion", desc: tr("已弃用——请改到 MCP 页面安装 Notion。已有连接在断开前可继续使用。"), status: "deprecated", caps: 3, icon: "book", appId: "ntn_8f40…a12b" },
 ]
 
 export const mcpInstalled = [
   { id: "linear", name: "Linear", source: tr("托管"), tools: 23, enabled: 18, connected: true, desc: tr("查询和创建 issue、管理项目与周期。") },
   { id: "notion", name: "Notion", source: tr("托管"), tools: 15, enabled: 15, connected: true, desc: tr("读写页面与数据库。") },
-  { id: "sentry", name: "Sentry", source: tr("托管"), tools: 11, enabled: 6, connected: false, desc: tr("查看错误、事件与发布健康度。") },
+  { id: "sentry", name: "Sentry", source: tr("托管"), tools: 11, enabled: 0, connected: false, desc: tr("查看错误、事件与发布健康度。") },
   { id: "internal-kb", name: tr("内部知识库"), source: tr("自定义"), tools: 4, enabled: 4, connected: true, desc: "https://kb.internal.example.com/mcp" },
 ]
 
@@ -263,7 +297,7 @@ export type Role = "owner" | "admin" | "member" | "viewer"
 export const ROLES: Role[] = ["owner", "admin", "member", "viewer"]
 export const ROLE_LABEL: Record<Role, string> = { owner: tr("所有者"), admin: tr("管理员"), member: tr("成员|角色"), viewer: tr("访客") }
 
-export const people: { name: string; email: string; dept: string; role: Role; account: "active" | "disabled" | "none" | "invited"; ids: number }[] = [
+export const people: { name: string; email: string; dept: string; role: Role; account: "active" | "disabled" | "none" | "invited"; ids: number; channels?: { id: string; account: string }[] }[] = [
   { name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", dept: tr("管理层"), role: "owner", account: "active", ids: 2 },
   { name: tr("林晓雨"), email: "xiaoyu.lin@seekmi.ai", dept: tr("销售"), role: "admin", account: "active", ids: 2 },
   { name: tr("周子航"), email: "zihang.zhou@seekmi.ai", dept: tr("研发"), role: "admin", account: "active", ids: 3 },
@@ -281,7 +315,7 @@ export const people: { name: string; email: string; dept: string; role: Role; ac
 ]
 
 export const daily = Array.from({ length: 25 }, (_, i) => {
-  const base = [120, 180, 210, 160, 90, 60, 240, 310, 280, 330, 290, 110, 70, 360, 420, 390, 350, 400, 150, 95, 410, 460, 380, 440, 395][i]
+  const base = [126, 189, 221, 168, 95, 63, 252, 326, 294, 347, 305, 116, 74, 378, 441, 410, 368, 420, 158, 100, 431, 483, 399, 462, 414][i]
   return { date: `10/${i + 1}`, credits: base }
 })
 
@@ -301,15 +335,42 @@ export const plans = [
 // Extended workspace records for pagination, long content and mixed states.
 // Addable catalogs and integrations stay curated; do not expand them with density fixtures.
 const densityNames = [tr("客户续约提醒"),tr("每月项目进度汇总"),tr("整理跨部门评审反馈并生成待办清单"),tr("供应商交付追踪"),tr("产品反馈分类"),tr("季度预算核对"),tr("支持工单日报"),tr("海外客户会议准备"),tr("知识库内容巡检"),tr("研发发布风险汇总"),tr("市场活动效果分析"),tr("新同事入职指引"),tr("采购申请整理"),tr("合作伙伴周度跟进"),tr("移动端问题回访"),tr("销售预测与机会复盘")]
+const densityLast = [
+  tr("10月23日 {0}", ["10:00"]), tr("10月23日 {0}", ["09:00"]), tr("昨天 {0}", ["15:07"]), tr("今天 {0}", ["13:01"]),
+  tr("今天 {0}", ["14:08"]), tr("10月1日 {0}", ["09:30"]), tr("今天 {0}", ["16:22"]), tr("10月23日 {0}", ["18:00"]),
+  tr("10月23日 {0}", ["10:00"]), tr("10月23日 {0}", ["09:00"]), tr("今天 {0}", ["13:07"]), tr("今天 {0}", ["14:14"]),
+  tr("今天 {0}", ["17:38"]), tr("10月1日 {0}", ["09:30"]), tr("今天 {0}", ["10:52"]), tr("10月23日 {0}", ["18:00"]),
+]
 densityNames.forEach((name, n) => {
   const base = tasks[n % tasks.length]
   tasks.push({ ...base, id: 1200 - n, title: name, goal: name, automation: undefined })
-  automations.push({ ...automations[n % 8], id: 100 + n, name, goal: name, enabled: n % 4 !== 1, more: undefined, runs7d: n % 4 === 1 ? 0 : n + 2 })
+  automations.push({ ...automations[n % 8], id: 100 + n, name, goal: name, enabled: n % 4 !== 1, last: densityLast[n], more: undefined, runs7d: n % 4 === 1 ? 0 : n + 2 })
   skills.push({ id: `density-skill-${n}`, name, on: n % 4 !== 1, what: name, perms: 1, refs: n % 5, access: [tr("读取云文档")] })
   library.push({ id: 100 + n * 2, name: `${name}.md`, kind: tr("文件"), owner: people[n % people.length].name, size: `${(n + 1) * 17} KB`, created: tr("昨天 15:10"), summary: name })
   library.push({ id: 101 + n * 2, name, kind: tr("逐字稿"), owner: people[n % people.length].name, size: `${18 + n} ${tr("分钟")}`, created: tr("今天 11:02"), parts: 5 })
 })
 const densityPeople = [tr("许知远"),tr("沈佳宁"),tr("陆星辰"),tr("程雨桐"),tr("顾言"),tr("苏沐"),tr("唐可"),tr("夏宁"),tr("叶晨"),tr("方予安"),tr("宋清和"),tr("季明"),tr("许诺"),tr("林若溪"),tr("温言"),tr("韩予")]
 densityPeople.forEach((name, n) => people.push({ name, email: `demo.member.${n + 1}@example.com`, dept: tr("研发"), role: n % 5 === 0 ? "viewer" : n % 7 === 0 ? "admin" : "member", account: n % 5 === 0 ? "none" : n % 6 === 0 ? "disabled" : n % 7 === 0 ? "invited" : "active", ids: 1 + n % 3 }))
+const channelBindings: Record<string, { id: string; account: string }[]> = {
+  "siyuan.chen@seekmi.ai": [{ id: "feishu", account: "陈思远" }, { id: "github", account: "chen-siyuan" }],
+  "xiaoyu.lin@seekmi.ai": [{ id: "feishu", account: "林晓雨" }, { id: "github", account: "xiaoyu-lin" }],
+  "zihang.zhou@seekmi.ai": [{ id: "feishu", account: "周子航" }, { id: "github", account: "zihang-zhou" }, { id: "telegram", account: "@zihang" }],
+  "jiaqi.wang@seekmi.ai": [{ id: "feishu", account: "王佳琪" }],
+  "kexin.zhao@seekmi.ai": [{ id: "github", account: "kexin-zhao" }],
+  "xiang.li@seekmi.ai": [{ id: "feishu", account: "李想" }, { id: "github", account: "xiang-li" }],
+  "yiming.wang@seekmi.ai": [{ id: "feishu", account: "王一鸣" }],
+  "yue.sun@seekmi.ai": [{ id: "feishu", account: "孙悦" }],
+  "tom.lee@seekmi.ai": [{ id: "github", account: "tom-lee" }, { id: "whatsapp", account: "+1 415 555 0182" }],
+  "jing.wu@seekmi.ai": [{ id: "feishu", account: "吴静" }],
+  "hao.zheng@seekmi.ai": [{ id: "feishu", account: "郑浩" }],
+  "meilin.he@seekmi.ai": [{ id: "feishu", account: "何美琳" }],
+  "ava.chen@seekmi.ai": [{ id: "telegram", account: "@ava-chen" }],
+}
+people.forEach((person, n) => {
+  person.channels = channelBindings[person.email] ?? Array.from({ length: person.ids }, (_, i) => {
+    const id = (["feishu", "github", "telegram", "whatsapp"] as const)[(n + i) % 4]
+    return { id, account: id === "feishu" ? person.name : `@${person.email.split("@")[0]}` }
+  })
+})
 
 for (const model of ["claude-sonnet-4.5", "claude-haiku-4.5", "deepseek-v3.2", "gemini-2.5-pro", "gemini-2.5-flash", "qwen3-235b", "gpt-5.1-codex", "text-embedding-3-large"]) byModel.push({ model, credits: 25 })

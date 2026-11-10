@@ -52,6 +52,10 @@ export function TaskBadge({ status }: { status: TaskStatus }) {
   return <StatusBadge tone={TASK_TONE[status]} icon={TASK_ICON[status]}>{STATUS_LABEL[status]}</StatusBadge>
 }
 
+export function TaskStatusIcon({ status, className }: { status: TaskStatus; className?: string }) {
+  return <StatusIcon tone={TASK_TONE[status]} icon={TASK_ICON[status]} className={className} />
+}
+
 export function PageToolbar({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cn("flex flex-wrap items-center gap-2", className)}>{children}</div>
 }

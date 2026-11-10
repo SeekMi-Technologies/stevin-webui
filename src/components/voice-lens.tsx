@@ -21,7 +21,7 @@ export function VoiceLens({ state, label }: { state: LensState; label: string })
       last = now
       elapsed += dt
       orb.update(orb.reduced ? 1 : dt, orb.reduced ? 0 : elapsed, mode.current, lensSignal(mode.current, orb.reduced ? 0 : elapsed))
-      const stationary = mode.current === "muted" || mode.current === "error"
+      const stationary = mode.current === "waiting" || mode.current === "muted" || mode.current === "error"
       if (!orb.reduced && (!stationary || now-settledAt < 1000)) frame = requestAnimationFrame(draw)
     }
     const start = () => {
