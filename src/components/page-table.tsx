@@ -179,7 +179,7 @@ const IconTip = ({ label, kbd, children }: { label: string; kbd?: string[]; chil
   </Tooltip>
 )
 
-// 🔍: a ghost icon button (⌘F too); pressed, an input in its place, ✕ or Esc to close.
+// 🔍: a bordered icon button (⌘F too); pressed, an input in its place, ✕ or Esc to close.
 export function ListSearch({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const [open, setOpen] = React.useState(false)
   const ref = React.useRef<HTMLInputElement>(null)
@@ -191,7 +191,7 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
   const close = () => { onChange(""); setOpen(false) }
   if (!open && !value) return (
     <IconTip label={label} kbd={["⌘", "F"]}>
-      <Button variant="ghost" size="icon" aria-label={label} onClick={() => { setOpen(true); setTimeout(() => ref.current?.focus()) }}><Search /></Button>
+      <Button variant="outline" size="icon" aria-label={label} onClick={() => { setOpen(true); setTimeout(() => ref.current?.focus()) }}><Search /></Button>
     </IconTip>
   )
   return (
@@ -204,10 +204,9 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
   )
 }
 
-// The icon buttons sit together, as Claude's (no gap between their hover boxes); the page's
-// own buttons follow after the toolbar's usual gap.
+// Bordered icon buttons use the same gap as the rest of the toolbar.
 export function ListIcons({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center gap-0.5">{children}</div>
+  return <div className="flex items-center gap-2">{children}</div>
 }
 
 // A menu of choices behind an icon (the filter funnel, the sort arrows); a dot on the filter
@@ -219,7 +218,7 @@ function IconMenu({ icon, label, value, onValueChange, options, active }: {
     <DropdownMenu>
       <IconTip label={label}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={label} className="relative data-[state=open]:bg-accent">
+          <Button variant="outline" size="icon" aria-label={label} className="relative data-[state=open]:bg-muted">
             {icon}{active && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-foreground" />}
           </Button>
         </DropdownMenuTrigger>

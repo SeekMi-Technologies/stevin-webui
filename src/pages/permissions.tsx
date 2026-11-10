@@ -129,7 +129,7 @@ export function PermissionsPage() {
         { value: "custom", label: tr("已修改|权限"), count: custom },
       ]}>
         <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
+          <TooltipTrigger asChild><Button variant="outline" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
           <TooltipContent className="max-w-72">{tr("展开权限分组，点击角色旁的编辑图标修改该列，完成后点击「保存」。与默认值不同的单元格会高亮显示。")}</TooltipContent>
         </Tooltip>
         {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
