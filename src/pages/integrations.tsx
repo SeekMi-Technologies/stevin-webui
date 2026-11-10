@@ -195,6 +195,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         <SidePanel>
           <Prop label={tr("简介")}><span>{i.desc}</span></Prop>
           {!isBuiltin(i) && i.status !== "off" && <Prop label="App ID"><span className="font-mono text-xs">cli_a5f2…9c1e</span></Prop>}
+          {i.status === "connected" && i.lastUsed && <Prop label={tr("上次使用")}><span>{i.lastUsed}</span></Prop>}
         </SidePanel>
       }>
       {i.status === "off" && !isBuiltin(i) ? (
@@ -262,6 +263,20 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
             </CollapsibleContent>
           </Card>
         </Collapsible>
+        {i.status === "connected" && i.recentCalls && (
+          <PageBlock title={tr("最近调用")} count={i.recentCalls.length}>
+            <Card>
+              <CardContent className="divide-y">
+                {i.recentCalls.slice(0, 3).map((call) => (
+                  <div key={`${call.time}-${call.taskId ?? call.title}`} className="flex items-center justify-between gap-4 py-3">
+                    {call.taskId ? <a href={`#activity/${call.taskId}`} className="min-w-0 truncate hover:underline">{call.title}</a> : <span className="min-w-0 truncate">{call.title}</span>}
+                    <time className="shrink-0 text-xs text-muted-foreground">{call.time}</time>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </PageBlock>
+        )}
       </>}
       </DetailGrid>
       <AlertDialog open={confirmLark} onOpenChange={setConfirmLark}>

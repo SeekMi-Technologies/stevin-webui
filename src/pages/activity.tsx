@@ -40,11 +40,12 @@ const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...
 const currentUser = people.find((member) => member.role === "owner") ?? people[0]
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
-export function ActivityPage() {
+export function ActivityPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState(fresh ? [] : seed)
   const [filter, setFilter] = useState("all")
   const [open, setOpen] = useState<Task | null>(null)
+  const openedRoute = useRef<string | null>(null)
   const [showAllAffected, setShowAllAffected] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
@@ -82,9 +83,17 @@ export function ActivityPage() {
   const done = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
 
+  useEffect(() => {
+    if (!sub) { openedRoute.current = null; return }
+    if (openedRoute.current === sub) return
+    const task = items.find((t) => t.id === Number(sub))
+    if (task) { openedRoute.current = sub; setOpen(task) }
+  }, [sub, items])
+
   const decide = (task: Task, ok: boolean) => {
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     setOpen(null)
+    if (sub) location.hash = "activity"
     toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
   }
 
@@ -228,7 +237,7 @@ export function ActivityPage() {
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
           ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
           the grey panel goes under the main column. */}
-      <Dialog open={!!open} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false) } }}>
+      <Dialog open={!!open} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false); if (sub) location.hash = "activity" } }}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {open && <>

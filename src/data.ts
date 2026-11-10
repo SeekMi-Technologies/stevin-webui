@@ -230,15 +230,23 @@ export type Integration = {
   caps: number
   icon: "message" | "git" | "chart" | "book" | "globe" | "code" | "package"
   issue?: { summary: string; since: string }
+  lastUsed?: string
+  recentCalls?: { time: string; taskId?: number; title: string }[]
 }
 
+const recentCall = (time: string, taskId: number) => ({
+  time: tr("今天 {0}", [time]),
+  taskId,
+  title: tasks.find((task) => task.id === taskId)!.title,
+})
+
 export const integrations: Integration[] = [
-  { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message" },
+  { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message", lastUsed: tr("今天 {0}", ["14:32"]), recentCalls: [recentCall("14:32", 1284), recentCall("14:05", 1283), recentCall("11:20", 1281)] },
   { id: "lark", name: "Lark", desc: tr("在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。"), status: "off", caps: 9, icon: "message" },
-  { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git" },
+  { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git", lastUsed: tr("今天 {0}", ["10:12"]), recentCalls: [recentCall("10:12", 1274), recentCall("09:41", 1279), recentCall("09:00", 1278)] },
   { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: tr("今天 09:12") } },
-  { id: "web_search", name: tr("网页搜索"), desc: tr("搜索公开网络上的最新信息。无需账号或 API key；默认关闭，启用后才会使用。"), status: "connected", caps: 1, icon: "globe" },
-  { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code" },
+  { id: "web_search", name: tr("网页搜索"), desc: tr("搜索公开网络上的最新信息。无需账号或 API key；默认关闭，启用后才会使用。"), status: "connected", caps: 1, icon: "globe", lastUsed: tr("今天 {0}", ["08:30"]), recentCalls: [recentCall("08:30", 1271), recentCall("08:12", 1276), recentCall("07:55", 1275)] },
+  { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code", lastUsed: tr("今天 {0}", ["08:05"]), recentCalls: [recentCall("08:05", 1275), recentCall("07:42", 1279), recentCall("07:20", 1272)] },
   { id: "code_packages", name: tr("安装 Python 包"), desc: tr("程序缺少某个库时，把预编译的 wheel 安装进代码沙箱，只在那一次运行可用。"), status: "off", caps: 1, icon: "package" },
   { id: "notion", name: "Notion", desc: tr("已弃用——请改到 MCP 页面安装 Notion。已有连接在断开前可继续使用。"), status: "deprecated", caps: 3, icon: "book" },
 ]
