@@ -40,10 +40,10 @@ const PROVIDER_NAMES = { feishu: "Feishu", lark: "Lark", google: "Google", slack
 
 function AuthShell({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useTheme()
-  const segmentClass = "h-6 min-w-0 rounded-full text-xs font-semibold text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground"
+  const segmentClass = "h-6 min-w-0 rounded-full text-xs leading-5 font-semibold text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground"
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center bg-sidebar px-5 pt-[max(40px,6vh)] pb-[max(40px,12vh)]">
-      <div className="flex w-full min-w-0 max-w-[420px] flex-col gap-6">
+    <main className="auth-size-a flex min-h-svh flex-col items-center justify-center bg-sidebar px-5 pt-[max(40px,6vh)] pb-[max(40px,12vh)]">
+      <div className="flex w-full min-w-0 max-w-[440px] flex-col gap-6">
         <a href="#activity" aria-label="Stevin" className="self-center text-muted-foreground/40">
           <StevinLogo className="h-[30px] w-auto" />
         </a>
@@ -65,10 +65,11 @@ function AuthShell({ children }: { children: ReactNode }) {
               ))}
             </ToggleGroup>
           </div>
-          <div className="flex flex-col gap-2 text-center text-xs text-muted-foreground [&_a]:underline-offset-2 [&_a:hover]:underline">
-            <p>{tr("不是你的工作区？")}{" "}<a href={marketingUrl("/signin")}>{tr("登录其他工作区")}</a></p>
-            <p>{tr("需要新工作区？")}{" "}<a href={marketingUrl("/get-started")}>{tr("创建新工作区")}</a></p>
-          </div>
+          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:whitespace-nowrap [&_a]:underline-offset-2 [&_a:hover]:underline">
+            <a href={marketingUrl("/signin")}>{tr("登录其他工作区")}</a>
+            <span aria-hidden="true">·</span>
+            <a href={marketingUrl("/get-started")}>{tr("创建新工作区")}</a>
+          </p>
         </footer>
       </div>
     </main>
@@ -78,9 +79,9 @@ function AuthShell({ children }: { children: ReactNode }) {
 function LoginHeading() {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-[23px] font-medium">{tr("登录")}</h1>
+      <h1 className="text-xl leading-7 font-medium">{tr("登录")}</h1>
       <p className="text-sm text-muted-foreground">{tr("查看 Stevin 的活动、集成、成员与用量。")}</p>
-      <p className="text-xs text-muted-foreground">{DEMO_WORKSPACE_ADDR}.stevin.app</p>
+      <p className="text-xs leading-5 text-muted-foreground">{DEMO_WORKSPACE_ADDR}.stevin.app</p>
     </div>
   )
 }
@@ -161,10 +162,10 @@ export function LoginPage({ providers = DEFAULT_PROVIDERS }: { providers?: reado
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="code-email">{tr("邮箱")}</FieldLabel>
-                  <Input id="code-email" type="email" autoComplete="email" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
+                  <Input className="h-9 text-sm" id="code-email" type="email" autoComplete="email" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
                 </Field>
                 {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-                <Button type="submit" className="w-full" disabled={!!busy}>{busy === "send" ? tr("发送中…") : tr("继续|登录")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "send" ? tr("发送中…") : tr("继续|登录")}</Button>
               </FieldGroup>
             </form>
             {ssoError && <Alert variant="destructive"><AlertDescription>{tr(ssoError)}</AlertDescription></Alert>}
@@ -172,7 +173,7 @@ export function LoginPage({ providers = DEFAULT_PROVIDERS }: { providers?: reado
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">{tr("或")}</FieldSeparator>
               <div className="flex flex-col gap-2.5">
                 {providers.map((provider) => (
-                  <Button key={provider.provider} type="button" variant="outline" className="w-full" disabled={!!busy} onClick={() => {
+                  <Button key={provider.provider} type="button" variant="outline" className="h-9 w-full" disabled={!!busy} onClick={() => {
                     if (isLiveAuth) window.location.assign(ssoStartUrl(provider.provider, next))
                     else toast(tr("正在跳转到 {0}…", [PROVIDER_NAMES[provider.brand]]))
                   }}>
@@ -184,7 +185,7 @@ export function LoginPage({ providers = DEFAULT_PROVIDERS }: { providers?: reado
             </>}
           </> : <>
             <div className="flex flex-col gap-2">
-              <h1 className="text-[23px] font-medium">{tr("查收邮箱验证码")}</h1>
+              <h1 className="text-xl leading-7 font-medium">{tr("查收邮箱验证码")}</h1>
               <p id="code-notice" className="text-sm text-muted-foreground">{tr("如果该邮箱有账号，验证码已发出，10 分钟内有效。")}</p>
               <p id="code-hint" className="text-sm break-words text-muted-foreground">{tr("输入发送到 {0} 的 6 位验证码。", [sentEmail])}</p>
             </div>
@@ -202,12 +203,12 @@ export function LoginPage({ providers = DEFAULT_PROVIDERS }: { providers?: reado
                   </InputOTP>
                 </Field>
                 {error && <Alert id="code-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-                <Button type="submit" className="w-full" disabled={!!busy}>{busy === "verify" ? tr("验证中…") : tr("验证并登录")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" ? tr("验证中…") : tr("验证并登录")}</Button>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button type="button" variant="ghost" size="sm" disabled={!!busy || resendSeconds > 0} onClick={() => void sendCode(true)}>
+                  <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy || resendSeconds > 0} onClick={() => void sendCode(true)}>
                     {busy === "send" ? tr("发送中…") : resendSeconds > 0 ? tr("{0} 秒后可重发", [resendSeconds]) : tr("重新发送")}
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" disabled={!!busy} onClick={() => {
+                  <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => {
                     setStep(1); setEmail(sentEmail); setCode(""); setError(""); setResendUntil(0); setResendSeconds(0)
                   }}>{tr("换一个邮箱")}</Button>
                 </div>
