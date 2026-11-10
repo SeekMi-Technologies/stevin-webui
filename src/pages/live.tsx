@@ -414,7 +414,7 @@ export function LivePage() {
             </div>
             {waiting && askPanel}
             {/* The call controls. */}
-            <div className="flex w-full shrink-0 items-center gap-3 pb-1">
+            <div className="flex w-full shrink-0 items-center gap-3 px-1 pb-1">
               <Input
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
