@@ -1,104 +1,219 @@
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { Monitor, Moon, Sun } from "lucide-react"
+import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import feishuLogo from "@/assets/providers/feishu.png"
+import googleLogo from "@/assets/providers/google.png"
+import slackLogo from "@/assets/providers/slack.png"
 import { StevinLogo } from "@/components/brand"
-import { useDemo } from "@/demo"
-import { tr } from "@/i18n"
+import { useTheme } from "@/components/theme-provider"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { lang, setLang, tr } from "@/i18n"
+import { AuthApiError, completeSignIn, isLiveAuth, sanitizeNext, sendEmailCode, ssoStartUrl, verifyEmailCode, type SsoProvider } from "@/lib/auth-api"
+import { marketingUrl } from "@/lib/marketing"
+import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 
-// Sign in and sign up, outside the console's shell (shadcn's login block): the full logo in a
-// light grey over
-// one centred Card, 380 wide, on the sidebar's grey. Feishu first (most teams arrive from
-// it), then email and password behind an "或" rule; the other page's link under the card.
-function AuthShell({ children, foot }: { children: React.ReactNode; foot: React.ReactNode }) {
+const DEFAULT_PROVIDERS: readonly SsoProvider[] = [
+  { provider: "feishu", brand: "feishu" },
+  { provider: "google", brand: "google" },
+  { provider: "slack", brand: "slack" },
+]
+const SSO_ERRORS: Record<string, string> = {
+  "sso_link_required": "请先用现有方式登录，再到账号页面绑定 Slack。",
+  "sso_denied": "登录被拒绝。如果你的账号被停用，请联系管理员。",
+  "sso_expired": "这个登录链接已过期或已用过，请重新登录。",
+  "sso_tenant": "你所在的企业不是这个控制台接入的企业。",
+  "sso_unavailable": "这个控制台还没有开通此登录方式。",
+  "sso_failed": "登录服务未完成验证，请重试。",
+  "sso_no_account": "这个 Google 邮箱还没有账号。请管理员先邀请你，再重新登录。",
+  "sso_use_email_code": "Google 无法证明你现在仍拥有这个邮箱（它不是 Gmail 或 Google Workspace 邮箱）。请改用邮箱验证码登录。"
+}
+const PROVIDER_ART = { feishu: feishuLogo, lark: feishuLogo, google: googleLogo, slack: slackLogo }
+const PROVIDER_NAMES = { feishu: "Feishu", lark: "Lark", google: "Google", slack: "Slack" }
+
+function AuthShell({ children }: { children: ReactNode }) {
+  const { theme, setTheme } = useTheme()
+  const segmentClass = "h-6 min-w-0 rounded-full text-xs font-semibold text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground"
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-sidebar p-6">
-      <a href="#activity" aria-label="Stevin" className="text-muted-foreground/40"><StevinLogo className="h-7 w-auto" /></a>
-      <div className="w-full max-w-[380px]">{children}</div>
-      <p className="max-w-[380px] text-center text-xs text-muted-foreground">{foot}</p>
+    <main className="flex min-h-svh flex-col items-center justify-center bg-sidebar px-5 pt-[max(40px,6vh)] pb-[max(40px,12vh)]">
+      <div className="flex w-full min-w-0 max-w-[420px] flex-col gap-6">
+        <a href="#activity" aria-label="Stevin" className="self-center text-muted-foreground/40">
+          <StevinLogo className="h-[30px] w-auto" />
+        </a>
+        {children}
+        <footer className="flex flex-col gap-4">
+          <div className="flex items-center justify-center gap-3">
+            <ToggleGroup type="single" value={lang} onValueChange={(value) => { if (value === "zh" || value === "en") setLang(value) }} aria-label={tr("语言")} size="sm" spacing={0.5} className="rounded-full bg-muted/50 p-0.5">
+              {(["zh", "en"] as const).map((value) => (
+                <ToggleGroupItem key={value} value={value} className={segmentClass + " px-3"}>
+                  {value === "zh" ? "中文" : "EN"}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <ToggleGroup type="single" value={theme} onValueChange={(value) => { if (value === "system" || value === "light" || value === "dark") setTheme(value) }} aria-label={tr("外观")} size="sm" spacing={0.5} className="rounded-full bg-muted/50 p-0.5">
+              {([{ value: "system", label: tr("跟随系统|登录"), icon: Monitor }, { value: "light", label: tr("浅色"), icon: Sun }, { value: "dark", label: tr("深色"), icon: Moon }] as const).map(({ value, label, icon: Icon }) => (
+                <ToggleGroupItem key={value} value={value} title={label} aria-label={label} className={segmentClass + " w-7 px-0"}>
+                  <Icon className="size-3.5" />
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+          <div className="flex flex-col gap-2 text-center text-xs text-muted-foreground [&_a]:underline-offset-2 [&_a:hover]:underline">
+            <p>{tr("不是你的工作区？")}{" "}<a href={marketingUrl("/signin")}>{tr("登录其他工作区")}</a></p>
+            <p>{tr("需要新工作区？")}{" "}<a href={marketingUrl("/get-started")}>{tr("创建新工作区")}</a></p>
+          </div>
+        </footer>
+      </div>
+    </main>
+  )
+}
+
+function LoginHeading() {
+  return (
+    <div className="flex flex-col gap-2">
+      <h1 className="text-[23px] font-medium">{tr("登录")}</h1>
+      <p className="text-sm text-muted-foreground">{tr("查看 Stevin 的活动、集成、成员与用量。")}</p>
+      <p className="text-xs text-muted-foreground">{DEMO_WORKSPACE_ADDR}.stevin.app</p>
     </div>
   )
 }
 
-function FeishuButton({ label }: { label: string }) {
-  return (
-    <Button type="button" variant="outline" className="w-full" onClick={() => toast(tr("跳转到飞书授权…"))}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4"><path fill="currentColor" d="M4 6.5 12 3l8 3.5v.9L12 11 4 7.4zM4 9.6l8 3.6 8-3.6v7.9L12 21l-8-3.5z" opacity=".85" /></svg>
-      {label}
-    </Button>
-  )
-}
+export function LoginPage({ providers = DEFAULT_PROVIDERS }: { providers?: readonly SsoProvider[] } = {}) {
+  const params = new URLSearchParams(window.location.search)
+  const next = sanitizeNext(params.get("next"))
+  const errorCode = params.get("error") || ""
+  const ssoError = Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : undefined
+  const [email, setEmail] = useState(params.get("email") || "")
+  const [step, setStep] = useState(1)
+  const [sentEmail, setSentEmail] = useState("")
+  const [code, setCode] = useState("")
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState<"send" | "verify" | null>(null)
+  const [resendUntil, setResendUntil] = useState(0)
+  const [resendSeconds, setResendSeconds] = useState(0)
+  const requestPending = useRef(false)
 
-export function LoginPage() {
+  useEffect(() => {
+    if (!resendUntil) return
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000))
+      setResendSeconds(remaining)
+      if (!remaining) window.clearInterval(timer)
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [resendUntil])
+
+  async function sendCode(resend = false) {
+    if (requestPending.current || (resend && resendSeconds > 0)) return
+    requestPending.current = true
+    const address = (resend ? sentEmail : email).trim()
+    setError("")
+    setBusy("send")
+    try {
+      await sendEmailCode({ email: address })
+      setSentEmail(address)
+      setCode("")
+      setStep(2)
+      setResendSeconds(60)
+      setResendUntil(Date.now() + 60_000)
+    } catch {
+      setError(tr("网络错误，请重试。"))
+    } finally {
+      requestPending.current = false
+      setBusy(null)
+    }
+  }
+
+  async function verifyCode(value: string) {
+    if (requestPending.current) return
+    setError("")
+    if (!/^[0-9]{6}$/.test(value)) {
+      setError(tr("验证码无效或已过期。"))
+      return
+    }
+    requestPending.current = true
+    setBusy("verify")
+    try {
+      completeSignIn(await verifyEmailCode({ email: sentEmail, code: value }), next)
+    } catch (err) {
+      setError(tr(err instanceof AuthApiError && err.status === 401 ? "验证码无效或已过期。" : "网络错误，请重试。"))
+    } finally {
+      requestPending.current = false
+      setBusy(null)
+    }
+  }
+
+  const providerLabels = { feishu: tr("用飞书登录"), lark: tr("用 Lark 登录"), google: tr("用 Google 登录"), slack: tr("用 Slack 登录") }
   return (
-    <AuthShell foot={<>{tr("还没有账号？")}<a href="#signup" className="text-foreground underline underline-offset-4">{tr("注册")}</a></>}>
-      <Card className="bg-background">
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">{tr("登录 Stevin")}</CardTitle>
-          <CardDescription>{tr("使用飞书或工作邮箱登录。")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={(e) => { e.preventDefault(); location.hash = "activity" }}>
-            <FieldGroup>
-              <Field><FeishuButton label={tr("使用飞书登录")} /></Field>
+    <AuthShell>
+      <Card className="bg-background py-[22px]">
+        <CardContent className="flex flex-col gap-5 px-[26px]">
+          {step === 1 ? <>
+            <LoginHeading />
+            <form onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
+              <FieldGroup className="gap-4">
+                <Field>
+                  <FieldLabel htmlFor="code-email">{tr("邮箱")}</FieldLabel>
+                  <Input id="code-email" type="email" autoComplete="email" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
+                </Field>
+                {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+                <Button type="submit" className="w-full" disabled={!!busy}>{busy === "send" ? tr("发送中…") : tr("继续|登录")}</Button>
+              </FieldGroup>
+            </form>
+            {ssoError && <Alert variant="destructive"><AlertDescription>{tr(ssoError)}</AlertDescription></Alert>}
+            {providers.length > 0 && <>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">{tr("或")}</FieldSeparator>
-              <Field>
-                <FieldLabel htmlFor="li-email">{tr("工作邮箱")}</FieldLabel>
-                <Input id="li-email" type="email" placeholder="you@company.com" autoComplete="email" required />
-              </Field>
-              <Field>
-                <div className="flex items-center">
-                  <FieldLabel htmlFor="li-pw">{tr("密码")}</FieldLabel>
-                  <a href="#login" className="ml-auto text-xs text-muted-foreground underline-offset-4 hover:underline" onClick={(e) => { e.preventDefault(); toast(tr("重设密码的链接已发到你的邮箱")) }}>{tr("忘记密码？")}</a>
+              <div className="flex flex-col gap-2.5">
+                {providers.map((provider) => (
+                  <Button key={provider.provider} type="button" variant="outline" className="w-full" disabled={!!busy} onClick={() => {
+                    if (isLiveAuth) window.location.assign(ssoStartUrl(provider.provider, next))
+                    else toast(tr("正在跳转到 {0}…", [PROVIDER_NAMES[provider.brand]]))
+                  }}>
+                    <img src={PROVIDER_ART[provider.brand]} width="16" height="16" className="size-4" alt="" />
+                    {providerLabels[provider.brand]}
+                  </Button>
+                ))}
+              </div>
+            </>}
+          </> : <>
+            <div className="flex flex-col gap-2">
+              <h1 className="text-[23px] font-medium">{tr("查收邮箱验证码")}</h1>
+              <p id="code-notice" className="text-sm text-muted-foreground">{tr("如果该邮箱有账号，验证码已发出，10 分钟内有效。")}</p>
+              <p id="code-hint" className="text-sm break-words text-muted-foreground">{tr("输入发送到 {0} 的 6 位验证码。", [sentEmail])}</p>
+            </div>
+            <form noValidate onSubmit={(event) => { event.preventDefault(); void verifyCode(code) }}>
+              <FieldGroup className="gap-4">
+                <Field>
+                  <FieldLabel htmlFor="code">{tr("6 位验证码")}</FieldLabel>
+                  <InputOTP id="code" maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(value) => {
+                    setCode(value)
+                    if (value.length === 6) void verifyCode(value)
+                  }} disabled={!!busy} aria-invalid={!!error} aria-describedby={"code-notice code-hint" + (error ? " code-error" : "")} containerClassName="w-full">
+                    <InputOTPGroup className="w-full">
+                      {Array.from({ length: 6 }, (_, index) => <InputOTPSlot key={index} index={index} aria-invalid={!!error} className="h-12 min-w-0 flex-1 text-lg" />)}
+                    </InputOTPGroup>
+                  </InputOTP>
+                </Field>
+                {error && <Alert id="code-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+                <Button type="submit" className="w-full" disabled={!!busy}>{busy === "verify" ? tr("验证中…") : tr("验证并登录")}</Button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button type="button" variant="ghost" size="sm" disabled={!!busy || resendSeconds > 0} onClick={() => void sendCode(true)}>
+                    {busy === "send" ? tr("发送中…") : resendSeconds > 0 ? tr("{0} 秒后可重发", [resendSeconds]) : tr("重新发送")}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" disabled={!!busy} onClick={() => {
+                    setStep(1); setEmail(sentEmail); setCode(""); setError(""); setResendUntil(0); setResendSeconds(0)
+                  }}>{tr("换一个邮箱")}</Button>
                 </div>
-                <Input id="li-pw" type="password" autoComplete="current-password" required />
-              </Field>
-              <Field><Button type="submit" className="w-full">{tr("登录")}</Button></Field>
-            </FieldGroup>
-          </form>
-        </CardContent>
-      </Card>
-    </AuthShell>
-  )
-}
-
-// A new account lands on a first-login workspace (the demo's empty one).
-export function SignupPage() {
-  const { setFresh } = useDemo()
-  return (
-    <AuthShell foot={<>{tr("已有账号？")}<a href="#login" className="text-foreground underline underline-offset-4">{tr("登录")}</a> {tr("· 注册即表示同意服务条款和隐私政策。")}</>}>
-      <Card className="bg-background">
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">{tr("创建你的工作区")}</CardTitle>
-          <CardDescription>{tr("集中管理团队的任务、工具和权限。")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={(e) => { e.preventDefault(); setFresh(true); location.hash = "activity"; toast(tr("工作区已创建"), { description: tr("从「开始使用」连接团队工具，设置账号和访问权限。") }) }}>
-            <FieldGroup>
-              <Field><FeishuButton label={tr("使用飞书注册")} /></Field>
-              <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">{tr("或")}</FieldSeparator>
-              <Field>
-                <FieldLabel htmlFor="su-name">{tr("你的名字")}</FieldLabel>
-                <Input id="su-name" autoComplete="name" required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="su-org">{tr("组织名称")}</FieldLabel>
-                <Input id="su-org" placeholder={tr("例如 Kuei")} autoComplete="organization" required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="su-email">{tr("工作邮箱")}</FieldLabel>
-                <Input id="su-email" type="email" placeholder="you@company.com" autoComplete="email" required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="su-pw">{tr("密码")}</FieldLabel>
-                <Input id="su-pw" type="password" autoComplete="new-password" minLength={8} required />
-                <FieldDescription>{tr("至少 8 位。")}</FieldDescription>
-              </Field>
-              <Field><Button type="submit" className="w-full">{tr("创建工作区")}</Button></Field>
-            </FieldGroup>
-          </form>
+              </FieldGroup>
+            </form>
+          </>}
         </CardContent>
       </Card>
     </AuthShell>
