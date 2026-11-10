@@ -64,6 +64,7 @@ export const tasks: Task[] = [
   { id: 1273, title: tr("整理面试反馈"), status: "done", requester: tr("王佳琪"), source: tr("飞书"), day: tr("10月22日"), time: "17:20", duration: tr("3 分钟"), model: "gpt-5.1-mini", goal: tr("汇总 5 位面试官对候选人的反馈。"), steps: [tr("读取 5 份反馈"), tr("生成对比表")], result: tr("对比表已写入「招聘/前端工程师」文档。") },
   { id: 1272, title: tr("清理重复的客户记录"), status: "failed", requester: tr("林晓雨"), source: tr("控制台"), day: tr("10月22日"), time: "10:05", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("合并多维表格里重复的客户记录。"), steps: [tr("识别 23 组重复"), tr("审批被拒绝")], result: tr("审批被拒绝，什么都没做。") },
   { id: 1271, title: tr("翻译发布说明到英文"), status: "done", requester: tr("赵可欣"), source: tr("飞书"), day: tr("10月21日"), time: "14:44", duration: tr("2 分钟"), model: "gpt-5.1-mini", goal: tr("把 v3.8 发布说明翻译成英文。"), steps: [tr("翻译"), tr("术语校对")], result: tr("英文版已附在原文档末尾。") },
+  { id: 1270, automation: 38, title: tr("整理本周销售线索并同步到多维表格"), status: "failed", requester: tr("自动化 · 线索分配"), source: tr("自动化|来源"), day: tr("昨天"), time: "19:44", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("把本周 CRM 里新增的 42 条线索按地区和意向度整理，写入「销售线索 W43」多维表格。"), steps: [tr("尝试写入销售线索多维表格"), tr("写入失败：403")], result: tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。") },
 ]
 
 export const checklist = [

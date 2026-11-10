@@ -4,12 +4,13 @@ import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
+import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, TriangleAlert, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -27,7 +28,7 @@ import { FilterSelect } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { automationCatalog, automations as seed, DAY_LABEL, integrations, mcpInstalled, people, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
+import { automationCatalog, automations as seed, DAY_LABEL, integrations, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -593,6 +594,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
   const st = settingsOf(a)
+  const failedTask = !a.lastOk ? tasks.find((task) => task.automation === a.id && task.status === "failed") : undefined
   const total = days.reduce((x, d) => x + d.ok + d.failed, 0)
   // One decimal below 100, so a single failure never reads as 100%.
   const okRate = total ? Math.floor((days.reduce((x, d) => x + d.ok, 0) / total) * 1000) / 10 : 0
@@ -610,6 +612,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         // on one grey line; 编辑, ⋯ and the switch at the far right, all one height.
         toggle={{ checked: a.enabled, onCheckedChange: onToggle, label: a.enabled ? tr("停用 {0}", [a.name]) : tr("启用 {0}", [a.name]) }}
         meta={<>
+          {!a.lastOk && <span className="text-destructive">{tr("上次失败 · {0}", [a.last])}</span>}
           <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
           <span>{tr("{0}月{1}日更新", [10, Math.min(TODAY[2], a.id - 20 + (a.id % 5))])}</span>
           {!a.enabled && <span>{tr("已停用")}</span>}
@@ -662,6 +665,14 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           </Prop>
         </SidePanel>
       }>
+        {!a.lastOk && (
+          <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-3 dark:bg-destructive/10">
+            <TriangleAlert />
+            <AlertTitle>{tr("上次运行失败")}</AlertTitle>
+            <AlertDescription className="!text-foreground/80">{tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。")}</AlertDescription>
+            {failedTask && <Button variant="outline" size="sm" asChild className="col-start-2 w-fit"><a href={`#activity/${failedTask.id}`}>{tr("查看对话")}<ArrowUpRight data-icon="inline-end" /></a></Button>}
+          </Alert>
+        )}
         <section className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Tabs value={tab} onValueChange={setTab}>
