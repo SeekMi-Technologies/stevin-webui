@@ -15,7 +15,7 @@ import { tr } from "@/i18n"
 function AuthShell({ children, foot }: { children: React.ReactNode; foot: React.ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-sidebar p-6">
-      <a href="#activity" aria-label="Stevin" className="text-text-secondary"><StevinLogo className="h-7 w-auto" /></a>
+      <a href="#activity" aria-label="Stevin" className="text-muted-foreground/40"><StevinLogo className="h-7 w-auto" /></a>
       <div className="w-full max-w-[380px]">{children}</div>
       <p className="max-w-[380px] text-center text-xs text-muted-foreground">{foot}</p>
     </div>
