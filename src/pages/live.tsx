@@ -313,12 +313,13 @@ export function LivePage() {
           <div className={cn("flex min-h-0 flex-col items-center pt-1 pb-1 text-center", !live && "voice-ready")}>
             {/* Only voice mode mounts the lens; transcript mode keeps its existing layout. */}
             <div className={cn(
-              "flex h-40 min-h-16 shrink items-center justify-center",
+              "relative flex size-36 shrink-0 items-center justify-center",
               !live && "voice-ready-visual",
               live && phase === "listening" && !muted && "motion-safe:animate-lens-listening",
               live && phase === "speaking" && "motion-safe:animate-lens-speaking",
-              waiting && "rounded-full bg-warning-soft/30 ring-2 ring-warning/60",
+              waiting && "rounded-full bg-warning-soft/30",
             )}>
+              {waiting && <span aria-hidden="true" data-lens-ring="" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[140px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-warning/60" />}
               <VoiceLens label={label} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : waiting ? "waiting" : phase} />
             </div>
             <p className={cn("mt-2 flex shrink-0 items-center gap-2 text-sm font-medium text-muted-foreground", waiting && "text-warning")} aria-hidden="true">{label}</p>

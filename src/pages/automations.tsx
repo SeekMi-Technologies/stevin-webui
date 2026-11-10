@@ -336,10 +336,10 @@ function RunStrip({ a }: { a: Automation }) {
   const total = days.reduce((n, d) => n + d.ok + d.failed + d.skipped, 0)
   const failures = days.reduce((n, d) => n + d.failed, 0)
   return (
-    <div role="img" aria-label={tr("近 30 天 {0} 次，{1} 次失败", [total, failures])} className="flex w-28 items-center gap-0.5">
+    <div role="img" aria-label={tr("近 30 天 {0} 次，{1} 次失败", [total, failures])} className="flex w-32 items-center gap-px">
       {days.map((d) => {
-        const tone = d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted"
-        return <span key={d.k} aria-hidden="true" className={cn("h-2.5 min-w-0 flex-1 rounded-xs", tone)} />
+        const tone = d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted-foreground/15"
+        return <span key={d.k} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", tone)} />
       })}
     </div>
   )
