@@ -6,9 +6,10 @@ import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { byModel, daily } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
@@ -61,6 +62,18 @@ export function UsagePage() {
           <Progress value={pct} className="[&_[data-slot=progress-indicator]]:bg-info-border" />
           <p className="text-xs text-muted-foreground">{tr("已用 {0}% · 11月1日重置", [pct])}</p>
         </CardContent>
+        <CardFooter className="flex-wrap justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{tr("升级后立即生效，账单日不变。")}</p>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="sm">{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("支付方式、账单、取消订阅")}</TooltipContent>
+            </Tooltip>
+            <Button size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
+          </div>
+        </CardFooter>
       </Card>
 
       {/* One card per row (the daily chart, then the models), each the full width. */}
@@ -91,12 +104,6 @@ export function UsagePage() {
         </Fold>
       </div>
 
-      <p className="text-sm text-muted-foreground">
-        {tr("升级后立即生效，账单日不变。")}
-        <Button variant="link" className="h-auto px-1" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级套餐")}</Button>
-        {tr(" · 支付方式、账单、取消订阅——")}
-        <Button variant="link" className="h-auto px-1">{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>
-      </p>
     </div>
   )
 }
