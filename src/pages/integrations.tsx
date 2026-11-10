@@ -166,6 +166,7 @@ const capsOf = (i: Integration): [string, string][] => (CAPS[i.id] ?? [[i.name, 
 // what it is; not connected, the page is where you connect it; connected, what it lets
 // Stevin do (each capability granted or waiting for a grant), and Disconnect behind ⋯.
 function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Integration; onConnect: () => void; onConnected: () => void; onDisconnect: () => void }) {
+  const [confirmLark, setConfirmLark] = useState(false)
   const Icon = ICON[i.icon]
   const s = stateOf(i)
   const caps = capsOf(i)
@@ -198,6 +199,10 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
       }>
       {i.status === "off" && !isBuiltin(i) ? (
         <PageBlock title={tr("连接 {0}", [i.name])} description={tr("填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {0} 项能力。", [i.caps])}>
+          {i.id === "lark" && <Alert className="border-warning/30 bg-warning-soft/30 [&>svg]:text-warning">
+            <TriangleAlert />
+            <AlertDescription>{tr("连接 Lark 会替换当前的飞书工作区，整个组织的对话将改走 Lark。")}</AlertDescription>
+          </Alert>}
           <Card>
             <CardContent>
               <FieldGroup className="max-w-md">
@@ -211,7 +216,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
                   <FieldDescription>{tr("只保存在服务器上，永远不会回传到浏览器。")}</FieldDescription>
                 </Field>
                 <div className="flex items-center gap-3">
-                  <Button onClick={onConnected}>{tr("连接")}</Button>
+                  <Button onClick={() => i.id === "lark" ? setConfirmLark(true) : onConnected()}>{tr("连接")}</Button>
                   <Button variant="link" className="px-0">{tr("还没有应用？创建一个")}<ExternalLink data-icon="inline-end" /></Button>
                 </div>
               </FieldGroup>
@@ -259,6 +264,18 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         </Collapsible>
       </>}
       </DetailGrid>
+      <AlertDialog open={confirmLark} onOpenChange={setConfirmLark}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("替换飞书工作区？")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("确认后，当前飞书工作区将断开，整个组织的对话会改由 Lark 接收。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={onConnected}>{tr("替换飞书并连接 Lark")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
