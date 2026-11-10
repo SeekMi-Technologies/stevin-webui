@@ -194,7 +194,6 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
         <SidePanel>
           <Prop label={tr("简介")}><span>{i.desc}</span></Prop>
           {!isBuiltin(i) && i.status !== "off" && <Prop label="App ID"><span className="font-mono text-xs">cli_a5f2…9c1e</span></Prop>}
-          <Prop label={tr("能力")}><span>{isBuiltin(i) || i.status === "off" ? tr("{0} 项", [i.caps]) : tr("{0}/{1} 已授权", [granted, caps.length])}</span></Prop>
         </SidePanel>
       }>
       {i.status === "off" && !isBuiltin(i) ? (

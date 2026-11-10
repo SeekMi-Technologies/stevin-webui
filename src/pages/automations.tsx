@@ -612,7 +612,6 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         // on one grey line; 编辑, ⋯ and the switch at the far right, all one height.
         toggle={{ checked: a.enabled, onCheckedChange: onToggle, label: a.enabled ? tr("停用 {0}", [a.name]) : tr("启用 {0}", [a.name]) }}
         meta={<>
-          <span>{tr("{0} 创建", [a.owner])}</span>
           <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
           <span>{tr("{0}月{1}日更新", [10, Math.min(TODAY[2], a.id - 20 + (a.id % 5))])}</span>
           {!a.enabled && <span>{tr("已停用")}</span>}
