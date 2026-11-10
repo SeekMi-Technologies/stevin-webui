@@ -12,6 +12,7 @@ import { Progress } from "@/components/ui/progress"
 import { byModel, daily } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
+import { toast } from "sonner"
 
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
 const included = 10000
@@ -40,12 +41,18 @@ export function UsagePage() {
   const models = fresh ? byModel.map((m) => ({ ...m, credits: 0 })) : byModel
   const used = models.reduce((n, m) => n + m.credits, 0)
   const pct = Math.round((used / included) * 100)
+  const topModel = models.reduce((top, model) => model.credits > top.credits ? model : top, models[0])
+  const topModelShare = used ? Math.round((topModel.credits / used) * 100) : 0
+  const todayCredits = days[days.length - 1]?.credits ?? 0
   return (
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">{tr("本计费周期")}<Badge variant="info">{tr("Pro 套餐")}</Badge></CardTitle>
-          <CardAction className="flex h-5.5 items-center text-sm text-text-secondary">{tr("2026年10月1日 – 10月31日")}</CardAction>
+          <CardAction className="flex flex-col items-end gap-2 text-sm">
+            <Button variant="outline" size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
+            <span className="text-xs text-text-secondary">{tr("2026年10月1日 – 10月31日")}</span>
+          </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
@@ -59,7 +66,7 @@ export function UsagePage() {
 
       {/* One card per row (the daily chart, then the models), each the full width. */}
       <div className="flex flex-col gap-6">
-        <Fold title={tr("本期每日用量")} note={tr("{0} 天", [days.length])} defaultOpen>
+        <Fold title={tr("本期每日用量")} note={tr("今日 {0} credits", [todayCredits.toLocaleString()])} defaultOpen>
             <ChartContainer config={config} className="aspect-auto h-48 w-full">
               <AreaChart data={days} margin={{ left: 4, right: 4 }}>
                 <CartesianGrid vertical={false} />
@@ -69,7 +76,7 @@ export function UsagePage() {
               </AreaChart>
             </ChartContainer>
         </Fold>
-        <Fold title={tr("按模型分解")} note={tr("{0} 个模型", [models.length])} className="flex flex-col gap-4">
+        <Fold title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="flex flex-col gap-4">
             {models.map((m) => {
               const share = used ? Math.round((m.credits / used) * 100) : 0
               return (
@@ -86,7 +93,7 @@ export function UsagePage() {
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {tr("价格在支付页显示 · 升级不改账单日。支付方式、账单、取消订阅——")}
+        {tr("升级后立即生效，账单日不变。支付方式、账单、取消订阅——")}
         <Button variant="link" className="h-auto px-1">{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>
       </p>
     </div>
