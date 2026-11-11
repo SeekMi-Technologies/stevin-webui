@@ -308,10 +308,11 @@ function AppSidebar({ route }: { route: string }) {
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" tooltip={tr("账户")} aria-label={tr("账户")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar className="size-7"><AvatarFallback className="text-xs">{tr("陈")}</AvatarFallback></Avatar>
-                  <span className="min-w-0 truncate text-sm group-data-[collapsible=icon]:hidden"><span className="font-medium">{tr("陈思远")}</span><span className="mx-1.5 text-muted-foreground/60" aria-hidden="true">/</span><span className="text-muted-foreground">Pro</span></span>
+                <SidebarMenuButton size="lg" tooltip={tr("账户")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
+                  <Avatar aria-hidden="true" className="size-7"><AvatarFallback className="text-xs">{tr("陈")}</AvatarFallback></Avatar>
+                  <span className="min-w-0 truncate text-sm group-data-[collapsible=icon]:hidden"><span className="font-medium">{tr("陈思远")}</span><span className="mx-1.5 text-muted-foreground/60">/</span><span className="text-muted-foreground">Pro</span></span>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+                  <span className="sr-only">{tr("账户")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="min-w-60">
@@ -327,7 +328,7 @@ function AppSidebar({ route }: { route: string }) {
                     <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
                     <span>{tr("剩 {0} 天", [daysRemaining])}</span>
                   </span>
-                  <Progress value={quotaPercent} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
+                  <Progress aria-label={tr("本月额度 {0}%", [quotaPercent])} value={quotaPercent} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
