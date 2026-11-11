@@ -3,7 +3,7 @@ import { useDemo } from "@/demo"
 import { toast } from "sonner"
 import { ActiveFilters, byName, OpenableTableRow, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { Download, Eye, FileAudio, FileText, Library, Link2, Pause, Play, Upload } from "lucide-react"
+import { Download, Eye, FileAudio, FileText, Library, Link2, Pause, Play } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -21,7 +21,6 @@ export function LibraryPage({ sub }: { sub?: string }) {
   const all = fresh ? [] : library
   const [kind, setKind] = useState("all")
   const [owner, setOwner] = useState("all")
-  const upload = useRef<HTMLInputElement>(null)
   const shown = sub ? all.find((l) => String(l.id) === sub) : undefined
   const owners = [...new Set(all.map((l) => l.owner))]
   const rows = all.filter(
@@ -43,14 +42,6 @@ export function LibraryPage({ sub }: { sub?: string }) {
           <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((l: LibItem) => l.name)} />
         </ListIcons>
-        <Button aria-label={tr("上传")} onClick={() => upload.current?.click()}>
-          <Upload data-icon="inline-start" /><span className="max-sm:hidden">{tr("上传")}</span>
-        </Button>
-        <input ref={upload} type="file" multiple aria-label={tr("上传")} className="sr-only" onChange={(e) => {
-          const count = e.currentTarget.files?.length ?? 0
-          toast(tr("已上传 {0} 个文件", [count]))
-          e.currentTarget.value = ""
-        }} />
       </ListToolbar>
 
       <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owner}`, onClear: () => setOwner("all") }]} />
