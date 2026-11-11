@@ -2,6 +2,14 @@
 // as in English. Generated once from the source, then kept by hand; a string missing here shows
 // in Chinese and is logged to the console ([i18n] no English for …).
 export const en: Record<string, string> = {
+  "上传": "Upload",
+  "已上传 {0} 个文件": "Uploaded {0} files",
+  "连接集成": "Connect an integration",
+  "更多选项": "More options",
+  "删除后不可撤销": "Deletion can't be undone",
+  "已绑定": "Bound",
+  "未绑定": "Not bound",
+  "保存 {0} 处": "Save {0} changes",
   "继续|登录": "Continue",
   "查收邮箱验证码": "Check your email",
   "邮箱或密码不正确。": "Invalid email or password.",

@@ -5,7 +5,7 @@ import { StatusBadge } from "@/components/status"
 import * as React from "react"
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronRight, Copy, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
+import { ChevronRight, CirclePause, CirclePlay, Copy, Eye, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Switch } from "@/components/ui/switch"
@@ -101,7 +101,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
                 <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
                 <TableCell><Button size="sm" variant="outline" onClick={() => add(skillCatalog.find((k) => k.id === s.id)!)}>{tr("添加")}</Button></TableCell>
                 <TableCell>
-                  <RowMenu items={[{ label: tr("添加"), onSelect: () => add(skillCatalog.find((k) => k.id === s.id)!) }]} />
+                  <RowMenu items={[{ label: tr("添加"), icon: Plus, onSelect: () => add(skillCatalog.find((k) => k.id === s.id)!) }]} />
                 </TableCell>
               </TableRow>
             ) : (
@@ -113,8 +113,8 @@ export function SkillsPage({ sub }: { sub?: string }) {
                 <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
                 <TableCell>
                   <RowMenu items={[
-                    { label: tr("查看详情"), onSelect: () => openDetail("skills", s.id) },
-                    { label: s.on ? tr("停用") : tr("启用"), onSelect: () => toggle(s.id, !s.on) },
+                    { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("skills", s.id) },
+                    { label: s.on ? tr("停用") : tr("启用"), icon: s.on ? CirclePause : CirclePlay, onSelect: () => toggle(s.id, !s.on) },
                   ]} />
                 </TableCell>
               </OpenableTableRow>
@@ -279,7 +279,7 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<span className={cn("text-sm font-medium", !s.on && "text-muted-foreground")}>{s.name.slice(0, 1)}</span>}
+        media={<Lightbulb className={cn("size-5", !s.on && "text-muted-foreground")} />}
         title={s.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: tried && bad?.name } : undefined}
         // As the automation's head: one grey line (its id · permissions · references · when it

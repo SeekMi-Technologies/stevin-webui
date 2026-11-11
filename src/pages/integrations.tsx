@@ -2,7 +2,7 @@ import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { BookOpen, ChartColumn, ChevronRight, Code, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
+import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, Plus, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -107,6 +107,9 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
         </ListIcons>
+        <Button aria-label={tr("连接集成")} onClick={() => setView("discover")}>
+          <Plus data-icon="inline-start" /><span className="max-sm:hidden">{tr("连接集成")}</span>
+        </Button>
       </ListToolbar>
       {view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
@@ -135,8 +138,8 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
                   </TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: tr("查看详情"), onSelect: () => openDetail("integrations", i.id) },
-                      ...(isBuiltin(i) ? [{ label: i.status === "off" ? tr("启用") : tr("停用"), onSelect: () => set(i.id, i.status === "off" ? "connected" : "off") }] : yours(i) ? [{ label: tr("重新连接"), onSelect: () => setConnecting(i) }, "separator" as const, { label: tr("断开连接"), destructive: true, onSelect: () => setDisconnecting(i) }] : [{ label: tr("连接"), onSelect: () => setConnecting(i) }]),
+                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", i.id) },
+                      ...(isBuiltin(i) ? [{ label: i.status === "off" ? tr("启用") : tr("停用"), icon: i.status === "off" ? CirclePlay : CirclePause, onSelect: () => set(i.id, i.status === "off" ? "connected" : "off") }] : yours(i) ? [{ label: tr("重新连接"), icon: RefreshCw, onSelect: () => setConnecting(i) }, "separator" as const, { label: tr("断开连接"), icon: Unplug, destructive: true, onSelect: () => setDisconnecting(i) }] : [{ label: tr("连接"), icon: Plug, onSelect: () => setConnecting(i) }]),
                     ]} />
                   </TableCell>
                 </OpenableTableRow>

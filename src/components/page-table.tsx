@@ -76,12 +76,13 @@ export function LogoTile({ children, className, size = "default" }: { children: 
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
 // line) and a line under it (13, secondary).
-export function NameCell({ media, icon, title, sub, badge }: {
+export function NameCell({ media, icon, title, sub, badge, wrapSub }: {
   media?: React.ReactNode
   icon?: React.ReactNode
   title: React.ReactNode
   sub?: React.ReactNode
   badge?: React.ReactNode
+  wrapSub?: boolean
 }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -92,14 +93,14 @@ export function NameCell({ media, icon, title, sub, badge }: {
           <span title={typeof title === "string" ? title : undefined} className="truncate text-sm font-medium text-foreground">{title}</span>
           {badge}
         </div>
-        {sub && <div title={typeof sub === "string" ? sub : undefined} className="truncate text-xs text-text-secondary">{sub}</div>}
+        {sub && <div title={typeof sub === "string" ? sub : undefined} className={cn("truncate text-xs text-text-secondary", wrapSub && "max-sm:whitespace-normal max-sm:break-all")}>{sub}</div>}
       </div>
     </div>
   )
 }
 
 export type RowMenuItem =
-  | { label: string; onSelect?: () => void; href?: string; destructive?: boolean; disabled?: boolean }
+  | { label: string; onSelect?: () => void; href?: string; destructive?: boolean; disabled?: boolean; icon?: React.ComponentType<{ className?: string }> }
   | "separator"
 
 // A row's ⋯ menu. A click on it never reaches the row's own click (which opens the row).
@@ -115,10 +116,10 @@ export function RowMenu({ items, label = tr("更多操作") }: { items: RowMenuI
             it === "separator" ? (
               <DropdownMenuSeparator key={i} />
             ) : it.href ? (
-              <DropdownMenuItem key={i} asChild disabled={it.disabled}><a href={it.href}>{it.label}</a></DropdownMenuItem>
+              <DropdownMenuItem key={i} asChild disabled={it.disabled}><a href={it.href}>{it.icon && <it.icon />}{it.label}</a></DropdownMenuItem>
             ) : (
               <DropdownMenuItem key={i} variant={it.destructive ? "destructive" : "default"} disabled={it.disabled} onSelect={it.onSelect}>
-                {it.label}
+                {it.icon && <it.icon />}{it.label}
               </DropdownMenuItem>
             ),
           )}

@@ -3,7 +3,7 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useEffect, useMemo, useState } from "react"
-import { ArrowUpRight, AudioLines, BookOpen, Check, Hand, ChevronDown, ChevronRight, Copy, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowUpRight, AudioLines, BookOpen, Check, Hand, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -24,9 +24,10 @@ import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, 
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
-import { automations, checklist, library, people, tasks as seed, type Task } from "@/data"
+import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
+import { cn } from "@/lib/utils"
 
 const FILTERS = [
   { id: "all", label: tr("全部"), match: () => true },
@@ -48,11 +49,13 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [showAllAffected, setShowAllAffected] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
+  const [moreOpen, setMoreOpen] = useState(false)
   const [model, setModel] = useState("default")
   const [runAs, setRunAs] = useState(currentUser.email)
   const [references, setReferences] = useState<string[]>([])
   const createTask = (source?: Task) => {
     setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
+    setMoreOpen(!!source?.title)
     setModel("default")
     setRunAs(currentUser.email)
     setReferences([])
@@ -65,6 +68,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   useEffect(() => {
     const on = () => {
       setTaskDraft({ title: "", goal: "" })
+      setMoreOpen(false)
       setModel("default")
       setRunAs(currentUser.email)
       setReferences([])
@@ -205,15 +209,15 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const Icon = SOURCE_ICON[t.source]
               return (
                 <OpenableTableRow key={t.id} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
-                  <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day}</span>} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
                   <TableCell className="hidden md:table-cell">{t.source}</TableCell>
                   <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
                   <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: tr("查看详情"), onSelect: () => { setShowAllAffected(false); setOpen(t) } },
-                      ...(t.automation ? [{ label: tr("查看自动化"), href: `#automations/${t.automation}` }] : []),
-                      ...(t.status === "failed" ? [{ label: tr("复制为新任务"), onSelect: () => createTask(t) }] : []),
+                      { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },
+                      ...(t.automation ? [{ label: tr("查看自动化"), icon: Zap, href: `#automations/${t.automation}` }] : []),
+                      ...(t.status === "failed" ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
                     ]} />
                   </TableCell>
                 </OpenableTableRow>
@@ -247,10 +251,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {taskOpen.approval && (
-                    <Alert variant={taskOpen.destructive ? "destructive" : "default"}>
-                      <Hand />
-                      <AlertTitle>{tr("等待你批准")}</AlertTitle>
-                      <AlertDescription>{taskOpen.approval}{taskOpen.destructive && <> {tr("删除后不可撤销。")}</>}</AlertDescription>
+                    <Alert variant="default" className={taskOpen.destructive ? "border-destructive/40" : undefined}>
+                      <Hand className={taskOpen.destructive ? "text-destructive" : undefined} />
+                      <AlertTitle className={taskOpen.destructive ? "text-destructive" : undefined}>{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</AlertTitle>
+                      <AlertDescription>{taskOpen.approval}</AlertDescription>
                       {taskOpen.affected && (
                         <div className="col-start-2">
                           <ul className="divide-y text-sm tabular-nums">
@@ -285,8 +289,12 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 </div>
                 <SidePanel className="max-md:grid max-md:grid-cols-2 max-md:gap-4">
                   <Prop label={tr("状态")}><TaskBadge status={taskOpen.status} /></Prop>
-                  <Prop label={tr("发起人")}><span>{taskOpen.requester}</span></Prop>
-                  <Prop label={tr("来源")}><span>{taskOpen.automation ? automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source : taskOpen.source}</span></Prop>
+                  {taskOpen.automation ? (
+                    <Prop label={tr("来源")}><span>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</span></Prop>
+                  ) : <>
+                    <Prop label={tr("发起人")}><span>{taskOpen.requester}</span></Prop>
+                    <Prop label={tr("来源")}><span>{taskOpen.source}</span></Prop>
+                  </>}
                   <Prop label={tr("时间")}><span className="tabular-nums">{taskOpen.day} {taskOpen.time}</span></Prop>
                   <Prop label={tr("用时")}><span className="tabular-nums">{taskOpen.duration}</span></Prop>
                   <Prop label={tr("模型")}><span>{taskOpen.model}</span></Prop>
@@ -343,8 +351,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
           >
             <FieldGroup className="gap-4">
               <Field>
-                <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
-                <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("留空则由 Stevin 根据描述生成")} maxLength={120} />
+                <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
+                <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
               </Field>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field>
@@ -379,11 +388,20 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   })}
                 </div>}
               </div>
-              <Field>
-                <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
-                <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
-              </Field>
+              <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
+                <CollapsibleTrigger asChild>
+                  <Button type="button" variant="ghost" size="sm" className="w-fit justify-start gap-2">
+                    <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", moreOpen && "rotate-90")} />
+                    {tr("更多选项")}
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <Field className="pt-2">
+                    <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
+                    <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("留空则由 Stevin 根据描述生成")} maxLength={120} />
+                  </Field>
+                </CollapsibleContent>
+              </Collapsible>
             </FieldGroup>
           </form>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
