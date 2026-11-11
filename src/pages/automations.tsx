@@ -4,7 +4,7 @@ import { ButtonGroup } from "@/components/ui/button-group"
 import { useDemo } from "@/demo"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Calendar, Clock, Copy, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, TriangleAlert, Webhook, Zap } from "lucide-react"
+import { ArrowUpRight, Calendar, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, TriangleAlert, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
@@ -332,14 +332,16 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
 }
 
 // The list's 近 30 天 strip uses the same result colors as the detail chart.
-function RunStrip({ a }: { a: Automation }) {
+function RunStrip({ a, muted = false }: { a: Automation; muted?: boolean }) {
   const days = runsOf(a, 30).days
   const total = days.reduce((n, d) => n + d.ok + d.failed + d.skipped, 0)
   const failures = days.reduce((n, d) => n + d.failed, 0)
+  if (!total) return <span className="text-xs text-muted-foreground">—</span>
   return (
-    <div role="img" aria-label={tr("近 30 天 {0} 次，{1} 次失败", [total, failures])} className="flex w-32 items-center gap-px">
+    <div role="img" aria-label={`${muted ? `${tr("已停用")}，` : ""}${tr("近 30 天 {0} 次，{1} 次失败", [total, failures])}`} className="flex w-32 items-center gap-px">
       {days.map((d) => {
-        const tone = d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted-foreground/15"
+        const hasRuns = d.ok + d.failed + d.skipped > 0
+        const tone = muted ? (hasRuns ? "bg-muted-foreground/30" : "bg-muted-foreground/15") : d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted-foreground/15"
         return <span key={d.k} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", tone)} />
       })}
     </div>
@@ -425,12 +427,19 @@ function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNo
 export function AutomationsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState(() => (fresh ? [] : [...seed]))
+  const [deleting, setDeleting] = useState<Automation | null>(null)
   useEffect(() => {
     const on = () => { location.hash = "automations/new" }
     window.addEventListener("hl:new-automation", on)
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
   const toggle = (id: number, on: boolean) => { const source = seed.find((a) => a.id === id); if (source) source.enabled = on; setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a))) }
+  const remove = (id: number) => {
+    const index = seed.findIndex((a) => a.id === id)
+    if (index >= 0) seed.splice(index, 1)
+    setItems((all) => all.filter((a) => a.id !== id))
+    toast(tr("已删除这条自动化"))
+  }
   // As skills and MCP: 已添加 (yours) and 可添加 (templates the workspace can add).
   const [view, setView] = useState("yours")
   const [added, setAdded] = useState<string[]>([])
@@ -466,7 +475,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
     toast(tr("已添加 {0}", [a.name]), { description: tr("默认停用。请检查触发条件后再启用。"), action: { label: tr("查看"), onClick: () => openDetail("automations", a.id) } })
   }
   if (sub === "new") return <NewAutomation onCreate={create} />
-  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { const index = seed.findIndex((x) => x.id === shown.id); if (index >= 0) seed.splice(index, 1); setItems((all) => all.filter((x) => x.id !== shown.id)); location.hash = "automations"; toast(tr("已删除这条自动化")) }} onDuplicate={() => duplicate(shown)} />
+  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { remove(shown.id); location.hash = "automations" }} onDuplicate={() => duplicate(shown)} />
 
   const empty = (
     <PageEmpty icon={<Zap />} title={tr("创建第一个自动化")} description={tr("选择模板，设置时间或触发条件，再启用自动化。")}>
@@ -510,20 +519,22 @@ export function AutomationsPage({ sub }: { sub?: string }) {
                 <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={r.name} sub={r.goal} /></TableCell>
                 <TableCell className="hidden md:table-cell max-w-0 truncate text-muted-foreground!">{`${TRIGGER_LABEL[r.trigger]} · ${triggerText(r)}`}</TableCell>
                 <TableCell><Button size="sm" variant="outline" onClick={() => add(r)}>{tr("添加")}</Button></TableCell>
-                <TableCell><RowMenu items={[{ label: tr("添加"), onSelect: () => add(r) }]} /></TableCell>
+                <TableCell><RowMenu items={[{ label: tr("添加"), icon: Plus, onSelect: () => add(r) }]} /></TableCell>
               </TableRow>
             )
             const a = r
             return (
               <OpenableTableRow key={a.id} className={cn(!a.enabled && "grayscale [&_td]:text-muted-foreground [&_td_.text-foreground]:text-muted-foreground [&_td_svg]:text-muted-foreground")} onOpen={() => openDetail("automations", a.id)}>
                 <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={<span className="flex min-w-0 items-center gap-2"><span className="truncate">{`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}`}</span>{!a.enabled && <span className="shrink-0 text-xs text-muted-foreground">· {tr("已停用")}</span>}</span>} /></TableCell>
-              <TableCell className="hidden md:table-cell">{a.enabled ? <RunStrip a={a} /> : <span className="text-xs text-muted-foreground">{tr("已停用")}</span>}</TableCell>
+              <TableCell className="hidden md:table-cell"><RunStrip a={a} muted={!a.enabled} /></TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
                   <RowMenu items={[
-                    { label: tr("查看详情"), onSelect: () => openDetail("automations", a.id) },
-                    { label: tr("立即运行"), onSelect: () => toast(tr("已开始运行：{0}", [a.name])) },
-                    { label: a.enabled ? tr("停用") : tr("启用"), onSelect: () => toggle(a.id, !a.enabled) },
+                    { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("automations", a.id) },
+                    { label: tr("立即运行"), icon: Play, onSelect: () => toast(tr("已开始运行：{0}", [a.name])) },
+                    { label: a.enabled ? tr("停用") : tr("启用"), icon: a.enabled ? CirclePause : CirclePlay, onSelect: () => toggle(a.id, !a.enabled) },
+                    "separator",
+                    { label: tr("删除"), icon: Trash2, destructive: true, onSelect: () => setDeleting(a) },
                   ]} />
                 </TableCell>
               </OpenableTableRow>
@@ -534,6 +545,18 @@ export function AutomationsPage({ sub }: { sub?: string }) {
       </ListTable>
       )}
       <TablePager paged={paged} />
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("删除这条自动化？")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("「{0}」会被删除，它建过的 webhook 会一起撤掉。这一步不能撤销。", [deleting?.name])}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => { remove(deleting!.id); setDeleting(null) }}>{tr("删除")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

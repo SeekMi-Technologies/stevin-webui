@@ -2,7 +2,7 @@ import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
-import { ChevronDown, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ChevronDown, Eye, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -104,13 +104,13 @@ export function McpsPage({ sub }: { sub?: string }) {
                   </TableCell>
                   <TableCell>
                     <RowMenu items={mine ? [
-                      { label: tr("查看详情"), onSelect: () => openDetail("mcps", m.id) },
-                      { label: mine.connected ? tr("重新连接") : tr("连接") },
+                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", m.id) },
+                      { label: mine.connected ? tr("重新连接") : tr("连接"), icon: mine.connected ? RefreshCw : Plug },
                       "separator",
-                      { label: tr("卸载"), destructive: true, onSelect: () => setRemoving(mine) },
+                      { label: tr("卸载"), icon: Trash2, destructive: true, onSelect: () => setRemoving(mine) },
                     ] : [
-                      { label: tr("查看详情"), onSelect: () => openDetail("mcps", m.id) },
-                      { label: tr("安装"), onSelect: () => install(m as (typeof mcpCatalog)[number]) },
+                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", m.id) },
+                      { label: tr("安装"), icon: Plus, onSelect: () => install(m as (typeof mcpCatalog)[number]) },
                     ]} />
                   </TableCell>
                 </OpenableTableRow>

@@ -1,7 +1,7 @@
 import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, CirclePlus, Mail, MessagesSquare, UserPlus, X } from "lucide-react"
+import { ChevronDown, CirclePlus, Copy, KeyRound, Mail, MessagesSquare, Undo2, UserCheck, UserPlus, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -28,6 +28,10 @@ const LOGIN = (p: { account: string }) => p.account === "active" || p.account ==
 type Invite = { key: number; email: string; role: Role }
 let nextKey = 1
 const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
+function emailSub(email: string) {
+  const at = email.lastIndexOf("@")
+  return at < 0 ? email : <>{email.slice(0, at)}<wbr />@{email.slice(at + 1)}</>
+}
 
 // Invite by email (shadcn's Card, Field, InputGroup, Button; the role is the console's MenuSelect,
 // like the role column below): a head with 邀请 at its right, then one row per person — email
@@ -109,7 +113,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
 
 function ChannelIdentities({ person }: { person: Person }) {
   const channels = person.channels ?? []
-  if (!channels.length) return <span className="text-muted-foreground">—</span>
+  if (!channels.length) return <span className="text-xs text-muted-foreground">{tr("未绑定")}</span>
   return (
     <div className="flex items-center gap-2">
       {channels.map(({ id, account }) => {
@@ -121,7 +125,7 @@ function ChannelIdentities({ person }: { person: Person }) {
                 {BRAND_ICONS[id] ? <BrandIcon icon={BRAND_ICONS[id]} className="size-4" /> : <MessagesSquare className="size-4" />}
               </span>
             </TooltipTrigger>
-            <TooltipContent className="flex flex-col gap-0.5"><span className="font-medium">{label}</span><span>{account}</span></TooltipContent>
+            <TooltipContent className="flex flex-col gap-0.5"><span className="font-medium">{label} · {tr("已绑定")}</span><span>{account}</span></TooltipContent>
           </Tooltip>
         )
       })}
@@ -185,35 +189,35 @@ export function PeoplePage() {
             </TableHeader>
             <TableBody>
               {paged.rows.map((p) => (
-                <TableRow key={p.email}>
+                <TableRow key={p.email} className="group/row">
                   <TableCell className="max-w-0">
                     <NameCell media={<Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>} title={p.name}
                       badge={p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}
-                      sub={p.email} />
+                      sub={emailSub(p.email)} subTitle={p.email} wrapSub />
                   </TableCell>
                   <TableCell><StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge></TableCell>
                   <TableCell className="hidden sm:table-cell">
-                    <MenuSelect className="border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted" size="sm" value={p.role} disabled={p.role === "owner"} label={tr("{0} 的角色", [p.name])}
+                    <MenuSelect className="border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner"} label={tr("{0} 的角色", [p.name])}
                       onValueChange={(v) => { update(p.email, { role: v as Role }); toast(tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[v as Role]])) }}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
                   <TableCell className="hidden md:table-cell"><ChannelIdentities person={p} /></TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: tr("复制邮箱"), onSelect: () => { navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
+                      { label: tr("复制邮箱"), icon: Copy, onSelect: () => { navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
                       "separator",
                       ...(p.account === "invited"
                         ? [
-                            { label: tr("重发邀请"), onSelect: () => toast(tr("已重新发送邀请"), { description: p.email }) },
-                            { label: tr("撤回邀请"), destructive: true, onSelect: () => { setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email])) } },
+                            { label: tr("重发邀请"), icon: Mail, onSelect: () => toast(tr("已重新发送邀请"), { description: p.email }) },
+                            { label: tr("撤回邀请"), icon: Undo2, destructive: true, onSelect: () => { setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email])) } },
                           ]
                         : p.account === "none"
-                        ? [{ label: tr("开账号"), onSelect: () => { update(p.email, { account: "active" }); toast(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
+                        ? [{ label: tr("开账号"), icon: UserPlus, onSelect: () => { update(p.email, { account: "active" }); toast(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
                         : [
-                            { label: tr("重发密码"), onSelect: () => toast(tr("已重发密码")) },
+                            { label: tr("重发密码"), icon: KeyRound, onSelect: () => toast(tr("已重发密码")) },
                             p.account === "active"
-                              ? { label: tr("停用"), destructive: true, disabled: p.role === "owner", onSelect: () => setDisabling(p) }
-                              : { label: tr("启用"), onSelect: () => update(p.email, { account: "active" }) },
+                              ? { label: tr("停用"), icon: UserX, destructive: true, disabled: p.role === "owner", onSelect: () => setDisabling(p) }
+                              : { label: tr("启用"), icon: UserCheck, onSelect: () => update(p.email, { account: "active" }) },
                           ]),
                     ]} />
                   </TableCell>

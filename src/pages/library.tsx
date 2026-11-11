@@ -3,7 +3,7 @@ import { useDemo } from "@/demo"
 import { toast } from "sonner"
 import { ActiveFilters, byName, OpenableTableRow, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { Download, FileAudio, FileText, Library, Link2, Pause, Play } from "lucide-react"
+import { Download, Eye, FileAudio, FileText, Library, Link2, Pause, Play } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -69,8 +69,8 @@ export function LibraryPage({ sub }: { sub?: string }) {
                   <TableCell className="text-muted-foreground! tabular-nums">{l.created}</TableCell>
                   <TableCell>
                     <RowMenu items={[
-                      { label: tr("查看详情"), onSelect: () => openDetail("library", l.id) },
-                      ...(l.kind === tr("逐字稿") ? [] : [{ label: tr("下载"), onSelect: () => toast(tr("开始下载 {0}", [l.name])) }]),
+                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", l.id) },
+                      ...(l.kind === tr("逐字稿") ? [] : [{ label: tr("下载"), icon: Download, onSelect: () => toast(tr("开始下载 {0}", [l.name])) }]),
                     ]} />
                   </TableCell>
                 </OpenableTableRow>

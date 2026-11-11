@@ -101,6 +101,7 @@ export function PermissionsPage() {
   const [editing, setEditing] = useState<Role | null>(null)
   const [before, setBefore] = useState(perms)
   const dirty = editing !== null && JSON.stringify(perms) !== JSON.stringify(before)
+  const saveCount = editing ? GROUPS.reduce((n, g) => n + perms[g.id].filter((row, i) => before[g.id][i].v[editing] !== row.v[editing]).length, 0) : 0
   const guard = useDraftGuard(dirty)
   const cancel = () => guard.commit(() => { setPerms(before); setEditing(null) })
   // As every list page: segments over the table, 全部 and 已修改 (only what differs from the default).
@@ -174,7 +175,7 @@ export function PermissionsPage() {
                 <TableHead key={r} className={cn("h-10 text-center", editing === r && "w-48")}>
                   <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
                     {editing === r ? (
-                      <span className="flex items-center gap-1"><Button variant="ghost" size="xs" onClick={cancel}>{tr("取消")}</Button><Button size="xs" disabled={!dirty} onClick={done}>{tr("保存")}</Button></span>
+                      <span className="flex items-center gap-1"><Button variant="ghost" size="xs" onClick={cancel}>{tr("取消")}</Button><Button size="xs" disabled={!dirty} onClick={done}>{saveCount > 0 ? tr("保存 {0} 处", [saveCount]) : tr("保存")}</Button></span>
                     ) : (
                       <Button variant="ghost" size="icon-xs" disabled={editing !== null} aria-label={tr("编辑{0}的权限", [ROLE_LABEL[r]])} onClick={() => startEdit(r)}><Pencil /></Button>
                     )}
