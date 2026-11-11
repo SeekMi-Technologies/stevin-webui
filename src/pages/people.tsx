@@ -28,6 +28,10 @@ const LOGIN = (p: { account: string }) => p.account === "active" || p.account ==
 type Invite = { key: number; email: string; role: Role }
 let nextKey = 1
 const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
+function emailSub(email: string) {
+  const at = email.lastIndexOf("@")
+  return at < 0 ? email : <>{email.slice(0, at)}<wbr />@{email.slice(at + 1)}</>
+}
 
 // Invite by email (shadcn's Card, Field, InputGroup, Button; the role is the console's MenuSelect,
 // like the role column below): a head with 邀请 at its right, then one row per person — email
@@ -189,7 +193,7 @@ export function PeoplePage() {
                   <TableCell className="max-w-0">
                     <NameCell media={<Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>} title={p.name}
                       badge={p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}
-                      sub={p.email} wrapSub />
+                      sub={emailSub(p.email)} subTitle={p.email} wrapSub />
                   </TableCell>
                   <TableCell><StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge></TableCell>
                   <TableCell className="hidden sm:table-cell">

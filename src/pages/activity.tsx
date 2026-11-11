@@ -252,7 +252,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 <div className="flex min-w-0 flex-col gap-6">
                   {taskOpen.approval && (
                     <Alert variant="default" className={taskOpen.destructive ? "border-destructive/40" : undefined}>
-                      <Hand className={taskOpen.destructive ? "text-destructive" : undefined} />
+                      <Hand className={taskOpen.destructive ? "text-destructive!" : undefined} />
                       <AlertTitle className={taskOpen.destructive ? "text-destructive" : undefined}>{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</AlertTitle>
                       <AlertDescription>{taskOpen.approval}</AlertDescription>
                       {taskOpen.affected && (
@@ -390,7 +390,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               </div>
               <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
                 <CollapsibleTrigger asChild>
-                  <Button type="button" variant="ghost" size="sm" className="w-fit justify-start gap-2">
+                  <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit justify-start gap-2 px-0">
                     <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", moreOpen && "rotate-90")} />
                     {tr("更多选项")}
                   </Button>

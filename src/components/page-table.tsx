@@ -76,11 +76,12 @@ export function LogoTile({ children, className, size = "default" }: { children: 
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
 // line) and a line under it (13, secondary).
-export function NameCell({ media, icon, title, sub, badge, wrapSub }: {
+export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub }: {
   media?: React.ReactNode
   icon?: React.ReactNode
   title: React.ReactNode
   sub?: React.ReactNode
+  subTitle?: string
   badge?: React.ReactNode
   wrapSub?: boolean
 }) {
@@ -93,7 +94,7 @@ export function NameCell({ media, icon, title, sub, badge, wrapSub }: {
           <span title={typeof title === "string" ? title : undefined} className="truncate text-sm font-medium text-foreground">{title}</span>
           {badge}
         </div>
-        {sub && <div title={typeof sub === "string" ? sub : undefined} className={cn("truncate text-xs text-text-secondary", wrapSub && "max-sm:whitespace-normal max-sm:break-all")}>{sub}</div>}
+        {sub && <div title={subTitle ?? (typeof sub === "string" ? sub : undefined)} className={cn("truncate text-xs text-text-secondary", wrapSub && "max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]")}>{sub}</div>}
       </div>
     </div>
   )

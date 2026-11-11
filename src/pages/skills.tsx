@@ -96,7 +96,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
             {paged.rows.map((s) => view === "discover" ? (
               <TableRow key={s.id}>
                 <TableCell className="max-w-0">
-                  <NameCell media={<LogoTile>{s.name.slice(0, 1)}</LogoTile>} title={s.name} sub={s.what} />
+                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
                 </TableCell>
                 <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
                 <TableCell><Button size="sm" variant="outline" onClick={() => add(skillCatalog.find((k) => k.id === s.id)!)}>{tr("添加")}</Button></TableCell>
@@ -107,7 +107,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
             ) : (
               <OpenableTableRow key={s.id} onOpen={() => openDetail("skills", s.id)}>
                 <TableCell className="max-w-0">
-                  <NameCell media={<LogoTile>{s.name.slice(0, 1)}</LogoTile>} title={s.name} sub={s.what} />
+                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
                 </TableCell>
                 <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
                 <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
