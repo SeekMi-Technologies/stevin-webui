@@ -303,8 +303,8 @@ export function LivePage() {
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
           <TabsList>
             {/* On a phone the two views are their icons (the bar holds the title and state too). */}
-            <TabsTrigger value="voice" aria-label={tr("语音")}><AudioLines /><span className="hidden sm:inline">{tr("语音")}</span></TabsTrigger>
-            <TabsTrigger value="transcript" aria-label={tr("文字记录")}><BookOpen /><span className="hidden sm:inline">{tr("文字记录")}</span></TabsTrigger>
+            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><AudioLines /><span className="hidden sm:inline">{tr("语音")}</span></TabsTrigger>
+            <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen /><span className="hidden sm:inline">{tr("文字记录")}</span></TabsTrigger>
           </TabsList>
         </Tabs>
         <div className="ml-auto">

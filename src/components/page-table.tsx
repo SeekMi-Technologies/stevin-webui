@@ -147,7 +147,7 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead }: {
       <Tabs value={value} onValueChange={onValueChange}>
         <TabsList>
           {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} className="gap-1.5 px-3">{t.label}<span className="text-muted-foreground tabular-nums">{t.count}</span></TabsTrigger>
+            <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}<span className="text-muted-foreground tabular-nums">{t.count}</span></TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
