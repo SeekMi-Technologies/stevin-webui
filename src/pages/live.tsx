@@ -312,7 +312,8 @@ export function LivePage() {
           </HeadMore>
         </div>
       </div>
-    <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden",
+    <div className={cn("mx-auto flex min-h-0 w-full flex-1 flex-col justify-center gap-3 overflow-hidden",
+      view === "transcript" ? "max-w-[52rem]" : "max-w-[42rem]",
       // Dead centre reads low, so the voice sits a little above it (space below, up to 96).
       view === "voice" && "pb-[min(12svh,6rem)]")}>
     <div className={cn("flex min-h-0 w-full flex-col", view === "transcript" && "flex-1")}>
