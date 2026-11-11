@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
 
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
@@ -248,11 +247,8 @@ export function LivePage() {
           </ItemActions>}
         </div>
         <p className={cn("text-sm leading-6 [overflow-wrap:anywhere]", ask.tool === "im.message.send" ? "rounded-lg bg-muted/50 px-3 py-2.5 text-foreground" : "text-text-secondary")}>{ask.detail}</p>
-        <ItemFooter className="items-start gap-3">
-          <Collapsible className="min-w-0 flex-1 text-xs text-muted-foreground">
-            <CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="group gap-1 px-1 font-normal text-muted-foreground"><ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />{tr("查看详情")}</Button></CollapsibleTrigger>
-            <CollapsibleContent className="mt-1 max-w-56 px-1 pb-1"><span>{tr("工具")}：</span><code className="[overflow-wrap:anywhere]">{ask.tool}</code></CollapsibleContent>
-          </Collapsible>
+        <ItemFooter className="items-center gap-3">
+          <span className="min-w-0 flex-1 text-xs text-muted-foreground">{tr("工具")}：<code className="[overflow-wrap:anywhere]">{ask.tool}</code></span>
           <div className="flex shrink-0 items-center gap-2">
             <Button variant="ghost" onClick={() => answer(false)}>{tr("放弃")}</Button>
             <Button variant={danger ? "destructive" : "default"} onClick={() => answer(true)}>{ask.confirmLabel}</Button>
@@ -268,7 +264,7 @@ export function LivePage() {
   const controls = state === "live" ? (
     <ButtonGroup key="live" aria-label={tr("通话")} className="duration-200 animate-in fade-in zoom-in-95">
       <Tooltip>
-        <TooltipTrigger asChild>
+        <TooltipTrigger asChild onFocus={(e) => { if (!e.currentTarget.matches(":focus-visible")) e.preventDefault() }}>
           <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="bg-popover">
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
@@ -277,7 +273,7 @@ export function LivePage() {
       </Tooltip>
       <ButtonGroupText role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{clock}</ButtonGroupText>
       <Tooltip>
-        <TooltipTrigger asChild>
+        <TooltipTrigger asChild onFocus={(e) => { if (!e.currentTarget.matches(":focus-visible")) e.preventDefault() }}>
           <Button variant="outline" size="icon-lg" className="bg-popover text-destructive hover:text-destructive" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">{tr("结束对话")}</TooltipContent>
@@ -329,16 +325,16 @@ export function LivePage() {
           <div className={cn("flex min-h-0 flex-col items-center pt-1 pb-1 text-center", !live && "voice-ready")}>
             {/* Only voice mode mounts the lens; transcript mode keeps its existing layout. */}
             <div className={cn(
-              "relative flex size-36 shrink-0 items-center justify-center",
+              "relative flex size-40 shrink-0 items-center justify-center",
               !live && "voice-ready-visual",
               live && phase === "listening" && !muted && "motion-safe:animate-lens-listening",
               live && phase === "speaking" && "motion-safe:animate-lens-speaking",
               waiting && "rounded-full bg-warning-soft/30",
             )}>
-              {waiting && <span aria-hidden="true" data-lens-ring="" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[140px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-warning/60" />}
+              {waiting && <span aria-hidden="true" data-lens-ring="" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[156px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-warning/60" />}
               <VoiceLens label={label} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : waiting ? "waiting" : phase} />
             </div>
-            <p className={cn("mt-2 flex shrink-0 items-center gap-2 text-sm font-medium text-muted-foreground", waiting && "text-warning")} aria-hidden="true">{label}</p>
+            <p className={cn("mt-2 flex shrink-0 items-center gap-2 text-base font-medium text-muted-foreground", waiting && "text-warning")} aria-hidden="true">{label}</p>
 
             {/* One line of transcript, whoever is talking: you in the secondary colour, the work
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the

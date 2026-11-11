@@ -247,7 +247,7 @@ function AppSidebar({ route }: { route: string }) {
   const quotaPercent = Math.round((used / 10000) * 10) * 10
   const daysRemaining = Math.max(0, 31 - daily.length)
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" role="navigation" aria-label={tr("主导航")}>
       {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
           like 搜索 below it (32 tall, the same icon, colour and column), and this row is the
           page's top bar's height (56), so the toggle, Stevin, the page's name and its button sit
@@ -438,6 +438,7 @@ export default function App() {
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) : undefined
+  const wide = !status && !sub && ["activity", "automations", "library", "skills", "integrations", "mcps", "people", "permissions", "usage"].includes(cur.id)
   return (
     <TooltipProvider>
       <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
@@ -453,7 +454,7 @@ export default function App() {
           <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
             <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
               scrolled ? "border-border" : "border-transparent")}>
-              <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
+              <div className={cn("mx-auto flex h-14 w-full items-center gap-2 px-6", wide ? "max-w-[1200px]" : "max-w-[970px]")}>
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
                 {detail ? (
@@ -477,7 +478,7 @@ export default function App() {
             </header>
             {/* 3 below the bar's line: the first row of every page (its segments, the head's tile, a card)
                 starts level with the sidebar's 搜索. */}
-            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
+            <div className={cn("mx-auto flex w-full flex-col px-6 pt-[3px] pb-18", wide ? "max-w-[1200px]" : "max-w-[970px]")}>
               {status ? <status.page /> : <Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} />}
             </div>
           </ScrollArea>

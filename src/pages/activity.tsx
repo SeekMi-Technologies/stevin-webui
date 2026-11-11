@@ -160,6 +160,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
         {/* On a phone the segments take the whole first line, the icons and 新建任务 the next. */}
+        {items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
         <Tabs value={filter} onValueChange={setFilter} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -183,9 +184,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
           </Tooltip>
           </div>
         </div>
+        )}
 
-        {/* No task yet (a first login): the segments stay, all at 0, as on every other list;
-            under them what a task is and where one comes from. */}
+        {/* No task yet (a first login): the empty state has its own actions. */}
         {items.length === 0 ? (
           <PageEmpty icon={<ListTodo />} title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
@@ -200,8 +201,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <TableHead>{tr("任务")}</TableHead>
               <TableHead className="hidden w-24 md:table-cell">{tr("来源")}</TableHead>
               <TableHead className="hidden w-32 sm:table-cell">{tr("状态")}</TableHead>
-              <TableHead className="hidden w-24 sm:table-cell">{tr("时间")}</TableHead>
-              <TableHead className="w-12" />
+              <TableHead className="hidden w-32 whitespace-nowrap sm:table-cell">{tr("时间")}</TableHead>
+              <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -212,7 +213,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
                   <TableCell className="hidden md:table-cell">{t.source}</TableCell>
                   <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
-                  <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
+                  <TableCell className="hidden whitespace-nowrap text-muted-foreground! tabular-nums sm:table-cell">{t.day} {t.time}</TableCell>
                   <TableCell>
                     <RowMenu items={[
                       { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },

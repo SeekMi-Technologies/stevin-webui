@@ -1,12 +1,12 @@
 // 设置, as Claude's Settings: a dialog over the page, not a page of its own. Its title and ✕ in a
-// bar across the top; on the left a search and the sections in groups (a hairline between
-// groups), on the right the chosen section, scrolling on its own. A section is a heading and
+// bar across the top; on the left the sections in groups (a hairline between groups), on the
+// right the chosen section, scrolling on its own. A section is a heading and
 // its rows (label and a line on the left, the control on the right, a hairline between rows),
 // no cards. Text edits stay in their row; choices confirm before taking effect.
 //
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
-import { Building2, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { Building2, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Sparkles, User, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -35,7 +34,7 @@ type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" |
 const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
   [{ id: "account", label: tr("账户"), icon: User }, { id: "workspace", label: tr("工作区"), icon: Building2 }, { id: "billing", label: tr("套餐与用量"), icon: CreditCard }],
   [
-    { id: "appearance", label: tr("外观"), icon: Palette },
+    { id: "appearance", label: tr("外观与语言"), icon: Palette },
     { id: "models", label: tr("默认模型"), icon: Sparkles },
     { id: "identities", label: tr("聊天身份"), icon: MessageSquare },
     { id: "voice", label: tr("语音"), icon: Mic },
@@ -66,7 +65,6 @@ export const openSettings = (section: SectionId = "account") => window.dispatchE
 export function SettingsDialog() {
   const [open, setOpen] = React.useState(false)
   const [section, setSection] = React.useState<SectionId>("account")
-  const [q, setQ] = React.useState("")
   const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default", duck: true }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
@@ -84,20 +82,19 @@ export function SettingsDialog() {
     return () => window.removeEventListener("beforeunload", warn)
   }, [dirty])
   React.useEffect(() => {
-    const on = (e: Event) => request(() => { setSection(((e as CustomEvent).detail as SectionId) ?? "account"); setQ(""); setOpen(true) })
+    const on = (e: Event) => request(() => { setSection(((e as CustomEvent).detail as SectionId) ?? "account"); setOpen(true) })
     const off = () => request(() => setOpen(false))
     window.addEventListener("hl:settings", on)
     window.addEventListener("hl:settings-close", off)
     return () => { window.removeEventListener("hl:settings", on); window.removeEventListener("hl:settings-close", off) }
   }, [request])
-  const groups = GROUPS.map((g) => g.filter((s) => s.label.toLowerCase().includes(q.trim().toLowerCase()))).filter((g) => g.length)
   const current = GROUPS.flat().find((s) => s.id === section)!
 
   return (
     <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => setOpen(false) }}>
     <Dialog open={open} onOpenChange={(next) => next ? setOpen(true) : request(() => setOpen(false))}>
       <DialogContent showCloseButton={false}
-        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+        className="flex max-h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 md:min-h-[min(85vh,480px)] max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
           <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账户、外观、模型和语音")}</DialogDescription>
@@ -106,12 +103,8 @@ export function SettingsDialog() {
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           {/* The sections: a column at the left; on a phone a row that scrolls sideways. */}
           <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-3 border-r p-4 md:w-64 max-md:border-r-0 max-md:border-b max-md:p-2">
-            <InputGroup className="max-md:hidden">
-              <InputGroupAddon><Search /></InputGroupAddon>
-              <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
-            </InputGroup>
-            <div className="flex flex-col gap-3 max-md:flex-row max-md:gap-1 max-md:overflow-x-auto max-md:[scrollbar-width:none]">
-              {groups.map((g, i) => (
+            <div className="flex flex-col gap-3 max-md:w-full max-md:flex-row max-md:gap-1 max-md:overflow-x-auto max-md:pr-16 max-md:[scrollbar-width:none] max-md:mask-r-from-85%">
+              {GROUPS.map((g, i) => (
                 <React.Fragment key={i}>
                   {i > 0 && <Separator className="mx-3 w-auto! max-md:hidden" />}
                   <div className="flex flex-col gap-0.5 max-md:flex-row">
@@ -124,7 +117,6 @@ export function SettingsDialog() {
                   </div>
                 </React.Fragment>
               ))}
-              {!groups.length && <p className="px-3 text-muted-foreground">{tr("未找到与「{0}」匹配的设置。", [q.trim()])}</p>}
             </div>
           </nav>
           <ScrollArea className="min-h-0 flex-1">
@@ -238,7 +230,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
   </Block>
   if (id === "billing") return <UsagePage />
-  if (id === "appearance") return <Block title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
+  if (id === "appearance") return <Block title={tr("外观与语言")} description={tr("只影响这台设备上的浏览器。")}>
     <ConfirmSetting immediate label={tr("主题")} value={theme} display={(v) => ({ light: tr("浅色"), dark: tr("深色"), system: tr("跟随系统") })[v]} onSave={setTheme}>
       {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as typeof theme)} label={tr("主题")} className={SETTING_CONTROL} options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />}
     </ConfirmSetting>

@@ -46,5 +46,5 @@ export function VoiceLens({ state, label }: { state: LensState; label: string })
     }
   }, [])
   return <canvas ref={canvas} role="img" aria-label={label} data-voice-lens={state}
-    className="aspect-square h-full max-h-36 max-w-full max-sm:max-h-32 object-contain" />
+    className="aspect-square h-full max-h-40 max-w-full max-sm:max-h-32 object-contain" />
 }

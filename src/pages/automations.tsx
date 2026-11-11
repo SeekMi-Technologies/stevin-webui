@@ -35,6 +35,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Textarea } from "@/components/ui/textarea"
 import { InputGroupInput } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
+import { Separator } from "@/components/ui/separator"
 import { Bell, Bot, MessagesSquare, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
 
@@ -338,11 +339,11 @@ function RunStrip({ a, muted = false }: { a: Automation; muted?: boolean }) {
   const failures = days.reduce((n, d) => n + d.failed, 0)
   if (!total) return <span className="text-xs text-muted-foreground">—</span>
   return (
-    <div role="img" aria-label={`${muted ? `${tr("已停用")}，` : ""}${tr("近 30 天 {0} 次，{1} 次失败", [total, failures])}`} className="flex w-32 items-center gap-px">
+    <div role="img" aria-label={`${muted ? `${tr("已停用")}，` : ""}${tr("近 30 天 {0} 次，{1} 次失败", [total, failures])}`} className="flex w-32 items-end gap-px">
       {days.map((d) => {
         const hasRuns = d.ok + d.failed + d.skipped > 0
         const tone = muted ? (hasRuns ? "bg-muted-foreground/30" : "bg-muted-foreground/15") : d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted-foreground/15"
-        return <span key={d.k} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", tone)} />
+        return <span key={d.k} aria-hidden="true" className={cn(d.failed ? "h-4" : "h-2.5", "min-w-[3px] flex-1 rounded-[1px]", tone)} />
       })}
     </div>
   )
@@ -489,11 +490,11 @@ export function AutomationsPage({ sub }: { sub?: string }) {
         { value: "yours", label: tr("已添加|自动化"), count: items.length },
         { value: "discover", label: tr("可添加|自动化"), count: catalog.length },
       ]}>
-        {/* 🔍 and ⇅ (as Claude's lists), then 新建自动化, on the segments' line at its right end. */}
-        <ListIcons>
+        {/* Search and sort when populated; 新建自动化 stays on the segments' line. */}
+        {!(view === "yours" && !items.length) && <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
-        </ListIcons>
+        </ListIcons>}
         <Button onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
       </ListToolbar>
       {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
@@ -508,7 +509,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
               <TableHead className="hidden w-56 md:table-cell">{tr("触发条件")}</TableHead>
             )}
             {view === "discover" && <TableHead className="w-24" />}
-            <TableHead className="w-12" />
+            <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -562,7 +563,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
 }
 
 // 新建自动化 as a page of its own (#automations/new), the same form as editing: the name is
-// the head's input, the switch says whether it starts on, 取消 and 创建 at the right (创建 off,
+// the head's input, the switch says whether it starts on, 取消 and 创建 in the sticky top bar (创建 off,
 // and the reason beside it, until the name, what it does and a trigger are there).
 function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
   const [d, setD] = useState<Draft>(blank)
@@ -578,10 +579,18 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
         media={<Icon className={d.triggers.length ? undefined : "text-muted-foreground"} />}
         title={d.name}
         editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("名称"), placeholder: tr("输入自动化名称"), invalid: tried && !d.name.trim() }}
-        toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), text: d.enabled ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
-      {/* 取消 and 创建 sit in the sticky top bar, in reach however far the form scrolls. */}
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { location.hash = "automations" })} onSave={() => guard.commit(() => onCreate(d))} onBlocked={() => setTried(true)} reason={missing} /></TopBar>
+      {/* The switch, 取消 and 创建 stay in reach however far the form scrolls. */}
+      <TopBar slot="actions">
+        <>
+          <label className="flex items-center gap-2">
+            <span className="max-sm:hidden">{tr("创建后启用")}</span>
+            <Switch checked={d.enabled} onCheckedChange={(on) => set({ enabled: on })} aria-label={tr("创建后启用")} />
+          </label>
+          <Separator orientation="vertical" className="mx-1 h-5" />
+          <EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { location.hash = "automations" })} onSave={() => guard.commit(() => onCreate(d))} onBlocked={() => setTried(true)} reason={missing} />
+        </>
+      </TopBar>
       <AutomationForm d={d} set={set} strict={tried} owner={tr("陈思远")} />
     </div>
   )
@@ -670,8 +679,17 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         <SidePanel>
           {/* What it does heads the panel, as a skill's 做什么 and an integration's 简介. */}
           <Prop label={tr("做什么")}><span className="whitespace-pre-line">{a.goal}</span></Prop>
-          <Prop label={tr("创建人")}><Who name={a.owner} /><span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日", [a.id - 20])}</span></Prop>
-          <Prop label={tr("运行身份")}>{st.runAs === "owner" ? <Who name={a.owner} /> : <Who name={tr("Stevin 工作区账号")} icon={<Bot />} />}</Prop>
+          {st.runAs === "owner" ? (
+            <Prop label={tr("创建人和运行身份")}>
+              <Who name={a.owner} />
+              <span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日 · 以 TA 的身份运行", [a.id - 20])}</span>
+            </Prop>
+          ) : (
+            <>
+              <Prop label={tr("创建人")}><Who name={a.owner} /><span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日", [a.id - 20])}</span></Prop>
+              <Prop label={tr("运行身份")}><Who name={tr("Stevin 工作区账号")} icon={<Bot />} /></Prop>
+            </>
+          )}
           <Prop label={tr("触发条件")}>
             {ts.map((t, i) => {
               const I = TRIGGER_ICON[t.trigger]

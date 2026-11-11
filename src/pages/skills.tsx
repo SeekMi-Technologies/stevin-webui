@@ -9,6 +9,7 @@ import { ChevronRight, CirclePause, CirclePlay, Copy, Eye, FilePlus, Lightbulb, 
 import { TopBar } from "@/components/top-bar"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Switch } from "@/components/ui/switch"
+import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
@@ -26,6 +27,7 @@ import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
 import { useDemo } from "@/demo"
 import { cn } from "@/lib/utils"
+import ReactMarkdown, { type Components } from "react-markdown"
 
 export function SkillsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
@@ -68,10 +70,10 @@ export function SkillsPage({ sub }: { sub?: string }) {
       ]}>
         {/* The page's two actions on the segments' line, at its right end: pull the team's skills
             from their repository, and write a new one. */}
-        <ListIcons>
+        {!(view === "yours" && !items.length) && <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.name)} />
-        </ListIcons>
+        </ListIcons>}
         <Button variant="outline" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
           <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
         </Button>
@@ -89,7 +91,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
               <TableHead>{tr("名称")}</TableHead>
               <TableHead className="hidden w-24 md:table-cell">{tr("所需权限")}</TableHead>
               <TableHead className="w-24">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -133,6 +135,17 @@ type Skill = (typeof seed)[number] & { doc?: string; team?: boolean }
 // The full instructions Stevin reads (a skill's SKILL.md); until someone edits them, a template
 // built from its name.
 const docOf = (s: Skill) => s.doc ?? tr("# {0}\n\n## 何时使用\n用户提到「{1}」相关的请求时。\n\n## 步骤\n1. 确认范围和交付位置\n2. 读取所需数据\n3. 按模板产出，写回飞书\n4. 需要审批的动作先停下来问", [s.name, s.name])
+const markdownComponents: Components = {
+  h1: ({ children }) => <h1 className="text-lg font-semibold">{children}</h1>,
+  h2: ({ children }) => <h2 className="mt-4 text-base font-medium">{children}</h2>,
+  p: ({ children }) => <p className="text-sm leading-6">{children}</p>,
+  ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>,
+  ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
+  li: ({ children }) => <li className="text-sm leading-6">{children}</li>,
+  code: ({ children }) => <code className="rounded bg-muted px-1 font-mono text-xs">{children}</code>,
+  pre: ({ children }) => <pre className="overflow-x-auto rounded-lg bg-sidebar p-3 [&_code]:bg-transparent [&_code]:p-0">{children}</pre>,
+  a: ({ children, href, title }) => <a href={href} title={title} className="underline">{children}</a>,
+}
 
 const NAME = /^[a-z0-9-]{1,24}$/
 // The instructions a new skill starts from (its SKILL.md body; the frontmatter is built from
@@ -175,9 +188,17 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
         title={n}
         editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && (!NAME.test(n) || taken.includes(n)) }}
         meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
-        toggle={{ checked: on, onCheckedChange: setOn, text: on ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { location.hash = "skills" })} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
+      <TopBar slot="actions">
+        <>
+          <label className="flex items-center gap-2">
+            <span className="max-sm:hidden">{tr("创建后启用")}</span>
+            <Switch checked={on} onCheckedChange={setOn} aria-label={tr("创建后启用")} />
+          </label>
+          <Separator orientation="vertical" className="mx-1 h-5" />
+          <EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { location.hash = "skills" })} onSave={create} onBlocked={() => setTried(true)} reason={reason} />
+        </>
+      </TopBar>
       <DetailGrid aside={
         <SidePanel>
           <h3 className="text-xs text-muted-foreground">{tr("详情")}</h3>
@@ -264,8 +285,10 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
   const [edit, setEdit] = useState<{ name: string; what: string; doc: string } | null>(null)
   const [tried, setTried] = useState(false)
   const [expandedDoc, setExpandedDoc] = useState(false)
+  const [showSource, setShowSource] = useState(false)
   const doc = docOf(s)
-  const longDoc = doc.split("\n").length > 20
+  const body = doc.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "")
+  const longDoc = body.split("\n").length > 20
   const guard = useDraftGuard(!!edit && (edit.name !== s.name || edit.what !== s.what || edit.doc !== docOf(s)))
   const bad = edit && { name: !edit.name.trim(), what: !edit.what.trim() }
   const saveEdit = () => {
@@ -328,7 +351,19 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
         </> : <>
           <Prop label={tr("做什么")}><p className="text-base">{s.what}</p></Prop>
           <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
-            <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap" style={longDoc && !expandedDoc ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 20, overflow: "hidden" } : undefined}>{doc}</pre>
+            <div className="mb-2 flex justify-end">
+              <Button variant="ghost" size="xs" onClick={() => setShowSource((source) => !source)}>{showSource ? tr("查看排版") : tr("查看源码")}</Button>
+            </div>
+            {showSource ? (
+              <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap" style={longDoc && !expandedDoc ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 20, overflow: "hidden" } : undefined}>{doc}</pre>
+            ) : (
+              <div className="relative">
+                <div className={cn("space-y-3", longDoc && !expandedDoc && "max-h-96 overflow-hidden")}>
+                  <ReactMarkdown components={markdownComponents}>{body}</ReactMarkdown>
+                </div>
+                {longDoc && !expandedDoc && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-card to-transparent" />}
+              </div>
+            )}
             {longDoc && <Button variant="ghost" size="sm" className="mt-2" onClick={() => setExpandedDoc((expanded) => !expanded)}>{expandedDoc ? tr("收起") : tr("展开全部")}</Button>}
           </FoldCard>
         </>}

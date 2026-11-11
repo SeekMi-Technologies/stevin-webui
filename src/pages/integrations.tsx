@@ -103,10 +103,10 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
         { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
         { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
       ]}>
-        <ListIcons>
+        {!(view === "yours" && rows.length === 0) && <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
-        </ListIcons>
+        </ListIcons>}
       </ListToolbar>
       {view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
@@ -119,7 +119,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
               <TableHead>{tr("名称")}</TableHead>
               <TableHead className="hidden w-24 md:table-cell">{tr("能力数量")}</TableHead>
               <TableHead className="w-36">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -232,8 +232,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
             <AlertTitle>{tr("连接异常")}{i.issue && <>{" "}<span className="ml-2 text-xs font-normal text-muted-foreground">{tr("{0} 起", [i.issue.since])}</span></>}</AlertTitle>
             <AlertDescription className="!text-foreground/80">{i.issue?.summary ?? tr("最近一次检查失败，重新连接后再试。")}</AlertDescription>
             <div className="col-start-2 mt-2 flex flex-wrap gap-2">
-              <Button size="sm" variant="outline">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button>
-              <Button size="sm" variant="ghost" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>
+              <Button size="sm" variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>
             </div>
           </Alert>
         )}

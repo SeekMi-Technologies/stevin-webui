@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
 import { DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -70,10 +71,10 @@ export function McpsPage({ sub }: { sub?: string }) {
         { value: "yours", label: tr("已接入"), count: installed.length },
         { value: "discover", label: tr("可接入"), count: catalog.length },
       ]}>
-        <ListIcons>
+        {!(view === "yours" && installed.length === 0) && <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
-        </ListIcons>
+        </ListIcons>}
         {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
         <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
       </ListToolbar>
@@ -88,7 +89,7 @@ export function McpsPage({ sub }: { sub?: string }) {
               <TableHead>{tr("名称")}</TableHead>
               <TableHead className="hidden w-32 md:table-cell">{view === "yours" ? tr("已启用 / 总工具") : tr("工具数量")}</TableHead>
               <TableHead className="w-32">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -309,10 +310,13 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
               if (!rows.length) return null
               const n = all.filter((t) => allowed.has(t.name)).length
               const mode = n === all.length ? "allow" : n === 0 ? "deny" : "custom"
-              const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
+              const setMode = (v: string) => {
+                if (v === "allow") setAllowed((a) => new Set([...a, ...all.map((t) => t.name)]))
+                else if (v === "deny") setAllowed((a) => new Set([...a].filter((x) => !all.some((t) => t.name === x))))
+              }
               return (
                 <Collapsible key={g.id} defaultOpen={g.id === firstGroupId} className={cn(gi > 0 && "border-t")}>
-                  {/* One line, as Claude's tool groups: ⌄, the kind, its count, the whole-group menu
+                  {/* One line, as Claude's tool groups: ⌄, the kind, its count, the whole-group control
                       at the right, all on one centre line; what the kind means is the first line
                       of the open group, set under the name like the tools. */}
                   <div className="flex h-12 items-center gap-3 bg-muted/30 px-5">
@@ -322,8 +326,11 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
                       <Badge variant="outline" className="rounded-full font-normal tabular-nums">{n}/{all.length}</Badge>
                     </CollapsibleTrigger>
                     {g.id !== "delete" && (
-                      <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [g.label])} className="w-28"
-                        options={[{ value: "allow", label: tr("全部允许") }, { value: "deny", label: tr("全部拒绝") }, { value: "custom", label: tr("自定义"), disabled: true }]} />
+                      <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={mode} onValueChange={setMode} aria-label={tr("{0}工具", [g.label])} className="shrink-0">
+                        <ToggleGroupItem value="allow"><span className="max-sm:hidden">{tr("全部允许")}</span><span className="sm:hidden">{tr("允许")}</span></ToggleGroupItem>
+                        <ToggleGroupItem value="deny"><span className="max-sm:hidden">{tr("全部拒绝")}</span><span className="sm:hidden">{tr("拒绝")}</span></ToggleGroupItem>
+                        <ToggleGroupItem value="custom" disabled><span>{tr("自定义")}</span></ToggleGroupItem>
+                      </ToggleGroup>
                     )}
                   </div>
                   <CollapsibleContent>

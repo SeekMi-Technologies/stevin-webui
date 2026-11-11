@@ -33,9 +33,8 @@ function emailSub(email: string) {
   return at < 0 ? email : <>{email.slice(0, at)}<wbr />@{email.slice(at + 1)}</>
 }
 
-// Invite by email (shadcn's Card, Field, InputGroup, Button; the role is the console's MenuSelect,
-// like the role column below): a head with 邀请 at its right, then one row per person — email
-// with a mail icon, role — and 再添加一个 for another row (rows after the first can be removed).
+// Invite by email: a plain card with a title and description, one row per person — email with a
+// mail icon, role — and an action row with 再添加一个 and 邀请 (rows after the first can be removed).
 // 邀请 checks each address and that it isn't a member already, then adds them to the list as
 // 已邀请; a wrong one is marked in place and nothing is sent. It folds (shadcn's Collapsible,
 // with the same ⌄ as MCP's tool groups) and starts folded, so the list comes first; 邀请 and
@@ -68,16 +67,14 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
   return (
     <Collapsible open={open} className={open ? undefined : "hidden"}>
     <CollapsibleContent>
-    {/* Drawn as the table under it (and as 最近的改动 on the permissions page): a 40-tall grey
-        header row with 邀请 at its end, then one 48-tall line per address. */}
-    <div className="overflow-hidden rounded-xl border">
-      <div className="flex h-10 items-center gap-2 bg-muted/50 pr-1.5 pl-4 text-sm">
-        {tr("通过邮箱邀请新成员")}
-        <Button size="sm" className="ml-auto" onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+    <div className="rounded-xl border p-4">
+      <div className="mb-4">
+        <h3 className="text-sm font-medium">{tr("通过邮箱邀请新成员")}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{tr("被邀请的人会收到一封邮件，按所选角色加入。")}</p>
       </div>
-      <ul className="divide-y border-t">
+      <ul className="flex flex-col gap-3">
         {rows.map((r) => (
-          <li key={r.key} className="grid gap-2 px-4 py-2 sm:grid-cols-2 sm:gap-4">
+          <li key={r.key} className="grid gap-2 sm:grid-cols-2 sm:gap-4">
             <Field data-invalid={!!errors[r.key] || undefined} className="gap-1">
               <FieldLabel htmlFor={`invite-${r.key}`} className="sr-only">{tr("邮箱地址")}</FieldLabel>
               <InputGroup>
@@ -101,10 +98,11 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
             </Field>
           </li>
         ))}
-        <li className="flex h-10 items-center px-2">
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
-        </li>
       </ul>
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
+        <Button size="sm" onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+      </div>
     </div>
     </CollapsibleContent>
     </Collapsible>
@@ -161,7 +159,7 @@ export function PeoplePage() {
       <ListToolbar value={acct} onValueChange={setAcct} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
-        { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
+        { value: "roster", label: tr("未开账号"), count: items.filter((p) => p.account === "none").length },
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
@@ -184,7 +182,7 @@ export function PeoplePage() {
                 <TableHead className="w-28">{tr("状态")}</TableHead>
                 <TableHead className="hidden w-28 sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 md:table-cell">{tr("已绑定渠道")}</TableHead>
-                <TableHead className="w-12" />
+                <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

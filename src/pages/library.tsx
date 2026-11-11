@@ -37,11 +37,11 @@ export function LibraryPage({ sub }: { sub?: string }) {
         { value: tr("逐字稿"), label: tr("逐字稿"), count: all.filter((l) => l.kind === tr("逐字稿")).length },
         { value: tr("文件"), label: tr("文件"), count: all.filter((l) => l.kind === tr("文件")).length },
       ]}>
-        <ListIcons>
+        {all.length > 0 && <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
           <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((l: LibItem) => l.name)} />
-        </ListIcons>
+        </ListIcons>}
       </ListToolbar>
 
       <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owner}`, onClear: () => setOwner("all") }]} />
@@ -56,7 +56,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
                 <TableHead>{tr("名称")}</TableHead>
                 <TableHead className="hidden w-28 text-right sm:table-cell">{tr("时长 / 大小")}</TableHead>
                 <TableHead className="w-36">{tr("创建时间")}</TableHead>
-                <TableHead className="w-12" />
+                <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

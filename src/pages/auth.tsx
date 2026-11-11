@@ -44,7 +44,7 @@ function AuthShell({ children }: { children: ReactNode }) {
   return (
     <main className="auth-size-a flex min-h-svh flex-col items-center justify-center bg-sidebar px-5 pt-[max(40px,6vh)] pb-[max(40px,12vh)]">
       <div className="flex w-full min-w-0 max-w-[440px] flex-col gap-6">
-        <a href="#activity" aria-label="Stevin" className="self-center text-muted-foreground/40">
+        <a href="#activity" aria-label="Stevin" className="self-center text-foreground">
           <StevinLogo className="h-[30px] w-auto" />
         </a>
         {children}
@@ -65,7 +65,7 @@ function AuthShell({ children }: { children: ReactNode }) {
               ))}
             </ToggleGroup>
           </div>
-          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:whitespace-nowrap [&_a]:underline-offset-2 [&_a:hover]:underline">
+          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:whitespace-nowrap [&_a]:underline [&_a]:decoration-muted-foreground/40 [&_a]:underline-offset-4 [&_a]:text-text-secondary [&_a:hover]:text-foreground">
             <a href={marketingUrl("/signin")}>{tr("登录其他工作区")}</a>
             <span aria-hidden="true">·</span>
             <a href={marketingUrl("/get-started")}>{tr("创建新工作区")}</a>
