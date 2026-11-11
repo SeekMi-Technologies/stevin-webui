@@ -438,7 +438,7 @@ export default function App() {
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) : undefined
-  const wide = !status && !sub && ["activity", "automations", "library", "skills", "integrations", "mcps", "people", "permissions", "usage"].includes(cur.id)
+  const wide = !status && !sub && ["activity", "live", "automations", "library", "skills", "integrations", "mcps", "people", "permissions", "usage"].includes(cur.id)
   return (
     <TooltipProvider>
       <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
