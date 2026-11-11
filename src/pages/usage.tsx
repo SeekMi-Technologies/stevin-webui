@@ -59,7 +59,7 @@ export function UsagePage() {
             <span className="text-sm">{tr("已含额度")}</span>
             <span className="text-sm tabular-nums">{used.toLocaleString()} / {included.toLocaleString()} credits</span>
           </div>
-          <Progress value={pct} className="[&_[data-slot=progress-indicator]]:bg-info-border" />
+          <Progress aria-label={tr("已含额度")} value={pct} className="[&_[data-slot=progress-indicator]]:bg-info-border" />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">{tr("已用 {0}% · 11月1日重置", [pct])}</p>
             <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
@@ -101,7 +101,7 @@ export function UsagePage() {
                     <span className="font-mono text-xs">{m.model}</span>
                     <span className="text-muted-foreground tabular-nums">{m.credits.toLocaleString()} · {share}%</span>
                   </div>
-                  <Progress value={share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
+                  <Progress aria-label={tr("模型 {0} 用量占比", [m.model])} value={share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
                 </div>
               )
             })}
