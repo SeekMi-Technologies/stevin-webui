@@ -721,8 +721,8 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           <div className="flex items-center gap-2">
             <Tabs value={tab} onValueChange={setTab}>
               <TabsList>
-                <TabsTrigger value="runs" className="px-3">{tr("运行情况")}</TabsTrigger>
-                <TabsTrigger value="usage" className="px-3">{tr("用量")}</TabsTrigger>
+                <TabsTrigger value="runs" aria-controls={undefined} className="px-3">{tr("运行情况")}</TabsTrigger>
+                <TabsTrigger value="usage" aria-controls={undefined} className="px-3">{tr("用量")}</TabsTrigger>
               </TabsList>
             </Tabs>
             <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownCount(PAGE) }} options={RANGES} label={tr("时间范围")} align="end" className="ml-auto" />

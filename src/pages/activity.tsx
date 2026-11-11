@@ -106,7 +106,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <CardDescription>{todo.length ? tr("还有 {0} 项设置待完成，可随时继续。", [todo.length]) : tr("基础设置已完成，可以开始使用。")}</CardDescription>
               <CardAction className="flex h-5.5 items-center gap-3">
                 <div className="hidden items-center gap-2 sm:flex">
-                  <Progress value={(done.length / steps.length) * 100} className="h-1.5 w-20" />
+                  <Progress aria-label={tr("设置进度 {0}/{1}", [done.length, steps.length])} value={(done.length / steps.length) * 100} className="h-1.5 w-20" />
                   <span className="text-xs text-muted-foreground tabular-nums">{done.length}/{steps.length}</span>
                 </div>
                 <Button variant="ghost" size="sm" className="text-text-secondary" onClick={() => { setSkipped(true); try { localStorage.setItem(setupKey, "1") } catch { /* private browser */ } }}>{tr("跳过")}</Button>
@@ -165,7 +165,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         <Tabs value={filter} onValueChange={setFilter} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
-              <TabsTrigger key={f.id} value={f.id} className="gap-1.5 px-3">
+              <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3">
                 {f.label}<span className="text-muted-foreground tabular-nums">{items.filter(f.match).length}</span>
               </TabsTrigger>
             ))}
@@ -209,7 +209,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {paged.rows.map((t) => {
               const Icon = SOURCE_ICON[t.source]
               return (
-                <OpenableTableRow key={t.id} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
+                <OpenableTableRow key={t.id} className={t.status === "review" ? "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]" : undefined} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
                   <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
                   <TableCell className="hidden md:table-cell">{t.source}</TableCell>
                   <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
