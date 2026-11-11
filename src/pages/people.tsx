@@ -34,7 +34,7 @@ function emailSub(email: string) {
 }
 
 // Invite by email: a plain card with a title and description, one row per person — email with a
-// mail icon, role — and an action row with 再添加一个 and 邀请 (rows after the first can be removed).
+// mail icon, role — and an action row with 再添加一个 and 发送邀请 (rows after the first can be removed).
 // 邀请 checks each address and that it isn't a member already, then adds them to the list as
 // 已邀请; a wrong one is marked in place and nothing is sent. It folds (shadcn's Collapsible,
 // with the same ⌄ as MCP's tool groups) and starts folded, so the list comes first; 邀请 and
@@ -101,7 +101,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
       </ul>
       <div className="mt-4 flex items-center justify-between gap-2">
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
-        <Button size="sm" onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+        <Button size="sm" onClick={invite}><UserPlus data-icon="inline-start" />{tr("发送邀请")}</Button>
       </div>
     </div>
     </CollapsibleContent>
@@ -167,7 +167,7 @@ export function PeoplePage() {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
         </ListIcons>
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
-        <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
+        <Button variant={inviting ? "outline" : "default"} aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
           <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
         </Button>
       </ListToolbar>

@@ -10,7 +10,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { MenuSelect } from "@/components/menu-select"
 import { cn } from "@/lib/utils"
 import { ROLES, type Role } from "@/data"
@@ -130,10 +129,10 @@ export function PermissionsPage() {
         { value: "all", label: tr("全部|权限"), count: total },
         { value: "custom", label: tr("已修改|权限"), count: custom },
       ]}>
-        <Popover>
-          <PopoverTrigger asChild><Button variant="ghost" size="sm"><CircleHelp data-icon="inline-start" />{tr("说明")}</Button></PopoverTrigger>
-          <PopoverContent className="max-w-72 text-sm">{tr("展开权限分组，点击角色旁的编辑图标修改该列，完成后点击「保存」。与默认值不同的单元格会高亮显示。")}</PopoverContent>
-        </Popover>
+        <Tooltip>
+          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
+          <TooltipContent className="max-w-72">{tr("展开权限分组，点击角色旁的编辑图标修改该列，完成后点击「保存」。与默认值不同的单元格会高亮显示。")}</TooltipContent>
+        </Tooltip>
         {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
             unfolding under the toolbar. */}
         <Button variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">

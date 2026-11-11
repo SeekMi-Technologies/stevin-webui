@@ -5,11 +5,13 @@ import { StatusBadge } from "@/components/status"
 import * as React from "react"
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronRight, CirclePause, CirclePlay, Copy, Eye, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
+import { ChevronRight, CirclePause, CirclePlay, Code, Copy, Eye, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Input } from "@/components/ui/input"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
@@ -351,19 +353,32 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
         </> : <>
           <Prop label={tr("做什么")}><p className="text-base">{s.what}</p></Prop>
           <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
-            <div className="mb-2 flex justify-end">
-              <Button variant="ghost" size="xs" onClick={() => setShowSource((source) => !source)}>{showSource ? tr("查看排版") : tr("查看源码")}</Button>
-            </div>
-            {showSource ? (
-              <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap" style={longDoc && !expandedDoc ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 20, overflow: "hidden" } : undefined}>{doc}</pre>
-            ) : (
-              <div className="relative">
-                <div className={cn("space-y-3", longDoc && !expandedDoc && "max-h-96 overflow-hidden")}>
-                  <ReactMarkdown components={markdownComponents}>{body}</ReactMarkdown>
+            <div className="relative">
+              <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={showSource ? "source" : "formatted"} onValueChange={(value) => { if (value) setShowSource(value === "source") }} aria-label={tr("完整说明")} className="absolute top-2 right-2 z-10">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem value="formatted" aria-label={tr("排版")} className="aria-checked:bg-muted aria-checked:text-foreground"><Eye /></ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>{tr("排版")}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem value="source" aria-label={tr("源码")} className="aria-checked:bg-muted aria-checked:text-foreground"><Code /></ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>{tr("源码")}</TooltipContent>
+                </Tooltip>
+              </ToggleGroup>
+              {showSource ? (
+                <pre className="rounded-lg bg-sidebar p-4 pr-20 font-mono text-xs leading-relaxed whitespace-pre-wrap" style={longDoc && !expandedDoc ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 20, overflow: "hidden" } : undefined}>{doc}</pre>
+              ) : (
+                <div className="relative">
+                  <div className={cn("space-y-3 pr-20", longDoc && !expandedDoc && "max-h-96 overflow-hidden")}>
+                    <ReactMarkdown components={markdownComponents}>{body}</ReactMarkdown>
+                  </div>
+                  {longDoc && !expandedDoc && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-card to-transparent" />}
                 </div>
-                {longDoc && !expandedDoc && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-card to-transparent" />}
-              </div>
-            )}
+              )}
+            </div>
             {longDoc && <Button variant="ghost" size="sm" className="mt-2" onClick={() => setExpandedDoc((expanded) => !expanded)}>{expandedDoc ? tr("收起") : tr("展开全部")}</Button>}
           </FoldCard>
         </>}
