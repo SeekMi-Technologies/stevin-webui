@@ -76,7 +76,7 @@ export function SettingsDialog() {
   const request = React.useCallback((action: () => void) => {
     if (dirty) { setPending(() => action); return }
     setActive(null); setDirty(false); action()
-  }, [dirty])
+  }, [dirty, setDirty])
   React.useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = "" } }

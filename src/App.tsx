@@ -158,6 +158,8 @@ function useHashRoute() {
     }
     window.addEventListener("hashchange", on)
     return () => window.removeEventListener("hashchange", on)
+    // guard is a fresh object every render; only these two fields matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guard.dirty, guard.request])
   return route
 }
