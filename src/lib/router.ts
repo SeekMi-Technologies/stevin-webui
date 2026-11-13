@@ -15,7 +15,8 @@ export function routeOf(pathname: string, hash = ""): string {
   const path = pathname.replace(/^\/+|\/+$/g, "")
   const legacy = hash.replace(/^#\/?/, "")
   if (legacy && !path) return legacy
-  if (legacy && /^\d+$/.test(legacy) && !path.includes("/")) return `${path}/${legacy}`
+  // Core's own pages address a record as /<page>#/<id> (the agent still links that way).
+  if (/^#\//.test(hash) && legacy && !path.includes("/")) return `${path}/${legacy}`
   return path || "activity"
 }
 
@@ -29,7 +30,8 @@ export function canonicalUrl(pathname: string, search: string, hash: string): st
   const legacy = hash.replace(/^#\/?/, "")
   if (!legacy) return null
   const path = pathname.replace(/^\/+|\/+$/g, "")
-  if (path && !/^\d+$/.test(legacy)) return null // an in-page anchor, not an address
+  // #section on a page is an in-page anchor; only #/<id> (core's record form) is an address.
+  if (path && (!/^#\//.test(hash) || path.includes("/"))) return null
   return pathOf(routeOf(pathname, hash)) + search
 }
 
