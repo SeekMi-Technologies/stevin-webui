@@ -25,6 +25,7 @@ import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
 import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
+import { navigate } from "@/lib/router"
 
 export function McpsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
@@ -57,7 +58,7 @@ export function McpsPage({ sub }: { sub?: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { setInstalled((a) => a.filter((x) => x.id !== removing!.id)); toast(tr("已卸载 {0}", [removing!.name])); setRemoving(null); location.hash = "mcps" }}>{tr("卸载")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={() => { setInstalled((a) => a.filter((x) => x.id !== removing!.id)); toast(tr("已卸载 {0}", [removing!.name])); setRemoving(null); navigate("mcps") }}>{tr("卸载")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -139,7 +140,7 @@ export function McpsPage({ sub }: { sub?: string }) {
         mcpInstalled.push(m)
         setInstalled((a) => [...a, m])
         setCustom(false)
-        location.hash = `mcps/${m.id}`
+        navigate(`mcps/${m.id}`)
         toast(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
       }} />
     </div>
@@ -276,7 +277,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           <Prop label={tr("简介")}><span>{m.desc}</span></Prop>
           {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
           <Prop label={tr("来源")}><span>{installed ? m.source : tr("托管")}</span></Prop>
-          <Prop label={tr("主页")}><a href="#mcps" className="w-fit underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
+          <Prop label={tr("主页")}><a href="/mcps" className="w-fit underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
         </SidePanel>
       }>
       {!installed ? (

@@ -269,7 +269,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
               <CardContent className="divide-y">
                 {i.recentCalls.slice(0, 3).map((call) => (
                   <div key={`${call.time}-${call.taskId ?? call.title}`} className="flex items-center justify-between gap-4 py-3">
-                    {call.taskId ? <a href={`#activity/${call.taskId}`} className="min-w-0 truncate hover:underline">{call.title}</a> : <span className="min-w-0 truncate">{call.title}</span>}
+                    {call.taskId ? <a href={`/activity/${call.taskId}`} className="min-w-0 truncate hover:underline">{call.title}</a> : <span className="min-w-0 truncate">{call.title}</span>}
                     <time className="shrink-0 text-xs text-muted-foreground">{call.time}</time>
                   </div>
                 ))}

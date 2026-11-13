@@ -44,7 +44,7 @@ function AuthShell({ children }: { children: ReactNode }) {
   return (
     <main className="auth-size-a flex min-h-svh flex-col items-center justify-center bg-sidebar px-5 pt-[max(40px,6vh)] pb-[max(40px,12vh)]">
       <div className="flex w-full min-w-0 max-w-[440px] flex-col gap-6">
-        <a href="#activity" aria-label="Stevin" className="self-center text-muted-foreground/40">
+        <a href="/" aria-label="Stevin" className="self-center text-muted-foreground/40">
           <StevinLogo className="h-[30px] w-auto" />
         </a>
         {children}

@@ -28,6 +28,7 @@ import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, t
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 import { cn } from "@/lib/utils"
+import { navigate } from "@/lib/router"
 
 const FILTERS = [
   { id: "all", label: tr("全部"), match: () => true },
@@ -90,7 +91,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const decide = (task: Task, ok: boolean) => {
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     setOpen(null)
-    if (sub) location.hash = "activity"
+    if (sub) navigate("activity")
     toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
   }
 
@@ -190,7 +191,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           <PageEmpty icon={<ListTodo />} title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
             <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
-            <Button variant="secondary" asChild><a href="#live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+            <Button variant="secondary" asChild><a href="/live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
         ) : !tools.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
@@ -234,7 +235,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
           ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
           the grey panel goes under the main column. */}
-      <Dialog open={!!taskOpen} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false); if (sub) location.hash = "activity" } }}>
+      <Dialog open={!!taskOpen} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false); if (sub) navigate("activity") } }}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {taskOpen && <>
@@ -305,7 +306,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto" asChild>
-                  <a href={`#automations/${taskOpen.automation}`} onClick={() => { setOpen(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`/automations/${taskOpen.automation}`} onClick={() => { setOpen(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
               {taskOpen.status === "review" ? (

@@ -37,6 +37,7 @@ import { InputGroupInput } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
 import { Bell, Bot, MessagesSquare, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
+import { navigate } from "@/lib/router"
 
 const TRIGGER_ICON: Record<TriggerKind, typeof Clock> = { schedule: Clock, base: Table2, github: GitBranch, webhook: Webhook }
 const MODELS = [{ value: "default", label: tr("默认（gpt-5.1）") }, { value: "gpt-5.1", label: "gpt-5.1" }, { value: "gpt-5.1-mini", label: "gpt-5.1-mini" }]
@@ -429,7 +430,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(() => (fresh ? [] : [...seed]))
   const [deleting, setDeleting] = useState<Automation | null>(null)
   useEffect(() => {
-    const on = () => { location.hash = "automations/new" }
+    const on = () => { navigate("automations/new") }
     window.addEventListener("hl:new-automation", on)
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
@@ -454,7 +455,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
     const a: Automation = { id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: d.name.trim(), goal: d.goal.trim(), ...fromTriggers(d.triggers), ...settingsFrom(d), enabled: d.enabled, last: tr("尚未运行"), lastOk: true, runs7d: 0, owner: tr("陈思远"), model: d.model, limit: d.limit }
     seed.unshift(a)
     setItems((all) => [a, ...all])
-    location.hash = `automations/${a.id}`
+    navigate(`automations/${a.id}`)
     toast(tr("自动化已创建"), { description: a.name })
   }
   // 复制一份: the same automation, off, never run, opened at once.
@@ -462,7 +463,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
     const a: Automation = { ...src, id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, name: tr("{0}（副本）", [src.name]), enabled: false, last: tr("尚未运行"), lastOk: true, runs7d: 0, owner: tr("陈思远") }
     seed.unshift(a)
     setItems((all) => [a, ...all])
-    location.hash = `automations/${a.id}`
+    navigate(`automations/${a.id}`)
     toast(tr("副本已创建，默认停用"), { description: a.name })
   }
   // 添加 a template: it joins yours switched off, so its triggers and recipients get a look first.
@@ -475,7 +476,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
     toast(tr("已添加 {0}", [a.name]), { description: tr("默认停用。请检查触发条件后再启用。"), action: { label: tr("查看"), onClick: () => openDetail("automations", a.id) } })
   }
   if (sub === "new") return <NewAutomation onCreate={create} />
-  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { remove(shown.id); location.hash = "automations" }} onDuplicate={() => duplicate(shown)} />
+  if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { remove(shown.id); navigate("automations") }} onDuplicate={() => duplicate(shown)} />
 
   const empty = (
     <PageEmpty icon={<Zap />} title={tr("创建第一个自动化")} description={tr("选择模板，设置时间或触发条件，再启用自动化。")}>
@@ -494,7 +495,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
         </ListIcons>
-        <Button onClick={() => { location.hash = "automations/new" }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
+        <Button onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
       </ListToolbar>
       {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
       <ListTable>
@@ -581,7 +582,7 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
         toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), text: d.enabled ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
       {/* 取消 and 创建 sit in the sticky top bar, in reach however far the form scrolls. */}
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { location.hash = "automations" })} onSave={() => guard.commit(() => onCreate(d))} onBlocked={() => setTried(true)} reason={missing} /></TopBar>
+      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { navigate("automations") })} onSave={() => guard.commit(() => onCreate(d))} onBlocked={() => setTried(true)} reason={missing} /></TopBar>
       <AutomationForm d={d} set={set} strict={tried} owner={tr("陈思远")} />
     </div>
   )
@@ -696,7 +697,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
             <TriangleAlert />
             <AlertTitle>{tr("上次运行失败")}</AlertTitle>
             <AlertDescription className="!text-foreground/80">{tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。")}</AlertDescription>
-            {failedTask && <Button variant="outline" size="sm" asChild className="col-start-2 w-fit"><a href={`#activity/${failedTask.id}`}>{tr("查看对话")}<ArrowUpRight data-icon="inline-end" /></a></Button>}
+            {failedTask && <Button variant="outline" size="sm" asChild className="col-start-2 w-fit"><a href={`/activity/${failedTask.id}`}>{tr("查看对话")}<ArrowUpRight data-icon="inline-end" /></a></Button>}
           </Alert>
         )}
         <section className="flex flex-col gap-3">
@@ -799,7 +800,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                         <TableCell className="text-right">
                           {r.result === "skipped" ? <span className="text-muted-foreground">—</span> : (
                             <Button variant="link" size="sm" className="h-auto px-0 max-sm:size-6" asChild>
-                              <a href="#activity" aria-label={tr("查看对话")}><span className="max-sm:hidden">{tr("查看对话")}</span><ArrowUpRight className="sm:hidden" /></a>
+                              <a href="/" aria-label={tr("查看对话")}><span className="max-sm:hidden">{tr("查看对话")}</span><ArrowUpRight className="sm:hidden" /></a>
                             </Button>
                           )}
                         </TableCell>

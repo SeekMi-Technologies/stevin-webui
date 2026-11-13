@@ -26,6 +26,7 @@ import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
 import { useDemo } from "@/demo"
 import { cn } from "@/lib/utils"
+import { navigate } from "@/lib/router"
 
 export function SkillsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
@@ -54,11 +55,11 @@ export function SkillsPage({ sub }: { sub?: string }) {
   const create = (k: Skill) => {
     seed.unshift(k as (typeof seed)[number])
     setItems((all) => [k, ...all])
-    location.hash = `skills/${k.id}`
+    navigate(`skills/${k.id}`)
     toast(tr("技能已创建"), { description: k.name })
   }
   if (sub === "new") return <NewSkill taken={items.map((k) => k.id)} onCreate={create} />
-  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const copy = { ...shown, id: `${shown.id}-copy-${n}`, name: tr("{0}（副本）", [shown.name]), on: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); location.hash = `skills/${copy.id}`; toast(tr("副本已创建，默认停用"), { description: copy.name }) }} />
+  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const copy = { ...shown, id: `${shown.id}-copy-${n}`, name: tr("{0}（副本）", [shown.name]), on: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast(tr("副本已创建，默认停用"), { description: copy.name }) }} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -75,7 +76,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
         <Button variant="outline" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
           <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
         </Button>
-        <Button onClick={() => { location.hash = "skills/new" }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
+        <Button onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </ListToolbar>
       {/* A first login has no skills yet: say what they are and where to get the first. */}
       {view === "yours" && !items.length ? (
@@ -177,7 +178,7 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
         meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
         toggle={{ checked: on, onCheckedChange: setOn, text: on ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { location.hash = "skills" })} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
+      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { navigate("skills") })} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
       <DetailGrid aside={
         <SidePanel>
           <h3 className="text-xs text-muted-foreground">{tr("详情")}</h3>

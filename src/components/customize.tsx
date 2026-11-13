@@ -18,7 +18,7 @@ export function CustomizeNav({ current }: { current: (typeof CUSTOMIZE)[number][
       {CUSTOMIZE.map((c) => (
         <Button key={c.id} variant="ghost" asChild aria-current={c.id === current ? "page" : undefined}
           className={cn("px-3 font-normal", c.id === current ? "bg-muted text-foreground hover:bg-muted" : "text-text-secondary")}>
-          <a href={`#${c.id}`}>{c.label}</a>
+          <a href={`/${c.id}`}>{c.label}</a>
         </Button>
       ))}
     </nav>

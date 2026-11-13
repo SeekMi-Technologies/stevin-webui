@@ -35,7 +35,7 @@ function StatusPage({ icon, code, title, children, actions }: {
 export function NotFoundPage() {
   return (
     <StatusPage icon={<FileQuestion />} code="404" title={tr("这个页面不存在")} actions={<>
-      <Button asChild><a href="#activity">{tr("回到活动")}</a></Button>
+      <Button asChild><a href="/">{tr("回到活动")}</a></Button>
       <Button variant="outline" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}><Search data-icon="inline-start" />{tr("搜索")}</Button>
     </>}>
       {tr("请检查地址，或返回活动页。")}

@@ -18,6 +18,7 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
+import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf } from "@/lib/router"
 import { automations, byModel, daily, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
@@ -92,11 +93,11 @@ const STATUS = {
   error: { label: tr("出错了"), page: ErrorPage },
 }
 const DEMO_PAGES = [
-  { href: "#login", label: tr("登录页"), icon: LogIn },
+  { href: "/login", label: tr("登录页"), icon: LogIn },
   { href: marketingUrl("/get-started"), label: tr("创建新工作区"), icon: UserPlus },
-  { href: "#nowhere", label: tr("404 页面"), icon: FileQuestion },
-  { href: "#offline", label: tr("断网"), icon: WifiOff },
-  { href: "#error", label: tr("加载出错"), icon: TriangleAlert },
+  { href: "/nowhere", label: tr("404 页面"), icon: FileQuestion },
+  { href: "/offline", label: tr("断网"), icon: WifiOff },
+  { href: "/error", label: tr("加载出错"), icon: TriangleAlert },
 ]
 
 // Whether the browser has a network; the shell shows the offline page while it has none.
@@ -125,11 +126,17 @@ function useShortcuts() {
   }, [])
 }
 
-function useHashRoute() {
-  const read = () => location.hash.slice(1) || "activity"
-  const [route, setRoute] = useState(read)
+function usePathRoute() {
+  const read = () => routeOf(location.pathname, location.hash)
+  const [route, setRoute] = useState(() => {
+    // An old hash address (#people, /automations#/41) is rewritten to its path once.
+    const canonical = canonicalUrl(location.pathname, location.search, location.hash)
+    if (canonical) history.replaceState(history.state, "", canonical)
+    return read()
+  })
   const current = useRef(route)
   const guard = useNavigationGuard()
+  useEffect(() => interceptLinks(), [])
   useEffect(() => {
     const key = "stevinRouteIndex"
     let position = Number(history.state?.[key] ?? 0)
@@ -153,11 +160,12 @@ function useHashRoute() {
       const delta = index - position
       if (delta) { restoring = { delta }; history.go(-delta); return }
       // A replaceState-driven navigation has no history step to undo.
-      history.replaceState({ ...history.state, [key]: position }, "", `#${current.current}`)
-      guard.request(() => { history.replaceState({ ...history.state, [key]: index }, "", `#${next}`); accept(next, index) })
+      const target = location.pathname + location.search
+      history.replaceState({ ...history.state, [key]: position }, "", pathOf(current.current))
+      guard.request(() => { history.replaceState({ ...history.state, [key]: index }, "", target); accept(next, index) })
     }
-    window.addEventListener("hashchange", on)
-    return () => window.removeEventListener("hashchange", on)
+    window.addEventListener("popstate", on)
+    return () => window.removeEventListener("popstate", on)
   }, [guard.dirty, guard.request])
   return route
 }
@@ -182,7 +190,7 @@ function ContentGroups({ run }: { run: (fn: () => void) => void }) {
   return CONTENT.map((g) => (
     <CommandGroup key={g.heading} heading={g.heading}>
       {g.items.map((i) => (
-        <CommandItem key={i.key} value={`${i.label} ${i.hint} ${i.key}`} onSelect={() => run(() => { location.hash = i.href })}>
+        <CommandItem key={i.key} value={`${i.label} ${i.hint} ${i.key}`} onSelect={() => run(() => { navigate(i.href) })}>
           <i.icon /><span className="truncate">{i.label}</span><span className="ml-auto max-w-[45%] truncate text-xs text-muted-foreground">{i.hint}</span>
         </CommandItem>
       ))}
@@ -204,7 +212,7 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         <CommandEmpty>{tr("没有找到。")}</CommandEmpty>
         <CommandGroup heading={tr("页面")}>
           {ALL.map((i) => (
-            <CommandItem key={i.id} value={`${i.label} ${i.id}`} onSelect={() => run(() => { location.hash = i.id })}>
+            <CommandItem key={i.id} value={`${i.label} ${i.id}`} onSelect={() => run(() => { navigate(i.id) })}>
               <i.icon />{i.label}
             </CommandItem>
           ))}
@@ -212,14 +220,14 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         <ContentGroups run={run} />
         <CommandSeparator />
         <CommandGroup heading={tr("操作")}>
-          <CommandItem onSelect={() => run(() => { location.hash = "activity"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />{tr("新建任务")}<CommandShortcut>N</CommandShortcut></CommandItem>
-          <CommandItem onSelect={() => run(() => { location.hash = "automations/new" })}><Zap />{tr("新建自动化")}</CommandItem>
+          <CommandItem onSelect={() => run(() => { navigate("activity"); setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />{tr("新建任务")}<CommandShortcut>N</CommandShortcut></CommandItem>
+          <CommandItem onSelect={() => run(() => { navigate("automations/new") })}><Zap />{tr("新建自动化")}</CommandItem>
           <CommandItem onSelect={() => run(() => openSettings())}><Settings />{tr("设置")}</CommandItem>
-          <CommandItem onSelect={() => run(() => { location.hash = "mcps"; setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />{tr("添加 MCP")}</CommandItem>
+          <CommandItem onSelect={() => run(() => { navigate("mcps"); setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />{tr("添加 MCP")}</CommandItem>
         </CommandGroup>
         <CommandSeparator />
         {SHOW_DEMOS && <CommandGroup heading={tr("演示")}>
-          <CommandItem onSelect={() => run(() => { setFresh(!fresh); location.hash = "activity" })}><Sparkles />{fresh ? tr("回到有数据的工作区") : tr("首次登录（空工作区）")}</CommandItem>
+          <CommandItem onSelect={() => run(() => { setFresh(!fresh); navigate("activity") })}><Sparkles />{fresh ? tr("回到有数据的工作区") : tr("首次登录（空工作区）")}</CommandItem>
           {DEMO_PAGES.map((d) => <CommandItem key={d.href} onSelect={() => run(() => { location.assign(d.href) })}><d.icon />{d.label}</CommandItem>)}
         </CommandGroup>}
         <CommandSeparator />
@@ -258,7 +266,7 @@ function AppSidebar({ route }: { route: string }) {
             <SidebarMenuButton tooltip={{ children: open ? tr("收起侧栏") : tr("展开侧栏"), hidden: false }} aria-label={open ? tr("收起侧栏") : tr("展开侧栏")} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
               <PanelLeft />
             </SidebarMenuButton>
-            <a href="#activity" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
+            <a href="/" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
               <StevinWordmark className="h-4 w-auto" />
             </a>
             {/* The organisation you're in, right after the mark (Stevin / Kuei); it opens
@@ -292,7 +300,7 @@ function AppSidebar({ route }: { route: string }) {
               {SIDEBAR.map((i) => (
                 <SidebarMenuItem key={i.id}>
                   <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
-                    <a href={`#${i.href ?? i.id}`}><i.icon /><span>{i.label}</span></a>
+                    <a href={`/${i.href ?? i.id}`}><i.icon /><span>{i.label}</span></a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -354,13 +362,13 @@ function AppSidebar({ route }: { route: string }) {
                 {SHOW_DEMOS && <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Sparkles />{tr("演示")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
-                    <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); location.hash = "activity" }}>{tr("首次登录（空工作区）")}</DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); navigate("activity") }}>{tr("首次登录（空工作区）")}</DropdownMenuCheckboxItem>
                     <DropdownMenuSeparator />
                     {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.href} asChild><a href={d.href}><d.icon />{d.label}</a></DropdownMenuItem>)}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" asChild><a href="#login"><LogOut />{tr("退出登录")}</a></DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" asChild><a href="/login"><LogOut />{tr("退出登录")}</a></DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first"><Settings /></SidebarMenuButton>
@@ -373,12 +381,12 @@ function AppSidebar({ route }: { route: string }) {
 }
 
 export default function App() {
-  const route = useHashRoute()
+  const route = usePathRoute()
   // 设置 is a dialog, not a page: an old #account (or #settings) link opens it over 活动.
   useEffect(() => {
     // 设置 is a dialog, and 用量 lives in it (套餐与用量): an old #account, #settings or #usage
     // link opens it over 活动.
-    if (route === "account" || route === "settings" || route === "usage") { history.replaceState(null, "", "#activity"); window.dispatchEvent(new HashChangeEvent("hashchange")); openSettings(route === "usage" ? "billing" : "account") }
+    if (route === "account" || route === "settings" || route === "usage") { navigate("activity", { replace: true }); openSettings(route === "usage" ? "billing" : "account") }
   }, [route])
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
@@ -461,7 +469,7 @@ export default function App() {
                   // A second-level page: no breadcrumb (its name is in the page's own head right
                   // under it); as Claude's plugin and connector pages, ← and the list it belongs to.
                   <>
-                    <a href={`#${cur.id}`} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                    <a href={`/${cur.id}`} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
                       <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
                       <span className="truncate">{cur.label}</span>
                     </a>

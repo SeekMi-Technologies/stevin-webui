@@ -96,18 +96,17 @@ test("demo email code rejects invalid codes and makes no requests", async () => 
   }
 })
 
-test("completion uses demo hash or sanitized live next and forced-password redirect", () => {
+test("completion goes home in demo, or to the sanitized live next and forced-password redirect", () => {
   const original = globalThis.window
   const destinations = []
   globalThis.window = { location: { origin: "https://console.example", assign: (path) => destinations.push(path), hash: "" } }
   const response = { user: { must_change_password: false } }
   try {
     demo.completeSignIn(response, "/people")
-    assert.equal(globalThis.window.location.hash, "activity")
     live.completeSignIn(response, "/people")
     live.completeSignIn(response, "//evil.example")
     live.completeSignIn({ user: { must_change_password: true } }, "/people")
-    assert.deepEqual(destinations, ["/people", "/", "/account"])
+    assert.deepEqual(destinations, ["/", "/people", "/", "/account"])
   } finally {
     globalThis.window = original
   }
