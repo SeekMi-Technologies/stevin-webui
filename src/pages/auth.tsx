@@ -19,6 +19,8 @@ import { lang, setLang, tr } from "@/i18n"
 import { AuthApiError, completeSignIn, isLiveAuth, sanitizeNext, sendEmailCode, ssoStartUrl, verifyEmailCode, type SsoProvider } from "@/lib/auth-api"
 import { marketingUrl } from "@/lib/marketing"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
+import { useQuery } from "@tanstack/react-query"
+import { api, type LoginOptions } from "@/lib/api"
 
 const DEFAULT_PROVIDERS: readonly SsoProvider[] = [
   { provider: "feishu", brand: "feishu" },
@@ -81,12 +83,32 @@ function LoginHeading() {
     <div className="flex flex-col gap-2">
       <h1 className="text-xl leading-7 font-medium">{tr("登录")}</h1>
       <p className="text-sm text-muted-foreground">{tr("查看 Stevin 的活动、集成、成员与用量。")}</p>
-      <p className="text-xs leading-5 text-muted-foreground">{DEMO_WORKSPACE_ADDR}.stevin.app</p>
+      <p className="text-xs leading-5 text-muted-foreground">{isLiveAuth ? window.location.host : `${DEMO_WORKSPACE_ADDR}.stevin.app`}</p>
     </div>
   )
 }
 
-export function LoginPage({ providers = DEFAULT_PROVIDERS }: { providers?: readonly SsoProvider[] } = {}) {
+// The SSO buttons core is ready to serve (GET /api/login-options). Until they arrive, and when
+// that read fails, sign-in by email code still works and no button points at a dead provider.
+function useLiveProviders(): readonly SsoProvider[] | undefined {
+  const { data } = useQuery({
+    queryKey: ["login-options"],
+    queryFn: () => api<LoginOptions>("/api/login-options", { redirectOn401: false }),
+    enabled: isLiveAuth,
+    staleTime: Infinity,
+  })
+  if (!isLiveAuth) return undefined
+  return (data?.sso_providers ?? []).flatMap((p): SsoProvider[] => {
+    if (p.key === "feishu") return [{ provider: "feishu", brand: p.brand === "lark" ? "lark" : "feishu" }]
+    if (p.key === "google") return [{ provider: "google", brand: "google" }]
+    if (p.key === "slack") return [{ provider: "slack", brand: "slack" }]
+    return [] // a provider this build has no button for
+  })
+}
+
+export function LoginPage({ providers: given }: { providers?: readonly SsoProvider[] } = {}) {
+  const live = useLiveProviders()
+  const providers = given ?? live ?? DEFAULT_PROVIDERS
   const params = new URLSearchParams(window.location.search)
   const next = sanitizeNext(params.get("next"))
   const errorCode = params.get("error") || ""

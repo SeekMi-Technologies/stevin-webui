@@ -25,6 +25,9 @@ import { LoginPage } from "@/pages/auth"
 import { marketingUrl } from "@/lib/marketing"
 import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
 import { useDemo } from "@/demo"
+import { SessionGate, useSession } from "@/session"
+import { logout } from "@/lib/auth-api"
+import { ROLE_LABEL } from "@/data"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE_IDS } from "@/components/customize"
 import { ActivityPage } from "@/pages/activity"
@@ -186,7 +189,9 @@ const CONTENT = [
 
 function ContentGroups({ run }: { run: (fn: () => void) => void }) {
   const search = useCommandState((s) => s.search)
-  if (!search) return null
+  const { live } = useSession()
+  // Demo records only: a signed-in console searches its own data once pages read core.
+  if (!search || live) return null
   return CONTENT.map((g) => (
     <CommandGroup key={g.heading} heading={g.heading}>
       {g.items.map((i) => (
@@ -203,6 +208,7 @@ function ContentGroups({ run }: { run: (fn: () => void) => void }) {
 function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { setTheme } = useTheme()
   const { fresh, setFresh } = useDemo()
+  const { visible } = useSession()
   const run = (fn: () => void) => { onOpenChange(false); fn() }
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title={tr("搜索")} description={tr("搜索页面、内容和操作")}>
@@ -211,7 +217,7 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
       <CommandList>
         <CommandEmpty>{tr("没有找到。")}</CommandEmpty>
         <CommandGroup heading={tr("页面")}>
-          {ALL.map((i) => (
+          {ALL.filter((i) => visible(i.id)).map((i) => (
             <CommandItem key={i.id} value={`${i.label} ${i.id}`} onSelect={() => run(() => { navigate(i.id) })}>
               <i.icon />{i.label}
             </CommandItem>
@@ -247,8 +253,25 @@ function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
   )
 }
 
+// The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
+// 自定义 opens the first of 集成 / 技能 / MCP they can reach, and hides when they reach none.
+function useSidebar_() {
+  const { visible } = useSession()
+  const firstCustomize = CUSTOMIZE_IDS.find(visible)
+  return SIDEBAR.flatMap((i) => i.id === "customize" ? (firstCustomize ? [{ ...i, href: firstCustomize }] : []) : visible(i.id) ? [i] : [])
+}
+
+// Sign out of this device: core ends the session and clears its cookie, then sign-in.
+export async function signOut() {
+  try { await logout() } finally { window.location.assign("/login") }
+}
+
 function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
+  const sidebar = useSidebar_()
+  const { me } = useSession()
+  const displayName = me.user.name || me.user.email || tr("账户")
+  const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
   const { open, toggleSidebar } = useSidebar()
   const { fresh, setFresh } = useDemo()
   const used = fresh ? 0 : byModel.reduce((n, model) => n + model.credits, 0)
@@ -297,7 +320,7 @@ function AppSidebar({ route }: { route: string }) {
                   <Search /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              {SIDEBAR.map((i) => (
+              {sidebar.map((i) => (
                 <SidebarMenuItem key={i.id}>
                   <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
                     <a href={`/${i.href ?? i.id}`}><i.icon /><span>{i.label}</span></a>
@@ -317,8 +340,8 @@ function AppSidebar({ route }: { route: string }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="lg" tooltip={tr("账户")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar aria-hidden="true" className="size-7"><AvatarFallback className="text-xs">{tr("陈")}</AvatarFallback></Avatar>
-                  <span className="min-w-0 truncate text-sm group-data-[collapsible=icon]:hidden"><span className="font-medium">{tr("陈思远")}</span><span className="mx-1.5 text-muted-foreground/60">/</span><span className="text-muted-foreground">Pro</span></span>
+                  <Avatar aria-hidden="true" className="size-7"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+                  <span className="min-w-0 truncate text-sm group-data-[collapsible=icon]:hidden"><span className="font-medium">{displayName}</span>{me.plan_name && <><span className="mx-1.5 text-muted-foreground/60">/</span><span className="text-muted-foreground">{me.plan_name}</span></>}</span>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
                   <span className="sr-only">{tr("账户")}</span>
                 </SidebarMenuButton>
@@ -327,8 +350,8 @@ function AppSidebar({ route }: { route: string }) {
                 {/* Who you are: your name with your plan at the right, then the company and your
                     role in it on one grey line. */}
                 <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-                  <span className="flex items-center justify-between gap-2 font-medium text-foreground">{tr("陈思远")}<Badge variant="secondary" className="font-normal">Pro</Badge></span>
-                  <span className="text-xs text-muted-foreground">{tr("Kuei · 所有者")}</span>
+                  <span className="flex items-center justify-between gap-2 font-medium text-foreground">{displayName}{me.plan_name && <Badge variant="secondary" className="font-normal">{me.plan_name}</Badge>}</span>
+                  <span className="text-xs text-muted-foreground">{[me.org_name, role].filter(Boolean).join(" · ")}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 py-2">
@@ -368,7 +391,7 @@ function AppSidebar({ route }: { route: string }) {
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" asChild><a href="/login"><LogOut />{tr("退出登录")}</a></DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onSelect={() => void signOut()}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first"><Settings /></SidebarMenuButton>
@@ -378,6 +401,13 @@ function AppSidebar({ route }: { route: string }) {
       <SidebarRail />
     </Sidebar>
   )
+}
+
+// A page core's nav does not offer this person is no page for them (core's own route would
+// 403 it): the same 404 an unknown address gets, rather than a page whose reads all fail.
+function PageGate({ id, children }: { id: string; children: React.ReactNode }) {
+  const { visible } = useSession()
+  return visible(id) ? children : <NotFoundPage />
 }
 
 export default function App() {
@@ -448,6 +478,7 @@ export default function App() {
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) : undefined
   return (
+    <SessionGate>
     <TooltipProvider>
       <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
         <AppSidebar route={cur.id} />
@@ -487,7 +518,7 @@ export default function App() {
             {/* 3 below the bar's line: the first row of every page (its segments, the head's tile, a card)
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
-              {status ? <status.page /> : <Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} />}
+              {status ? <status.page /> : <PageGate id={cur.id}><Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} /></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>
@@ -496,5 +527,6 @@ export default function App() {
       <SettingsDialog />
       <Toaster position="bottom-right" />
     </TooltipProvider>
+    </SessionGate>
   )
 }

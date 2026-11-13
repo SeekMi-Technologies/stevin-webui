@@ -7,7 +7,10 @@ import { defineConfig } from "vite"
 // same, so `npm run dev` talks to a local core (`hl run`, :8080 by default). Run core with
 // HL_PUBLIC_URL=http://localhost:5173: the Live socket only opens for that exact Origin.
 const core = process.env.HL_CORE_URL ?? "http://localhost:8080"
-const toCore = { target: core, changeOrigin: false, ws: true }
+// A remote core (HL_CORE_URL=https://sandbox.stevin.app) is behind a proxy that routes by Host,
+// so the Host must be its own; a local one keeps the browser's, which Live's Origin check needs.
+const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(core)
+const toCore = { target: core, changeOrigin: !local, secure: true, ws: true }
 
 // https://vite.dev/config/
 export default defineConfig({
