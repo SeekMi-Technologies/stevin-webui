@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
+import { navigate } from "@/lib/router"
 
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
   // The entity's tile.
@@ -220,4 +221,4 @@ export function EditActions({ onCancel, onSave, onBlocked, disabled, reason, sav
 export const announceSaved = () => window.dispatchEvent(new CustomEvent("hl:saved"))
 
 // Opens a second-level page: the list's route plus the entity's id (#automations/41).
-export const openDetail = (base: string, id: string | number) => { location.hash = `${base}/${id}` }
+export const openDetail = (base: string, id: string | number) => { navigate(`${base}/${id}`) }

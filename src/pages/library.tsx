@@ -223,7 +223,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
             <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
             <Prop label={tr("版本")}>
               <span className="flex items-center gap-2">v2 · {l.created}<Badge variant="secondary" className="ml-auto bg-background">{tr("当前")}</Badge></span>
-              <a href={`#library/${l.id}`} className="text-muted-foreground hover:underline">{tr("v1 · 10月20日 09:12")}</a>
+              <a href={`/library/${l.id}`} className="text-muted-foreground hover:underline">{tr("v1 · 10月20日 09:12")}</a>
             </Prop>
           </SidePanel>
         }>

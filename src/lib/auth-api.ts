@@ -18,7 +18,9 @@ export const AUTH_ENDPOINTS = {
   logout: "/auth/logout",
 } as const
 
-export const isLiveAuth = import.meta.env.VITE_AUTH_MODE === "live"
+// A production build signs in for real; the dev server keeps the click-through demo. Either
+// can be forced with VITE_AUTH_MODE=live|demo.
+export const isLiveAuth = (import.meta.env.VITE_AUTH_MODE ?? (import.meta.env.DEV ? "demo" : "live")) === "live"
 
 export class AuthApiError extends Error {
   status: number
@@ -105,6 +107,6 @@ export function completeSignIn(response: AuthResponse, next: string | null) {
   if (isLiveAuth) {
     window.location.assign(response.user.must_change_password ? "/account" : sanitizeNext(next))
   } else {
-    window.location.hash = "activity"
+    window.location.assign("/")
   }
 }
