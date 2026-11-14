@@ -26,8 +26,16 @@ import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
 import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
 import { navigate } from "@/lib/router"
+import { LiveMcpsPage } from "@/pages/mcps-live"
+import { useSession } from "@/session"
 
 export function McpsPage({ sub }: { sub?: string }) {
+  const { live } = useSession()
+  if (live) return <LiveMcpsPage sub={sub} />
+  return <DemoMcpsPage sub={sub} />
+}
+
+function DemoMcpsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [installed, setInstalled] = useState(() => (fresh ? [] : [...mcpInstalled]))
   const [view, setView] = useState("yours")

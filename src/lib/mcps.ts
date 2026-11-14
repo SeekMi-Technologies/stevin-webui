@@ -1,0 +1,61 @@
+// Core's MCP surface (console/routers/resources.py): installed servers (GET /api/resources),
+// the directory (GET /api/resources/catalog), one installation (GET /api/resources/{id}), and
+// install / register / connect / test / review tools / enable / disable / uninstall.
+import { tr } from "@/i18n"
+import type { Tone } from "@/lib/integrations"
+
+export type McpStatus = "not_installed" | "pending_auth" | "connecting" | "validating" | "ready" | "disabled" | "invalid" | "failed"
+
+export type InstalledMcp = { resource_id: string; title: string; source: string; status: McpStatus; detail: string; revision: string; connected: boolean }
+export type CatalogEntry = { resource_id: string; kind: string; name: string; title: string; summary: string; source: string; publisher: string; homepage: string; logo: string; logo_alt: string; tags: string[]; status: McpStatus }
+export type CatalogPage = { entries: CatalogEntry[]; next_cursor: string; errors: { source: string; detail: string }[] }
+
+export type AuthField = { name: string; label: string; description: string; required: boolean; secret: boolean; stage: "account" | "config" | "header" | string }
+export type McpTool = { name: string; label: string; description?: string; access: string; confirm: string; reviewed: boolean }
+export type McpDetail = {
+  resource_id: string
+  installed: boolean
+  title: string
+  summary: string
+  source: string
+  homepage: string
+  logo: string
+  logo_alt: string
+  transport: string
+  status: McpStatus
+  detail: string
+  tools: McpTool[]
+  tool_groups: { access: string; tools: McpTool[] }[]
+  recommended: string[]
+  reviewed_count: number
+  unreviewed: boolean
+  needs_credential: boolean
+  credential: string
+  auth: { scheme: string; managed: boolean; guide_url: string; fields: AuthField[] } | null
+  dcr: string
+  headers: string[]
+  connected: boolean
+  claims: { origin: string; origin_id: string }[]
+}
+export type McpSession = { state: "starting" | "pending" | "connected" | "error" | string; url: string | null; detail: string | null }
+
+export const SOURCE_LABEL: Record<string, string> = { curated: tr("托管"), custom: tr("自定义") }
+
+export function mcpState(status: McpStatus, connected: boolean): { tone: Tone; label: string } {
+  switch (status) {
+    case "ready": return { tone: "ok", label: tr("已连接") }
+    case "pending_auth": return { tone: "warn", label: tr("待授权") }
+    case "connecting": case "validating": return { tone: "running", label: tr("连接中…") }
+    case "disabled": return { tone: "idle", label: tr("已停用") }
+    case "invalid": case "failed": return { tone: "bad", label: tr("连接失败") }
+    case "not_installed": return { tone: "idle", label: tr("未安装") }
+    default: return { tone: connected ? "ok" : "warn", label: connected ? tr("已连接") : tr("未连接") }
+  }
+}
+
+// Core's access groups, in its order, as the review groups them.
+export const ACCESS: Record<string, { label: string; hint: string }> = {
+  "data:read": { label: tr("只读"), hint: tr("只读不写，Stevin 直接调用。") },
+  "data:write": { label: tr("写入"), hint: tr("会改动数据：默认每次先问你。") },
+  "data:delete": { label: tr("删除"), hint: tr("删除不能撤销：永远先问你，不能改成自动。") },
+}
