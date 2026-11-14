@@ -76,9 +76,9 @@ function AuthShell({ children }: { children: ReactNode }) {
             </ToggleGroup>
           </div>
           <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:whitespace-nowrap [&_a]:underline-offset-2 [&_a:hover]:underline">
-            <a href={marketingUrl("/signin")}>{tr("登录其他工作区")}</a>
+            <a href={marketingUrl("/signin")}>{tr("换个工作区")}</a>
             <span aria-hidden="true">·</span>
-            <a href={marketingUrl("/get-started")}>{tr("创建新工作区")}</a>
+            <a href={marketingUrl("/get-started")}>{tr("创建工作区")}</a>
           </p>
         </footer>
       </div>
@@ -88,11 +88,9 @@ function AuthShell({ children }: { children: ReactNode }) {
 
 function LoginHeading() {
   return (
-    // The workspace at the right, named as the sidebar names it (the host's first label).
-    <div className="flex items-baseline justify-between gap-3">
-      <h1 className="text-xl leading-7 font-medium">{tr("登录")}</h1>
-      <p className="truncate text-sm text-muted-foreground">{isLiveAuth ? window.location.hostname.split(".")[0] : DEMO_WORKSPACE_ADDR}</p>
-    </div>
+    // 登录 kuei, as Slack's "Sign in to Acme": the workspace named as the sidebar names it (the
+    // host's first label).
+    <h1 className="text-xl leading-7 font-medium [overflow-wrap:anywhere]">{tr("登录 {0}", [isLiveAuth ? window.location.hostname.split(".")[0] : DEMO_WORKSPACE_ADDR])}</h1>
   )
 }
 

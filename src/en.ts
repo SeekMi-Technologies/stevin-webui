@@ -802,6 +802,8 @@ export const en: Record<string, string> = {
   "创建新工作区": "Create a new workspace",
   "不是你的工作区？": "Not your workspace?",
   "登录其他工作区": "Sign in to another workspace",
+  "换个工作区": "Switch workspace",
+  "登录 {0}": "Sign in to {0}",
   "需要新工作区？": "Need a new workspace?",
   "继续即表示你同意 Stevin 的": "By continuing, you agree to Stevin's ",
   "服务条款": "Terms of Service",
