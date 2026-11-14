@@ -3,7 +3,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import * as React from "react"
-import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronRight, CirclePause, CirclePlay, Copy, Eye, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
@@ -80,10 +80,12 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.name)} />
+          <IconTip label={tr("同步仓库")}>
+            <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
+              <RefreshCw />
+            </Button>
+          </IconTip>
         </ListIcons>
-        <Button variant="outline" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
-          <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
-        </Button>
         <Button onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </ListToolbar>
       {/* A first login has no skills yet: say what they are and where to get the first. */}

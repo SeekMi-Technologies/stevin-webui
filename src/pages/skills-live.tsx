@@ -10,7 +10,7 @@ import { toast } from "sonner"
 import { CustomizeNav } from "@/components/customize"
 import { DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, Prop, SidePanel } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
@@ -119,8 +119,14 @@ function LiveSkillList() {
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: SkillRow) => s.name)} />
+          {admin && (
+            <IconTip label={tr("同步仓库")}>
+              <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} disabled={sync.isPending} onClick={() => sync.mutate()}>
+                <RefreshCw className={sync.isPending ? "motion-safe:animate-spin" : undefined} />
+              </Button>
+            </IconTip>
+          )}
         </ListIcons>
-        {admin && <Button variant="outline" disabled={sync.isPending} onClick={() => sync.mutate()}><RefreshCw data-icon="inline-start" className={sync.isPending ? "motion-safe:animate-spin" : undefined} />{tr("同步仓库")}</Button>}
         {can("skills:write") && <Button onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
       </ListToolbar>
       {data?.repo && view === "team" && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-mono underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
