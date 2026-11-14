@@ -369,32 +369,46 @@ export function PeoplePage() {
       <TablePager paged={paged} />
 
       {pending.length > 0 && (
-        <section aria-labelledby="pending-invites" className="flex flex-col gap-2">
-          <h2 id="pending-invites" className="flex items-center gap-2 px-1 text-sm font-medium">{tr("待接受邀请")}<span className="font-normal text-muted-foreground tabular-nums">{pending.length}</span></h2>
-          <ul className="divide-y rounded-xl border">
+        // Drawn as the list above it: the same head band, two-line rows, the same columns and ⋯,
+        // so it reads as the list's second part. Invited, not yet signed in.
+        <ListTable aria-label={tr("待接受邀请")}>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{tr("待接受邀请")}<span className="ml-2 font-normal text-muted-foreground tabular-nums">{pending.length}</span></TableHead>
+              <TableHead className="w-36">{tr("邀请时间")}</TableHead>
+              <TableHead className="hidden w-28 sm:table-cell">{tr("角色")}</TableHead>
+              <TableHead className="hidden w-28 md:table-cell" />
+              <TableHead className="w-12" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {pending.map((p) => (
-              <li key={p.id ?? p.email} className="flex min-h-14 items-center gap-3 px-4 py-2">
-                <Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm" title={p.email}>{p.email}</div>
-                  <div className="truncate text-xs text-muted-foreground">{ROLE_LABEL[p.role]} · {p.created ? tr("邀请于 {0}", [since(p.created, true)]) : tr("已邀请")}</div>
-                </div>
-                {canEdit && (
-                  <>
-                    <Button variant="ghost" size="sm" onClick={() => live
+              <TableRow key={p.id ?? p.email} className="group/row">
+                <TableCell className="max-w-0">
+                  <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
+                    title={emailSub(p.email)} subTitle={p.email} sub={tr("已邀请，尚未登录")} wrapSub />
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">{p.created ? since(p.created) : "—"}</TableCell>
+                <TableCell className="hidden sm:table-cell"><span className="px-2.5 text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
+                <TableCell className="hidden md:table-cell" />
+                <TableCell>
+                  {canEdit && <RowMenu items={[
+                    { label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
+                    "separator",
+                    { label: tr("重发邀请"), icon: Mail, onSelect: () => live
                       ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
-                      : toast(tr("已重新发送邀请"), { description: p.email })}>{tr("重发")}</Button>
-                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => {
-                      // Core has no "uninvite": the account is closed instead, so the link stops working.
+                      : toast(tr("已重新发送邀请"), { description: p.email }) },
+                    // Core has no "uninvite": the account is closed instead, so the link stops working.
+                    { label: tr("撤回邀请"), icon: Undo2, destructive: true, onSelect: () => {
                       if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤回 {0} 的邀请", [p.email]) }); return }
                       setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email]))
-                    }}>{tr("撤销")}</Button>
-                  </>
-                )}
-              </li>
+                    } },
+                  ]} />}
+                </TableCell>
+              </TableRow>
             ))}
-          </ul>
-        </section>
+          </TableBody>
+        </ListTable>
       )}
 
 
