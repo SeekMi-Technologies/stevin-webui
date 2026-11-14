@@ -155,7 +155,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           {/* The chevron sits outside the flow, so the word stays centred in its cell. */}
-                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell relative h-6 px-1.5 text-xs font-normal">
+                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell relative h-6 px-1.5 text-xs font-normal hover:bg-transparent aria-expanded:bg-transparent">
                             {VALUE_LABEL.label(row, row.v[r])}<ChevronDown aria-hidden="true" className="absolute top-1/2 -right-2.5 size-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100" />
                           </Button>
                         </DropdownMenuTrigger>
