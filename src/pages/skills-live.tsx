@@ -139,7 +139,6 @@ function LiveSkillList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-24 md:table-cell">{tr("所需权限")}</TableHead>
               <TableHead className="w-24">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -148,7 +147,6 @@ function LiveSkillList() {
             {paged.rows.map((s) => (
               <OpenableTableRow key={`${s.resource_id}`} onOpen={() => open(s)}>
                 <TableCell className="max-w-0"><NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.blurb} /></TableCell>
-                <TableCell className="hidden md:table-cell tabular-nums">{s.scopes.length ? tr("{0} 项", [s.scopes.length]) : "—"}</TableCell>
                 <TableCell>{s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
                 <TableCell>
                   <RowMenu items={[

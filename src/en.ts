@@ -1385,7 +1385,6 @@ export const en: Record<string, string> = {
   "活动复盘": "Event recap",
   "汇总活动数据和反馈，写成复盘文档。": "Sums up an event's numbers and feedback into a recap doc.",
   "大小 / 时长": "Size / duration",
-  "所需权限": "Permissions",
   "能力数量": "Capabilities",
   "已启用 / 总工具": "Enabled / total tools",
   "复制失败，请重试": "Could not copy. Please try again.",

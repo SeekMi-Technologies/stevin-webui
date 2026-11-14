@@ -98,7 +98,6 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-24 md:table-cell">{tr("所需权限")}</TableHead>
               <TableHead className="w-24">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -109,7 +108,6 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
                 </TableCell>
-                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
                 <TableCell><Button size="sm" variant="outline" onClick={() => add(skillCatalog.find((k) => k.id === s.id)!)}>{tr("添加")}</Button></TableCell>
                 <TableCell>
                   <RowMenu items={[{ label: tr("添加"), icon: Plus, onSelect: () => add(skillCatalog.find((k) => k.id === s.id)!) }]} />
@@ -120,7 +118,6 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
                 </TableCell>
-                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
                 <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
                 <TableCell>
                   <RowMenu items={[
