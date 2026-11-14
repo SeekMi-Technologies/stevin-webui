@@ -19,6 +19,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf } from "@/lib/router"
+import { isLiveAuth } from "@/lib/auth-api"
 import { automations, byModel, daily, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
@@ -476,7 +477,9 @@ export default function App() {
   const status = !online || base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
-  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) : undefined
+  // The demo knows its records' names; live, a page reads its own record (and says when it is
+  // missing), so any id on a page that has records passes through under the page's name.
+  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
   return (
     <SessionGate>
     <TooltipProvider>

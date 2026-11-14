@@ -3,7 +3,8 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useEffect, useMemo, useState } from "react"
-import { ArrowUpRight, AudioLines, BookOpen, Check, Hand, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -29,24 +30,76 @@ import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
+import { api, ApiError } from "@/lib/api"
+import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
+import { useSession } from "@/session"
 
-const FILTERS = [
+const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
   { id: "all", label: tr("全部"), match: () => true },
   { id: "routine", label: tr("自动化"), match: (t: Task) => t.source === tr("自动化|来源") },
   { id: "review", label: tr("待审批"), match: (t: Task) => t.status === "review" },
   { id: "failed", label: tr("失败"), match: (t: Task) => t.status === "failed" },
   { id: "done", label: tr("已完成"), match: (t: Task) => t.status === "done" },
 ]
-const SOURCE_ICON: Record<string, typeof Zap> = { [tr("飞书")]: MessagesSquare, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: AudioLines, [tr("GitHub")]: GitBranch }
+const SOURCE_ICON: Record<string, typeof Zap> = { [ORIGIN_LABEL.agent]: MessagesSquare, [tr("飞书")]: MessagesSquare, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: AudioLines, [tr("GitHub")]: GitBranch }
 const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"].map((model) => ({ value: model, label: model }))]
 const currentUser = people.find((member) => member.role === "owner") ?? people[0]
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
+const LIVE_PAGE = 25
+const message = (error: unknown) => error instanceof ApiError && typeof error.detail === "string" ? error.detail : tr("请求失败，请重试")
+
+// Core's ledger, a page at a time. The first page follows the newest rows (polled, as core's own
+// board does every 3 s); a later page holds the first page's anchor so rows don't slide under it.
+function useTaskFeed(filter: TaskFilter, live: boolean) {
+  const [at, setAt] = useState<{ filter: TaskFilter; anchor: string | null; cursors: (string | null)[] }>({ filter, anchor: null, cursors: [null] })
+  const where = at.filter === filter ? at : { filter, anchor: null, cursors: [null] }
+  const index = where.cursors.length - 1
+  const params = new URLSearchParams({ filter, limit: String(LIVE_PAGE) })
+  if (index > 0 && where.anchor) params.set("anchor", where.anchor)
+  if (where.cursors[index]) params.set("cursor", where.cursors[index]!)
+  const query = useQuery({
+    queryKey: ["tasks", "page", params.toString()],
+    queryFn: () => api<TaskPage>(`/api/tasks/page?${params}`),
+    enabled: live,
+    refetchInterval: 3000,
+    placeholderData: keepPreviousData,
+  })
+  const data = query.data
+  return {
+    data,
+    rows: useMemo(() => data?.tasks.map(toTask), [data]),
+    error: query.error,
+    retry: () => void query.refetch(),
+    index,
+    next: data?.next_cursor ? () => setAt({ filter, anchor: where.anchor ?? data.anchor, cursors: [...where.cursors, data.next_cursor] }) : undefined,
+    previous: index > 0 ? () => setAt({ ...where, cursors: where.cursors.slice(0, -1), anchor: index > 1 ? where.anchor : null }) : undefined,
+  }
+}
+
+function ServerPager({ index, shown, total, previous, next }: { index: number; shown: number; total: number; previous?: () => void; next?: () => void }) {
+  if (!previous && !next) return null
+  const start = index * LIVE_PAGE
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [start + 1, start + shown, total])}</span>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" disabled={!previous} onClick={previous}>{tr("上一页")}</Button>
+        <Button variant="outline" size="sm" disabled={!next} onClick={next}>{tr("下一页")}</Button>
+      </div>
+    </div>
+  )
+}
+
 export function ActivityPage({ sub }: { sub?: string }) {
+  const { live, can } = useSession()
+  const queries = useQueryClient()
   const { fresh } = useDemo()
-  const [items, setItems] = useState(fresh ? [] : seed)
-  const [filter, setFilter] = useState("all")
-  const [open, setOpen] = useState<Task | null>(null)
+  const [items, setItems] = useState(fresh || live ? [] : seed)
+  const [filter, setFilter] = useState<TaskFilter>("all")
+  const [openId, setOpenId] = useState<string | null>(null)
+  const setOpen = (task: Task | null) => setOpenId(task ? String(task.id) : null)
+  const feed = useTaskFeed(filter, live)
   const [showAllAffected, setShowAllAffected] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
@@ -63,7 +116,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     setCreating(true)
   }
   const [setupOpen, setSetupOpen] = useState(true)
-  const setupKey = `stevin-setup-hidden:${fresh ? "fresh" : "demo"}`
+  const setupKey = `stevin-setup-hidden:${live ? "live" : fresh ? "fresh" : "demo"}`
   const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(setupKey) === "1" } catch { return false } })
   const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
@@ -79,21 +132,66 @@ export function ActivityPage({ sub }: { sub?: string }) {
     return () => window.removeEventListener("hl:new-task", on)
   }, [])
 
-  const all = useMemo(() => items.filter(FILTERS.find((f) => f.id === filter)!.match), [items, filter])
+  // Live, the list is core's page under this filter (search and sort reach the rows on it); the
+  // demo filters its own rows.
+  const all = useMemo(() => live ? feed.rows ?? [] : items.filter(FILTERS.find((f) => f.id === filter)!.match), [live, feed.rows, items, filter])
+  const count = (f: TaskFilter) => live ? feed.data?.counts[f] ?? 0 : items.filter(FILTERS.find((x) => x.id === f)!.match).length
+  const total = live ? feed.data?.counts.all ?? 0 : items.length
   const tools = useListTools(all, (t) => t.title, byName((t: Task) => t.title))
-  const paged = usePaged(tools.rows, `${filter}|${tools.key}`)
-  const taskOpen = sub ? items.find((t) => String(t.id) === sub) ?? null : open
+  const clientPaged = usePaged(tools.rows, `${filter}|${tools.key}`)
+  const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
+
+  const openKey = sub ?? openId
+  // Live, a task's body (goal, result, what waits for approval) is read when it is opened.
+  const detail = useQuery({
+    queryKey: ["tasks", "detail", openKey],
+    queryFn: () => api<CoreTaskDetail>(`/api/tasks/${encodeURIComponent(openKey!)}`),
+    enabled: live && !!openKey,
+    refetchInterval: (q) => ["queued", "in_progress"].includes(q.state.data?.status ?? "") ? 3000 : false,
+  })
+  const taskOpen: Task | null = !openKey ? null
+    : live ? (detail.data ? toTask(detail.data) : all.find((t) => String(t.id) === openKey) ?? null)
+    : items.find((t) => String(t.id) === openKey) ?? null
+
+  const onboarding = useQuery({
+    queryKey: ["onboarding"],
+    queryFn: () => api<{ steps: OnboardingStep[] }>("/api/onboarding"),
+    enabled: live,
+    staleTime: 30_000,
+  })
   // A first login starts the checklist at 0/6.
-  const steps = fresh ? checklist.map((s) => ({ ...s, done: false })) : checklist
+  const steps: { key: string; href?: string; settings?: "account" | "identities"; done: boolean }[] = live
+    ? (onboarding.data?.steps ?? []).map((s) => ({ key: STEP_LABEL[s.key] ?? s.key, href: s.href, settings: s.key === "password" ? "account" as const : undefined, done: s.done }))
+    : fresh ? checklist.map((s) => ({ ...s, done: false })) : checklist
   const done = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
 
-  const decide = (task: Task, ok: boolean) => {
+  const closeTask = () => { setOpenId(null); setShowAllAffected(false); if (sub) navigate("activity") }
+  const decision = useMutation({
+    mutationFn: ({ task, ok, remember }: { task: Task; ok: boolean; remember?: boolean }) =>
+      api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
+    onSuccess: (result, { task, ok }) => {
+      closeTask()
+      toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
+      if (result.warning) toast.warning(result.warning)
+    },
+    onError: (error) => toast.error(message(error)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
+  })
+  const decide = (task: Task, ok: boolean, remember = false) => {
+    if (live) { decision.mutate({ task, ok, remember }); return }
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
-    setOpen(null)
-    if (sub) navigate("activity")
+    closeTask()
     toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
   }
+  const creation = useMutation({
+    mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
+    onSuccess: (_, body) => { setCreating(false); setFilter("all"); toast(tr("任务已启动"), { description: body.title }) },
+    onError: (error) => toast.error(message(error)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
+  })
+  const mayCreate = can("tasks:write")
+  const canDecide = (task: Task) => !live || !!(task.canApprove || task.canReject)
 
   return (
     <div className="flex flex-col gap-6">
@@ -162,11 +260,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
         {/* On a phone the segments take the whole first line, the icons and 新建任务 the next. */}
         <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={filter} onValueChange={setFilter} className="min-w-0 max-sm:w-full">
+        <Tabs value={filter} onValueChange={(v) => setFilter(v as TaskFilter)} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
               <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3">
-                {f.label}<span className="text-muted-foreground tabular-nums">{items.filter(f.match).length}</span>
+                {f.label}<span className="text-muted-foreground tabular-nums">{count(f.id)}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -176,21 +274,30 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
             <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((t: Task) => t.title)} />
           </ListIcons>
-          <Tooltip>
+          {mayCreate && <Tooltip>
             <TooltipTrigger asChild>
               <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建任务")}</span></Button>
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
-          </Tooltip>
+          </Tooltip>}
           </div>
         </div>
 
         {/* No task yet (a first login): the segments stay, all at 0, as on every other list;
             under them what a task is and where one comes from. */}
-        {items.length === 0 ? (
+        {live && feed.error && !feed.data ? (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertTitle>{tr("任务列表加载失败")}</AlertTitle>
+            <AlertDescription>{message(feed.error)}</AlertDescription>
+            <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+          </Alert>
+        ) : live && !feed.data ? (
+          <div aria-busy="true" className="h-64" />
+        ) : total === 0 ? (
           <PageEmpty icon={<ListTodo />} title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>
+            {mayCreate && <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>}
             <Button variant="secondary" asChild><a href="/live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
@@ -207,7 +314,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           </TableHeader>
           <TableBody>
             {paged.rows.map((t) => {
-              const Icon = SOURCE_ICON[t.source]
+              const Icon = SOURCE_ICON[t.source] ?? Monitor
               return (
                 <OpenableTableRow key={t.id} className={t.status === "review" ? "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]" : undefined} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
                   <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
@@ -217,8 +324,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   <TableCell>
                     <RowMenu items={[
                       { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },
-                      ...(t.automation ? [{ label: tr("查看自动化"), icon: Zap, href: `#automations/${t.automation}` }] : []),
-                      ...(t.status === "failed" ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
+                      ...(t.automation ? [{ label: tr("查看自动化"), icon: Zap, href: `/automations/${t.automation}` }] : []),
+                      ...(t.status === "failed" && mayCreate ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
                     ]} />
                   </TableCell>
                 </OpenableTableRow>
@@ -229,19 +336,19 @@ export function ActivityPage({ sub }: { sub?: string }) {
         </ListTable>
         )}
 
-        <TablePager paged={paged} />
+        {live ? <ServerPager index={feed.index} shown={all.length} total={count(filter)} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
       </div>
 
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
           ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
           the grey panel goes under the main column. */}
-      <Dialog open={!!taskOpen} onOpenChange={(o) => { if (!o) { setOpen(null); setShowAllAffected(false); if (sub) navigate("activity") } }}>
+      <Dialog open={!!openKey} onOpenChange={(o) => { if (!o) closeTask() }}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
               <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{taskOpen.id}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{String(taskOpen.id).slice(0, 8)}</span>
               <DialogDescription className="sr-only">{taskOpen.goal}</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
@@ -255,7 +362,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     <Alert variant="default" className={taskOpen.destructive ? "border-destructive/40" : undefined}>
                       <Hand className={taskOpen.destructive ? "text-destructive!" : undefined} />
                       <AlertTitle className={taskOpen.destructive ? "text-destructive" : undefined}>{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</AlertTitle>
-                      <AlertDescription>{taskOpen.approval}</AlertDescription>
+                      <AlertDescription className={live ? "font-mono text-xs whitespace-pre-wrap" : undefined}>{taskOpen.approval}</AlertDescription>
                       {taskOpen.affected && (
                         <div className="col-start-2">
                           <ul className="divide-y text-sm tabular-nums">
@@ -270,8 +377,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
                       )}
                     </Alert>
                   )}
-                  <Prop label={tr("目标")}><p className="text-base">{taskOpen.goal}</p></Prop>
-                  <div className="overflow-hidden rounded-xl border">
+                  {live && openKey && detail.error && !detail.data && (
+                    <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
+                  )}
+                  {taskOpen.goal && <Prop label={tr("目标")}><p className="whitespace-pre-wrap text-base">{taskOpen.goal}</p></Prop>}
+                  {taskOpen.steps.length > 0 && <div className="overflow-hidden rounded-xl border">
                     <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
                     <ol className="divide-y border-t">
                       {taskOpen.steps.map((st, i) => (
@@ -280,20 +390,29 @@ export function ActivityPage({ sub }: { sub?: string }) {
                         </li>
                       ))}
                     </ol>
-                  </div>
+                  </div>}
                   {taskOpen.result && (
                     <div className="overflow-hidden rounded-xl border">
                       <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
-                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed">{taskOpen.result}</p>
+                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed whitespace-pre-wrap">{taskOpen.result}</p>
                     </div>
+                  )}
+                  {taskOpen.error && (
+                    <div className="overflow-hidden rounded-xl border border-destructive/40">
+                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm text-destructive">{tr("错误")}</div>
+                      <pre className="border-t px-4 py-3.5 text-xs leading-relaxed whitespace-pre-wrap">{taskOpen.error}</pre>
+                    </div>
+                  )}
+                  {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (
+                    <p className="text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
                   )}
                 </div>
                 <SidePanel className="max-md:grid max-md:grid-cols-2 max-md:gap-4">
                   <Prop label={tr("状态")}><TaskBadge status={taskOpen.status} /></Prop>
                   {taskOpen.automation ? (
-                    <Prop label={tr("来源")}><span>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</span></Prop>
+                    <Prop label={tr("来源")}><span>{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span></Prop>
                   ) : <>
-                    <Prop label={tr("发起人")}><span>{taskOpen.requester}</span></Prop>
+                    {taskOpen.requester && <Prop label={tr("发起人")}><span>{taskOpen.requester}</span></Prop>}
                     <Prop label={tr("来源")}><span>{taskOpen.source}</span></Prop>
                   </>}
                   <Prop label={tr("时间")}><span className="tabular-nums">{taskOpen.day} {taskOpen.time}</span></Prop>
@@ -306,18 +425,19 @@ export function ActivityPage({ sub }: { sub?: string }) {
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto" asChild>
-                  <a href={`/automations/${taskOpen.automation}`} onClick={() => { setOpen(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`/automations/${taskOpen.automation}`} onClick={() => { setOpenId(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
               {taskOpen.status === "review" ? (
                 <>
-                  <Button variant="outline" onClick={() => decide(taskOpen, false)}>{tr("拒绝")}</Button>
-                  <Button variant={taskOpen.destructive ? "destructive" : "default"} onClick={() => decide(taskOpen, true)}>{taskOpen.approveLabel ?? tr("批准")}</Button>
+                  {(!live || taskOpen.canReject) && <Button variant="outline" disabled={decision.isPending} onClick={() => decide(taskOpen, false)}>{tr("拒绝")}</Button>}
+                  {live && taskOpen.canApprove && taskOpen.rememberLabel && <Button variant="outline" disabled={decision.isPending} onClick={() => decide(taskOpen, true, true)}>{tr("批准并始终允许 {0}", [taskOpen.rememberLabel])}</Button>}
+                  {(!live || taskOpen.canApprove) && <Button variant={taskOpen.destructive ? "destructive" : "default"} disabled={decision.isPending} onClick={() => decide(taskOpen, true)}>{taskOpen.approveLabel ?? tr("批准")}</Button>}
                 </>
               ) : (
                 <>
                   {taskOpen.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  <Button variant="outline" onClick={() => { setOpen(null); setShowAllAffected(false); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>
+                  {mayCreate && <Button variant="outline" onClick={() => { setOpenId(null); setShowAllAffected(false); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
                 </>
               )}
             </div>
@@ -344,8 +464,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const goal = String(form.get("goal") ?? "").trim()
               if (!goal) { toast.error(tr("请输入任务目标。")); return }
               const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
+              if (live) { creation.mutate({ title: taskTitle, goal }); return }
               const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
-              setItems((all) => [{ id: Math.max(0, ...all.map((t) => t.id), ...seed.map((t) => t.id)) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }, ...all])
+              setItems((all) => [{ id: Math.max(0, ...all.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }, ...all])
               setCreating(false)
               toast(tr("任务已启动"), { description: taskTitle })
             }}
@@ -356,7 +477,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
                 <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
               </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {/* Core runs a console task on the org's task model as the signed-in person, with no
+                  references yet: those choices are the demo's until it can take them. */}
+              {!live && <><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="f-model">{tr("模型")}</FieldLabel>
                   <MenuSelect id="f-model" value={model} onValueChange={setModel} label={tr("模型")} options={TASK_MODEL_OPTIONS} />
@@ -388,7 +511,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     </Badge>
                   })}
                 </div>}
-              </div>
+              </div></>}
               <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
                 <CollapsibleTrigger asChild>
                   <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit justify-start gap-2 px-0">
@@ -407,7 +530,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           </form>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
             <Button variant="outline" onClick={() => setCreating(false)}>{tr("取消")}</Button>
-            <Button type="submit" form="create">{tr("运行")}</Button>
+            <Button type="submit" form="create" disabled={creation.isPending}>{tr("运行")}</Button>
           </div>
         </DialogContent>
       </Dialog>
