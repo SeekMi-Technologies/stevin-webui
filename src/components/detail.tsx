@@ -46,11 +46,11 @@ function stepOf() {
   const at = urls.map(plain).indexOf(plain(location.pathname + location.search))
   if (at < 0 || urls.length < 2) return null
   const to = (url?: string) => url ? () => navigate(url.slice(1)) : undefined
-  return { at: at + 1, total: urls.length, previous: to(urls[at - 1]), next: to(urls[at + 1]) }
+  return { previous: to(urls[at - 1]), next: to(urls[at + 1]) }
 }
 
-// 上一条 / 下一条: where this one stands in its list, then ↑ and ↓ (each off at its end).
-export function HeadStep({ at, total, previous, next }: { at?: number; total?: number; previous?: () => void; next?: () => void }) {
+// 上一条 / 下一条: ↑ and ↓, each off at its end of the list.
+export function HeadStep({ previous, next }: { previous?: () => void; next?: () => void }) {
   const arrow = (label: string, go: (() => void) | undefined, icon: React.ReactNode) => (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -62,7 +62,6 @@ export function HeadStep({ at, total, previous, next }: { at?: number; total?: n
   )
   return (
     <div className="flex shrink-0 items-center">
-      {at && total ? <span className="mr-1 text-xs text-muted-foreground tabular-nums max-sm:hidden">{at} / {total}</span> : null}
       {arrow(tr("上一条"), previous, <ChevronUp />)}
       {arrow(tr("下一条"), next, <ChevronDown />)}
     </div>
