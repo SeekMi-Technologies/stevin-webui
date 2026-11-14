@@ -202,7 +202,12 @@ export function PeoplePage() {
       (role === "all" || p.role === role) &&
       (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
   )
-  const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, byName((p: Person) => p.name))
+  // Default order: owner, admins, members, guests, each by name; the sort menu offers names too.
+  const SORTS = [
+    { value: "role", label: tr("按角色"), compare: (a: Person, b: Person) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name, "zh-Hans-CN") },
+    ...byName((p: Person) => p.name),
+  ]
+  const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, SORTS)
   // Ten to a page: the rows are two lines tall, so 25 would run well past a screen.
   const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`, 10)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
@@ -249,7 +254,7 @@ export function PeoplePage() {
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
           <ListFilterMenu value={role} onValueChange={setRole} label={tr("按角色筛选")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={SORTS} />
         </ListIcons>
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
         {live && view.data?.can_sync && <Tooltip>
@@ -284,7 +289,7 @@ export function PeoplePage() {
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("成员")}</TableHead>
                 <TableHead className="w-36">{tr("加入时间")}</TableHead>
-                <TableHead className="hidden w-28 sm:table-cell">{tr("角色")}</TableHead>
+                <TableHead className="hidden w-28 text-center sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 md:table-cell">{tr("已绑定渠道")}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
@@ -317,7 +322,7 @@ export function PeoplePage() {
                   title={emailSub(p.email)} subTitle={p.email} sub={tr("已邀请，尚未登录")} wrapSub />
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{p.created ? since(p.created) : "—"}</TableCell>
-              <TableCell className="hidden sm:table-cell"><span className="px-2.5 text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
+              <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
               <TableCell className="hidden md:table-cell" />
               <TableCell>
                 {canEdit && <RowMenu items={[
@@ -363,8 +368,8 @@ export function PeoplePage() {
                       sub={p.email ? emailSub(p.email) : undefined} subTitle={p.email || undefined} wrapSub />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    <MenuSelect className="border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
+                  <TableCell className="hidden text-center sm:table-cell">
+                    <MenuSelect className="mx-auto justify-center border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
                       onValueChange={(v) => setRoleOf(p, v as Role)}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>

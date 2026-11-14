@@ -1066,6 +1066,7 @@ export const en: Record<string, string> = {
   "标有「需确认」的工具，Stevin 每次调用前都会先问你。": "Stevin will ask before every call to tools marked “Confirmation required.”",
   "可登录": "Can sign in",
   "已开账号": "With account",
+  "按角色": "By role",
   "未开账号": "No account",
   "已导出成员列表": "Member list exported",
   "全部角色": "All roles",
