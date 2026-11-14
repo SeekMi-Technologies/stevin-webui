@@ -13,7 +13,7 @@ import { toast } from "sonner"
 // saves). Saving writes the change back and says so in a toast; 取消 drops the draft.
 import * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Ellipsis, Pencil } from "lucide-react"
+import { ChevronDown, ChevronUp, Ellipsis, Pencil } from "lucide-react"
 
 import { LogoTile } from "@/components/page-table"
 import { Badge } from "@/components/ui/badge"
@@ -29,6 +29,46 @@ import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 import { navigate } from "@/lib/router"
 
+// The list a second-level page was opened from, as it stood then (its segment, search and
+// sort), by the addresses of its rows: what ↑ and ↓ in the page's head step through. Kept for
+// the tab, so a reload of the page keeps its place; a page opened by its address alone has no
+// list, and no arrows.
+const LISTED = "stevin-listed:"
+export function useListed(base: string, urls: string[]) {
+  const key = urls.join("\n")
+  React.useEffect(() => { try { sessionStorage.setItem(LISTED + base, key) } catch { /* private mode */ } }, [base, key])
+}
+function stepOf() {
+  // A name in an address may stand escaped or not, by who wrote it.
+  const plain = (url: string) => { try { return decodeURI(url) } catch { return url } }
+  let urls: string[] = []
+  try { urls = (sessionStorage.getItem(LISTED + location.pathname.split("/")[1]) ?? "").split("\n").filter(Boolean) } catch { /* private mode */ }
+  const at = urls.map(plain).indexOf(plain(location.pathname + location.search))
+  if (at < 0 || urls.length < 2) return null
+  const to = (url?: string) => url ? () => navigate(url.slice(1)) : undefined
+  return { at: at + 1, total: urls.length, previous: to(urls[at - 1]), next: to(urls[at + 1]) }
+}
+
+// 上一条 / 下一条: where this one stands in its list, then ↑ and ↓ (each off at its end).
+export function HeadStep({ at, total, previous, next }: { at?: number; total?: number; previous?: () => void; next?: () => void }) {
+  const arrow = (label: string, go: (() => void) | undefined, icon: React.ReactNode) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* Off, it still takes the pointer, so its name shows. */}
+        <Button variant="ghost" size="icon" aria-label={label} aria-disabled={!go} className={cn(!go && "opacity-40 hover:bg-transparent")} onClick={go}>{icon}</Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+  return (
+    <div className="flex shrink-0 items-center">
+      {at && total ? <span className="mr-1 text-xs text-muted-foreground tabular-nums max-sm:hidden">{at} / {total}</span> : null}
+      {arrow(tr("上一条"), previous, <ChevronUp />)}
+      {arrow(tr("下一条"), next, <ChevronDown />)}
+    </div>
+  )
+}
+
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
   // The entity's tile.
   media?: React.ReactNode
@@ -43,6 +83,8 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   desc?: React.ReactNode
   actions?: React.ReactNode
 }) {
+  // Not while the page is its own form: leaving would drop the draft.
+  const step = editTitle ? null : stepOf()
   return (
     <header className="flex flex-wrap items-start gap-4">
       {media && <LogoTile size="lg">{media}</LogoTile>}
@@ -64,8 +106,9 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
       </div>
       {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
           description under the name runs. */}
-      {(actions || toggle) && (
+      {(actions || toggle || step) && (
         <div className={cn("flex shrink-0 items-center gap-3", media && "h-12")}>
+          {step && <HeadStep {...step} />}
           {actions && <div className="group/head-actions flex items-center gap-2">{actions}</div>}
           {actions && toggle && <Separator orientation="vertical" className="h-5 data-vertical:self-center" />}
           {toggle && (

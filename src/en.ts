@@ -101,6 +101,8 @@ export const en: Record<string, string> = {
   "换个关键词，或调整筛选条件。": "Try another keyword or adjust your filters.",
   "清除筛选": "Clear filters",
   "上一页": "Previous",
+  "上一条": "Previous",
+  "下一条": "Next",
   "下一页": "Next",
   "进行中": "Running",
   "待审批": "Needs approval",

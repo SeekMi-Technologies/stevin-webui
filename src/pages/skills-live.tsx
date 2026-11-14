@@ -9,7 +9,7 @@ import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
-import { Block, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, Prop, SidePanel, useListed } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
 import { byName, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
@@ -99,7 +99,9 @@ function LiveSkillList() {
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
   })
-  const open = (s: SkillRow) => navigate(`skills/${skillPath(s)}${view === "others" ? `?owner=${encodeURIComponent(s.owner)}` : ""}`)
+  const urlOf = (s: SkillRow) => `/skills/${skillPath(s)}${view === "others" ? `?owner=${encodeURIComponent(s.owner)}` : ""}`
+  useListed("skills", tools.rows.map(urlOf))
+  const open = (s: SkillRow) => navigate(urlOf(s).slice(1))
   // Who may switch a row (core _may_write): `all` writes anything, `own` only their own
   // personal skill.
   const mayWrite = (s: SkillRow) => admin || (me.scopes["skills:write"] === "own" && s.publisher === "person" && view === "mine")

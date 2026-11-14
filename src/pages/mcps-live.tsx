@@ -8,7 +8,7 @@ import { ChevronDown, CircleAlert, ExternalLink, Eye, Info, Plug, PlugZap, Plus,
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
-import { Block, DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
@@ -73,6 +73,7 @@ function LiveMcpList() {
   const tools = useListTools<Row>(rows, (r) => `${r.title} ${r.summary}`, byName((r: Row) => r.title))
   React.useEffect(() => { if (view === "discover") { const t = setTimeout(() => setQ(tools.q.trim()), 250); return () => clearTimeout(t) } }, [view, tools.q])
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  useListed("mcps", tools.rows.map((r) => `/mcps/${r.id}`))
   const install = useMutation({
     mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
     onSuccess: (_, r) => { toast(tr("已安装 {0}", [r.title]), { description: tr("连接账号并审核工具后才会开放。") }); openDetail("mcps", r.id) },

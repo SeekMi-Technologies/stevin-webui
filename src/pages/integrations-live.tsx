@@ -8,7 +8,7 @@ import { CircleAlert, Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, 
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
-import { Block, DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -88,6 +88,7 @@ function LiveIntegrationList() {
   const rows = items.filter((p) => (view === "yours") === yours(p))
   const tools = useListTools(rows, (p) => `${p.title} ${p.description}`, byName((p: Provider) => p.title))
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  useListed("integrations", tools.rows.map((p) => `/integrations/${p.id}`))
   const write = can("integrations:write")
 
   if (list.error && !list.data) return (

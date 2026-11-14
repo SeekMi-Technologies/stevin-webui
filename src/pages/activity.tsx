@@ -19,7 +19,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Prop, SidePanel } from "@/components/detail"
+import { HeadStep, Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
@@ -138,7 +138,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(fresh || live ? [] : seed)
   const [filter, setFilter] = useState<TaskFilter>("all")
   const [openId, setOpenId] = useState<string | null>(null)
-  const setOpen = (task: Task | null) => setOpenId(task ? String(task.id) : null)
+  // 下一条 past the page's last row (or 上一条 before its first) turns the page; the task shown
+  // is then the new page's first (or last) row, once that page stands.
+  const [turned, setTurned] = useState<{ from: string; by: 1 | -1 } | null>(null)
+  const setOpen = (task: Task | null) => { setTurned(null); setOpenId(task ? String(task.id) : null) }
   const feed = useTaskFeed(filter, live)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
@@ -183,7 +186,17 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const clientPaged = usePaged(tools.rows, `${filter}|${tools.key}`)
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
 
-  const openKey = sub ?? openId
+  const ids = tools.rows.map((t) => String(t.id))
+  const landed = turned && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
+  const openKey = sub ?? landed ?? openId
+  // 上一条 / 下一条 in an open task: the list's rows as they stand, a folded run's among them.
+  const at = sub || !openKey ? -1 : ids.indexOf(openKey)
+  const stepTo = (by: 1 | -1) => {
+    const to = ids[at + by]
+    if (to) return () => { setTurned(null); setOpenId(to); setShowAllAffected(false); setShowGoal(false) }
+    const turn = live ? (by > 0 ? feed.next : feed.previous) : undefined
+    return turn && (() => { setOpenId(openKey); setTurned({ from: openKey!, by }); setShowAllAffected(false); setShowGoal(false); turn() })
+  }
   // Live, a task's body (goal, result, what waits for approval) is read when it is opened.
   const detail = useQuery({
     queryKey: ["tasks", "detail", openKey],
@@ -209,7 +222,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const todo = steps.filter((s) => !s.done)
 
   const longGoal = (taskOpen?.goal?.length ?? 0) > 200 || (taskOpen?.goal?.split("\n").length ?? 0) > 4
-  const closeTask = () => { setOpenId(null); setShowAllAffected(false); setShowGoal(false); if (sub) navigate("activity") }
+  const closeTask = () => { setTurned(null); setOpenId(null); setShowAllAffected(false); setShowGoal(false); if (sub) navigate("activity") }
   const decision = useMutation({
     mutationFn: ({ task, ok, remember }: { task: Task; ok: boolean; remember?: boolean }) =>
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
@@ -427,7 +440,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{String(taskOpen.id).slice(0, 8)}</span>
               <DialogDescription className="sr-only">{taskOpen.goal}</DialogDescription>
-              <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                {at >= 0 && <HeadStep previous={stepTo(-1)} next={stepTo(1)} />}
+                <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
+              </div>
             </div>
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),

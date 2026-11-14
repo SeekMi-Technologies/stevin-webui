@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query"
 import { CircleAlert, Download, Eye, FileAudio, FileText, Library, Link2, RotateCw } from "lucide-react"
 import { toast } from "sonner"
 
-import { Block, DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -72,6 +72,7 @@ function LiveLibraryList() {
   const rows = all.filter((a) => (kind === "all" || (kind === "file") === isFile(a)) && (owner === "all" || a.person_id === owner))
   const tools = useListTools(rows, (a) => `${nameOf(a)} ${a.summary}`, byName((a: Listed) => nameOf(a)))
   const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
+  useListed("library", tools.rows.map((a) => `/library/${a.id}`))
   if (list.error && !list.data) return (
     <Alert variant="destructive">
       <CircleAlert />

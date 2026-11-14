@@ -10,7 +10,7 @@ import { ArrowUpRight, CalendarClock, CircleAlert, Copy, Eye, GitBranch, KeyRoun
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "sonner"
 
-import { Block, DetailGrid, DetailHead, EditActions, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, EditActions, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
@@ -95,6 +95,7 @@ function LiveAutomationList() {
   const rows = items.filter((a) => kind === "all" || (kind === "schedule" ? hasSchedule(a) : eventDriven(a)))
   const tools = useListTools(rows, (a) => `${a.title} ${a.goal}`, byName((a: CoreAutomation) => a.title))
   const paged = usePaged(tools.rows, `${kind}|${tools.key}`)
+  useListed("automations", tools.rows.map((a) => `/automations/${a.id}`))
   const write = can("tasks:write")
   const [running, setRunning] = React.useState<CoreAutomation | null>(null)
   const [cancelling, setCancelling] = React.useState<CoreAutomation | null>(null)
