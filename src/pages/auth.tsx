@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -221,12 +220,11 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                       the input so Tab goes 邮箱 → 密码 → the link, not through the link first. */}
                   <Field className="grid grid-cols-[1fr_auto] gap-x-3">
                     <FieldLabel htmlFor="password" className="col-start-1 row-start-1">{tr("密码")}</FieldLabel>
-                    <InputGroup className="col-span-2 row-start-2 h-9">
-                      <InputGroupInput className="text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
-                      <InputGroupAddon align="inline-end">
-                        <InputGroupButton size="icon-xs" className="size-7 rounded-full text-muted-foreground hover:text-foreground aria-pressed:text-foreground" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</InputGroupButton>
-                      </InputGroupAddon>
-                    </InputGroup>
+                    {/* The same Input as 邮箱 (so the two boxes match), the eye laid over its right end. */}
+                    <div className="relative col-span-2 row-start-2">
+                      <Input className="h-9 pr-10 text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
+                      <Button type="button" variant="ghost" size="icon-xs" className="absolute top-1/2 right-1.5 size-7 h-7! -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground aria-pressed:text-foreground" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
+                    </div>
                     <Button type="button" variant="link" size="sm" className="col-start-2 row-start-1 h-auto p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("code")}>{tr("忘记密码？用验证码登录")}</Button>
                     {error && <FieldError id="password-error" className="col-span-2 row-start-3">{error}</FieldError>}
                   </Field>
