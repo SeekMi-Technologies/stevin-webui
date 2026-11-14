@@ -1080,7 +1080,7 @@ export const en: Record<string, string> = {
   "已在飞书发送 {0} 和临时密码": "Sent {0} a temporary password in Feishu",
   "重发密码": "Resend password",
   "已重发密码": "Password resent",
-  "对方会立即退出所有设备，之后无法登录控制台。飞书里仍然可以跟 Stevin 对话。随时可以再启用。": "They're signed out on every device right away and can't sign in to the console. They can still talk to Stevin in Feishu. You can enable them again any time.",
+  "立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。": "Signed out of the console right away; Feishu still works. Re-enable any time.",
   "已停用 {0}": "Disabled {0}",
   "不允许": "Not allowed",
   "Agent 的自主操作范围": "Agent autonomy",

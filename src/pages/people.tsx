@@ -295,7 +295,7 @@ export function PeoplePage() {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium">{tr("停用 {0} 的账号？", [p.name])}</div>
-                        <div className="text-xs text-muted-foreground">{tr("对方会立即退出所有设备，之后无法登录控制台。飞书里仍然可以跟 Stevin 对话。随时可以再启用。")}</div>
+                        <div className="text-xs text-muted-foreground">{tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")}</div>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => setDisabling(null)}>{tr("取消")}</Button>
                       <Button variant="destructive" size="sm" autoFocus onClick={() => { setStatusOf(p, "disabled"); setDisabling(null) }}>{tr("停用")}</Button>
