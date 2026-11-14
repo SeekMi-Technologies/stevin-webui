@@ -23,7 +23,8 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { tr } from "@/i18n"
+import { brand } from "@/lib/utils"
+import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { stateOf, type Provider } from "@/lib/integrations"
 import { useSession } from "@/session"
@@ -32,6 +33,17 @@ import { ListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
 const POLL = 2500
+// Core's catalog describes its integrations in English only; the ones it ships are said here in
+// the page's language, anything else as core wrote it.
+const ABOUT: Record<string, [string, string]> = {
+  feishu: ["飞书", "聊天渠道：Stevin 以机器人的身份加入你的飞书工作区（中国）。"],
+  lark: ["Lark", "聊天渠道：Stevin 以机器人的身份加入你的 Lark 工作区（国际版）。同一时间只能连接一个工作区，连接 Lark 会替换飞书。"],
+  github: ["GitHub", "处理 issue、PR，查阅仓库内容。"],
+  web_search: ["网页搜索", "让 Stevin 在公开网页上查资料：新闻、价格、外部公司、文档。无需账号或密钥，开启后才会使用。"],
+  code_exec: ["代码执行", "让 Stevin 编写并运行一小段 Python 程序，对已有的数据做计算。"],
+  code_packages: ["安装软件包", "程序需要某个库时，让 Stevin 在代码沙箱里安装 Python 软件包。"],
+}
+const localized = (p: Provider): Provider => lang === "zh" && ABOUT[p.id] ? { ...p, title: ABOUT[p.id][0], description: ABOUT[p.id][1] } : { ...p, title: brand(p.title), description: brand(p.description) }
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const label = (zh: string) => tr(zh)
 const yours = (p: Provider) => p.connected || (!!p.session && p.session.state !== "error" && p.session.state !== "done")
@@ -72,7 +84,7 @@ function LiveIntegrationList() {
   const { can } = useSession()
   const list = useQuery({ queryKey: ["integrations", "list"], queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"), refetchInterval: POLL })
   const [view, setView] = React.useState("yours")
-  const items = list.data?.integrations ?? []
+  const items = (list.data?.integrations ?? []).map(localized)
   const rows = items.filter((p) => (view === "yours") === yours(p))
   const tools = useListTools(rows, (p) => `${p.title} ${p.description}`, byName((p: Provider) => p.title))
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
@@ -149,7 +161,7 @@ function LiveIntegration({ id }: { id: string }) {
   const [disconnecting, setDisconnecting] = React.useState(false)
   // Core's page probes the live granted scopes once on load; the poll then reads what it stored.
   const probed = React.useRef(false)
-  const p = query.data
+  const p = query.data && localized(query.data)
   React.useEffect(() => {
     if (!p || probed.current || !write || !p.connected || p.permissions === null) return
     probed.current = true

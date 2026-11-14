@@ -50,6 +50,10 @@ const turnsOf = (body: string) => {
   const turns = lines.map((l) => TURN.exec(l))
   return lines.length && turns.every(Boolean) ? turns.map((m) => ({ at: m![1], who: m![2]?.trim() ?? "", text: m![3] })) : null
 }
+// Core names a language by its ISO 639 code and an unnamed voice "speaker_0": said in words here.
+const LANGUAGES: Record<string, string> = { zho: "中文", cmn: "中文", zh: "中文", yue: "粤语", eng: "英语", en: "英语", jpn: "日语", ja: "日语", kor: "韩语", ko: "韩语", fra: "法语", fr: "法语", deu: "德语", de: "德语", spa: "西班牙语", es: "西班牙语" }
+const languageName = (code: string) => { const k = code.toLowerCase().split(/[-_]/)[0]; return LANGUAGES[k] ? tr(LANGUAGES[k]) : code }
+const speakerName = (who: string) => { const m = /^speaker[_ ]?(\d+)$/i.exec(who); return m ? tr("说话人 {0}", [Number(m[1]) + 1]) : who }
 const Aside = ({ children }: { children: React.ReactNode }) => <span className="pr-3 text-xs text-muted-foreground tabular-nums">{children}</span>
 const sizeOf = (a: Listed) => isFile(a) ? bytes(a.size_bytes) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])
 
@@ -150,7 +154,7 @@ function LiveArtifact({ id }: { id: string }) {
         title={name}
         meta={<><span>{typeOf(a)}</span><span>{file ? bytes(a.size_bytes ?? 0) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])}</span></>}
         actions={<>
-          {a.download && <Button variant="outline" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
+          {a.download && (!file || a.body) && <Button variant="outline" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
           <HeadMore><DropdownMenuItem onSelect={() => void copyLink()}><Link2 />{tr("复制链接")}</DropdownMenuItem></HeadMore>
         </>}
       />
@@ -158,7 +162,7 @@ function LiveArtifact({ id }: { id: string }) {
         <SidePanel>
           {file && a.filename && <Prop label={tr("文件名")}><span className="break-all">{a.filename}</span></Prop>}
           {!file && a.duration_s > 0 && <Prop label={tr("时长")}><span>{clock(a.duration_s)}</span></Prop>}
-          {a.language && <Prop label={tr("语言")}><span>{a.language}</span></Prop>}
+          {a.language && <Prop label={tr("语言")}><span>{languageName(a.language)}</span></Prop>}
           <Prop label={tr("创建于")}><span>{when(a.created)}</span></Prop>
           {file && a.versions && a.versions.length > 1 && <Prop label={tr("版本")}>
             {a.versions.map((v) => v.id === a.id
@@ -176,14 +180,23 @@ function LiveArtifact({ id }: { id: string }) {
       }>
         {a.summary && <Block title={tr("摘要")}><CardContent className="border-t px-5 py-4 text-sm leading-6 whitespace-pre-wrap">{a.summary}</CardContent></Block>}
         {file ? (
-          <Block title={tr("预览")} action={<Aside>{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</Aside>}>
-            <CardContent className="border-t px-5 py-4">
-              {a.body ? <pre className="max-h-[60vh] overflow-auto rounded-lg bg-sidebar p-4 font-mono text-xs whitespace-pre-wrap">{a.body}</pre>
-                : <PageEmpty compact icon={<FileText />} title={tr("{0} 文件", [a.filename?.split(".").pop()?.toUpperCase() ?? ""])} description={tr("暂不支持预览，请下载后查看。")}>
-                  {a.download && <Button variant="secondary" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
-                </PageEmpty>}
-            </CardContent>
-          </Block>
+          a.body
+            ? <Block title={tr("内容")} action={<Aside>{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</Aside>}>
+              <CardContent className="border-t px-5 py-4">
+                <pre className="max-h-[60vh] overflow-auto rounded-lg bg-sidebar p-4 font-mono text-xs whitespace-pre-wrap">{a.body}</pre>
+              </CardContent>
+            </Block>
+            // A file is read where it opens best: one row to take it from, no empty preview.
+            : <Block title={tr("文件")}>
+              <CardContent className="flex items-center gap-3 border-t px-5 py-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground [&_svg]:size-4"><FileText /></span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-medium">{a.filename || name}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</span>
+                </span>
+                {a.download && <Button asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
+              </CardContent>
+            </Block>
         ) : (
           <Block title={tr("逐字稿")} action={<Aside>{[a.duration_s ? minutes(a.duration_s) : "", turns ? tr("{0} 段", [turns.length]) : a.sections.length ? tr("{0} 段", [a.sections.length]) : "", tr("{0} 字", [a.chars])].filter(Boolean).join(" · ")}</Aside>}>
             <CardContent className="max-h-[70vh] overflow-auto border-t px-5 py-4">
@@ -198,7 +211,7 @@ function LiveArtifact({ id }: { id: string }) {
                 {turns.map((t, i) => (
                   <div key={i} className="flex gap-3">
                     <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{t.at}</span>
-                    <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{t.who && <span className="mr-2 text-xs text-muted-foreground">{t.who}</span>}{t.text}</p>
+                    <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{t.who && <span className="mr-2 text-xs text-muted-foreground">{speakerName(t.who)}</span>}{t.text}</p>
                   </div>
                 ))}
               </div> : <p className="text-sm leading-6 whitespace-pre-wrap">{a.body || tr("这份逐字稿没有内容。")}</p>}

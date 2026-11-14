@@ -208,14 +208,36 @@ export function PermissionsPage() {
   )
   if (!model) return <BlockSkeleton />
   const permLabel = (id: string) => model.groups.flatMap((g) => g.rows).find((row) => row.id === id)
+  // Core's audit names people by id and actions by key: said here as who did what to whom.
+  const folk = people.data?.people ?? []
+  const person = (ref: string) => { const p = folk.find((x) => x.id === ref || x.open_id === ref || x.email === ref); return p ? p.name || p.email || tr("成员") : "" }
+  const short = (ref: string) => ref.includes("@") ? ref : tr("已移除的成员")
+  const roleName = (v: string) => model.roleLabel[v as Role] ?? v
+  const modelName = (v: string) => v === "deployment-default" ? tr("跟随默认") : v
+  const STATUS: Record<string, string> = { active: tr("启用"), disabled: tr("停用"), invited: tr("已邀请") }
+  const MODEL_USE: Record<string, string> = { "model.task": tr("任务"), "model.chat": tr("对话"), "model.automation": tr("自动化") }
+  const change = (before: string, after: string, say: (v: string) => string) => before || after ? `${before ? say(before) : "—"} → ${after ? say(after) : "—"}` : ""
+  const listDiff = (before: string, after: string) => {
+    const a = new Set(before.split(",").map((x) => x.trim()).filter(Boolean)), b = new Set(after.split(",").map((x) => x.trim()).filter(Boolean))
+    return [...[...b].filter((x) => !a.has(x)).map((x) => `+ ${x}`), ...[...a].filter((x) => !b.has(x)).map((x) => `− ${x}`)].join("  ")
+  }
   const entries: AuditEntry[] = (audit.data?.entries ?? []).map((e) => {
     const row = permLabel(e.permission)
     const role = model.roleLabel[e.target as Role]
     const value = (v: string) => row ? model.valueLabel(row, v as Value) : v
+    const whom = person(e.target) || short(e.target)
+    const [what, to] =
+      row && role ? [tr("修改了 {0} · {1}", [role, row.label]), change(e.before, e.after, value)]
+      : e.action === "user.role" ? [tr("修改了 {0} 的角色", [whom]), change(e.before, e.after, roleName)]
+      : e.action === "user.status" ? [tr("修改了 {0} 的账号状态", [whom]), change(e.before, e.after, (v) => STATUS[v] ?? v)]
+      : e.action === "user.invite" ? [tr("邀请了 {0}", [whom]), ""]
+      : e.action === "user.provision" ? [tr("给 {0} 开通了账号", [whom]), ""]
+      : MODEL_USE[e.action] ? [tr("修改了{0}的默认模型", [MODEL_USE[e.action]]), change(e.before, e.after, modelName)]
+      : e.action.startsWith("pkg_allow") ? [tr("修改了可安装的软件包"), listDiff(e.before, e.after)]
+      : [tr("修改了设置"), change(e.before, e.after, (v) => v)]
     return {
-      who: e.actor,
-      what: row && role ? tr("修改了 {0} · {1}", [role, row.label]) : [e.action, e.target, e.permission].filter(Boolean).join(" · "),
-      to: e.before || e.after ? `${e.before ? value(e.before) : "—"} → ${e.after ? value(e.after) : "—"}` : "",
+      who: person(e.actor) || short(e.actor),
+      what, to,
       at: stamp(e.ts)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? e.ts,
     }
   })

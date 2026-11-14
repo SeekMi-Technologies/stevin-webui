@@ -392,7 +392,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
   if (id === "identities") {
     const ids = account.identities
     return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>
-      <SettingRow inline label={tr("飞书")} description={ids.feishu_open_id ? <span className="font-mono">{ids.feishu_open_id}</span> : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
+      <SettingRow inline label={tr("飞书")} description={ids.feishu_open_id ? tr("已关联到你的飞书账号，在飞书里可以直接找 Stevin。") : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
         {ids.feishu_open_id ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>}
       </SettingRow>
       {ids.slack_available && <SettingRow inline label="Slack">
