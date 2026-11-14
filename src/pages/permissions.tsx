@@ -116,7 +116,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
     <>
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
       <TableRow className="h-12 hover:bg-transparent has-aria-expanded:bg-transparent">
-        <TableCell className="bg-muted/30 pl-2 font-medium text-foreground">
+        <TableCell className="bg-muted/30 pl-2! font-medium text-foreground">
           <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
             <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
           </Button>
@@ -127,10 +127,10 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
       {rows.map((row) => (
         <TableRow key={row.id} className="h-11">
-          <TableCell className="pl-9">
+          <TableCell className="pl-3! sm:pl-9!">
             {/* One line: the name, then ? with what it does (and what its scopes mean). */}
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="min-w-0 truncate leading-5 text-foreground">{row.label}</span>
+              <span className="min-w-0 leading-5 text-foreground max-sm:whitespace-normal sm:truncate">{row.label}</span>
               {(row.description || row.scopeHint) && (
                 <Tooltip>
                   <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [row.label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
@@ -359,13 +359,13 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
       ) : (
       <div className="overflow-x-auto rounded-xl border">
-        <Table className="min-w-[640px] table-fixed">
+        <Table className="table-fixed sm:min-w-[640px] max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:text-xs">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-auto w-[40%] py-2 pl-4 text-xs font-normal text-muted-foreground align-bottom">{tr("权限")}</TableHead>
+              <TableHead className="h-auto w-[36%] py-2 pl-4! text-xs sm:w-[40%] font-normal text-muted-foreground align-bottom">{tr("权限")}</TableHead>
               {ROLES.map((r) => (
                 <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle", (dirtyRoles.includes(r) || hover === r) && "bg-muted")}>
-                  <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />}{ROLE_LABEL[r]}</span>
+                  <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground max-sm:hidden" />}{ROLE_LABEL[r]}</span>
                   {/* Who holds the role; an amber dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
                     {dirtyRoles.includes(r) && <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />}{tr("{0} 人", [headcount.byRole[r] ?? 0])}

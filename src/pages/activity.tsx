@@ -287,7 +287,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         <Tabs value={filter} onValueChange={(v) => setFilter(v as TaskFilter)} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
-              <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3">
+              <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs">
                 {f.label}<span className="text-muted-foreground tabular-nums">{count(f.id)}</span>
               </TabsTrigger>
             ))}
