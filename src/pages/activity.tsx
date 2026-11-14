@@ -31,6 +31,8 @@ import { tr } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError } from "@/lib/api"
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession } from "@/session"
 
@@ -79,16 +81,36 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
   }
 }
 
+// What stands in for a task's body while core answers: the goal's lines, then a result block.
+function TaskSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2"><Skeleton className="h-3 w-10" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div>
+      <div className="overflow-hidden rounded-xl border">
+        <div className="flex h-10 items-center bg-muted/50 px-4"><Skeleton className="h-3 w-10" /></div>
+        <div className="flex flex-col gap-2.5 border-t px-4 py-3.5"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-2/3" /></div>
+      </div>
+    </div>
+  )
+}
+
 function ServerPager({ index, shown, total, previous, next }: { index: number; shown: number; total: number; previous?: () => void; next?: () => void }) {
   if (!previous && !next) return null
   const start = index * LIVE_PAGE
+  const off = "pointer-events-none opacity-50"
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [start + 1, start + shown, total])}</span>
-      <div className="flex gap-2">
-        <Button variant="outline" size="sm" disabled={!previous} onClick={previous}>{tr("上一页")}</Button>
-        <Button variant="outline" size="sm" disabled={!next} onClick={next}>{tr("下一页")}</Button>
-      </div>
+      {/* The same pager every other list draws. Core pages by cursor, so only the neighbours can be reached. */}
+      <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
+        <PaginationContent>
+          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={(e) => { e.preventDefault(); previous?.() }} /></PaginationItem>
+          {previous && <PaginationItem><PaginationLink href="#" className="tabular-nums" onClick={(e) => { e.preventDefault(); previous() }}>{index}</PaginationLink></PaginationItem>}
+          <PaginationItem><PaginationLink href="#" isActive className="tabular-nums" onClick={(e) => e.preventDefault()}>{index + 1}</PaginationLink></PaginationItem>
+          {next && <PaginationItem><PaginationLink href="#" className="tabular-nums" onClick={(e) => { e.preventDefault(); next() }}>{index + 2}</PaginationLink></PaginationItem>}
+          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={next ? undefined : -1} aria-disabled={!next} className={next ? "" : off} onClick={(e) => { e.preventDefault(); next?.() }} /></PaginationItem>
+        </PaginationContent>
+      </Pagination>
     </div>
   )
 }
@@ -199,7 +221,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     <div className="flex flex-col gap-6">
       {/* Getting started, compact: where you are (a line, a slim bar and n/m), the steps left as
           links onward, the finished ones folded behind one line. Skip hides the card. */}
-      {!skipped && (
+      {!skipped && todo.length > 0 && (
         <Collapsible open={setupOpen} onOpenChange={setSetupOpen}>
           <Card className="gap-0 py-0">
             <CardHeader className="py-4">
@@ -354,7 +376,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </div>
             <div className="p-6">
               {detail.error ? <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
-                : <div aria-busy="true" className="h-32" />}
+                : <TaskSkeleton />}
             </div>
           </>}
           {taskOpen && <>
@@ -392,7 +414,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {live && openKey && detail.error && !detail.data && (
                     <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
-                  {taskOpen.goal && <Prop label={tr("目标")}><p className="whitespace-pre-wrap text-base">{taskOpen.goal}</p></Prop>}
+                  {taskOpen.goal && <Prop label={tr("目标")}><p className="text-sm leading-relaxed whitespace-pre-wrap">{taskOpen.goal}</p></Prop>}
+                  {/* The list row is all there is until the task's own answer arrives. */}
+                  {live && detail.isPending && <TaskSkeleton />}
                   {taskOpen.steps.length > 0 && <div className="overflow-hidden rounded-xl border">
                     <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
                     <ol className="divide-y border-t">
