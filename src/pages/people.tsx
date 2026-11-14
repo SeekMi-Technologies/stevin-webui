@@ -17,6 +17,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { since } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
@@ -191,6 +192,8 @@ export function PeoplePage() {
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)
   const [revoking, setRevoking] = useState<Person | null>(null)
+  // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.
+  const confirmCols = useIsMobile() ? 3 : 5
   // Invited but never signed in (live: an active account whose address no one has verified;
   // demo: 已邀请). They lead the list, in whatever order, and count like everyone else.
   const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
@@ -297,7 +300,7 @@ export function PeoplePage() {
               {paged.rows.map((p) => PENDING(p) ? (
                 revoking && revoking.email === p.email ? (
                   <TableRow key={`invite-${p.id ?? p.email}`} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
-                    <TableCell colSpan={5} className="whitespace-normal">
+                    <TableCell colSpan={confirmCols} className="whitespace-normal">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
                           <div className="text-sm font-medium">{tr("撤销对 {0} 的邀请？", [p.email])}</div>
@@ -337,7 +340,7 @@ export function PeoplePage() {
               ) : disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
                 // 停用 asks in place: the row turns into its question, as the reference block's "Remove …?".
                 <TableRow key={p.id ?? p.email} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
-                  <TableCell colSpan={5} className="whitespace-normal">
+                  <TableCell colSpan={confirmCols} className="whitespace-normal">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
                         <div className="text-sm font-medium">{tr("停用 {0} 的账号？", [p.name])}</div>
