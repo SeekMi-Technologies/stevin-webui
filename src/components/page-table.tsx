@@ -106,7 +106,10 @@ export type RowMenuItem =
   | "separator"
 
 // A row's ⋯ menu. A click on it never reaches the row's own click (which opens the row).
-export function RowMenu({ items, label = tr("更多操作") }: { items: RowMenuItem[]; label?: string }) {
+export function RowMenu({ items: given, label = tr("更多操作") }: { items: RowMenuItem[]; label?: string }) {
+  // A separator only ever stands between two items: callers leave out what the viewer may not do,
+  // which can strand one at an end or beside another.
+  const items = given.filter((it, i) => it !== "separator" || (given.slice(0, i).some((x) => x !== "separator") && given[i - 1] !== "separator" && given.slice(i + 1).some((x) => x !== "separator")))
   return (
     <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
       <DropdownMenu>
