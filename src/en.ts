@@ -15,7 +15,7 @@ export const en: Record<string, string> = {
   "登录中…": "Signing in…",
   "邮箱验证码": "Email code",
   "登录方式": "Sign-in method",
-  "我们会把 6 位验证码发送到上面的邮箱，10 分钟内有效。": "We'll email a 6 digit code to the address above. It expires in 10 minutes.",
+  "6 位验证码会发送到这个邮箱，10 分钟内有效。": "We'll send a 6-digit code to this email.",
   "改用密码登录": "Use password instead",
   "查收邮箱": "Check your email",
   "输入我们发送的 6 位验证码，10 分钟内有效。": "Enter the 6 digit code we sent. It expires in 10 minutes.",

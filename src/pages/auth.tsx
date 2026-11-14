@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Eye, EyeOff, Monitor, Moon, Sun } from "lucide-react"
+import { Eye, EyeOff, Mail, Monitor, Moon, Sun } from "lucide-react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { toast } from "sonner"
 
@@ -266,8 +266,15 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
             {method === "code" ? (
               <form key="code" onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
                 <FieldGroup className="gap-4">
-                  <p className="text-sm text-muted-foreground">{tr("我们会把 6 位验证码发送到上面的邮箱，10 分钟内有效。")}</p>
-                  {error && <FieldError>{error}</FieldError>}
+                  {/* Where the password's label and box would be: what pressing the button does. */}
+                  <Field>
+                    <FieldLabel>{tr("邮箱验证码")}</FieldLabel>
+                    <div className="flex min-h-9 items-center gap-2.5 rounded-lg bg-muted/50 px-3 py-2 text-sm leading-5 text-muted-foreground">
+                      <Mail className="size-4 shrink-0" aria-hidden="true" />
+                      <span>{tr("6 位验证码会发送到这个邮箱，10 分钟内有效。")}</span>
+                    </div>
+                    {error && <FieldError>{error}</FieldError>}
+                  </Field>
                   <Button type="submit" className="h-9 w-full" autoFocus disabled={!!busy}>{busy === "send" && <Spinner aria-hidden="true" />}{busy === "send" ? tr("发送中…") : tr("发送验证码")}</Button>
                 </FieldGroup>
               </form>
