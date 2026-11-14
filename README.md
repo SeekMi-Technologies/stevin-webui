@@ -87,7 +87,7 @@ npm run build      # 类型检查 + 打包
 
 ### 登录模式与 API
 
-登录页和 core 的 `login.html` 一样有密码和邮箱验证码两种方式：默认是密码表单，「忘记密码？用验证码登录」切到验证码；地址带 `?email=`（邀请链接）时直接是验证码。默认是纯演示模式，不发送认证请求：密码任意非空（`wrong` 报错）即可登录；输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
+登录页和 core 的 `login.html` 一样有密码和邮箱验证码两种方式：先只填邮箱，「继续」后输密码，或点「忘记密码？发送邮箱验证码」改用验证码；地址带 `?email=`（邀请链接）时直接从第二步开始。默认是纯演示模式，不发送认证请求：密码任意非空（`wrong` 报错）即可登录；输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
 
 `VITE_AUTH_MODE=live npm run dev` 或 `VITE_AUTH_MODE=live npm run build` 启用真实登录（Vite 构建时变量）。`src/lib/auth-api.ts` 使用同源相对路径、JSON 和 `credentials: "include"`：
 

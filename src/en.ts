@@ -14,7 +14,7 @@ export const en: Record<string, string> = {
   "正在恢复会话…": "Restoring your session…",
   "登录中…": "Signing in…",
   "邮箱验证码": "Email code",
-  "忘记密码？用验证码登录": "Forgot password? Use a code",
+  "忘记密码？发送邮箱验证码": "Forgot password? Email me a code",
   "改用密码登录": "Use password instead",
   "显示密码": "Show password",
   "隐藏密码": "Hide password",
