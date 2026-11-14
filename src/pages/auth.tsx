@@ -269,7 +269,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                   {/* Where the password's label and box would be: what pressing the button does. */}
                   <Field>
                     <FieldLabel>{tr("邮箱验证码")}</FieldLabel>
-                    <div className="flex min-h-9 items-center gap-2.5 rounded-lg bg-muted/50 px-3 py-2 text-sm leading-5 text-muted-foreground">
+                    <div className="flex min-h-10 items-center gap-2.5 rounded-lg bg-muted/50 px-3 py-2 text-sm leading-5 text-muted-foreground">
                       <Mail className="size-4 shrink-0" aria-hidden="true" />
                       <span>{tr("6 位验证码会发送到这个邮箱，10 分钟内有效。")}</span>
                     </div>
