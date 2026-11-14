@@ -35,7 +35,11 @@ export async function api<T>(path: string, { method = "GET", body, redirectOn401
   if (text) {
     try { data = JSON.parse(text) } catch { data = text }
   }
-  if (!response.ok) throw new ApiError(response.status, (data as { detail?: unknown } | null)?.detail ?? data)
+  // FastAPI raises {detail}; core's own JSON errors say {error}.
+  if (!response.ok) {
+    const body = data as { detail?: unknown; error?: unknown } | null
+    throw new ApiError(response.status, body?.detail ?? body?.error ?? data)
+  }
   return data as T
 }
 

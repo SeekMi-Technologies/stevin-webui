@@ -11,7 +11,8 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
 }
 
 export type Task = {
-  id: number
+  // A demo row's number, or core's task id.
+  id: number | string
   title: string
   status: TaskStatus
   requester: string
@@ -28,7 +29,12 @@ export type Task = {
   destructive?: boolean
   result?: string
   // A run of an automation: its id, for 查看自动化.
-  automation?: number
+  automation?: number | string
+  // Live only: why it failed, and what this viewer may decide (core's can_approve/can_reject).
+  error?: string
+  canApprove?: boolean
+  canReject?: boolean
+  rememberLabel?: string
 }
 
 export const tasks: Task[] = [
