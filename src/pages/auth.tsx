@@ -14,7 +14,6 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { lang, setLang, tr } from "@/i18n"
 import { AuthApiError, completeSignIn, isLiveAuth, passwordLogin, sanitizeNext, sendEmailCode, ssoStartUrl, verifyEmailCode, type SsoProvider } from "@/lib/auth-api"
@@ -39,8 +38,9 @@ const SSO_ERRORS: Record<string, string> = {
   "sso_use_email_code": "Google 无法证明你现在仍拥有这个邮箱（它不是 Gmail 或 Google Workspace 邮箱）。请改用邮箱验证码登录。"
 }
 // Two doors into the same session, as core's login.html: a password, or a six-digit code
-// mailed to the account's address. Password first; an invitation (?email=) opens the code
-// side, because the invited person has no password yet.
+// mailed to the account's address. Password first, the code side a link beside the password
+// label (忘记密码？); an invitation (?email=) opens the code side, because the invited person
+// has no password yet.
 type LoginMethod = "password" | "code"
 
 const PROVIDER_ART = { feishu: feishuLogo, lark: feishuLogo, google: googleLogo, slack: slackLogo }
@@ -209,13 +209,6 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
         <CardContent className="flex flex-col gap-5 px-[26px]">
           {step === 1 ? <>
             <LoginHeading />
-            <Tabs value={method} onValueChange={switchMethod}>
-              {/* No TabsContent: the form below is the panel, so the triggers point at nothing. */}
-              <TabsList aria-label={tr("登录方式")} className="w-full">
-                <TabsTrigger value="password" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("密码")}</TabsTrigger>
-                <TabsTrigger value="code" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("邮箱验证码")}</TabsTrigger>
-              </TabsList>
-            </Tabs>
             {method === "password" ? (
               <form onSubmit={(event) => { event.preventDefault(); void loginWithPassword() }}>
                 <FieldGroup className="gap-4">
@@ -224,12 +217,14 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                     <Input className="h-9 text-sm" id="email" type="email" autoComplete="username" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
+                    <div className="flex items-center justify-between gap-3">
+                      <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
+                      <Button type="button" variant="link" size="sm" className="h-auto p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("code")}>{tr("忘记密码？用验证码登录")}</Button>
+                    </div>
                     <Input className="h-9 text-sm" id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
                   </Field>
                   {error && <Alert id="password-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
                   <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
-                  <Button type="button" variant="link" size="sm" className="h-auto self-center p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("code")}>{tr("忘记密码？切换到邮箱验证码登录。")}</Button>
                 </FieldGroup>
               </form>
             ) : (
@@ -241,6 +236,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                   </Field>
                   {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
                   <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "send" ? tr("发送中…") : tr("发送验证码")}</Button>
+                  <Button type="button" variant="link" size="sm" className="h-auto self-center p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("password")}>{tr("改用密码登录")}</Button>
                 </FieldGroup>
               </form>
             )}
