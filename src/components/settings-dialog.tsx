@@ -6,6 +6,7 @@
 //
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Building2, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
 import { toast } from "sonner"
 
@@ -31,6 +32,10 @@ import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 import { UsagePage } from "@/pages/usage"
 import { logout } from "@/lib/auth-api"
+import { api, ApiError } from "@/lib/api"
+import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
+import { ROLE_LABEL, type Role } from "@/data"
+import { useSession } from "@/session"
 
 type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice"
 const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
@@ -91,7 +96,12 @@ export function SettingsDialog() {
     window.addEventListener("hl:settings-close", off)
     return () => { window.removeEventListener("hl:settings", on); window.removeEventListener("hl:settings-close", off) }
   }, [request])
-  const groups = GROUPS.map((g) => g.filter((s) => s.label.toLowerCase().includes(q.trim().toLowerCase()))).filter((g) => g.length)
+  const { live } = useSession()
+  // Live, the dialog reads the signed-in account from core while it is open.
+  const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
+  // Default models are org-wide and need models:write; core sends no choices without it.
+  const shown = (s: { id: SectionId }) => !live || s.id !== "models" || !!account.data?.models.choices.length
+  const groups = GROUPS.map((g) => g.filter((s) => shown(s) && s.label.toLowerCase().includes(q.trim().toLowerCase()))).filter((g) => g.length)
   const current = GROUPS.flat().find((s) => s.id === section)!
 
   return (
@@ -131,7 +141,9 @@ export function SettingsDialog() {
           <ScrollArea className="min-h-0 flex-1">
             <div className="flex flex-col gap-10 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
-              <SectionBody key={section} id={section} data={data} setData={setData} />
+              {live && LIVE_SECTIONS.includes(section)
+                ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
+                : <SectionBody key={section} id={section} data={data} setData={setData} />}
             </div>
           </ScrollArea>
         </div>
@@ -168,13 +180,14 @@ function RowAction({ label, children, ...props }: React.ComponentProps<typeof Bu
   return <Tooltip><TooltipTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={label} {...props}>{children}</Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>
 }
 function TextSetting({ id, label, description, value, onSave, type = "text", suffix, validate }: {
-  id: string; label: string; description?: string; value: string; onSave: (value: string) => void
+  id: string; label: string; description?: string; value: string; onSave: (value: string) => void | Promise<unknown>
   type?: "text" | "email" | "password"; suffix?: string; validate?: (value: string) => string | undefined
 }) {
   const session = React.useContext(EditContext)!
   const editing = session.active === id
   const [draft, setDraft] = React.useState(value)
   const [error, setError] = React.useState<string>()
+  const [saving, setSaving] = React.useState(false)
   const editRef = React.useRef<HTMLButtonElement>(null)
   const finish = () => { setDraft(value); setError(undefined); session.setActive(null); session.setDirty(false); requestAnimationFrame(() => editRef.current?.focus()) }
   return <form onSubmit={(e) => {
@@ -182,14 +195,18 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
     if (!editing || !session.dirty) return
     const invalid = validate?.(draft)
     if (invalid) { setError(invalid); return }
-    onSave(type === "password" ? draft : draft.trim()); finish(); toast(tr("已保存"))
+    const saved = onSave(type === "password" ? draft : draft.trim())
+    if (!saved) { finish(); toast(tr("已保存")); return }
+    // A save that goes to core keeps the row open until core answers, and shows its refusal.
+    setSaving(true)
+    saved.then(() => { finish(); toast(tr("已保存")) }, (e: unknown) => setError(errorText(e))).finally(() => setSaving(false))
   }}>
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
         <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className="w-44 sm:w-52" />
         {suffix && <span className="text-xs text-muted-foreground">{suffix}</span>}
         <RowAction label={tr("取消修改{0}", [label])} type="button" onClick={finish}><X /></RowAction>
-        <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty}><Check /></RowAction>
+        <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty || saving}><Check /></RowAction>
       </div> : <>
         <ValueText>{type === "password" ? "••••••••" : `${value}${suffix ?? ""}`}</ValueText>
         <RowAction ref={editRef} label={tr("编辑{0}", [label])} type="button" className="text-muted-foreground hover:text-foreground" onClick={() => session.request(() => { setDraft(value); setError(undefined); session.setActive(id) })}><Pencil /></RowAction>
@@ -198,15 +215,15 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
   </form>
 }
 
-function ConfirmSetting<T extends string | boolean>({ label, description, value, display, onSave, children, immediate = false }: {
-  label: string; description?: string; value: T; display: (v: T) => string; onSave: (v: T) => void; immediate?: boolean
+function ConfirmSetting<T extends string | boolean>({ label, description, value, display, onSave, children, immediate = false, quiet = false }: {
+  label: string; description?: string; value: T; display: (v: T) => string; onSave: (v: T) => void; immediate?: boolean; quiet?: boolean
   children: (value: T, select: (v: T) => void) => React.ReactNode
 }) {
   const session = React.useContext(EditContext)!
   const [pending, setPending] = React.useState<{ value: T } | null>(null)
   return <>
     <SettingRow label={label} description={description} inline={typeof value === "boolean"}>
-      {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); toast(tr("已保存")) } else setPending({ value: next }) }) })}
+      {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); if (!quiet) toast(tr("已保存")) } else setPending({ value: next }) }) })}
     </SettingRow>
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent>
@@ -264,5 +281,89 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     </Block>
     <Block title={tr("麦克风权限")} description={tr("开始对话时浏览器会询问，也可以现在先允许。")}><SettingRow inline label={tr("麦克风权限")}><StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="outline">{tr("允许")}</Button></SettingRow></Block>
   </>
+  return null
+}
+
+const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
+const LIVE_SECTIONS: SectionId[] = ["account", "workspace", "models", "identities"]
+const MODEL_KINDS: { kind: ModelKind; label: string; desc: string }[] = [
+  { kind: "chat", label: MODEL_ROLES[0].label, desc: MODEL_ROLES[0].desc },
+  { kind: "task", label: MODEL_ROLES[1].label, desc: MODEL_ROLES[1].desc },
+  { kind: "automation", label: MODEL_ROLES[2].label, desc: MODEL_ROLES[2].desc },
+]
+
+// The sections core owns, from GET /api/account. Name, organization and address have no write
+// in core yet, so they read only; appearance and voice stay in this browser (SectionBody).
+function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Account; error: unknown }) {
+  const { me } = useSession()
+  const session = React.useContext(EditContext)!
+  const queries = useQueryClient()
+  const credentials = useMutation({
+    mutationFn: (body: { email?: string; password?: string }) => api("/api/account/credentials", { method: "POST", body }),
+    onSuccess: (_, body) => {
+      // A new password signs every session out, this one too.
+      if (body.password) { session.close(); toast(tr("密码已修改，请重新登录")); window.setTimeout(() => window.location.assign("/login"), 800); return }
+      void queries.invalidateQueries({ queryKey: ["account"] })
+      void queries.invalidateQueries({ queryKey: ["me"] })
+    },
+  })
+  const model = useMutation({
+    mutationFn: ({ kind, value }: { kind: ModelKind; value: string }) => api(MODEL_ENDPOINT[kind], { method: "PUT", body: { model: value === DEFAULT_MODEL ? null : value } }),
+    onSuccess: () => { toast(tr("已保存")); void queries.invalidateQueries({ queryKey: ["account"] }) },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  if (error) return <p className="text-sm text-destructive">{errorText(error)}</p>
+  if (!account) return <div aria-busy="true" className="h-40" />
+  const person = account.account
+  const name = person?.name || me.user.name || person?.email || ""
+  const role = ROLE_LABEL[me.user.role as Role] ?? me.user.role
+
+  if (id === "account") return <>
+    <Block title={tr("个人资料")}>
+      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
+      <SettingRow inline label={tr("你的名字")}><ValueText>{name || "—"}</ValueText></SettingRow>
+      <SettingRow inline label={tr("角色")}><Badge variant="secondary">{role}</Badge></SettingRow>
+    </Block>
+    <Block title={tr("登录凭据")} description={account.must_change_password ? tr("首次登录请先设置自己的密码。") : undefined}>
+      <TextSetting id="s-email" label={tr("工作邮箱")} value={person?.email ?? ""} type="email" onSave={(email) => credentials.mutateAsync({ email })} validate={(v) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tr("请输入有效的邮箱地址。") : undefined} />
+      <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" || account.must_change_password ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={(password) => credentials.mutateAsync({ password })} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
+    </Block>
+    <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
+      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="outline" onClick={() => session.request(() => { session.close(); void logout().finally(() => window.location.assign("/login")) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
+    </Block>
+  </>
+  if (id === "workspace") return <Block title={tr("工作区")}>
+    <SettingRow inline label={tr("组织名称")}><ValueText>{me.org_name || "—"}</ValueText></SettingRow>
+    <SettingRow inline label={tr("工作区地址")}><ValueText>{window.location.host}</ValueText></SettingRow>
+  </Block>
+  if (id === "models") {
+    const m = account.models
+    const options = (kind: ModelKind) => [
+      { value: DEFAULT_MODEL, label: tr("部署默认（{0}）", [m.deployment_default]) },
+      ...m.choices.map((c) => ({ value: c.id, label: c.display_name })),
+      ...(m.unavailable[kind] ? [{ value: m.unavailable[kind]!.id, label: tr("{0}（不可用）", [m.unavailable[kind]!.display_name]) }] : []),
+    ]
+    const label = (kind: ModelKind, v: string) => options(kind).find((o) => o.value === v)?.label ?? v
+    return <Block title={tr("默认模型")} description={tr("对整个工作区生效。")}>
+      {MODEL_KINDS.map(({ kind, label: title, desc }) => <ConfirmSetting immediate key={kind} label={title} description={desc} value={m[kind] ?? DEFAULT_MODEL} display={(v) => label(kind, v)} onSave={(value) => model.mutate({ kind, value })} quiet>
+        {(value, select) => <MenuSelect value={value} onValueChange={select} label={title} className={SETTING_CONTROL} options={options(kind)} />}
+      </ConfirmSetting>)}
+    </Block>
+  }
+  if (id === "identities") {
+    const ids = account.identities
+    return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>
+      <SettingRow inline label={tr("飞书")} description={ids.feishu_open_id ? <span className="font-mono">{ids.feishu_open_id}</span> : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
+        {ids.feishu_open_id ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>}
+      </SettingRow>
+      {ids.slack_available && <SettingRow inline label="Slack">
+        {ids.slack_linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <>
+          <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>
+          {/* Core's link flow: a form post that leaves for Slack and comes back to /account. */}
+          <form method="post" action="/auth/sso/slack/link"><Button type="submit" variant="outline">{tr("关联")}</Button></form>
+        </>}
+      </SettingRow>}
+    </Block>
+  }
   return null
 }
