@@ -1,7 +1,6 @@
-import { permissionGroups } from "@/permissions-data"
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sparkles, Sun, TriangleAlert, User, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sparkles, Sun, TriangleAlert, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -13,15 +12,12 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
-import { useCommandState } from "cmdk"
-import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command"
-import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
 import { useUsage } from "@/lib/billing"
-import { automations, byModel, daily, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
+import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
 import { marketingUrl } from "@/lib/marketing"
@@ -122,8 +118,7 @@ function useShortcuts() {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return
-      if (e.key === "/") { e.preventDefault(); window.dispatchEvent(new CustomEvent("hl:search")) }
-      else if (e.key === "n" || e.key === "N") window.dispatchEvent(new CustomEvent("hl:new-task"))
+      if (e.key === "n" || e.key === "N") window.dispatchEvent(new CustomEvent("hl:new-task"))
       else if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
     }
     window.addEventListener("keydown", on)
@@ -173,86 +168,6 @@ function usePathRoute() {
     return () => window.removeEventListener("popstate", on)
   }, [guard.dirty, guard.request])
   return route
-}
-
-// What the one search finds besides pages: every task, automation, file, integration, MCP
-// server, skill, member and permission, each opening its own page (or its list's, when it has
-// none). Listed only once something is typed, so the empty palette stays short.
-const CONTENT = [
-  { heading: tr("任务"), items: tasks.map((t) => ({ key: `t${t.id}`, label: t.title, hint: `#${t.id}`, href: "activity", icon: Activity })) },
-  { heading: tr("自动化"), items: automations.map((a) => ({ key: `a${a.id}`, label: a.name, hint: ruleText(a), href: `automations/${a.id}`, icon: Zap })) },
-  { heading: tr("资料库"), items: library.map((l) => ({ key: `l${l.id}`, label: l.name, hint: l.owner, href: `library/${l.id}`, icon: Library })) },
-  { heading: tr("集成"), items: integrations.map((i) => ({ key: `i${i.id}`, label: i.name, hint: i.desc, href: `integrations/${i.id}`, icon: Plug })) },
-  { heading: "MCP", items: [...mcpInstalled, ...mcpCatalog].map((m) => ({ key: `m${m.id}`, label: m.name, hint: m.desc, href: `mcps/${m.id}`, icon: Wrench })) },
-  { heading: tr("技能"), items: skills.map((k) => ({ key: `k${k.id}`, label: k.name, hint: k.what, href: `skills/${k.id}`, icon: Lightbulb })) },
-  { heading: tr("成员"), items: people.map((p) => ({ key: `p${p.email}`, label: p.name, hint: p.email, href: "people", icon: User })) },
-  { heading: tr("权限"), items: permissionGroups.flatMap((g) => g.rows).map((r) => ({ key: `r${r.id}`, label: r.label, hint: r.id, href: "permissions", icon: Lock })) },
-]
-
-function ContentGroups({ run }: { run: (fn: () => void) => void }) {
-  const search = useCommandState((s) => s.search)
-  const { live } = useSession()
-  // Demo records only: a signed-in console searches its own data once pages read core.
-  if (!search || live) return null
-  return CONTENT.map((g) => (
-    <CommandGroup key={g.heading} heading={g.heading}>
-      {g.items.map((i) => (
-        <CommandItem key={i.key} value={`${i.label} ${i.hint} ${i.key}`} onSelect={() => run(() => { navigate(i.href) })}>
-          <i.icon /><span className="truncate">{i.label}</span><span className="ml-auto max-w-[45%] truncate text-xs text-muted-foreground">{i.hint}</span>
-        </CommandItem>
-      ))}
-    </CommandGroup>
-  ))
-}
-
-// ⌘K (or /): the console's one search. Jump to any page or any thing on one, start something
-// new, or switch the theme, from anywhere.
-function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { setTheme } = useTheme()
-  const { fresh, setFresh } = useDemo()
-  const { visible } = useSession()
-  const run = (fn: () => void) => { onOpenChange(false); fn() }
-  return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title={tr("搜索")} description={tr("搜索页面、内容和操作")}>
-      <Command>
-      <CommandInput placeholder={tr("搜索任务、文件、集成、成员…")} />
-      <CommandList>
-        <CommandEmpty>{tr("没有找到。")}</CommandEmpty>
-        <CommandGroup heading={tr("页面")}>
-          {ALL.filter((i) => visible(i.id)).map((i) => (
-            <CommandItem key={i.id} value={`${i.label} ${i.id}`} onSelect={() => run(() => { navigate(i.id) })}>
-              <i.icon />{i.label}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-        <ContentGroups run={run} />
-        <CommandSeparator />
-        <CommandGroup heading={tr("操作")}>
-          <CommandItem onSelect={() => run(() => { navigate("activity"); setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-task")), 50) })}><Plus />{tr("新建任务")}<CommandShortcut>N</CommandShortcut></CommandItem>
-          <CommandItem onSelect={() => run(() => { navigate("automations/new") })}><Zap />{tr("新建自动化")}</CommandItem>
-          <CommandItem onSelect={() => run(() => openSettings())}><Settings />{tr("设置")}</CommandItem>
-          <CommandItem onSelect={() => run(() => { navigate("mcps"); setTimeout(() => window.dispatchEvent(new CustomEvent("hl:new-mcp")), 50) })}><Wrench />{tr("添加 MCP")}</CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        {SHOW_DEMOS && <CommandGroup heading={tr("演示")}>
-          <CommandItem onSelect={() => run(() => { setFresh(!fresh); navigate("activity") })}><Sparkles />{fresh ? tr("回到有数据的工作区") : tr("首次登录（空工作区）")}</CommandItem>
-          {DEMO_PAGES.map((d) => <CommandItem key={d.href} onSelect={() => run(() => { location.assign(d.href) })}><d.icon />{d.label}</CommandItem>)}
-        </CommandGroup>}
-        <CommandSeparator />
-        <CommandGroup heading={tr("外观")}>
-          <CommandItem onSelect={() => run(() => setTheme("light"))}><Sun />{tr("浅色")}</CommandItem>
-          <CommandItem onSelect={() => run(() => setTheme("dark"))}><Moon />{tr("深色")}</CommandItem>
-          <CommandItem onSelect={() => run(() => setTheme("system"))}><Monitor />{tr("跟随系统")}</CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading={tr("语言")}>
-          <CommandItem value="中文 Chinese" onSelect={() => run(() => setLang("zh"))}><Languages />中文</CommandItem>
-          <CommandItem value="English 英文" onSelect={() => run(() => setLang("en"))}><Languages />English</CommandItem>
-        </CommandGroup>
-      </CommandList>
-      </Command>
-    </CommandDialog>
-  )
 }
 
 // The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
@@ -325,12 +240,6 @@ function AppSidebar({ route }: { route: string }) {
         <SidebarGroup className="px-2 pt-1">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
-              {/* The one search (as Claude's sidebar has it): opens the ⌘K palette. */}
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip={tr("搜索")} className="rounded-lg px-2.5 text-text-secondary" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}>
-                  <Search /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘K</Kbd>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
               {sidebar.map((i) => (
                 <SidebarMenuItem key={i.id}>
                   <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
@@ -445,16 +354,6 @@ export default function App() {
     return () => vp.removeEventListener("scroll", on)
   }, [route])
   useShortcuts()
-  const [cmdOpen, setCmdOpen] = useState(false)
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setCmdOpen((o) => !o) }
-    }
-    const search = () => setCmdOpen(true)
-    window.addEventListener("keydown", on)
-    window.addEventListener("hl:search", search)
-    return () => { window.removeEventListener("keydown", on); window.removeEventListener("hl:search", search) }
-  }, [])
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
   const { fresh } = useDemo()
@@ -478,9 +377,8 @@ export default function App() {
       const page = ALL.find((item) => item.id === base)
       label = !page ? STATUS.notfound.label : !sub && CUSTOMIZE_IDS.includes(base) ? tr("自定义|页面") : page.label
     }
-    if (cmdOpen && base !== "login") label = tr("搜索")
     document.title = `${label} - Stevin`
-  }, [base, sub, cmdOpen, online])
+  }, [base, sub, online])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
   // An address that is no page, no network, a page that failed (#offline, #error show the
@@ -538,7 +436,6 @@ export default function App() {
           </ScrollArea>
         </SidebarInset>
       </SidebarProvider>
-      <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} />
       <SettingsDialog />
       <Toaster position="bottom-right" />
     </TooltipProvider>

@@ -95,7 +95,6 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-32 md:table-cell">{view === "yours" ? tr("已启用 / 总工具") : tr("工具数量")}</TableHead>
               <TableHead className="w-32">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -106,7 +105,6 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
               return (
                 <OpenableTableRow key={m.id} onOpen={() => openDetail("mcps", m.id)}>
                   <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} /> : <Server />}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
-                  <TableCell className="hidden md:table-cell tabular-nums">{mine ? tr("{0}/{1} 个", [mine.enabled, m.tools]) : tr("{0} 个", [m.tools])}</TableCell>
                   <TableCell onClick={(e) => mine || e.stopPropagation()}>
                     {mine ? (mine.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>)
                       : <Button size="sm" variant="outline" onClick={() => install(m as (typeof mcpCatalog)[number])}>{tr("安装")}</Button>}
@@ -185,7 +183,7 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
           <DialogDescription>{tr("按地址接入一个远程 MCP 服务器：厂商的官方服务器，或者你们自己部署的。")}</DialogDescription>
         </DialogHeader>
-        <FieldGroup className="gap-5">
+        <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
           <Field data-invalid={idBad || undefined}>
             <FieldLabel htmlFor="m-id">{tr("标识")}</FieldLabel>
             <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />

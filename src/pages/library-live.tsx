@@ -86,7 +86,7 @@ function LiveLibraryList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-28 text-right sm:table-cell">{tr("时长 / 大小")}</TableHead>
+              <TableHead className="hidden w-28 sm:table-cell">{tr("时长 / 大小")}</TableHead>
               <TableHead className="w-36">{tr("创建时间")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -95,7 +95,7 @@ function LiveLibraryList() {
             {paged.rows.map((a) => (
               <OpenableTableRow key={a.id} onOpen={() => openDetail("library", a.id)}>
                 <TableCell className="max-w-0"><NameCell media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>} title={nameOf(a)} sub={a.person_name || undefined} /></TableCell>
-                <TableCell className="hidden text-right tabular-nums sm:table-cell">{sizeOf(a)}</TableCell>
+                <TableCell className="hidden tabular-nums sm:table-cell">{sizeOf(a)}</TableCell>
                 <TableCell className="text-muted-foreground! tabular-nums">{when(a.created)}</TableCell>
                 <TableCell>
                   <RowMenu items={[

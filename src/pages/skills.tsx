@@ -3,7 +3,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import * as React from "react"
-import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronRight, CirclePause, CirclePlay, Copy, Eye, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
@@ -80,10 +80,12 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.name)} />
+          <IconTip label={tr("同步仓库")}>
+            <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
+              <RefreshCw />
+            </Button>
+          </IconTip>
         </ListIcons>
-        <Button variant="outline" onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
-          <RefreshCw data-icon="inline-start" />{tr("同步仓库")}
-        </Button>
         <Button onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </ListToolbar>
       {/* A first login has no skills yet: say what they are and where to get the first. */}
@@ -96,7 +98,6 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-24 md:table-cell">{tr("所需权限")}</TableHead>
               <TableHead className="w-24">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -107,7 +108,6 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
                 </TableCell>
-                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
                 <TableCell><Button size="sm" variant="outline" onClick={() => add(skillCatalog.find((k) => k.id === s.id)!)}>{tr("添加")}</Button></TableCell>
                 <TableCell>
                   <RowMenu items={[{ label: tr("添加"), icon: Plus, onSelect: () => add(skillCatalog.find((k) => k.id === s.id)!) }]} />
@@ -118,7 +118,6 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
                 </TableCell>
-                <TableCell className="hidden md:table-cell tabular-nums">{s.perms > 0 ? tr("{0} 项", [s.perms]) : "—"}</TableCell>
                 <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
                 <TableCell>
                   <RowMenu items={[

@@ -174,7 +174,7 @@ export const byName = <T,>(name: (r: T) => string): SortOption<T>[] => [
   { value: "name", label: tr("名称"), compare: (a, b) => name(a).localeCompare(name(b), "zh-CN") },
 ]
 
-const IconTip = ({ label, kbd, children }: { label: string; kbd?: string[]; children: React.ReactNode }) => (
+export const IconTip = ({ label, kbd, children }: { label: string; kbd?: string[]; children: React.ReactNode }) => (
   <Tooltip>
     <TooltipTrigger asChild>{children}</TooltipTrigger>
     <TooltipContent className="flex items-center gap-2">{label}{kbd?.map((k) => <Kbd key={k}>{k}</Kbd>)}</TooltipContent>

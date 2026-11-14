@@ -4,7 +4,7 @@
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { AudioLines, BookOpen, Check, Circle, Headphones, Mic, MicOff, Phone, PhoneOff, X } from "lucide-react"
+import { AudioLines, BookOpen, Check, Circle, Headphones, Mic, MicOff, Phone, PhoneOff, TriangleAlert, X } from "lucide-react"
 
 import { HeadMore } from "@/components/detail"
 import { VoiceLens } from "@/components/voice-lens"
@@ -118,6 +118,12 @@ export function LiveCallPage() {
       {call.state === "connecting" ? <Spinner /> : <Mic />}{call.state === "connecting" ? tr("连接中") : tr("开始对话")}
     </Button>
   )
+  const errorNote = call.error && (
+    <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-2.5 dark:bg-destructive/10">
+      <TriangleAlert />
+      <AlertDescription>{ERROR_TEXT[call.error]}</AlertDescription>
+    </Alert>
+  )
   return (
     <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3">
       <div className="flex shrink-0 items-center gap-2">
@@ -139,7 +145,6 @@ export function LiveCallPage() {
         </div>
       </div>
       <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden", view === "voice" && "pb-[min(12svh,6rem)]")}>
-        {call.error && <Alert variant="destructive" className="shrink-0"><AlertTitle>{ERROR_TEXT[call.error]}</AlertTitle></Alert>}
         {view === "voice" ? (
           <div className={cn("flex min-h-0 flex-col items-center pt-1 pb-1 text-center", !live && "voice-ready")}>
             <div className={cn("relative flex size-36 shrink-0 items-center justify-center", !live && "voice-ready-visual",
@@ -156,10 +161,11 @@ export function LiveCallPage() {
             </div>
             {[...waiting, ...running].slice(0, 2).map((j) => <div key={j.id} className="mt-2 w-full"><WorkItem job={j} onDecide={call.decide} compact /></div>)}
             <div className="mt-3 shrink-0">{controls}</div>
-            {!live && <p className="mt-3 text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
+            {errorNote ? <div className="mt-4 w-full max-w-[36rem]">{errorNote}</div> : !live && <p className="mt-3 text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
+            {errorNote}
             <ScrollArea ref={scroller} className="min-h-0 w-full flex-1 mask-t-from-92%">
               <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                 {!record.length && <p className="text-center text-sm text-muted-foreground">{tr("开始对话后，说过的话会出现在这里。")}</p>}
