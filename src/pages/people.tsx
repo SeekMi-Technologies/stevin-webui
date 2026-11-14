@@ -49,7 +49,7 @@ const DEMO_JOINED = [400, 390, 380, 120, 95, 60, 0.05, 30, 21, 200, 9, 1.2, 0.00
 const demoCreated = (i: number) => new Date(Date.now() - (DEMO_JOINED[i] ?? 100) * 86400000).toISOString()
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Can sign in to the console (or could, if re-enabled): not roster-only, not an invitation yet.
-const LOGIN = (p: { account: string }) => p.account === "active" || p.account === "disabled"
+const LOGIN = (p: { account: string }) => p.account !== "none"
 type Invite = { key: number; email: string; role: Role }
 let nextKey = 1
 const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
@@ -192,13 +192,10 @@ export function PeoplePage() {
   const [disabling, setDisabling] = useState<Person | null>(null)
   const [revoking, setRevoking] = useState<Person | null>(null)
   // Invited but never signed in (live: an active account whose address no one has verified;
-  // demo: 已邀请). They lead page 1 of the list, outside the segments' counts and the paging.
+  // demo: 已邀请). They lead the list, in whatever order, and count like everyone else.
   const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
-  const pending = items.filter(PENDING)
-  const members = items.filter((p) => !PENDING(p))
   const rows = items.filter(
     (p) =>
-      !PENDING(p) &&
       (role === "all" || p.role === role) &&
       (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
   )
@@ -206,7 +203,7 @@ export function PeoplePage() {
   const SORTS = [
     { value: "role", label: tr("按角色"), compare: (a: Person, b: Person) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name, "zh-Hans-CN") },
     ...byName((p: Person) => p.name),
-  ]
+  ].map((o) => ({ ...o, compare: (a: Person, b: Person) => Number(PENDING(b)) - Number(PENDING(a)) || (o.compare?.(a, b) ?? 0) }))
   const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, SORTS)
   // Ten to a page: the rows are two lines tall, so 25 would run well past a screen.
   const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`, 10)
@@ -244,11 +241,11 @@ export function PeoplePage() {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={acct} onValueChange={setAcct} tabs={[
-        { value: "all", label: tr("全部"), count: members.length },
+        { value: "all", label: tr("全部"), count: items.length },
         // Below people:accounts core sends no account state, so there is nothing to split by.
         ...(withAccounts ? [
-          { value: "account", label: tr("已开账号"), count: members.filter(LOGIN).length },
-          { value: "roster", label: tr("未开账号"), count: members.filter((p) => p.account === "none").length },
+          { value: "account", label: tr("已开账号"), count: items.filter(LOGIN).length },
+          { value: "roster", label: tr("未开账号"), count: items.filter((p) => p.account === "none").length },
         ] : []),
       ]}>
         <ListIcons>
@@ -297,46 +294,47 @@ export function PeoplePage() {
             <TableBody>
               {/* Invited, not yet signed in: the first rows of page 1, in the same columns (邀请时间
                   under 加入时间); they become members once they sign in. */}
-              {paged.page === 1 && pending.filter((p) => (role === "all" || p.role === role) && p.email.toLowerCase().includes(tools.q.trim().toLowerCase())).map((p) => revoking && revoking.email === p.email ? (
-                <TableRow key={`invite-${p.id ?? p.email}`} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
-                  <TableCell colSpan={5} className="whitespace-normal">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium">{tr("撤销对 {0} 的邀请？", [p.email])}</div>
-                        <div className="text-xs text-muted-foreground">{tr("邀请链接立即失效，可以再次邀请。")}</div>
+              {paged.rows.map((p) => PENDING(p) ? (
+                revoking && revoking.email === p.email ? (
+                  <TableRow key={`invite-${p.id ?? p.email}`} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
+                    <TableCell colSpan={5} className="whitespace-normal">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-medium">{tr("撤销对 {0} 的邀请？", [p.email])}</div>
+                          <div className="text-xs text-muted-foreground">{tr("邀请链接立即失效，可以再次邀请。")}</div>
+                        </div>
+                        <Button variant="outline" size="sm" onClick={() => setRevoking(null)}>{tr("取消")}</Button>
+                        <Button variant="destructive" size="sm" autoFocus onClick={() => {
+                          setRevoking(null)
+                          // Core has no "uninvite": the account is closed instead, so the link stops working.
+                          if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤销 {0} 的邀请", [p.email]) }); return }
+                          setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤销 {0} 的邀请", [p.email]))
+                        }}>{tr("撤销")}</Button>
                       </div>
-                      <Button variant="outline" size="sm" onClick={() => setRevoking(null)}>{tr("取消")}</Button>
-                      <Button variant="destructive" size="sm" autoFocus onClick={() => {
-                        setRevoking(null)
-                        // Core has no "uninvite": the account is closed instead, so the link stops working.
-                        if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤销 {0} 的邀请", [p.email]) }); return }
-                        setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤销 {0} 的邀请", [p.email]))
-                      }}>{tr("撤销")}</Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : (
+                    </TableCell>
+                  </TableRow>
+                ) : (
             <TableRow key={`invite-${p.id ?? p.email}`} className="group/row">
               <TableCell className="max-w-0">
-                <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
-                  title={emailSub(p.email)} subTitle={p.email} sub={tr("已邀请，尚未登录")} wrapSub />
+                  <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
+                    title={emailSub(p.email)} subTitle={p.email} sub={tr("已邀请，尚未登录")} wrapSub />
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{p.created ? since(p.created) : "—"}</TableCell>
               <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
               <TableCell className="hidden md:table-cell" />
               <TableCell>
-                {canEdit && <RowMenu items={[
-                  { label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
-                  "separator",
-                  { label: tr("重发邀请"), icon: Mail, onSelect: () => live
-                    ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
-                    : toast(tr("已重新发送邀请"), { description: p.email }) },
-                  { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
-                ]} />}
+                  {canEdit && <RowMenu items={[
+                    { label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
+                    "separator",
+                    { label: tr("重发邀请"), icon: Mail, onSelect: () => live
+                      ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
+                      : toast(tr("已重新发送邀请"), { description: p.email }) },
+                    { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
+                  ]} />}
               </TableCell>
             </TableRow>
-              ))}
-              {paged.rows.map((p) => disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
+              )
+              ) : disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
                 // 停用 asks in place: the row turns into its question, as the reference block's "Remove …?".
                 <TableRow key={p.id ?? p.email} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
                   <TableCell colSpan={5} className="whitespace-normal">
