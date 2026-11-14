@@ -126,6 +126,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const setOpen = (task: Task | null) => setOpenId(task ? String(task.id) : null)
   const feed = useTaskFeed(filter, live)
   const [showAllAffected, setShowAllAffected] = useState(false)
+  const [showGoal, setShowGoal] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
   const [moreOpen, setMoreOpen] = useState(false)
@@ -191,7 +192,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const done = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
 
-  const closeTask = () => { setOpenId(null); setShowAllAffected(false); if (sub) navigate("activity") }
+  const longGoal = (taskOpen?.goal?.length ?? 0) > 200 || (taskOpen?.goal?.split("\n").length ?? 0) > 4
+  const closeTask = () => { setOpenId(null); setShowAllAffected(false); setShowGoal(false); if (sub) navigate("activity") }
   const decision = useMutation({
     mutationFn: ({ task, ok, remember }: { task: Task; ok: boolean; remember?: boolean }) =>
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
@@ -415,19 +417,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {live && openKey && detail.error && !detail.data && (
                     <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
-                  {taskOpen.goal && <Prop label={tr("目标")}><p className="text-sm leading-relaxed whitespace-pre-wrap">{taskOpen.goal}</p></Prop>}
+                  {/* What came of it reads first; the goal, often an automation's whole instructions, folds to a few lines. */}
                   {/* The list row is all there is until the task's own answer arrives. */}
                   {live && detail.isPending && <TaskSkeleton />}
-                  {taskOpen.steps.length > 0 && <div className="overflow-hidden rounded-xl border">
-                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
-                    <ol className="divide-y border-t">
-                      {taskOpen.steps.map((st, i) => (
-                        <li key={i} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
-                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span>{st}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>}
                   {taskOpen.result && (
                     <div className="overflow-hidden rounded-xl border">
                       <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
@@ -440,6 +432,27 @@ export function ActivityPage({ sub }: { sub?: string }) {
                       <pre className="border-t px-4 py-3.5 text-xs leading-relaxed whitespace-pre-wrap">{taskOpen.error}</pre>
                     </div>
                   )}
+                  {taskOpen.goal && (
+                    <div className="overflow-hidden rounded-xl border">
+                      <div className="flex h-10 items-center bg-muted/50 pr-1.5 pl-4 text-sm">{tr("目标")}
+                        {longGoal && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
+                      </div>
+                      <div className="relative border-t">
+                        <Markdown text={taskOpen.goal} breaks className={longGoal && !showGoal ? "max-h-28 overflow-hidden px-4 py-3.5" : "px-4 py-3.5"} />
+                        {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />}
+                      </div>
+                    </div>
+                  )}
+                  {taskOpen.steps.length > 0 && <div className="overflow-hidden rounded-xl border">
+                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
+                    <ol className="divide-y border-t">
+                      {taskOpen.steps.map((st, i) => (
+                        <li key={i} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
+                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span>{st}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>}
                   {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (
                     <p className="text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
                   )}
