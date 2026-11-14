@@ -1,7 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { ListToolbar, PageEmpty } from "@/components/page-table"
-import { Check, ChevronDown, ChevronRight, CircleHelp, History, Pencil, ShieldCheck } from "lucide-react"
-import { useMemo, useState } from "react"
+import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock, ShieldCheck } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -11,9 +11,11 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { MenuSelect } from "@/components/menu-select"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
-import { ROLES, type Role } from "@/data"
+import { people as demoPeople, ROLES, type Role } from "@/data"
+import type { PeopleView } from "@/lib/people"
 import { permissionGroups, PERMISSION_ROLE_LABEL as ROLE_LABEL, PERMISSION_VALUE_LABEL as VALUE_LABEL, type PermissionRow as Row, type PermissionValue as Value } from "@/permissions-data"
 import { lang, tr } from "@/i18n"
 import { useDemo } from "@/demo"
@@ -25,18 +27,18 @@ import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions
 import { useSession } from "@/session"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
-// the cards' 12px corners, no card padding), a 40-tall head on a muted band, a column per role
-// (its ✎ edits that column). The permissions sit in three groups; a group is a 48-tall row on
-// a faint band with a keyboard-accessible disclosure button, counting what each role has.
-// A permission is a 48-tall row: its name, its id in mono after it. A cell is a tick (a
+// the cards' 12px corners, no card padding), a 40-tall head on a muted band naming each role
+// and who holds it (the owner's locked). The permissions sit in groups; a group is a 48-tall row
+// on a faint band with a keyboard-accessible disclosure button, its count, and what each role has.
+// A permission is a 44-tall row, as the people list: its name, then ? with its description and what its scopes mean. A cell is a tick (a
 // permission), a scope (无 · 本人 · 全部) or an ask level.
 //
-// Editing is by column: ✎ on a role turns its cells into controls (a checkbox, or a menu of
-// scopes or ask levels) on a faint band, widened to 160 so the menus read in full, and the ✎
-// becomes 取消 / 保存; the other columns wait. A cell
-// that differs from the default is tinted, in any column, and 已修改 counts them (its segment
-// shows only the permissions that differ). 保存 saves the column and adds each change to
-// 最近的改动.
+// Editing is in place: every cell is a control (a checkbox; a scope or ask level is its word,
+// which opens a menu), except the owner's column, which is locked. An unsaved cell carries an
+// amber dot and its column sits on a faint band; a bar floats at the foot counting the unsaved
+// cells with 放弃 / 保存改动, and says 权限已保存 for a moment after. 已修改 counts the cells that
+// differ from the default (its segment shows only the permissions that differ).
+// Saving writes each cell and adds each change to 最近的改动.
 type GroupId = string
 type Group = { id: GroupId; title: string; rows: Row[] }
 // The lowest step of any domain: a cell at it grants nothing (a ladder's lowest still allows,
@@ -48,6 +50,7 @@ const savedPermissions: Partial<Record<"fresh" | "demo", Record<GroupId, Row[]>>
 
 // What the table draws, from the demo's snapshot or from core: the groups and their rows (each
 // row's v the values in effect), each cell's default, and the words for roles and values.
+type Headcount = { byRole: Partial<Record<Role, number>>; total: number }
 type Model = {
   groups: Group[]
   defaults: Record<GroupId, Row[]>
@@ -91,53 +94,89 @@ function liveModel(view: PermissionsView): Model {
   }
 }
 
-function GroupRows({ g, rows, open, onToggle, editing, onChange, last, model }: {
+function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHover, onChange, last, model }: {
   g: Group
   last: boolean
   rows: Row[]
   open: boolean
   onToggle: () => void
-  editing: Role | null
-  onChange: (rowId: string, v: Value) => void
+  unsaved: (row: Row, r: Role) => boolean
+  dirtyRoles: Role[]
+  // The column under the pointer: a band from the head to the foot, crossing the hovered row.
+  hover: Role | null
+  onHover: (r: Role | null) => void
+  onChange: (rowId: string, r: Role, v: Value) => void
   model: Model
 }) {
-  const changed = isChanged(model)
   const VALUE_LABEL = { label: (row: Row, v: Value) => model.valueLabel(row, v) }
   const ROLE_LABEL = model.roleLabel
+  const dot = (on: boolean) => on && <span aria-hidden="true" className="absolute top-1/2 -right-3 size-1.5 -translate-y-1/2 rounded-full bg-warning" />
   return (
     <>
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
       <TableRow className="h-12 hover:bg-transparent">
         <TableCell className="rounded-l-lg bg-muted/30 pl-2 font-medium text-foreground">
-          <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
-            <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span>
+          <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
+            <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
           </Button>
         </TableCell>
-        {ROLES.map((r, index) => <TableCell key={r} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", index === ROLES.length - 1 && "rounded-r-lg")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
+        {ROLES.map((r, index) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", index === ROLES.length - 1 && "rounded-r-lg", hover === r && "bg-muted/60")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
       </TableRow>
       </TableBody>
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
       {rows.map((row) => (
-        <TableRow key={row.id} className="h-12 hover:bg-transparent">
+        <TableRow key={row.id} className="h-11">
           <TableCell className="pl-9">
-            <div className="flex flex-col gap-1">
-            <span className="flex min-w-0 items-start gap-1">
-              <span className="min-w-0 whitespace-normal break-words leading-5 text-foreground">{row.label}</span>
-              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("查看权限标识：{0}", [row.label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3" /></Button></TooltipTrigger><TooltipContent className="max-w-sm"><code>{row.id}</code>{row.scopeHint && <p className="mt-1 leading-5">{row.scopeHint}</p>}</TooltipContent></Tooltip>
-            </span>
-            <p className="text-xs leading-5 whitespace-normal text-muted-foreground">{row.description}</p>
-            </div>
-          </TableCell>
-          {ROLES.map((r) => (
-            <TableCell key={r} className={cn("text-center whitespace-normal break-words leading-5", changed(g.id, row, r) ? "bg-warning-soft" : editing === r && "bg-muted/40")}>
-              {editing !== r ? (row.scoped ? <span className="text-xs">{VALUE_LABEL.label(row, row.v[r])}</span> : <span className="inline-flex items-center justify-center">{row.v[r] === "allow" ? <Check aria-hidden="true" className="size-4" /> : <span aria-hidden="true" className="text-muted-foreground">—</span>}<span className="sr-only">{VALUE_LABEL.label(row, row.v[r])}</span></span>) : row.scoped ? (
-                <MenuSelect size="sm" value={row.v[r]} onValueChange={(v) => onChange(row.id, v as Value)} label={`${ROLE_LABEL[r]} · ${row.label}`}
-                  className="w-full" align="end" options={row.choices.map((value) => ({ value, label: VALUE_LABEL.label(row, value) }))} />
-              ) : (
-                <Checkbox checked={row.v[r] === "allow"} onCheckedChange={(v) => onChange(row.id, v === true ? "allow" : "deny")} aria-label={`${ROLE_LABEL[r]} · ${row.label}`} className="mx-auto flex" />
+            {/* One line: the name, then ? with what it does (and what its scopes mean). */}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="min-w-0 truncate leading-5 text-foreground">{row.label}</span>
+              {(row.description || row.scopeHint) && (
+                <Tooltip>
+                  <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [row.label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
+                  <TooltipContent side="right" className="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">
+                    <div className="flex flex-col gap-1">
+                      <p className="font-medium">{row.label}</p>
+                      {row.description && <p className="text-background/80">{row.description}</p>}
+                      {row.scopeHint && <p className="text-background/80">{row.scopeHint}</p>}
+                    </div>
+                  </TooltipContent>
+                </Tooltip>
               )}
-            </TableCell>
-          ))}
+            </span>
+          </TableCell>
+          {ROLES.map((r) => {
+            const locked = r === "owner"
+            const name = `${ROLE_LABEL[r]} · ${row.label}`
+            return (
+              <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center whitespace-normal break-words leading-5", (dirtyRoles.includes(r) || hover === r) && "bg-muted/40")}>
+                {row.scoped ? (
+                  locked ? <span className="text-xs text-muted-foreground">{VALUE_LABEL.label(row, row.v[r])}</span> : (
+                    <span className="relative inline-flex">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          {/* The chevron sits outside the flow, so the word stays centred in its cell. */}
+                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell relative h-6 px-1.5 text-xs font-normal hover:bg-transparent aria-expanded:bg-transparent">
+                            {VALUE_LABEL.label(row, row.v[r])}<ChevronDown aria-hidden="true" className="absolute top-1/2 -right-2.5 size-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuRadioGroup value={row.v[r]} onValueChange={(v) => onChange(row.id, r, v as Value)}>
+                            {row.choices.map((value) => <DropdownMenuRadioItem key={value} value={value}>{VALUE_LABEL.label(row, value)}</DropdownMenuRadioItem>)}
+                          </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      {unsaved(row, r) && <span aria-hidden="true" className="absolute top-1/2 -right-5.5 size-1.5 -translate-y-1/2 rounded-full bg-warning" />}
+                    </span>
+                  )
+                ) : (
+                  <span className="relative inline-flex">
+                    <Checkbox checked={row.v[r] === "allow"} disabled={locked} onCheckedChange={(v) => onChange(row.id, r, v === true ? "allow" : "deny")} aria-label={name} className={cn("flex", locked && "disabled:cursor-default disabled:opacity-100 data-checked:border-muted-foreground/60 data-checked:bg-muted-foreground/60 dark:data-checked:bg-muted-foreground/60")} />
+                    {dot(unsaved(row, r))}
+                  </span>
+                )}
+              </TableCell>
+            )
+          })}
         </TableRow>
       ))}
       </TableBody>
@@ -150,8 +189,14 @@ export function PermissionsPage() {
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["permissions", lang], queryFn: () => api<PermissionsView>(`/api/permissions?lang=${lang}`), enabled: live })
   const audit = useQuery({ queryKey: ["permissions", "audit"], queryFn: () => api<{ entries: CoreAudit[] }>("/api/permissions/audit?limit=50"), enabled: live })
+  const people = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
   const model = useMemo(() => view.data ? liveModel(view.data) : null, [view.data])
-  if (!live) return <PermissionsTable model={demoModel} />
+  // Who holds each role, for the column heads and the save bar.
+  const count = (rows: { role: string }[]) => rows.reduce<Partial<Record<Role, number>>>((n, p) => ({ ...n, [p.role]: (n[p.role as Role] ?? 0) + 1 }), {})
+  const headcount: Headcount = live
+    ? { byRole: count(people.data?.people ?? []), total: people.data?.counts.all ?? 0 }
+    : { byRole: count(demoPeople), total: demoPeople.length }
+  if (!live) return <PermissionsTable model={demoModel} headcount={headcount} />
   if (view.error) return (
     <Alert variant="destructive">
       <CircleAlert />
@@ -184,10 +229,10 @@ export function PermissionsPage() {
     void queries.invalidateQueries({ queryKey: ["me"] })
     return failed
   }
-  return <PermissionsTable model={model} liveAudit={entries} onSave={save} />
+  return <PermissionsTable model={model} liveAudit={entries} onSave={save} headcount={headcount} />
 }
 
-function PermissionsTable({ model, liveAudit, onSave }: { model: Model; liveAudit?: AuditEntry[]; onSave?: (role: Role, cells: { id: string; value: Value }[]) => Promise<string[]> }) {
+function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Model; liveAudit?: AuditEntry[]; onSave?: (role: Role, cells: { id: string; value: Value }[]) => Promise<string[]>; headcount: Headcount }) {
   const GROUPS = model.groups
   const ROLE_LABEL = model.roleLabel
   const changed = isChanged(model)
@@ -198,19 +243,25 @@ function PermissionsTable({ model, liveAudit, onSave }: { model: Model; liveAudi
   const [openGroups, setOpenGroups] = useState<GroupId[]>([])
   const { fresh } = useDemo()
   const [perms, setPerms] = useState(() => (!live && savedPermissions[fresh ? "fresh" : "demo"]) || copy())
+  // What is saved; perms differs from it while there are unsaved cells.
+  const [before, setBefore] = useState(perms)
   const [demoAudit, setAudit] = useState(() => savedAudits[fresh ? "fresh" : "demo"] ?? [])
   const audit = liveAudit ?? demoAudit
   const [saving, setSaving] = useState(false)
-  const [editing, setEditing] = useState<Role | null>(null)
+  const [saved, setSaved] = useState(false)
+  const [hover, setHover] = useState<Role | null>(null)
+  const unsavedCells = GROUPS.flatMap((g) => perms[g.id].flatMap((row, i) => ROLES.filter((r) => before[g.id]?.[i]?.v[r] !== row.v[r]).map((r) => ({ g: g.id, row, r }))))
+  const dirty = unsavedCells.length > 0
+  const dirtyRoles = ROLES.filter((r) => unsavedCells.some((c) => c.r === r))
+  const unsaved = (row: Row, r: Role) => unsavedCells.some((c) => c.row.id === row.id && c.r === r)
   // Live, core's grid is the truth: when it changes (after a save, or someone else's), the table
-  // shows it, unless a column is being edited.
+  // shows it, unless cells are being edited.
   const [seen, setSeen] = useState<Model | null>(model)
-  if (seen !== model && live) { setSeen(model); if (!editing) setPerms(copy()) }
-  const [before, setBefore] = useState(perms)
-  const dirty = editing !== null && JSON.stringify(perms) !== JSON.stringify(before)
-  const saveCount = editing ? GROUPS.reduce((n, g) => n + perms[g.id].filter((row, i) => before[g.id][i].v[editing] !== row.v[editing]).length, 0) : 0
+  if (seen !== model && live) { setSeen(model); if (!dirty) { const next = copy(); setPerms(next); setBefore(next) } }
   const guard = useDraftGuard(dirty)
-  const cancel = () => guard.commit(() => { setPerms(before); setEditing(null) })
+  const discard = () => guard.commit(() => setPerms(before))
+  // 权限已保存 stays a moment, then the bar goes.
+  useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(false), 2200); return () => clearTimeout(t) }, [saved])
   // As every list page: segments over the table, 全部 and 已修改 (only what differs from the default).
   const [view, setView] = useState("all")
   const onlyCustom = view === "custom"
@@ -218,30 +269,28 @@ function PermissionsTable({ model, liveAudit, onSave }: { model: Model; liveAudi
   const total = GROUPS.reduce((n, g) => n + perms[g.id].length, 0)
   const custom = GROUPS.reduce((n, g) => n + perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))).length, 0)
   const visibleGroups = GROUPS.map((g) => ({ g, rows: onlyCustom ? perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))) : perms[g.id] })).filter(({ rows }) => rows.length > 0)
-  const startEdit = (r: Role) => { setBefore(perms); setEditing(r); setOpenGroups(GROUPS.map((g) => g.id)) }
-  const done = () => {
-    const r = editing!
+  const affected = dirtyRoles.reduce((n, r) => n + (headcount.byRole[r] ?? 0), 0)
+  const save = () => {
     if (live) {
-      const cells = GROUPS.flatMap((g) => perms[g.id].filter((row, i) => before[g.id][i].v[r] !== row.v[r]).map((row) => ({ id: row.id, value: row.v[r] })))
-      if (!cells.length) { guard.commit(() => setEditing(null)); return toast(tr("没有改动"), { description: ROLE_LABEL[r] }) }
       setSaving(true)
-      void onSave!(r, cells).then((failed) => {
+      void (async () => {
+        const failed: string[] = []
+        for (const r of dirtyRoles) failed.push(...await onSave!(r, unsavedCells.filter((c) => c.r === r).map((c) => ({ id: c.row.id, value: c.row.v[r] }))))
         setSaving(false)
         // Show what core now holds: a refused cell goes back to its saved value.
-        guard.commit(() => { setEditing(null); setSeen(null) })
+        guard.commit(() => { setBefore(perms); setSeen(null) })
         if (failed.length) toast.error(tr("有 {0} 处没有保存", [failed.length]), { description: failed.join("\n") })
-        else toast(tr("已保存{0}的权限", [ROLE_LABEL[r]]), { description: tr("{0} 处改动，已记在「最近的改动」里。", [cells.length]) })
-      })
+        else setSaved(true)
+      })()
       return
     }
-    const changes = GROUPS.flatMap((g) => perms[g.id].filter((row, i) => before[g.id][i].v[r] !== row.v[r]).map((row) => ({ who: tr("陈思远"), what: tr("修改了 {0} · {1}", [ROLE_LABEL[r], row.label]), to: model.valueLabel(row, row.v[r]), at: tr("刚刚") })))
-    guard.commit(() => { savedPermissions[fresh ? "fresh" : "demo"] = perms; setEditing(null) })
-    if (!changes.length) return toast(tr("没有改动"), { description: ROLE_LABEL[r] })
+    const changes = unsavedCells.map((c) => ({ who: tr("陈思远"), what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.r], c.row.label]), to: model.valueLabel(c.row, c.row.v[c.r]), at: tr("刚刚") }))
+    guard.commit(() => { savedPermissions[fresh ? "fresh" : "demo"] = perms; setBefore(perms) })
     setAudit((a) => { const next = [...changes.reverse(), ...a]; savedAudits[fresh ? "fresh" : "demo"] = next; return next })
-    toast(tr("已保存{0}的权限", [ROLE_LABEL[r]]), { description: tr("{0} 处改动，已记在「最近的改动」里。", [changes.length]) })
+    setSaved(true)
   }
-  const change = (g: GroupId) => (rowId: string, v: Value) =>
-    setPerms((p) => ({ ...p, [g]: p[g].map((row) => (row.id === rowId ? { ...row, v: { ...row.v, [editing!]: v } } : row)) }))
+  const change = (g: GroupId) => (rowId: string, r: Role, v: Value) =>
+    setPerms((p) => ({ ...p, [g]: p[g].map((row) => (row.id === rowId ? { ...row, v: { ...row.v, [r]: v } } : row)) }))
 
   return (
     <div className="flex flex-col gap-4">
@@ -251,7 +300,7 @@ function PermissionsTable({ model, liveAudit, onSave }: { model: Model; liveAudi
       ]}>
         <Tooltip>
           <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
-          <TooltipContent className="max-w-72">{tr("展开权限分组，点击角色旁的编辑图标修改该列，完成后点击「保存」。与默认值不同的单元格会高亮显示。")}</TooltipContent>
+          <TooltipContent className="max-w-72">{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</TooltipContent>
         </Tooltip>
         {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
             unfolding under the toolbar. */}
@@ -283,35 +332,62 @@ function PermissionsTable({ model, liveAudit, onSave }: { model: Model; liveAudi
         </CollapsibleContent>
       </Collapsible>
 
-      {onlyCustom && !custom && !editing ? (
-        <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，点击角色旁的编辑图标即可修改。")} />
+      {onlyCustom && !custom && !dirty ? (
+        <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
       ) : (
       <div className="overflow-x-auto rounded-xl border">
         <Table className="min-w-[640px] table-fixed">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-10 w-[40%] pl-4">{tr("权限")}</TableHead>
+              <TableHead className="h-auto w-[40%] py-2 pl-4 text-xs font-normal text-muted-foreground align-bottom">{tr("权限")}</TableHead>
               {ROLES.map((r) => (
-                <TableHead key={r} className={cn("h-10 text-center", editing === r && "w-48")}>
-                  <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
-                    {editing === r ? (
-                      <span className="flex items-center gap-1"><Button variant="ghost" size="xs" disabled={saving} onClick={cancel}>{tr("取消")}</Button><Button size="xs" disabled={!dirty || saving} onClick={done}>{saveCount > 0 ? tr("保存 {0} 处", [saveCount]) : tr("保存")}</Button></span>
-                    ) : (
-                      <Button variant="ghost" size="icon-xs" disabled={editing !== null} aria-label={tr("编辑{0}的权限", [ROLE_LABEL[r]])} onClick={() => startEdit(r)}><Pencil /></Button>
-                    )}
+                <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle", (dirtyRoles.includes(r) || hover === r) && "bg-muted")}>
+                  <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />}{ROLE_LABEL[r]}</span>
+                  {/* Who holds the role; an amber dot while the column has unsaved cells. */}
+                  <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
+                    {dirtyRoles.includes(r) && <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />}{tr("{0} 人", [headcount.byRole[r] ?? 0])}
                   </span>
                 </TableHead>
               ))}
             </TableRow>
           </TableHeader>
             {visibleGroups.map(({ g, rows }, index) => {
-              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={openGroups.includes(g.id)} editing={editing} onChange={change(g.id)}
+              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={openGroups.includes(g.id)} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change(g.id)}
                 onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />
             })}
         </Table>
       </div>
       )}
 
+      {/* The legend, as the reference: the locked column and the unsaved dot explained once. */}
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-2"><Lock aria-hidden="true" className="size-4" />{tr("所有者始终拥有全部权限")}</span>
+        <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("未保存的改动")}</span>
+      </p>
+
+      {/* The save bar: floats at the foot while there are unsaved cells, as the sheet's footer.
+          Sticky, so it sits over the table and settles under it at the page's end. */}
+      {(dirty || saved) && (
+        <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 shadow-lg sm:gap-4 sm:px-5">
+          <div className="min-w-0 flex-1">
+            {dirty ? (
+              <>
+                <div className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("{0} 处未保存", [unsavedCells.length])}</div>
+                <div className="truncate text-xs text-muted-foreground">{dirtyRoles.map((r) => ROLE_LABEL[r]).join("、")} · {tr("影响 {0} 人", [affected])}</div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-1.5 text-sm font-medium"><Check aria-hidden="true" className="size-4 text-success" />{tr("权限已保存")}</div>
+                <div className="text-xs text-muted-foreground">{tr("已记在「最近的改动」里。")}</div>
+              </>
+            )}
+          </div>
+          <Button variant="ghost" disabled={saving || !dirty} onClick={discard}>{tr("放弃")}</Button>
+          <Button disabled={saving || !dirty} onClick={save}>
+            {saving ? <Spinner aria-hidden="true" /> : !dirty && <Check aria-hidden="true" />}{saving ? tr("保存中…") : dirty ? tr("保存改动") : tr("已保存")}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
