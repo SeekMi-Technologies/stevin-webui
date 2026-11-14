@@ -194,6 +194,7 @@ export function PeoplePage() {
   // demo: 已邀请). They sit in 待接受邀请 under the list, not among the members.
   const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
   const pending = items.filter(PENDING)
+  const members = items.filter((p) => !PENDING(p))
   const rows = items.filter(
     (p) =>
       !PENDING(p) &&
@@ -237,11 +238,11 @@ export function PeoplePage() {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={acct} onValueChange={setAcct} tabs={[
-        { value: "all", label: tr("全部"), count: items.length },
+        { value: "all", label: tr("全部"), count: members.length },
         // Below people:accounts core sends no account state, so there is nothing to split by.
         ...(withAccounts ? [
-          { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
-          { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
+          { value: "account", label: tr("可登录"), count: members.filter(LOGIN).length },
+          { value: "roster", label: tr("仅通讯录"), count: members.filter((p) => p.account === "none").length },
         ] : []),
       ]}>
         <ListIcons>
