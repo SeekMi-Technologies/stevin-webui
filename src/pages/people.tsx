@@ -190,8 +190,13 @@ export function PeoplePage() {
   const [role, setRole] = useState("all")
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)
+  // Invited but never signed in (live: an active account whose address no one has verified;
+  // demo: 已邀请). They sit in 待接受邀请 under the list, not among the members.
+  const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
+  const pending = items.filter(PENDING)
   const rows = items.filter(
     (p) =>
+      !PENDING(p) &&
       (role === "all" || p.role === role) &&
       (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
   )
@@ -224,7 +229,7 @@ export function PeoplePage() {
       setAcct("all"); setRole("all")
       return
     }
-    setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0 })), ...all])
+    setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0, created: new Date().toISOString() })), ...all])
     setAcct("all"); setRole("all")
     toast(tr("已发出 {0} 封邀请", [list.length]), { description: list.map((x) => x.email).join("、") })
   }
@@ -282,7 +287,21 @@ export function PeoplePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paged.rows.map((p) => (
+              {paged.rows.map((p) => disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
+                // 停用 asks in place: the row turns into its question, as the reference block's "Remove …?".
+                <TableRow key={p.id ?? p.email} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
+                  <TableCell colSpan={5}>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium">{tr("停用 {0} 的账号？", [p.name])}</div>
+                        <div className="text-xs text-muted-foreground">{tr("对方会立即退出所有设备，之后无法登录控制台。飞书里仍然可以跟 Stevin 对话。随时可以再启用。")}</div>
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => setDisabling(null)}>{tr("取消")}</Button>
+                      <Button variant="destructive" size="sm" autoFocus onClick={() => { setStatusOf(p, "disabled"); setDisabling(null) }}>{tr("停用")}</Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
                 <TableRow key={p.id ?? p.email} className="group/row">
                   <TableCell className="max-w-0">
                     <NameCell media={
@@ -348,18 +367,35 @@ export function PeoplePage() {
         ) : <NoMatch onClear={() => { setAcct("all"); setRole("all"); tools.setQ("") }} />}
       <TablePager paged={paged} />
 
-      <AlertDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr("停用 {0} 的账号？", [disabling?.name])}</AlertDialogTitle>
-            <AlertDialogDescription>{tr("对方会立即退出所有设备，之后无法登录控制台。飞书里仍然可以跟 Stevin 对话。随时可以再启用。")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { setStatusOf(disabling!, "disabled"); setDisabling(null) }}>{tr("停用")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {pending.length > 0 && (
+        <section aria-labelledby="pending-invites" className="flex flex-col gap-2">
+          <h2 id="pending-invites" className="flex items-center gap-2 px-1 text-sm font-medium">{tr("待接受邀请")}<span className="font-normal text-muted-foreground tabular-nums">{pending.length}</span></h2>
+          <ul className="divide-y rounded-xl border">
+            {pending.map((p) => (
+              <li key={p.id ?? p.email} className="flex min-h-14 items-center gap-3 px-4 py-2">
+                <Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm" title={p.email}>{p.email}</div>
+                  <div className="truncate text-xs text-muted-foreground">{ROLE_LABEL[p.role]} · {p.created ? tr("邀请于 {0}", [since(p.created, true)]) : tr("已邀请")}</div>
+                </div>
+                {canEdit && (
+                  <>
+                    <Button variant="ghost" size="sm" onClick={() => live
+                      ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
+                      : toast(tr("已重新发送邀请"), { description: p.email })}>{tr("重发")}</Button>
+                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => {
+                      // Core has no "uninvite": the account is closed instead, so the link stops working.
+                      if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤回 {0} 的邀请", [p.email]) }); return }
+                      setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email]))
+                    }}>{tr("撤销")}</Button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
 
       {/* Opening an account on a roster row (or re-addressing an unused invitation): core mails
           a sign-in link to this address; no password is made. */}
