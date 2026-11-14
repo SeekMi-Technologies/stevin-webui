@@ -32,6 +32,7 @@ import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
+import { cn } from "@/lib/utils"
 import { stamp } from "@/lib/tasks"
 import { useSession } from "@/session"
 
@@ -45,6 +46,31 @@ const kindOf = (a: { triggers: CoreTrigger[] }) => a.triggers[0]?.type ?? "custo
 const triggerLine = (t: CoreTrigger, described?: string) => {
   if (t.type === "schedule") { const s = parseRule(String((t as { rrule: string }).rrule)); if (s) return scheduleText(s) }
   return described ?? t.type
+}
+// The list's one line: the kind in the reader's words, then what sets it off. A rule that names no
+// hour fires at midnight; a GitHub trigger is its repository and event, the owner left out.
+const triggerBrief = (t: CoreTrigger, described?: string) => {
+  const label = KIND_LABEL[t.type] ?? t.type
+  if (t.type === "schedule") {
+    const rule = String((t as { rrule: string }).rrule)
+    const s = parseRule(rule) ?? (/BYHOUR|BYMINUTE/.test(rule) ? null : parseRule(`${rule.trim()};BYHOUR=0;BYMINUTE=0`))
+    return `${label} · ${s ? scheduleText(s) : rule.split("RRULE:").pop()!.trim()}`
+  }
+  if (t.type === "github") { const g = t as { repo?: string; event?: string }; if (g.repo) return [label, g.repo.split("/").pop(), g.event].filter(Boolean).join(" · ") }
+  const rest = (described ?? "").split(" · ").slice(1).join(" · ")
+  return rest ? `${label} · ${rest}` : label
+}
+const count = (d: Record<string, string | number>, k: string) => Number(d[k]) || 0
+// One bar a day, coloured by the worst thing that happened on it.
+function RunStrip({ days }: { days?: Record<string, string | number>[] }) {
+  const total = (days ?? []).reduce((n, d) => n + count(d, "succeeded") + count(d, "failed") + count(d, "skipped") + count(d, "rejected"), 0)
+  const failures = (days ?? []).reduce((n, d) => n + count(d, "failed"), 0)
+  if (!days?.length || !total) return <span className="text-xs text-muted-foreground">—</span>
+  return (
+    <div role="img" aria-label={tr("近 30 天 {0} 次，{1} 次失败", [total, failures])} className="flex w-32 items-center gap-px">
+      {days.map((d) => <span key={String(d.day)} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", count(d, "failed") ? "bg-destructive" : count(d, "skipped") + count(d, "rejected") ? "bg-chart-3" : count(d, "succeeded") ? "bg-chart-2" : "bg-muted-foreground/15")} />)}
+    </div>
+  )
 }
 const eventDriven = (a: { triggers: CoreTrigger[] }) => a.triggers.some((t) => t.type !== "schedule")
 // core stores the cap as {"max_runs": n, "window_minutes": 60}; "{}" is uncapped.
@@ -105,8 +131,8 @@ function LiveAutomationList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-56 md:table-cell">{tr("触发")}</TableHead>
-              <TableHead className="w-36">{tr("上次运行")}</TableHead>
+              <TableHead className="hidden w-36 md:table-cell">{tr("近 30 天")}</TableHead>
+              <TableHead className="w-36">{tr("上次触发")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
@@ -115,8 +141,8 @@ function LiveAutomationList() {
               const Icon = KIND_ICON[kindOf(a)] ?? Zap
               return (
                 <OpenableTableRow key={a.id} onOpen={() => openDetail("automations", a.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.title} sub={a.goal} /></TableCell>
-                  <TableCell className="hidden max-w-0 truncate md:table-cell">{a.triggers.map((t, i) => triggerLine(t, a.describe[i])).join(" · ")}</TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.title} sub={a.triggers.length ? `${triggerBrief(a.triggers[0], a.describe[0])}${a.triggers.length > 1 ? tr(" 等 {0} 个触发条件", [a.triggers.length]) : ""}` : undefined} /></TableCell>
+                  <TableCell className="hidden md:table-cell"><RunStrip days={a.spark} /></TableCell>
                   <TableCell>{a.stalled ? <StatusBadge tone="warn">{tr("已停止触发")}</StatusBadge> : a.missed_at ? <StatusBadge tone="warn">{tr("错过 {0}", [when(a.missed_at)])}</StatusBadge> : <span className="text-muted-foreground tabular-nums">{a.last_run_at ? when(a.last_run_at) : tr("还没运行过")}</span>}</TableCell>
                   <TableCell>
                     <RowMenu items={[
