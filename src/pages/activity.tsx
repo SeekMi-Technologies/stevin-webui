@@ -233,7 +233,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 ))}
                 {done.length > 0 && <Collapsible open={doneOpen} onOpenChange={setDoneOpen}>
                   <CollapsibleTrigger asChild>
-                    <Button variant="ghost" size="sm" className="mt-1 -ml-2.5 w-fit font-normal text-muted-foreground">
+                    <Button variant="ghost" size="sm" className="mt-1 -ml-2.5 w-fit font-normal text-muted-foreground underline-offset-4 hover:bg-transparent hover:underline focus-visible:ring-0 focus-visible:underline data-[state=open]:bg-transparent data-[state=open]:underline dark:hover:bg-transparent">
                       <Check />{tr("已完成 {0} 项", [done.length])}
                       <ChevronDown className={`transition-transform ${doneOpen ? "" : "-rotate-90"}`} />
                     </Button>
