@@ -8,6 +8,7 @@ import { ChevronRight, CircleAlert, CirclePause, CirclePlay, ExternalLink, Eye, 
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
+import { Markdown } from "@/components/markdown"
 import { DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, Prop, SidePanel } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
 import { byName, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
@@ -267,7 +268,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
         </> : <>
           {s.blurb && <Prop label={tr("做什么")}><p className="text-base">{s.blurb}</p></Prop>}
           <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
-            <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{s.body}</pre>
+            <Markdown text={s.body} />
           </FoldCard>
           {s.ref_files.length > 0 && <FoldCard title={tr("补充资料")} note={tr("{0} 份，按需读取", [s.ref_files.length])}>
             <div className="flex flex-col gap-3">

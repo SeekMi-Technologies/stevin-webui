@@ -33,6 +33,7 @@ import { navigate } from "@/lib/router"
 import { api, ApiError } from "@/lib/api"
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession } from "@/session"
 
@@ -430,7 +431,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {taskOpen.result && (
                     <div className="overflow-hidden rounded-xl border">
                       <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
-                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed whitespace-pre-wrap">{taskOpen.result}</p>
+                      <Markdown text={taskOpen.result} breaks className="border-t px-4 py-3.5" />
                     </div>
                   )}
                   {taskOpen.error && (

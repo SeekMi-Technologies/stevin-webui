@@ -1,4 +1,5 @@
 import { useDraftGuard } from "@/components/draft-guard"
+import { Markdown } from "@/components/markdown"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
@@ -336,7 +337,7 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
         </> : <>
           <Prop label={tr("做什么")}><p className="text-base">{s.what}</p></Prop>
           <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
-            <pre className="rounded-lg bg-sidebar p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap" style={longDoc && !expandedDoc ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 20, overflow: "hidden" } : undefined}>{doc}</pre>
+            <Markdown text={doc} className={longDoc && !expandedDoc ? "max-h-96 overflow-hidden" : undefined} />
             {longDoc && <Button variant="ghost" size="sm" className="mt-2" onClick={() => setExpandedDoc((expanded) => !expanded)}>{expandedDoc ? tr("收起") : tr("展开全部")}</Button>}
           </FoldCard>
         </>}
