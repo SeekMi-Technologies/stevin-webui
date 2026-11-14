@@ -94,7 +94,7 @@ function liveModel(view: PermissionsView): Model {
   }
 }
 
-function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, onChange, last, model }: {
+function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHover, onChange, last, model }: {
   g: Group
   last: boolean
   rows: Row[]
@@ -102,6 +102,9 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, onChange, las
   onToggle: () => void
   unsaved: (row: Row, r: Role) => boolean
   dirtyRoles: Role[]
+  // The column under the pointer: a band from the head to the foot, crossing the hovered row.
+  hover: Role | null
+  onHover: (r: Role | null) => void
   onChange: (rowId: string, r: Role, v: Value) => void
   model: Model
 }) {
@@ -118,12 +121,12 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, onChange, las
             <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span>
           </Button>
         </TableCell>
-        {ROLES.map((r, index) => <TableCell key={r} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", index === ROLES.length - 1 && "rounded-r-lg")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
+        {ROLES.map((r, index) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", index === ROLES.length - 1 && "rounded-r-lg", hover === r && "bg-muted/60")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
       </TableRow>
       </TableBody>
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
       {rows.map((row) => (
-        <TableRow key={row.id} className="h-12 hover:bg-transparent">
+        <TableRow key={row.id} className="h-12">
           <TableCell className="pl-9">
             <div className="flex flex-col gap-1">
             <span className="flex min-w-0 items-start gap-1">
@@ -137,7 +140,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, onChange, las
             const locked = r === "owner"
             const name = `${ROLE_LABEL[r]} · ${row.label}`
             return (
-              <TableCell key={r} className={cn("text-center whitespace-normal break-words leading-5", changed(g.id, row, r) ? "bg-warning-soft" : dirtyRoles.includes(r) && "bg-muted/40")}>
+              <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center whitespace-normal break-words leading-5", changed(g.id, row, r) ? "bg-warning-soft" : (dirtyRoles.includes(r) || hover === r) && "bg-muted/40")}>
                 {row.scoped ? (
                   locked ? <span className="text-xs text-muted-foreground">{VALUE_LABEL.label(row, row.v[r])}</span> : (
                     <span className="relative inline-flex">
@@ -237,6 +240,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   const audit = liveAudit ?? demoAudit
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [hover, setHover] = useState<Role | null>(null)
   const unsavedCells = GROUPS.flatMap((g) => perms[g.id].flatMap((row, i) => ROLES.filter((r) => before[g.id]?.[i]?.v[r] !== row.v[r]).map((r) => ({ g: g.id, row, r }))))
   const dirty = unsavedCells.length > 0
   const dirtyRoles = ROLES.filter((r) => unsavedCells.some((c) => c.r === r))
@@ -328,7 +332,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-auto w-[40%] py-2 pl-4 align-middle">{tr("权限")}</TableHead>
               {ROLES.map((r) => (
-                <TableHead key={r} className={cn("h-auto py-2 text-center align-middle", dirtyRoles.includes(r) && "bg-muted/40")}>
+                <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle", (dirtyRoles.includes(r) || hover === r) && "bg-muted")}>
                   <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />}{ROLE_LABEL[r]}</span>
                   {/* Who holds the role; an amber dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
@@ -339,7 +343,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
             </TableRow>
           </TableHeader>
             {visibleGroups.map(({ g, rows }, index) => {
-              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={openGroups.includes(g.id)} unsaved={unsaved} dirtyRoles={dirtyRoles} onChange={change(g.id)}
+              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={openGroups.includes(g.id)} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change(g.id)}
                 onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />
             })}
         </Table>
