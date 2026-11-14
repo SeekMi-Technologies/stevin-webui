@@ -36,6 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession } from "@/session"
+import { ListSkeleton } from "@/components/page-table"
 
 const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
   { id: "all", label: tr("全部"), match: () => true },
@@ -319,7 +320,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
           </Alert>
         ) : live && !feed.data ? (
-          <div aria-busy="true" className="h-64" />
+          <ListSkeleton />
         ) : total === 0 ? (
           <PageEmpty icon={<ListTodo />} title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">

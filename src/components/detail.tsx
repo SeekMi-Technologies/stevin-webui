@@ -12,6 +12,7 @@ import { toast } from "sonner"
 // stay as they are) and the head's controls become 取消 and 保存 (EditActions; ⌘/Ctrl+Enter
 // saves). Saving writes the change back and says so in a toast; 取消 drops the draft.
 import * as React from "react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Ellipsis, Pencil } from "lucide-react"
 
 import { LogoTile } from "@/components/page-table"
@@ -222,3 +223,27 @@ export const announceSaved = () => window.dispatchEvent(new CustomEvent("hl:save
 
 // Opens a second-level page: the list's route plus the entity's id (#automations/41).
 export const openDetail = (base: string, id: string | number) => { navigate(`${base}/${id}`) }
+
+// What stands in for a detail page while core answers: its head, then blocks beside a side panel.
+export function DetailSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
+      <div className="flex items-center gap-4"><Skeleton className="size-12 rounded-xl" /><div className="flex flex-col gap-2"><Skeleton className="h-5 w-64 max-w-full" /><Skeleton className="h-3 w-40" /></div></div>
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-6"><Skeleton className="h-28 w-full rounded-xl" /><Skeleton className="h-52 w-full rounded-xl" /></div>
+        <Skeleton className="h-64 w-full shrink-0 rounded-xl lg:w-72" />
+      </div>
+    </div>
+  )
+}
+
+// What stands in for a page of settings or blocks while core answers.
+export function BlockSkeleton({ blocks = 3 }: { blocks?: number }) {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
+      {Array.from({ length: blocks }, (_, i) => (
+        <div key={i} className="flex flex-col gap-3"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-64 max-w-full" /><Skeleton className="h-16 w-full rounded-xl" /></div>
+      ))}
+    </div>
+  )
+}

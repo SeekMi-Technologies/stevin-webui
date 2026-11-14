@@ -31,6 +31,8 @@ import { ACCESS, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, ty
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
+import { ListSkeleton } from "@/components/page-table"
+import { DetailSkeleton } from "@/components/detail"
 
 const errorText = (e: unknown) => e instanceof ApiError ? (typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")) : tr("请求失败，请重试")
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
@@ -108,7 +110,7 @@ function LiveMcpList() {
         {write && <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>}
       </ListToolbar>
       {catalog.data?.errors.length ? <p className="text-xs text-muted-foreground">{tr("部分目录暂时读不到：{0}", [catalog.data.errors.map((e) => e.source).join("、")])}</p> : null}
-      {!installed.data ? <div aria-busy="true" className="h-64" /> : view === "yours" && mine.length === 0 ? (
+      {!installed.data ? <ListSkeleton /> : view === "yours" && mine.length === 0 ? (
         <PageEmpty icon={<Server />} title={tr("添加 MCP 工具")} description={tr("连接更多服务，审核后启用需要的工具。")}>
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
         </PageEmpty>
@@ -306,7 +308,7 @@ function LiveMcp({ id }: { id: string }) {
       <AlertDescription>{errorText(detail.error)}</AlertDescription>
     </Alert>
   )
-  if (!m) return <div aria-busy="true" className="h-64" />
+  if (!m) return <DetailSkeleton />
   const s = mcpState(m.status, m.connected)
   const enabled = m.status !== "disabled"
   return (

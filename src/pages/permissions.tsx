@@ -25,6 +25,7 @@ import { api, ApiError } from "@/lib/api"
 import { stamp } from "@/lib/tasks"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
 import { useSession } from "@/session"
+import { BlockSkeleton } from "@/components/detail"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
 // the cards' 12px corners, no card padding), a 40-tall head on a muted band naming each role
@@ -205,7 +206,7 @@ export function PermissionsPage() {
       <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
     </Alert>
   )
-  if (!model) return <div aria-busy="true" className="h-64" />
+  if (!model) return <BlockSkeleton />
   const permLabel = (id: string) => model.groups.flatMap((g) => g.rows).find((row) => row.id === id)
   const entries: AuditEntry[] = (audit.data?.entries ?? []).map((e) => {
     const row = permLabel(e.permission)

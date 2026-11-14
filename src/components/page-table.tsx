@@ -10,6 +10,7 @@ import { MenuSelect } from "@/components/menu-select"
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
 import * as React from "react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ArrowUpDown, Ellipsis, Inbox, ListFilter, Search, X } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -352,6 +353,22 @@ export function TablePager({ paged }: { paged: Paged }) {
           <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={paged.page === paged.pages ? -1 : undefined} aria-disabled={paged.page === paged.pages} className={paged.page === paged.pages ? off : ""} onClick={go(paged.page + 1)} /></PaginationItem>
         </PaginationContent>
       </Pagination>
+    </div>
+  )
+}
+
+// What stands in for a list while core answers: a toolbar's worth, then rows of a mark, a name and a detail.
+export function ListSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col">
+      <div className="flex items-center gap-4 border-b pb-3"><Skeleton className="h-3 w-16" /><Skeleton className="ml-auto h-3 w-24" /></div>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 border-b py-3.5">
+          <Skeleton className="size-9 shrink-0 rounded-lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-48 max-w-full" /><Skeleton className="h-3 w-72 max-w-full" /></div>
+          <Skeleton className="hidden h-3 w-24 sm:block" />
+        </div>
+      ))}
     </div>
   )
 }

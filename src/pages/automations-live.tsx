@@ -40,6 +40,8 @@ import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { stamp } from "@/lib/tasks"
 import { useSession } from "@/session"
+import { ListSkeleton } from "@/components/page-table"
+import { DetailSkeleton } from "@/components/detail"
 
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const path = (id: string) => `/api/automations/${encodeURIComponent(id)}`
@@ -122,7 +124,7 @@ function LiveAutomationList() {
         </ListIcons>
         {write && <Button onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
       </ListToolbar>
-      {!list.data ? <div aria-busy="true" className="h-64" /> : items.length === 0 ? (
+      {!list.data ? <ListSkeleton /> : items.length === 0 ? (
         <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
         </PageEmpty>
@@ -263,7 +265,7 @@ function LiveAutomation({ id }: { id: string }) {
       <AlertDescription>{errorText(detail.error)}</AlertDescription>
     </Alert>
   )
-  if (!a) return <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8"><div className="flex items-center gap-4"><Skeleton className="size-12 rounded-xl" /><div className="flex flex-col gap-2"><Skeleton className="h-5 w-64" /><Skeleton className="h-3 w-40" /></div></div><Skeleton className="h-28 w-full rounded-xl" /><Skeleton className="h-52 w-full rounded-xl" /></div>
+  if (!a) return <DetailSkeleton />
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
   const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
   const rows = paged.rows
@@ -417,7 +419,7 @@ function LiveAutomation({ id }: { id: string }) {
 function EditAutomation({ id }: { id: string }) {
   const detail = useQuery({ queryKey: ["automations", "one", id], queryFn: () => api<AutomationDetail>(path(id)) })
   if (detail.error) return <Alert variant="destructive"><CircleAlert /><AlertTitle>{tr("自动化加载失败")}</AlertTitle><AlertDescription>{errorText(detail.error)}</AlertDescription></Alert>
-  if (!detail.data) return <div aria-busy="true" className="h-64" />
+  if (!detail.data) return <DetailSkeleton />
   return <AutomationForm initial={detail.data} />
 }
 

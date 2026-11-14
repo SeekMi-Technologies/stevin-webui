@@ -37,6 +37,7 @@ import { api, ApiError } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
+import { BlockSkeleton } from "@/components/detail"
 
 type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice"
 const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
@@ -328,7 +329,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     onError: (e) => toast.error(errorText(e)),
   })
   if (error) return <p className="text-sm text-destructive">{errorText(error)}</p>
-  if (!account) return <div aria-busy="true" className="h-40" />
+  if (!account) return <BlockSkeleton blocks={2} />
   const person = account.account
   const name = person?.name || me.user.name || person?.email || ""
   const role = ROLE_LABEL[me.user.role as Role] ?? me.user.role

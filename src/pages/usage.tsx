@@ -18,6 +18,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, ApiError } from "@/lib/api"
 import { useUsage, type Plans } from "@/lib/billing"
 import { useSession } from "@/session"
+import { BlockSkeleton } from "@/components/detail"
 
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
 const included = 10000
@@ -64,7 +65,7 @@ function LiveUsage() {
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
   if (usage.error) return <p className="text-sm text-destructive">{errorText(usage.error)}</p>
   const u = usage.data
-  if (!u) return <div aria-busy="true" className="h-48" />
+  if (!u) return <BlockSkeleton />
   const pct = Math.round(u.percent)
   const days = u.daily.map((d) => ({ date: day(d.date), credits: d.credits }))
   const top = u.by_model[0]

@@ -26,6 +26,7 @@ import type { CorePerson, Invited, PeopleView } from "@/lib/people"
 import { useSession } from "@/session"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
+import { ListSkeleton } from "@/components/page-table"
 
 // A live row also carries core's id (what every write addresses) and whether it is you.
 type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string; wa?: string[] }
@@ -288,7 +289,7 @@ export function PeoplePage() {
           <AlertDescription>{errorText(view.error)}</AlertDescription>
           <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
         </Alert>
-      ) : live && !view.data ? <div aria-busy="true" className="h-64" /> : tools.rows.length ? (
+      ) : live && !view.data ? <ListSkeleton /> : tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">

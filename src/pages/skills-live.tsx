@@ -35,6 +35,8 @@ import { skillApi, skillPath, type SkillDetail, type SkillRow, type SkillsView }
 import { stamp } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
+import { ListSkeleton } from "@/components/page-table"
+import { DetailSkeleton } from "@/components/detail"
 
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const ownerParam = () => new URLSearchParams(window.location.search).get("owner") ?? ""
@@ -131,7 +133,7 @@ function LiveSkillList() {
         {can("skills:write") && <Button onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
       </ListToolbar>
       {data?.repo && view === "team" && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-mono underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
-      {!data ? <div aria-busy="true" className="h-64" /> : !rows.length && !tools.searching ? (
+      {!data ? <ListSkeleton /> : !rows.length && !tools.searching ? (
         <PageEmpty icon={<Lightbulb />} title={view === "mine" ? tr("还没有你自己的技能") : tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
           {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
         </PageEmpty>
@@ -211,7 +213,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <AlertDescription>{errorText(detail.error)}</AlertDescription>
     </Alert>
   )
-  if (!s) return <div aria-busy="true" className="h-64" />
+  if (!s) return <DetailSkeleton />
   const personal = s.publisher === "person"
   // Another member's personal skill (?owner=): core reads, edits and publishes it for an
   // administrator, but its switch, rollback, unpin and delete only address the caller's own —

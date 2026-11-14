@@ -26,6 +26,9 @@ import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { stateOf, type Provider } from "@/lib/integrations"
 import { useSession } from "@/session"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ListSkeleton } from "@/components/page-table"
+import { DetailSkeleton } from "@/components/detail"
 
 const POLL = 2500
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
@@ -93,7 +96,7 @@ function LiveIntegrationList() {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
         </ListIcons>
       </ListToolbar>
-      {!list.data ? <div aria-busy="true" className="h-64" /> : view === "yours" && rows.length === 0 ? (
+      {!list.data ? <ListSkeleton /> : view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
           <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
         </PageEmpty>
@@ -159,7 +162,7 @@ function LiveIntegration({ id }: { id: string }) {
       <AlertDescription>{errorText(query.error)}</AlertDescription>
     </Alert>
   )
-  if (!p) return <div aria-busy="true" className="h-64" />
+  if (!p) return <DetailSkeleton />
   const s = stateOf(p, label)
   const canConnect = write && p.connectable && !p.blocked_by
 
@@ -474,7 +477,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   return (
     <PageBlock title={tr("工具")} description={tr("Stevin 可以调用这个集成的哪些工具。")}
       action={write && query.data?.source === "custom" && !draft ? <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}><RotateCw />{tr("恢复默认")}</Button> : undefined}>
-      {query.isLoading ? <span className="text-sm text-muted-foreground">{tr("正在加载工具…")}</span>
+      {query.isLoading ? <div role="status" aria-busy="true" aria-label={tr("正在加载工具…")} className="flex flex-col gap-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-44" /><Skeleton className="h-3 w-80 max-w-full" /></div><Skeleton className="h-5 w-9 rounded-full" /></div>)}</div>
         : query.isError ? <span className="text-sm text-muted-foreground">{errorText(query.error)}</span>
         : <>
           <div className="flex flex-wrap items-center gap-2">

@@ -19,6 +19,8 @@ import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { stamp } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
+import { ListSkeleton } from "@/components/page-table"
+import { DetailSkeleton } from "@/components/detail"
 
 type Listed = {
   id: string; kind: string; created: string | null; chars: number; person_id: string; person_name: string
@@ -79,7 +81,7 @@ function LiveLibraryList() {
         </ListIcons>
       </ListToolbar>
       <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owners.find(([id]) => id === owner)?.[1] ?? owner}`, onClear: () => setOwner("all") }]} />
-      {!list.data ? <div aria-busy="true" className="h-64" /> : all.length === 0 ? (
+      {!list.data ? <ListSkeleton /> : all.length === 0 ? (
         <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
         <ListTable>
@@ -126,7 +128,7 @@ function LiveArtifact({ id }: { id: string }) {
       <AlertDescription>{errorText(one.error)}</AlertDescription>
     </Alert>
   )
-  if (!a) return <div aria-busy="true" className="h-64" />
+  if (!a) return <DetailSkeleton />
   const file = isFile(a)
   const name = nameOf(a)
   const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
