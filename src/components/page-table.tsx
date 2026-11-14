@@ -309,8 +309,8 @@ export function NoMatch({ onClear }: { onClear?: () => void }) {
 }
 
 
-// Every list pages at 25 rows. `resetKey` (the segment, a filter) sends it back to page 1.
-export const PAGE_SIZE = 25
+// Every list pages at 10 rows. `resetKey` (the segment, a filter) sends it back to page 1.
+export const PAGE_SIZE = 10
 export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {
   const [at, setAt] = React.useState({ key: resetKey, page: 1 })
   const pages = Math.max(1, Math.ceil(all.length / size))
