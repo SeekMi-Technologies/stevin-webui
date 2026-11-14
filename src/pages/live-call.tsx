@@ -1,0 +1,184 @@
+// Live (实时对话) on core: a real voice session (lib/live-call.ts) in the demo page's shape —
+// the voice in the middle with the latest line under it and the call pill below, or the whole
+// record; what Stevin started shows as work items, and one waiting on you can be answered here
+// as well as by voice. GET /api/live/config names the assistant and the phone line.
+import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
+import { AudioLines, BookOpen, Check, Circle, Headphones, Mic, MicOff, Phone, PhoneOff, X } from "lucide-react"
+
+import { HeadMore } from "@/components/detail"
+import { VoiceLens } from "@/components/voice-lens"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
+import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Kbd } from "@/components/ui/kbd"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Spinner } from "@/components/ui/spinner"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Toggle } from "@/components/ui/toggle"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { tr } from "@/i18n"
+import { api } from "@/lib/api"
+import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
+import { cn } from "@/lib/utils"
+
+type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
+const HIFI_KEY = "stevin-live-hifi"
+const ERROR_TEXT: Record<CallError, string> = {
+  unavailable: tr("实时对话暂时不可用，请稍后再试。"),
+  refused: tr("这次没能接通。刷新页面后再试一次。"),
+  mic: tr("没能打开麦克风。请在浏览器里允许使用麦克风。"),
+  dropped: tr("连接断了。网络恢复后再开始一次。"),
+}
+const STATE_LABEL: Record<string, string> = { running: tr("进行中"), confirm: tr("等你确认"), approval: tr("等待审批"), queued: tr("转飞书"), done: tr("已完成"), failed: tr("失败"), late: tr("通话后继续"), cancelled: tr("已放弃") }
+const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
+
+function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void; compact?: boolean }) {
+  const waiting = job.state === "confirm" || (job.state === "approval" && !!job.approval_id)
+  const running = job.state === "running"
+  const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : <Check className="text-chart-2" />
+  const last = job.steps[job.steps.length - 1]
+  return (
+    <Item variant={compact ? "muted" : "outline"} size="xs" className={cn("flex-col items-stretch gap-2 rounded-xl px-3 py-2 text-left", compact && "mx-auto w-full max-w-[34rem]")}>
+      <div className="flex items-center gap-2">
+        <ItemMedia variant="icon" className="size-5">{icon}</ItemMedia>
+        <ItemContent className="min-w-0"><ItemTitle className="w-full font-normal">{job.title || job.request}</ItemTitle>{last?.text && running && <ItemDescription className="truncate text-xs">{last.text}</ItemDescription>}</ItemContent>
+        <ItemActions className="shrink-0 text-xs text-muted-foreground">{STATE_LABEL[job.state] ?? job.state}</ItemActions>
+      </div>
+      {(waiting || (running && job.mode === "client")) && <div className="flex flex-wrap items-center justify-end gap-2">
+        {job.error && <span className="mr-auto text-xs text-destructive">{job.error}</span>}
+        {running ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : <>
+          <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
+          <Button size="sm" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "approved" : "send")}>{job.deciding === "yes" ? <Spinner /> : null}{job.state === "approval" ? tr("批准") : tr("确认")}</Button>
+        </>}
+      </div>}
+    </Item>
+  )
+}
+
+export function LiveCallPage() {
+  const config = useQuery({ queryKey: ["live", "config"], queryFn: () => api<LiveConfig>("/api/live/config"), staleTime: 300_000 })
+  const [hifi, setHifiState] = React.useState(() => { try { return localStorage.getItem(HIFI_KEY) === "1" } catch { return false } })
+  const setHifi = (on: boolean) => { setHifiState(on); try { localStorage.setItem(HIFI_KEY, on ? "1" : "0") } catch { /* private window */ } }
+  const call = useLiveCall({ hifi })
+  const [view, setView] = React.useState("voice")
+  const [secs, setSecs] = React.useState(0)
+  const [ended, setEnded] = React.useState<number | null>(null)
+  const name = config.data?.assistant_name || "Stevin"
+  const live = call.state === "live"
+  React.useEffect(() => {
+    if (!live || !call.startedAt) return
+    const at = call.startedAt
+    const t = setInterval(() => setSecs(Math.floor((Date.now() - at) / 1000)), 1000)
+    return () => clearInterval(t)
+  }, [live, call.startedAt])
+  const wasLive = React.useRef(false)
+  React.useEffect(() => {
+    if (live) wasLive.current = true
+    else if (call.state === "idle" && wasLive.current) { wasLive.current = false; setEnded(secs) }
+  }, [live, call.state, secs])
+  React.useEffect(() => {
+    const on = () => call.setMuted(!call.muted)
+    window.addEventListener("hl:mute", on)
+    return () => window.removeEventListener("hl:mute", on)
+  }, [call])
+
+  const waiting = call.jobs.filter((j) => j.state === "confirm" || (j.state === "approval" && !!j.approval_id))
+  const running = call.jobs.filter((j) => j.state === "running")
+  const phase = waiting.length ? "waiting" : call.speaking ? "speaking" : running.length ? "thinking" : "listening"
+  const label = call.state === "connecting" ? tr("连接中") : call.state === "ending" ? tr("正在结束") : !live ? tr("准备好") : call.muted && phase === "listening" ? tr("已静音") : { waiting: tr("等你确认"), speaking: tr("在说"), thinking: tr("在处理"), listening: tr("在听") }[phase]
+  const last = call.lines[call.lines.length - 1]
+
+  // The record: lines and work items in the order they began.
+  const record = [...call.lines.map((l) => ({ at: l.at, line: l, job: undefined })), ...call.jobs.map((j) => ({ at: j.at, job: j, line: undefined }))].sort((a, b) => a.at - b.at)
+  const scroller = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const v = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
+    if (v) v.scrollTop = v.scrollHeight
+  }, [call.lines, call.jobs, view])
+
+  if (config.data && !config.data.live_ready) return (
+    <Alert><AudioLines /><AlertTitle>{tr("实时对话还没准备好")}</AlertTitle><AlertDescription>{tr("这个工作区的语音服务还没配置好。请联系管理员。")}</AlertDescription></Alert>
+  )
+  const controls = live || call.state === "ending" ? (
+    <ButtonGroup aria-label={tr("通话")} className="duration-200 animate-in fade-in zoom-in-95">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Toggle variant="outline" size="lg" pressed={call.muted} onPressedChange={call.setMuted} aria-label={call.muted ? tr("取消静音") : tr("静音")} className="bg-popover">{call.muted ? <MicOff /> : <Mic />}</Toggle>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="flex items-center gap-2">{call.muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
+      </Tooltip>
+      <ButtonGroupText role="timer" className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{mmss(secs)}</ButtonGroupText>
+      <Button variant="outline" size="icon-lg" className="bg-popover text-destructive hover:text-destructive" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
+    </ButtonGroup>
+  ) : (
+    <Button size="lg" className="px-4" disabled={call.state === "connecting"} onClick={() => { setSecs(0); setEnded(null); void call.start() }}>
+      {call.state === "connecting" ? <Spinner /> : <Mic />}{call.state === "connecting" ? tr("连接中") : tr("开始对话")}
+    </Button>
+  )
+  return (
+    <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3">
+      <div className="flex shrink-0 items-center gap-2">
+        <Tabs value={view} onValueChange={setView}>
+          <TabsList>
+            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><AudioLines /><span className="hidden sm:inline">{tr("语音")}</span></TabsTrigger>
+            <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen /><span className="hidden sm:inline">{tr("文字记录")}</span></TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <div className="ml-auto">
+          <HeadMore>
+            <DropdownMenuCheckboxItem checked={hifi} disabled={live} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
+            {config.data?.phone_display && <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
+              <DropdownMenuItem asChild><a href={`tel:${config.data.phone_line}`}><Phone />{config.data.phone_display}</a></DropdownMenuItem>
+            </>}
+          </HeadMore>
+        </div>
+      </div>
+      <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden", view === "voice" && "pb-[min(12svh,6rem)]")}>
+        {call.error && <Alert variant="destructive" className="shrink-0"><AlertTitle>{ERROR_TEXT[call.error]}</AlertTitle></Alert>}
+        {view === "voice" ? (
+          <div className={cn("flex min-h-0 flex-col items-center pt-1 pb-1 text-center", !live && "voice-ready")}>
+            <div className={cn("relative flex size-36 shrink-0 items-center justify-center", !live && "voice-ready-visual",
+              live && phase === "listening" && !call.muted && "motion-safe:animate-lens-listening", live && phase === "speaking" && "motion-safe:animate-lens-speaking")}>
+              <VoiceLens label={label} state={call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "listening" ? "muted" : phase} />
+            </div>
+            <p className="mt-2 text-sm font-medium text-muted-foreground" aria-hidden="true">{label}</p>
+            <div className="flex h-14 w-full max-w-[36rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-75%">
+              {live && last ? (
+                <p key={last.key} aria-live="polite" className={cn("text-base leading-7 duration-300 animate-in fade-in", last.who === "you" && "text-muted-foreground")}>{last.text}</p>
+              ) : (
+                <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
+              )}
+            </div>
+            {[...waiting, ...running].slice(0, 2).map((j) => <div key={j.id} className="mt-2 w-full"><WorkItem job={j} onDecide={call.decide} compact /></div>)}
+            <div className="mt-3 shrink-0">{controls}</div>
+            {!live && <p className="mt-3 text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
+            <ScrollArea ref={scroller} className="min-h-0 w-full flex-1 mask-t-from-92%">
+              <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
+                {!record.length && <p className="text-center text-sm text-muted-foreground">{tr("开始对话后，说过的话会出现在这里。")}</p>}
+                {record.map((r) => r.job ? <WorkItem key={`j-${r.job.id}`} job={r.job} onDecide={call.decide} /> : r.line ? (
+                  <Item key={r.line.key} size="sm" className="p-0">
+                    <ItemContent className={cn("gap-1", r.line.who === "you" && "items-end")}>
+                      <ItemDescription className="text-xs">{r.line.who === "you" ? tr("你") : r.line.who === "stevin" ? name : tr("系统")}</ItemDescription>
+                      {r.line.who === "you"
+                        ? <Item variant="muted" size="sm" className="ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2"><ItemContent><ItemTitle className="line-clamp-none font-normal leading-6">{r.line.text}</ItemTitle></ItemContent></Item>
+                        : <p className={cn("max-w-[92%] text-sm leading-6", r.line.who === "note" && "text-muted-foreground")}>{r.line.text}</p>}
+                    </ItemContent>
+                  </Item>
+                ) : null)}
+              </ItemGroup>
+            </ScrollArea>
+            <div className="flex w-full shrink-0 justify-center px-1 pb-1">{controls}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

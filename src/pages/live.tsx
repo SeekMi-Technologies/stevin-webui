@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils"
 import { earlierTranscript, liveAsks, transcript } from "@/data"
 import { lang, tr } from "@/i18n"
 import { HeadMore } from "@/components/detail"
+import { LiveCallPage } from "@/pages/live-call"
+import { useSession } from "@/session"
 
 type State = "idle" | "connecting" | "live"
 // While a session is live, Stevin is doing one of four things, and the card says which:
@@ -94,6 +96,11 @@ const PHASE_LABEL: Record<Phase, string> = { listening: tr("在听"), thinking: 
 const ASK_TURN = 1
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
 export function LivePage() {
+  const { live } = useSession()
+  return live ? <LiveCallPage /> : <DemoLivePage />
+}
+
+function DemoLivePage() {
   // The page opens at rest (准备好, 开始对话): a call starts only when you start it.
   const [state, setState] = useState<State>("idle")
   const [view, setView] = useState("voice")
