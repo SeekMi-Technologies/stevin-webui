@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Monitor, Moon, Sun } from "lucide-react"
+import { Eye, EyeOff, Monitor, Moon, Sun } from "lucide-react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { toast } from "sonner"
 
@@ -11,9 +11,11 @@ import { useTheme } from "@/components/theme-provider"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { lang, setLang, tr } from "@/i18n"
 import { AuthApiError, completeSignIn, isLiveAuth, passwordLogin, sanitizeNext, sendEmailCode, ssoStartUrl, verifyEmailCode, type SsoProvider } from "@/lib/auth-api"
@@ -86,10 +88,9 @@ function AuthShell({ children }: { children: ReactNode }) {
 
 function LoginHeading() {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1">
       <h1 className="text-xl leading-7 font-medium">{tr("登录")}</h1>
-      <p className="text-sm text-muted-foreground">{tr("查看 Stevin 的活动、集成、成员与用量。")}</p>
-      <p className="text-xs leading-5 text-muted-foreground">{isLiveAuth ? window.location.host : `${DEMO_WORKSPACE_ADDR}.stevin.app`}</p>
+      <p className="text-sm text-muted-foreground">{isLiveAuth ? window.location.host : `${DEMO_WORKSPACE_ADDR}.stevin.app`}</p>
     </div>
   )
 }
@@ -122,6 +123,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
   const [method, setMethod] = useState<LoginMethod>(params.get("email") ? "code" : "password")
   const [email, setEmail] = useState(params.get("email") || "")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [step, setStep] = useState(1)
   const [sentEmail, setSentEmail] = useState("")
   const [code, setCode] = useState("")
@@ -210,32 +212,37 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
           {step === 1 ? <>
             <LoginHeading />
             {method === "password" ? (
-              <form onSubmit={(event) => { event.preventDefault(); void loginWithPassword() }}>
+              <form key="password" onSubmit={(event) => { event.preventDefault(); void loginWithPassword() }}>
                 <FieldGroup className="gap-4">
                   <Field>
                     <FieldLabel htmlFor="email">{tr("邮箱")}</FieldLabel>
-                    <Input className="h-9 text-sm" id="email" type="email" autoComplete="username" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
+                    <Input className="h-9 text-sm" id="email" type="email" autoComplete="username" placeholder="you@company.com" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
                   </Field>
-                  <Field>
-                    <div className="flex items-center justify-between gap-3">
-                      <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
-                      <Button type="button" variant="link" size="sm" className="h-auto p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("code")}>{tr("忘记密码？用验证码登录")}</Button>
-                    </div>
-                    <Input className="h-9 text-sm" id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
+                  {/* The label row carries 忘记密码 at its right, but in the DOM the link comes after
+                      the input so Tab goes 邮箱 → 密码 → the link, not through the link first. */}
+                  <Field className="grid grid-cols-[1fr_auto] gap-x-3">
+                    <FieldLabel htmlFor="password" className="col-start-1 row-start-1">{tr("密码")}</FieldLabel>
+                    <InputGroup className="col-span-2 row-start-2 h-9">
+                      <InputGroupInput className="text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
+                      <InputGroupAddon align="inline-end">
+                        <InputGroupButton size="icon-xs" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</InputGroupButton>
+                      </InputGroupAddon>
+                    </InputGroup>
+                    <Button type="button" variant="link" size="sm" className="col-start-2 row-start-1 h-auto p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("code")}>{tr("忘记密码？用验证码登录")}</Button>
+                    {error && <FieldError id="password-error" className="col-span-2 row-start-3">{error}</FieldError>}
                   </Field>
-                  {error && <Alert id="password-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-                  <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
+                  <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "login" && <Spinner aria-hidden="true" />}{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
                 </FieldGroup>
               </form>
             ) : (
-              <form onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
+              <form key="code" onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
                 <FieldGroup className="gap-4">
                   <Field>
                     <FieldLabel htmlFor="code-email">{tr("邮箱")}</FieldLabel>
-                    <Input className="h-9 text-sm" id="code-email" type="email" autoComplete="username" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
+                    <Input className="h-9 text-sm" id="code-email" type="email" autoComplete="username" placeholder="you@company.com" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "code-email-error" : undefined} />
+                    {error && <FieldError id="code-email-error">{error}</FieldError>}
                   </Field>
-                  {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-                  <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "send" ? tr("发送中…") : tr("发送验证码")}</Button>
+                  <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "send" && <Spinner aria-hidden="true" />}{busy === "send" ? tr("发送中…") : tr("发送验证码")}</Button>
                   <Button type="button" variant="link" size="sm" className="h-auto self-center p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("password")}>{tr("改用密码登录")}</Button>
                 </FieldGroup>
               </form>
@@ -260,6 +267,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
               <h1 className="text-xl leading-7 font-medium">{tr("查收邮箱验证码")}</h1>
               <p id="code-notice" className="text-sm text-muted-foreground">{tr("如果该邮箱有账号，验证码已发出，10 分钟内有效。")}</p>
               <p id="code-hint" className="text-sm break-words text-muted-foreground">{tr("输入发送到 {0} 的 6 位验证码。", [sentEmail])}</p>
+              <p className="text-sm text-muted-foreground">{tr("登录后可在账户页设置新密码。")}</p>
             </div>
             <form noValidate onSubmit={(event) => { event.preventDefault(); void verifyCode(code) }}>
               <FieldGroup className="gap-4">
@@ -274,8 +282,8 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                     </InputOTPGroup>
                   </InputOTP>
                 </Field>
-                {error && <Alert id="code-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" ? tr("验证中…") : tr("验证并登录")}</Button>
+                {error && <FieldError id="code-error" className="-mt-2">{error}</FieldError>}
+                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证并登录")}</Button>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy || resendSeconds > 0} onClick={() => void sendCode(true)}>
                     {busy === "send" ? tr("发送中…") : resendSeconds > 0 ? tr("{0} 秒后可重发", [resendSeconds]) : tr("重新发送")}
