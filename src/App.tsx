@@ -273,6 +273,8 @@ function AppSidebar({ route }: { route: string }) {
   const sidebar = useSidebar_()
   const { me } = useSession()
   const displayName = me.user.name || me.user.email || tr("账户")
+  // The organisation is core's (/api/me); without a name, the workspace's own address.
+  const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
   const { open, toggleSidebar } = useSidebar()
   const { fresh, setFresh } = useDemo()
@@ -301,7 +303,7 @@ function AppSidebar({ route }: { route: string }) {
             <a href="/" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
               <StevinWordmark className="h-4 w-auto" />
             </a>
-            {/* The organisation you're in, right after the mark (Stevin / Kuei); it opens
+            {/* The organisation you're in, right after the mark (Stevin / the org's name from /api/me); it opens
                 设置 → 工作区. Hidden with the mark when the sidebar folds. */}
             <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
               <span className="ml-1 text-muted-foreground/60" aria-hidden="true">/</span>
@@ -310,10 +312,10 @@ function AppSidebar({ route }: { route: string }) {
                   <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
                     // stays centred in its own hover box.
                     className="h-6 min-w-0 translate-y-[3px] px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
-                    <span className="truncate">Kuei</span>
+                    <span className="truncate">{orgName}</span>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Kuei</TooltipContent>
+                <TooltipContent>{orgName}</TooltipContent>
               </Tooltip>
             </span>
           </SidebarMenuItem>
