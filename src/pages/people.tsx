@@ -297,7 +297,7 @@ export function PeoplePage() {
             <TableBody>
               {/* Invited, not yet signed in: the first rows of page 1, in the same columns (邀请时间
                   under 加入时间); they become members once they sign in. */}
-              {paged.page === 1 && pending.map((p) => revoking && revoking.email === p.email ? (
+              {paged.page === 1 && pending.filter((p) => (role === "all" || p.role === role) && p.email.toLowerCase().includes(tools.q.trim().toLowerCase())).map((p) => revoking && revoking.email === p.email ? (
                 <TableRow key={`invite-${p.id ?? p.email}`} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
                   <TableCell colSpan={5} className="whitespace-normal">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -369,7 +369,7 @@ export function PeoplePage() {
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
                   <TableCell className="hidden text-center sm:table-cell">
-                    <MenuSelect className="mx-auto justify-center border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
+                    <MenuSelect className="mx-auto justify-center border-transparent bg-transparent shadow-none dark:bg-transparent dark:hover:bg-muted hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
                       onValueChange={(v) => setRoleOf(p, v as Role)}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
