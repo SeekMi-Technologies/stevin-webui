@@ -27,10 +27,10 @@ import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions
 import { useSession } from "@/session"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
-// the cards' 12px corners, no card padding), a 40-tall head on a muted band, a column per role
-// (its ✎ edits that column). The permissions sit in three groups; a group is a 48-tall row on
-// a faint band with a keyboard-accessible disclosure button, counting what each role has.
-// A permission is a 48-tall row: its name, its id in mono after it. A cell is a tick (a
+// the cards' 12px corners, no card padding), a 40-tall head on a muted band naming each role
+// and who holds it (the owner's locked). The permissions sit in groups; a group is a 48-tall row
+// on a faint band with a keyboard-accessible disclosure button, its count, and what each role has.
+// A permission is a 48-tall row: its name, then ? with its description and what its scopes mean. A cell is a tick (a
 // permission), a scope (无 · 本人 · 全部) or an ask level.
 //
 // Editing is in place: every cell is a control (a checkbox; a scope or ask level is its word,
@@ -117,7 +117,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableRow className="h-12 hover:bg-transparent">
         <TableCell className="rounded-l-lg bg-muted/30 pl-2 font-medium text-foreground">
           <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
-            <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span>
+            <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
           </Button>
         </TableCell>
         {ROLES.map((r, index) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", index === ROLES.length - 1 && "rounded-r-lg", hover === r && "bg-muted/60")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
@@ -127,13 +127,22 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       {rows.map((row) => (
         <TableRow key={row.id} className="h-12">
           <TableCell className="pl-9">
-            <div className="flex flex-col gap-1">
-            <span className="flex min-w-0 items-start gap-1">
-              <span className="min-w-0 whitespace-normal break-words leading-5 text-foreground">{row.label}</span>
-              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("查看权限标识：{0}", [row.label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3" /></Button></TooltipTrigger><TooltipContent><code className="font-mono text-xs">{row.id}</code></TooltipContent></Tooltip>
+            {/* One line: the name, then ? with what it does (and what its scopes mean). */}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="min-w-0 truncate leading-5 text-foreground">{row.label}</span>
+              {(row.description || row.scopeHint) && (
+                <Tooltip>
+                  <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [row.label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
+                  <TooltipContent side="right" className="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">
+                    <div className="flex flex-col gap-1">
+                      <p className="font-medium">{row.label}</p>
+                      {row.description && <p className="text-background/80">{row.description}</p>}
+                      {row.scopeHint && <p className="text-background/80">{row.scopeHint}</p>}
+                    </div>
+                  </TooltipContent>
+                </Tooltip>
+              )}
             </span>
-            <p className="text-xs leading-5 whitespace-normal text-muted-foreground">{row.description}</p>
-            </div>
           </TableCell>
           {ROLES.map((r) => {
             const locked = r === "owner"
