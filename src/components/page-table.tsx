@@ -110,6 +110,8 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
   // A separator only ever stands between two items: callers leave out what the viewer may not do,
   // which can strand one at an end or beside another.
   const items = given.filter((it, i) => it !== "separator" || (given.slice(0, i).some((x) => x !== "separator") && given[i - 1] !== "separator" && given.slice(i + 1).some((x) => x !== "separator")))
+  // Nothing this viewer may do with the row: no ⋯ rather than one that opens on nothing.
+  if (!items.length) return null
   return (
     <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
       <DropdownMenu>

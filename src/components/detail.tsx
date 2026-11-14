@@ -104,6 +104,8 @@ export function HeadEdit({ onClick }: { onClick: () => void }) {
 }
 
 export function HeadMore({ children }: { children: React.ReactNode }) {
+  // Every action left out (not this viewer's to do, or not this item's): no ⋯ that opens on nothing.
+  if (!React.Children.toArray(children).length) return null
   return (
     <DropdownMenu>
       {/* A lone ⋯ stays ghost; its action group supplies an outline only beside another outline action. */}
