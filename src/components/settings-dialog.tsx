@@ -37,7 +37,7 @@ import { api, ApiError } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
-import { BlockSkeleton } from "@/components/detail"
+import { Skeleton } from "@/components/ui/skeleton"
 
 type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice"
 const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
@@ -187,6 +187,29 @@ function Block({ title, description, action, children }: { title: string; descri
   )
 }
 
+// One setting while core answers: its name and a line about it, the control on the right.
+function SettingRowSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-2"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-3 w-56 max-w-full" /></div>
+      <Skeleton className="h-8 w-28 shrink-0" />
+    </div>
+  )
+}
+// A section while core answers: two blocks of settings, laid out as the real ones are.
+function SettingsSkeleton() {
+  return (
+    <div className="flex flex-col gap-8">
+      {[3, 2].map((rows, b) => (
+        <section key={b} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2"><Skeleton className="h-4 w-20" /><Skeleton className="h-3 w-48" /></div>
+          <div className={SETTING_ROWS}>{Array.from({ length: rows }, (_, i) => <SettingRowSkeleton key={i} />)}</div>
+        </section>
+      ))}
+    </div>
+  )
+}
+
 // Text fields edit in place; direct choices ask for confirmation before committing.
 function RowAction({ label, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
   return <Tooltip><TooltipTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={label} {...props}>{children}</Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>
@@ -329,7 +352,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     onError: (e) => toast.error(errorText(e)),
   })
   if (error) return <p className="text-sm text-destructive">{errorText(error)}</p>
-  if (!account) return <BlockSkeleton blocks={2} />
+  if (!account) return <SettingsSkeleton />
   const person = account.account
   const name = person?.name || me.user.name || person?.email || ""
   const role = ROLE_LABEL[me.user.role as Role] ?? me.user.role
@@ -439,7 +462,7 @@ function PhoneRow() {
     onError: (e) => toast.error(phoneError(e)),
   })
   const s = status.data
-  if (!s) return null
+  if (!s) return <SettingRowSkeleton />
   return <SettingRow inline label={tr("电话")} description={s.bound ? <span className="font-mono">{s.masked_phone}</span> : pending ? tr("输入短信里的验证码。") : tr("绑定后，用这个号码打进来时 Stevin 能认出你。")}>
     {s.bound ? <>
       <StatusBadge tone="ok">{tr("已关联")}</StatusBadge>

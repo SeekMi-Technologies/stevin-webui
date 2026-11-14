@@ -18,7 +18,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, ApiError } from "@/lib/api"
 import { useUsage, type Plans } from "@/lib/billing"
 import { useSession } from "@/session"
-import { BlockSkeleton } from "@/components/detail"
+import { Skeleton } from "@/components/ui/skeleton"
 
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
 const included = 10000
@@ -65,7 +65,13 @@ function LiveUsage() {
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
   if (usage.error) return <p className="text-sm text-destructive">{errorText(usage.error)}</p>
   const u = usage.data
-  if (!u) return <BlockSkeleton />
+  if (!u) return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
+      <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-7 w-40" /><Skeleton className="h-2 w-full rounded-full" /><Skeleton className="h-3 w-56" /></div>
+      <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-40 w-full rounded-xl" /></div>
+      <div className="flex flex-col gap-3">{[0, 1, 2].map((i) => <div key={i} className="flex items-center justify-between gap-4"><Skeleton className="h-3.5 w-40" /><Skeleton className="h-3.5 w-16" /></div>)}</div>
+    </div>
+  )
   const pct = Math.round(u.percent)
   const days = u.daily.map((d) => ({ date: day(d.date), credits: d.credits }))
   const top = u.by_model[0]
