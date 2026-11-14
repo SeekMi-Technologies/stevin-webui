@@ -185,7 +185,7 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
           <DialogDescription>{tr("按地址接入一个远程 MCP 服务器：厂商的官方服务器，或者你们自己部署的。")}</DialogDescription>
         </DialogHeader>
-        <FieldGroup className="gap-5">
+        <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
           <Field data-invalid={idBad || undefined}>
             <FieldLabel htmlFor="m-id">{tr("标识")}</FieldLabel>
             <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
