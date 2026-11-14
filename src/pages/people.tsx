@@ -145,7 +145,7 @@ function ChannelIdentities({ person }: { person: Person }) {
   const channels = person.channels ?? []
   if (!channels.length) return <span className="text-xs text-muted-foreground">{tr("未绑定")}</span>
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center justify-center gap-2">
       {channels.map(({ id, account }) => {
         const label = CHANNEL_LABEL[id] ?? id
         return (
@@ -296,7 +296,7 @@ export function PeoplePage() {
                 <TableHead>{tr("成员")}</TableHead>
                 <TableHead className="w-32">{tr("加入时间")}</TableHead>
                 <TableHead className="hidden w-28 text-center sm:table-cell">{tr("角色")}</TableHead>
-                <TableHead className="hidden w-28 md:table-cell">{tr("已绑定渠道")}</TableHead>
+                <TableHead className="hidden w-28 text-center md:table-cell">{tr("已绑定渠道")}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -380,7 +380,7 @@ export function PeoplePage() {
                       onValueChange={(v) => setRoleOf(p, v as Role)}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
-                  <TableCell className="hidden md:table-cell"><ChannelIdentities person={p} /></TableCell>
+                  <TableCell className="hidden text-center md:table-cell"><ChannelIdentities person={p} /></TableCell>
                   <TableCell>
                     {live ? <RowMenu items={[
                       ...(p.email ? [{ label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } }] : []),
