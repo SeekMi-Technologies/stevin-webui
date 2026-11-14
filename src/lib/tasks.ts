@@ -72,6 +72,24 @@ export function stamp(value: string | null | undefined): Date | null {
 
 const locale = () => (lang === "en" ? "en-US" : "zh-CN")
 
+// How long ago, in the words a members list uses: 刚刚 · 5 分钟前 · 2 小时前 · 昨天 · 3 天前 · 9月14日
+// (with the year once it is not this year's).
+export function since(value: string | null | undefined): string {
+  const date = stamp(value)
+  if (!date) return "—"
+  const now = new Date()
+  const minutes = Math.round((now.getTime() - date.getTime()) / 60000)
+  if (minutes < 1) return tr("刚刚")
+  if (minutes < 60) return minutes === 1 ? tr("1 分钟前") : tr("{0} 分钟前", [minutes])
+  const hours = Math.round(minutes / 60)
+  if (hours < 24 && date.toDateString() === now.toDateString()) return hours === 1 ? tr("1 小时前") : tr("{0} 小时前", [hours])
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0)
+  const days = Math.ceil((midnight.getTime() - date.getTime()) / 86400000)
+  if (days <= 1) return tr("昨天")
+  if (days < 7) return tr("{0} 天前", [days])
+  return date.toLocaleDateString(locale(), date.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" })
+}
+
 function when(value: string | null | undefined): { day: string; time: string } {
   const date = stamp(value)
   if (!date) return { day: "—", time: "" }

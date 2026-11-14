@@ -14,8 +14,9 @@ import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { StatusBadge } from "@/components/status"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { since } from "@/lib/tasks"
+import { cn } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
@@ -26,7 +27,7 @@ import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
 // A live row also carries core's id (what every write addresses) and whether it is you.
-type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean }
+type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string }
 const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp"), slack: "Slack", phone: tr("电话") }
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 
@@ -38,9 +39,14 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
     ...(p.open_id ? [{ id: "feishu", account: p.open_id }] : []),
     ...p.identities.filter((i) => i.provider !== "feishu").map((i) => ({ id: i.provider, account: i.id })),
   ]
-  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, ids: channels.length, channels }
+  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
+// The account state as a dot on the avatar (the column it had now says when they joined).
+const DOT: Record<keyof typeof ACCOUNT, string> = { active: "bg-success", disabled: "bg-destructive", none: "bg-muted-foreground/40", invited: "bg-info-border" }
+// The demo's join dates, so the column reads as it will live: hours to months ago, by row.
+const DEMO_JOINED = [400, 390, 380, 120, 95, 60, 0.05, 30, 21, 200, 9, 1.2, 0.002, 3, 150, 140, 130, 110, 100, 90, 80, 70, 50, 40, 20, 12, 6, 2, 0.5, 0.3]
+const demoCreated = (i: number) => new Date(Date.now() - (DEMO_JOINED[i] ?? 100) * 86400000).toISOString()
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Can sign in to the console (or could, if re-enabled): not roster-only, not an invitation yet.
 const LOGIN = (p: { account: string }) => p.account === "active" || p.account === "disabled"
@@ -159,7 +165,7 @@ export function PeoplePage() {
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
   const [inviting, setInviting] = useState(false)
-  const [demoItems, setItems] = useState<Person[]>(() => (fresh ? seed.filter((p) => p.role === "owner") : seed))
+  const [demoItems, setItems] = useState<Person[]>(() => (fresh ? seed.filter((p) => p.role === "owner") : seed).map((p, i) => ({ ...p, created: demoCreated(i) })))
   const items: Person[] = live ? (view.data?.people.map((p) => toPerson(p, view.data!.own_id)) ?? []) : demoItems
   // What this viewer may do: everything in the demo; live, what core says.
   const canEdit = !live || !!view.data?.can_edit
@@ -268,7 +274,7 @@ export function PeoplePage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("成员")}</TableHead>
-                <TableHead className="w-28">{tr("状态")}</TableHead>
+                <TableHead className="w-36">{tr("加入时间")}</TableHead>
                 <TableHead className="hidden w-28 sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 md:table-cell">{tr("已绑定渠道")}</TableHead>
                 <TableHead className="w-12" />
@@ -278,11 +284,21 @@ export function PeoplePage() {
               {paged.rows.map((p) => (
                 <TableRow key={p.id ?? p.email} className="group/row">
                   <TableCell className="max-w-0">
-                    <NameCell media={<Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>} title={p.name}
+                    <NameCell media={
+                      <span className="relative inline-flex">
+                        <Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>
+                        {withAccounts && (
+                          <Tooltip>
+                            <TooltipTrigger asChild><span role="img" tabIndex={0} aria-label={ACCOUNT[p.account].label} className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background outline-none focus-visible:ring-ring", DOT[p.account])} /></TooltipTrigger>
+                            <TooltipContent>{ACCOUNT[p.account].label}</TooltipContent>
+                          </Tooltip>
+                        )}
+                      </span>
+                    } title={p.name}
                       badge={<>{p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
                       sub={p.email ? emailSub(p.email) : undefined} subTitle={p.email || undefined} wrapSub />
                   </TableCell>
-                  <TableCell>{withAccounts ? <StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge> : <span className="text-muted-foreground">—</span>}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
                   <TableCell className="hidden sm:table-cell">
                     <MenuSelect className="border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
                       onValueChange={(v) => setRoleOf(p, v as Role)}
