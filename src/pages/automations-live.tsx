@@ -352,15 +352,15 @@ function LiveAutomation({ id }: { id: string }) {
             )}
           </CardContent>
         </Card>
-        <Card className="[--card-spacing:--spacing(5)]">
-          <CardHeader>
-            <CardTitle>{tr("运行记录")}</CardTitle>
-            <CardDescription>{!events.data ? tr("加载中") : paged.total ? tr("最近 {0} 条", [paged.total]) : tr("尚无运行记录")}</CardDescription>
-          </CardHeader>
+        <Card className="gap-0 overflow-hidden py-0">
+          <div className="flex h-11 items-center justify-between gap-3 px-5 text-sm">
+            <span className="font-medium">{tr("运行记录")}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{!events.data ? tr("加载中") : paged.total ? tr("最近 {0} 条", [paged.total]) : tr("尚无运行记录")}</span>
+          </div>
           <CardContent className="px-0">
-            {events.error && !events.data ? <p className="px-5 text-sm text-destructive">{errorText(events.error)}</p>
-              : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3 px-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
-              : paged.total === 0 ? <p className="px-5 text-muted-foreground">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</p> : (
+            {events.error && !events.data ? <p className="border-t px-5 py-4 text-sm text-destructive">{errorText(events.error)}</p>
+              : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3 border-t px-5 py-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
+              : paged.total === 0 ? <p className="border-t px-5 py-4 text-sm text-muted-foreground">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</p> : (
               <Table className="table-fixed [&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -391,7 +391,7 @@ function LiveAutomation({ id }: { id: string }) {
                 </TableBody>
               </Table>
             )}
-            {paged.pages > 1 && <div className="border-t px-5 pt-4"><TablePager paged={paged} /></div>}
+            {paged.pages > 1 && <div className="border-t px-5 py-3"><TablePager paged={paged} /></div>}
           </CardContent>
         </Card>
       </DetailGrid>
