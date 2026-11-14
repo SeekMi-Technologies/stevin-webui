@@ -98,7 +98,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     <div className="overflow-hidden rounded-xl border">
       <div className="flex h-10 items-center gap-2 bg-muted/50 pr-1.5 pl-4 text-sm">
         {tr("通过邮箱邀请新成员")}
-        <Button size="sm" className="ml-auto" onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+        <Button size="sm" className="ml-auto" disabled={!filled.length} onClick={invite}><Mail data-icon="inline-start" />{tr("发送邀请")}</Button>
       </div>
       <ul className="divide-y border-t">
         {rows.map((r) => (
@@ -261,8 +261,8 @@ export function PeoplePage() {
           <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}><RefreshCw className={sync.isPending ? "motion-safe:animate-spin" : undefined} /></Button></TooltipTrigger>
           <TooltipContent>{tr("同步通讯录")}</TooltipContent>
         </Tooltip>}
-        {canEdit && <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
-          <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
+        {canEdit && <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
+          <UserPlus data-icon="inline-start" />{tr("邀请|成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
         </Button>}
       </ListToolbar>
       <ActiveFilters items={role === "all" ? [] : [{ label: `${tr("角色")}：${ROLE_LABEL[role as Role]}`, onClear: () => setRole("all") }]} />
