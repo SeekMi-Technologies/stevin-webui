@@ -438,7 +438,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
               <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{String(taskOpen.id).slice(0, 8)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums max-sm:hidden">#{String(taskOpen.id).slice(0, 8)}</span>
               <DialogDescription className="sr-only">{taskOpen.goal}</DialogDescription>
               <div className="ml-auto flex shrink-0 items-center gap-1">
                 {at >= 0 && <HeadStep previous={stepTo(-1)} next={stepTo(1)} />}

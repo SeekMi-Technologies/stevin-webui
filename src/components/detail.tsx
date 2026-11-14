@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ChevronDown, ChevronUp, Ellipsis, Pencil } from "lucide-react"
 
 import { LogoTile } from "@/components/page-table"
+import { TopBar } from "@/components/top-bar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -105,9 +106,11 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
       </div>
       {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
           description under the name runs. */}
-      {(actions || toggle || step) && (
+      {/* In the top bar, across from ← and the list's name: the head keeps its width for the
+          name and the page's own controls. */}
+      {step && <TopBar slot="actions"><HeadStep {...step} /></TopBar>}
+      {(actions || toggle) && (
         <div className={cn("flex shrink-0 items-center gap-3", media && "h-12")}>
-          {step && <HeadStep {...step} />}
           {actions && <div className="group/head-actions flex items-center gap-2">{actions}</div>}
           {actions && toggle && <Separator orientation="vertical" className="h-5 data-vertical:self-center" />}
           {toggle && (
