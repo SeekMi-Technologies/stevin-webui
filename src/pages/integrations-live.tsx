@@ -1,0 +1,440 @@
+// The integrations page on core's data: the list polls GET /api/integrations, an integration's
+// own page polls GET /api/integrations/{id} (2.5 s, as core's page does) and acts through core's
+// connect / disconnect / publish / sso / probe routes. The words for each state are core's own
+// (console/locales), carried over.
+import * as React from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { CircleAlert, Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
+import { toast } from "sonner"
+
+import { CustomizeNav } from "@/components/customize"
+import { DetailGrid, DetailHead, HeadMore, openDetail, PageBlock, Prop, SidePanel } from "@/components/detail"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { StatusBadge } from "@/components/status"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { tr } from "@/i18n"
+import { api, ApiError } from "@/lib/api"
+import { stateOf, type Provider } from "@/lib/integrations"
+import { useSession } from "@/session"
+
+const POLL = 2500
+const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
+const label = (zh: string) => tr(zh)
+const yours = (p: Provider) => p.connected || (!!p.session && p.session.state !== "error" && p.session.state !== "done")
+
+// Field names core's forms use, and what goes in them.
+const FIELD: Record<string, { label: string; placeholder?: string; secret?: boolean }> = {
+  app_id: { label: "App ID", placeholder: "cli_…" },
+  app_secret: { label: "App Secret", placeholder: tr("来自开发者后台（永不离开服务器）"), secret: true },
+  host: { label: tr("Host 地址") },
+  public_key: { label: "Public key", placeholder: "pk-lf-…" },
+  secret_key: { label: "Secret key", placeholder: tr("sk-lf-…（永不离开服务器）"), secret: true },
+  url_allow_hosts: { label: tr("允许抓取的主机"), placeholder: tr("r2.cloudflarestorage.com、github.com，或填 * 表示任意 https 主机") },
+  pkg_allow_names: { label: tr("无需审批即可安装的包"), placeholder: tr("pandas、openpyxl、tabulate —— 只写包名；留空则每次安装都需要审批") },
+}
+const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.includes("secret") }
+const INFO_LABEL: Record<string, string> = { app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
+
+function Logo({ p, size }: { p: Provider; size?: "default" | "lg" }) {
+  return <LogoTile size={size}>{p.logo ? <img src={p.logo} alt="" className="size-full object-contain p-1.5" /> : p.title.slice(0, 1)}</LogoTile>
+}
+
+function useConnect(id: string) {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: ({ body, restart }: { body?: Record<string, string>; restart?: boolean }) =>
+      api(`/api/${id}/connect${restart ? "?restart=1" : ""}`, { method: "POST", body }),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
+  })
+}
+
+export function LiveIntegrationsPage({ sub }: { sub?: string }) {
+  if (sub) return <LiveIntegration id={sub} />
+  return <LiveIntegrationList />
+}
+
+function LiveIntegrationList() {
+  const { can } = useSession()
+  const list = useQuery({ queryKey: ["integrations", "list"], queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"), refetchInterval: POLL })
+  const [view, setView] = React.useState("yours")
+  const items = list.data?.integrations ?? []
+  const rows = items.filter((p) => (view === "yours") === yours(p))
+  const tools = useListTools(rows, (p) => `${p.title} ${p.description}`, byName((p: Provider) => p.title))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  const write = can("integrations:write")
+
+  if (list.error && !list.data) return (
+    <Alert variant="destructive">
+      <CircleAlert />
+      <AlertTitle>{tr("集成加载失败")}</AlertTitle>
+      <AlertDescription>{errorText(list.error)}</AlertDescription>
+      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void list.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+    </Alert>
+  )
+  return (
+    <div className="flex flex-col gap-4">
+      <ListToolbar lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
+        { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
+        { value: "discover", label: tr("可接入"), count: items.filter((p) => !yours(p)).length },
+      ]}>
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
+        </ListIcons>
+      </ListToolbar>
+      {!list.data ? <div aria-busy="true" className="h-64" /> : view === "yours" && rows.length === 0 ? (
+        <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
+        </PageEmpty>
+      ) : tools.rows.length ? (
+        <ListTable>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{tr("名称")}</TableHead>
+              <TableHead className="w-40">{tr("状态")}</TableHead>
+              <TableHead className="w-12" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {paged.rows.map((p) => {
+              const s = stateOf(p, label)
+              return (
+                <OpenableTableRow key={p.id} onOpen={() => openDetail("integrations", p.id)}>
+                  <TableCell className="max-w-0"><NameCell media={<Logo p={p} />} title={p.title} sub={p.session?.state === "error" ? p.session.detail ?? undefined : p.description} /></TableCell>
+                  <TableCell>
+                    {yours(p) || !write || !p.connectable || p.blocked_by ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
+                      : <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openDetail("integrations", p.id) }}>{tr("连接")}</Button>}
+                  </TableCell>
+                  <TableCell><RowMenu items={[{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} /></TableCell>
+                </OpenableTableRow>
+              )
+            })}
+            <FillerRows paged={paged} cols={3} />
+          </TableBody>
+        </ListTable>
+      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
+      <TablePager paged={paged} />
+    </div>
+  )
+}
+
+function LiveIntegration({ id }: { id: string }) {
+  const { can } = useSession()
+  const queries = useQueryClient()
+  const write = can("integrations:write")
+  const query = useQuery({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`), refetchInterval: POLL })
+  const connect = useConnect(id)
+  const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
+  const post = useMutation({
+    mutationFn: ({ path, body }: { path: string; body?: unknown; done?: string }) => api(`/api/${id}/${path}`, { method: "POST", body }),
+    onSuccess: (_, { done }) => { if (done) toast(done) },
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: refresh,
+  })
+  const [disconnecting, setDisconnecting] = React.useState(false)
+  // Core's page probes the live granted scopes once on load; the poll then reads what it stored.
+  const probed = React.useRef(false)
+  const p = query.data
+  React.useEffect(() => {
+    if (!p || probed.current || !write || !p.connected || p.permissions === null) return
+    probed.current = true
+    void api(`/api/${id}/permissions/probe`, { method: "POST" }).then(refresh, () => {})
+  })
+
+  if (query.error && !p) return (
+    <Alert variant="destructive">
+      <CircleAlert />
+      <AlertTitle>{query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个集成") : tr("集成加载失败")}</AlertTitle>
+      <AlertDescription>{errorText(query.error)}</AlertDescription>
+    </Alert>
+  )
+  if (!p) return <div aria-busy="true" className="h-64" />
+  const s = stateOf(p, label)
+  const canConnect = write && p.connectable && !p.blocked_by
+
+  return (
+    <div className="flex flex-col gap-8">
+      <DetailHead
+        media={p.logo ? <img src={p.logo} alt="" className="size-full object-contain p-2" /> : p.title.slice(0, 1)}
+        title={p.title}
+        meta={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
+        actions={write && p.connectable && p.connected ? <HeadMore>
+          {/* Reconnect re-runs the flow with no arguments, which only a flow that asks for
+              nothing can do; a paste-key provider rotates its keys by disconnecting first. */}
+          {!p.form && <><DropdownMenuItem onSelect={() => connect.mutate({ restart: true })}><RefreshCw />{tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
+          <DropdownMenuItem variant="destructive" onSelect={() => setDisconnecting(true)}><Unplug />{tr("断开连接")}</DropdownMenuItem>
+        </HeadMore> : undefined}
+      />
+      <DetailGrid aside={
+        <SidePanel>
+          <Prop label={tr("简介")}><span>{p.description}</span></Prop>
+          {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="font-mono text-xs">{v}</span></Prop>)}
+        </SidePanel>
+      }>
+        <SessionBanner p={p} onNewLink={() => connect.mutate({ restart: true })} />
+        {!p.connected && <ConnectBlock p={p} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => connect.mutate({ body })} />}
+        {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
+        {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
+        {p.connected && p.permissions && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
+        {p.connected && p.settings_form && write && <SettingsForm p={p} busy={connect.isPending} onSave={(body) => connect.mutate({ body }, { onSuccess: () => toast(tr("已保存")) })} />}
+        {p.connected && p.default_repo && <DefaultRepo p={p} write={write} />}
+      </DetailGrid>
+      <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("断开 {0}？", [p.title])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("断开后 Stevin 不再能用它，依赖它的自动化会失败。凭据保留在服务器上，重新连接时可以直接用。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => post.mutate({ path: "disconnect", done: tr("已断开 {0}", [p.title]) })}>{tr("断开连接")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
+
+// What the in-flight connect has to say: waiting on you (with the link, or for Lark the link to
+// copy and its QR), fetching the link, or failed.
+function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink: () => void }) {
+  const s = p.session
+  if (!s || p.connected) return null
+  if (s.state === "starting") return <Alert><Info /><AlertTitle>{tr("正在获取验证链接…")}</AlertTitle></Alert>
+  if (s.state === "error") return <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle>{s.detail && <AlertDescription>{s.detail}</AlertDescription>}</Alert>
+  if (s.state !== "pending" || !s.url) return null
+  const copy = p.link_mode === "copy"
+  return (
+    <Alert>
+      <Info />
+      <AlertTitle>{tr("等待你在应用中确认")}</AlertTitle>
+      <AlertDescription>{copy ? tr("把链接复制到地址栏打开，或用 Lark 扫码，确认一次；这里会自动更新。") : tr("请在对应应用中确认；这里会自动更新。")}</AlertDescription>
+      <div className="col-start-2 mt-2 flex flex-col gap-3">
+        {copy ? <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input readOnly value={s.url} onFocus={(e) => e.currentTarget.select()} className="min-w-60 flex-1 font-mono text-xs" aria-label={tr("验证链接")} />
+            <Button size="sm" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
+            {/* The code is one-shot: a spent link (opened signed out) needs a fresh one. */}
+            <Button size="sm" variant="outline" onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>
+          </div>
+          <img src={`/api/${p.id}/qr?u=${encodeURIComponent(s.url)}`} alt={tr("验证链接二维码")} width={168} height={168} className="rounded-lg border bg-white" />
+        </> : <Button size="sm" className="w-fit" asChild><a href={s.url} target="_blank" rel="noopener"><ExternalLink data-icon="inline-start" />{tr("打开验证链接")}</a></Button>}
+      </div>
+    </Alert>
+  )
+}
+
+function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; canConnect: boolean; write: boolean; busy: boolean; onConnect: (body?: Record<string, string>) => void }) {
+  const [values, setValues] = React.useState<Record<string, string>>(() => ({ ...(p.form_defaults ?? {}) }))
+  const [missing, setMissing] = React.useState(false)
+  const pending = p.session?.state === "pending" || p.session?.state === "starting"
+  const form = p.form?.length ? (
+    <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => {
+      e.preventDefault()
+      const body = Object.fromEntries(p.form!.map((k) => [k, (values[k] ?? "").trim()]))
+      if (Object.values(body).some((v) => !v)) { setMissing(true); return }
+      onConnect(body)
+    }}>
+      <FieldGroup>
+        {p.form.map((k) => {
+          const f = fieldOf(k)
+          return <Field key={k}>
+            <FieldLabel htmlFor={`f-${k}`}>{f.label}</FieldLabel>
+            <Input id={`f-${k}`} type={f.secret ? "password" : "text"} autoComplete={f.secret ? "new-password" : "off"} placeholder={f.placeholder} value={values[k] ?? ""} onChange={(e) => { setMissing(false); setValues((v) => ({ ...v, [k]: e.target.value })) }} />
+          </Field>
+        })}
+        {missing && <p className="text-sm text-destructive">{tr("请填写所有字段。")}</p>}
+        <FieldDescription>{tr("只保存在服务器上，永远不会回传到浏览器。")}</FieldDescription>
+      </FieldGroup>
+      <Button type="submit" className="w-fit" disabled={busy}>{busy ? tr("连接中…") : tr("连接")}</Button>
+    </form>
+  ) : null
+  return (
+    <PageBlock title={tr("连接 {0}", [p.title])}>
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          {p.blocked_by ? <p className="text-sm">{tr("这个工作区已经连了{0}。飞书和 Lark 是同一个位置的两个版本，只能留一个 —— 要换的话请先断开{0}。", [p.blocked_by])}</p>
+            : <p className="text-sm text-muted-foreground">{p.description}</p>}
+          {!write && !p.blocked_by && <p className="text-sm text-muted-foreground">{tr("只有有集成管理权限的人才能连接。")}</p>}
+          {canConnect && (p.link_mode === "copy" ? <>
+            {/* Lark: one-step creation whose link is copied or scanned; the paste form folds
+                underneath for an app that already exists. */}
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium">{tr("一步创建应用")}</p>
+              <p className="text-xs text-muted-foreground">{tr("这里会出现一个一次性的验证链接：复制到浏览器地址栏打开（或用手机 Lark 扫码），用 Lark 账号登录并确认一次。每个链接只能打开一次。")}</p>
+              <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}>{busy ? tr("连接中…") : tr("为我创建 Lark 应用")}</Button>
+            </div>
+            {form && <Collapsible>
+              <CollapsibleTrigger asChild><Button variant="link" className="w-fit px-0">{tr("已经有应用？填写 App ID 和 Secret")}</Button></CollapsibleTrigger>
+              <CollapsibleContent className="pt-2">
+                {p.app_link_url && <p className="mb-3 text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="underline" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
+                {form}
+              </CollapsibleContent>
+            </Collapsible>}
+          </> : form ? <>
+            {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="underline" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
+            {form}
+          </> : <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}><Plug data-icon="inline-start" />{busy || pending ? tr("连接中…") : p.kind === "toolkit" ? tr("启用") : tr("连接")}</Button>)}
+        </CardContent>
+      </Card>
+    </PageBlock>
+  )
+}
+
+const PUBLISH: Record<string, { title: string; body: (v: string, step: string) => string }> = {
+  unpublished: { title: tr("目前仅你可见"), body: () => tr("应用已带着全部所需权限创建完成，但新建的飞书应用默认只有创建者能用。发布后，公司里的所有人都能搜到并与机器人对话。") },
+  review_pending: { title: tr("已提交，等待管理员审核"), body: (v) => tr("版本 {0} 正在等待飞书管理员审核通过，在此之前只有你能使用机器人。请在开放平台审核通过后点击「重新检查」。", [v]) },
+  unverified: { title: tr("发布结果未确认"), body: (v) => tr("版本 {0} 已提交，但飞书未确认它已上线。请重新检查，或到开放平台完成发布。", [v]) },
+  failed: { title: tr("发布失败"), body: (_, step) => tr("飞书拒绝了「{0}」这一步。可以重试，或到开放平台把可用范围设为全部成员并发布一个版本。", [step]) },
+  live: { title: tr("已对全部成员开放"), body: (v) => tr("版本 {0} 已上线，公司里的所有人都能搜到并与机器人对话。", [v]) },
+}
+
+function PublishBanner({ p, write, busy, onPublish }: { p: Provider; write: boolean; busy: boolean; onPublish: () => void }) {
+  const pub = p.publish!
+  const copy = PUBLISH[pub.state] ?? PUBLISH.unpublished
+  const live = pub.state === "live"
+  return (
+    <Alert variant={pub.state === "failed" ? "destructive" : "default"}>
+      {live ? <CircleCheck /> : pub.state === "failed" ? <TriangleAlert /> : <Info />}
+      <AlertTitle>{copy.title}</AlertTitle>
+      <AlertDescription>{copy.body(pub.version ?? "", pub.error ?? "")}</AlertDescription>
+      {write && !live && <div className="col-start-2 mt-2 flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy} onClick={onPublish}>{busy ? tr("发布中…") : pub.state === "review_pending" || pub.state === "unverified" ? tr("重新检查") : pub.state === "failed" ? tr("重试") : tr("发布给全部成员")}</Button>
+        {pub.state !== "unpublished" && <Button size="sm" variant="outline" asChild><a href={pub.console_url} target="_blank" rel="noopener">{tr("打开开放平台")}<ExternalLink data-icon="inline-end" /></a></Button>}
+      </div>}
+    </Alert>
+  )
+}
+
+function SsoBanner({ p, write, busy, onSetup }: { p: Provider; write: boolean; busy: boolean; onSetup: (confirm: boolean) => void }) {
+  const sso = p.sso!
+  const brand = sso.brand === "lark" ? "Lark" : tr("飞书")
+  const COPY: Record<string, [string, string]> = {
+    ready: [tr("已开通「用 {0} 登录」", [brand]), tr("公司里的所有人都能用 {0} 账号登录控制台，首次登录自动建立账号。", [brand])],
+    setup: [tr("「用 {0} 登录」尚未开通", [brand]), tr("这个应用是在登录功能上线之前接入的。现在开通：控制台会把登录回调写到应用上并钉定企业。早于登录权限创建的应用需要管理员先授予这些权限。")],
+    pending: [tr("「用 {0} 登录」尚未就绪", [brand]), tr("配置登录在「{0}」这一步失败。早于登录权限创建的应用需要管理员先授予这些权限：点「授予登录权限」，管理员批准后再重试。", [sso.error ?? ""])],
+    manual: [tr("「用 {0} 登录」还差一步", [brand]), tr("企业已钉定。Lark 没有配置登录回调的接口，请到开放平台「安全设置」添加下面这个重定向 URL，再回来确认。确认后登录页才会出现按钮。")],
+  }
+  const [title, body] = COPY[sso.state] ?? COPY.setup
+  const ready = sso.state === "ready"
+  return (
+    <Alert variant={sso.state === "pending" ? "destructive" : "default"}>
+      {ready ? <CircleCheck /> : sso.state === "pending" ? <TriangleAlert /> : <Info />}
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{body}</AlertDescription>
+      {(sso.manual_redirect || sso.state === "manual") && <div className="col-start-2 mt-2 flex flex-wrap items-center gap-2">
+        <code className="rounded bg-muted px-2 py-1 text-xs [overflow-wrap:anywhere]">{sso.redirect_url}</code>
+        <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(sso.redirect_url); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制")}</Button>
+      </div>}
+      {write && !ready && <div className="col-start-2 mt-2 flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy} onClick={() => onSetup(sso.state === "manual")}>{busy ? tr("检查中…") : sso.state === "manual" ? tr("我已添加重定向 URL") : sso.state === "setup" ? tr("开通登录") : tr("重试")}</Button>
+        {sso.grant_url && <Button size="sm" variant="outline" asChild><a href={sso.grant_url} target="_blank" rel="noopener">{tr("授予登录权限")}<ExternalLink data-icon="inline-end" /></a></Button>}
+        <Button size="sm" variant="outline" asChild><a href={sso.console_url} target="_blank" rel="noopener">{tr("打开开放平台")}<ExternalLink data-icon="inline-end" /></a></Button>
+      </div>}
+    </Alert>
+  )
+}
+
+// A channel's capabilities are the tenant's scopes, granted in its admin console: each row
+// offers a grant link, never a switch. Grant URLs come from core.
+function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; busy: boolean; onRecheck: () => void }) {
+  const rows = p.permissions!
+  const missing = rows.filter((f) => f.state !== "granted")
+  return (
+    <PageBlock title={tr("能力")} count={rows.length} description={tr("Stevin 只能使用已在 {0} 管理后台批准的权限。你可以在这里批准所需权限，也可以随时在后台收回。", [p.title])}>
+      {p.grant_all_urls.length > 0 && (
+        <Alert>
+          <TriangleAlert />
+          <AlertTitle>{tr("待批准权限：{0} 项", [missing.length])}</AlertTitle>
+          <AlertDescription>{tr("每个链接都会打开 {0} 管理后台。权限批准后立即生效。", [p.title])}</AlertDescription>
+          <div className="col-start-2 mt-2 flex flex-wrap gap-2">
+            {p.grant_all_urls.map((g, i) => (
+              <Button key={g.url} size="sm" asChild><a href={g.url} target="_blank" rel="noopener">
+                {p.grant_all_urls.length === 1 ? tr("一次批准全部") : g.titles.length === 1 ? tr("批准「{0}」", [g.titles[0]]) : tr("批准第 {0} 组（{1} 项）", [i + 1, g.titles.length])}<ExternalLink data-icon="inline-end" />
+              </a></Button>
+            ))}
+            {write && <Button size="sm" variant="ghost" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("已在后台授权？重新检测")}</Button>}
+          </div>
+        </Alert>
+      )}
+      <Card className="gap-0 py-0">
+        {rows.map((f) => (
+          <div key={f.key} className="flex min-h-12 items-center gap-3 border-t px-5 py-2 text-sm first:border-t-0">
+            <div className="flex min-w-0 flex-col">
+              <span>{f.title}</span>
+              <span className="text-xs text-muted-foreground">{f.enables}</span>
+            </div>
+            <span className="ml-auto shrink-0">{f.state === "granted" ? <StatusBadge tone="ok">{tr("已授权")}</StatusBadge> : f.grant_url
+              ? <Button size="sm" variant="outline" asChild title={(f.missing.length ? f.missing : f.scopes).join(", ")}><a href={f.grant_url} target="_blank" rel="noopener">{tr("去授权")}<ExternalLink data-icon="inline-end" /></a></Button>
+              : <StatusBadge tone="warn">{tr("待授权")}</StatusBadge>}</span>
+          </div>
+        ))}
+      </Card>
+    </PageBlock>
+  )
+}
+
+// Settings edited after connecting: saved by re-running connect with only these fields, which
+// core merges into the row (nothing the connect stored is disturbed).
+function SettingsForm({ p, busy, onSave }: { p: Provider; busy: boolean; onSave: (body: Record<string, string>) => void }) {
+  const [values, setValues] = React.useState(p.settings_values)
+  return (
+    <PageBlock title={tr("设置")}>
+      <Card><CardContent>
+        <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSave(Object.fromEntries(p.settings_form!.map((k) => [k, (values[k] ?? "").trim()]))) }}>
+          <FieldGroup>
+            {p.settings_form!.map((k) => <Field key={k}>
+              <FieldLabel htmlFor={`s-${k}`}>{fieldOf(k).label}</FieldLabel>
+              <Input id={`s-${k}`} placeholder={fieldOf(k).placeholder} value={values[k] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+            </Field>)}
+          </FieldGroup>
+          <Button type="submit" className="w-fit" disabled={busy}>{busy ? tr("保存中…") : tr("保存")}</Button>
+        </form>
+      </CardContent></Card>
+    </PageBlock>
+  )
+}
+
+function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
+  const queries = useQueryClient()
+  const current = p.default_repo!
+  const [editing, setEditing] = React.useState(false)
+  const [draft, setDraft] = React.useState(current.repo ?? "")
+  const repos = useQuery({ queryKey: ["integrations", "repos", p.id], queryFn: () => api<{ repos: string[] | { full_name: string }[] }>(`/api/${p.id}/repos`), enabled: editing, staleTime: 60_000 })
+  const names = (repos.data?.repos ?? []).map((r) => typeof r === "string" ? r : r.full_name)
+  const save = useMutation({
+    mutationFn: (repo: string | null) => api(`/api/${p.id}/default-repo`, { method: "PUT", body: { repo } }),
+    onSuccess: () => { setEditing(false); toast(tr("已保存")) },
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
+  })
+  return (
+    <PageBlock title={tr("默认仓库")} description={tr("没有指明仓库时，Stevin 用这一个。")}>
+      <Card><CardContent className="flex flex-wrap items-center gap-2">
+        {editing ? <>
+          <Input list={`repos-${p.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name" className="max-w-xs font-mono text-sm" aria-label={tr("默认仓库")} autoFocus />
+          <datalist id={`repos-${p.id}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>
+          <Button size="sm" disabled={save.isPending || !draft.trim()} onClick={() => save.mutate(draft.trim())}>{tr("保存")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{tr("取消")}</Button>
+          {repos.isLoading && <span className="text-xs text-muted-foreground">{tr("正在加载仓库…")}</span>}
+        </> : <>
+          <span className="font-mono text-sm">{current.repo || <span className="font-sans text-muted-foreground">{tr("未设置 — 助手会主动询问")}</span>}</span>
+          {current.repo && <span className="text-xs text-muted-foreground">{current.source === "env" ? tr("来自环境变量") : tr("在此设置")}</span>}
+          {write && <span className="ml-auto flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => { setDraft(current.repo ?? ""); setEditing(true) }}>{current.repo ? tr("更改") : tr("设置")}</Button>
+            {current.repo && current.source !== "env" && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>{tr("清除")}</Button>}
+          </span>}
+        </>}
+      </CardContent></Card>
+    </PageBlock>
+  )
+}

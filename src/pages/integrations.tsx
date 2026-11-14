@@ -21,6 +21,8 @@ import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
 import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
+import { LiveIntegrationsPage } from "@/pages/integrations-live"
+import { useSession } from "@/session"
 
 const ICON = { message: MessageSquare, git: GitBranch, chart: ChartColumn, book: BookOpen, globe: Globe, code: Code, package: Package }
 const STATUS = {
@@ -34,6 +36,12 @@ const isBuiltin = (i: Integration) => i.id === "web_search" || i.id === "code_ex
 const stateOf = (i: Integration) => isBuiltin(i) ? { tone: i.status === "off" ? "idle" as const : "ok" as const, label: i.status === "off" ? tr("已停用") : tr("已启用") } : STATUS[i.status]
 
 export function IntegrationsPage({ sub }: { sub?: string }) {
+  const { live } = useSession()
+  if (live) return <LiveIntegrationsPage sub={sub} />
+  return <DemoIntegrationsPage sub={sub} />
+}
+
+function DemoIntegrationsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState(() => (fresh ? seed.map((i) => ({ ...i, status: "off" as const })) : seed))
   const [connecting, setConnecting] = useState<Integration | null>(null)
