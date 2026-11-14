@@ -196,7 +196,8 @@ export function PeoplePage() {
       (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
   )
   const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, byName((p: Person) => p.name))
-  const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`)
+  // Ten to a page: the rows are two lines tall, so 25 would run well past a screen.
+  const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`, 10)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
   const setRoleOf = (p: Person, next: Role) => {
     if (live) { write.mutate({ path: `/api/people/${p.id}/role`, method: "PUT", body: { role: next }, done: tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[next]]) }); return }

@@ -311,16 +311,16 @@ export function NoMatch({ onClear }: { onClear?: () => void }) {
 
 // Every list pages at 25 rows. `resetKey` (the segment, a filter) sends it back to page 1.
 export const PAGE_SIZE = 25
-export function usePaged<T>(all: T[], resetKey?: unknown) {
+export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {
   const [at, setAt] = React.useState({ key: resetKey, page: 1 })
-  const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE))
+  const pages = Math.max(1, Math.ceil(all.length / size))
   const page = at.key === resetKey ? Math.min(at.page, pages) : 1
-  const start = (page - 1) * PAGE_SIZE
-  const rows = all.slice(start, start + PAGE_SIZE)
+  const start = (page - 1) * size
+  const rows = all.slice(start, start + size)
   return {
     rows, page, pages, total: all.length, start,
-    // A short last page is topped up to 25 rows' height, so turning to it never shortens the page.
-    filler: pages > 1 ? PAGE_SIZE - rows.length : 0,
+    // A short last page is topped up to a full page's height, so turning to it never shortens the page.
+    filler: pages > 1 ? size - rows.length : 0,
     setPage: (p: number) => setAt({ key: resetKey, page: p }),
   }
 }
