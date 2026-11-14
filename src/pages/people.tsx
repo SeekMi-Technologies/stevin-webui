@@ -2,7 +2,7 @@ import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, Undo2, UserCheck, UserPlus, UserX, X } from "lucide-react"
+import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, UserCheck, UserPlus, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -190,6 +190,7 @@ export function PeoplePage() {
   const [role, setRole] = useState("all")
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)
+  const [revoking, setRevoking] = useState<Person | null>(null)
   // Invited but never signed in (live: an active account whose address no one has verified;
   // demo: 已邀请). They lead page 1 of the list, outside the segments' counts and the paging.
   const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
@@ -291,7 +292,25 @@ export function PeoplePage() {
             <TableBody>
               {/* Invited, not yet signed in: the first rows of page 1, in the same columns (邀请时间
                   under 加入时间); they become members once they sign in. */}
-              {paged.page === 1 && pending.map((p) => (
+              {paged.page === 1 && pending.map((p) => revoking && revoking.email === p.email ? (
+                <TableRow key={`invite-${p.id ?? p.email}`} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
+                  <TableCell colSpan={5} className="whitespace-normal">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium">{tr("撤销对 {0} 的邀请？", [p.email])}</div>
+                        <div className="text-xs text-muted-foreground">{tr("邀请链接立即失效，可以再次邀请。")}</div>
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => setRevoking(null)}>{tr("取消")}</Button>
+                      <Button variant="destructive" size="sm" autoFocus onClick={() => {
+                        setRevoking(null)
+                        // Core has no "uninvite": the account is closed instead, so the link stops working.
+                        if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤销 {0} 的邀请", [p.email]) }); return }
+                        setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤销 {0} 的邀请", [p.email]))
+                      }}>{tr("撤销")}</Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
             <TableRow key={`invite-${p.id ?? p.email}`} className="group/row">
               <TableCell className="max-w-0">
                 <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
@@ -307,11 +326,7 @@ export function PeoplePage() {
                   { label: tr("重发邀请"), icon: Mail, onSelect: () => live
                     ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
                     : toast(tr("已重新发送邀请"), { description: p.email }) },
-                  // Core has no "uninvite": the account is closed instead, so the link stops working.
-                  { label: tr("撤回邀请"), icon: Undo2, destructive: true, onSelect: () => {
-                    if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤回 {0} 的邀请", [p.email]) }); return }
-                    setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email]))
-                  } },
+                  { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
                 ]} />}
               </TableCell>
             </TableRow>
@@ -376,7 +391,7 @@ export function PeoplePage() {
                       ...(p.account === "invited"
                         ? [
                             { label: tr("重发邀请"), icon: Mail, onSelect: () => toast(tr("已重新发送邀请"), { description: p.email }) },
-                            { label: tr("撤回邀请"), icon: Undo2, destructive: true, onSelect: () => { setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email])) } },
+                            { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => { setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤销 {0} 的邀请", [p.email])) } },
                           ]
                         : p.account === "none"
                         ? [{ label: tr("开账号"), icon: UserPlus, onSelect: () => { update(p.email, { account: "active" }); toast(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
