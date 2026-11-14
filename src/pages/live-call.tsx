@@ -22,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { tr } from "@/i18n"
 import { api } from "@/lib/api"
 import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
-import { cn } from "@/lib/utils"
+import { brand, cn } from "@/lib/utils"
 
 type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
 const HIFI_KEY = "stevin-live-hifi"
@@ -65,7 +65,7 @@ export function LiveCallPage() {
   const [view, setView] = React.useState("voice")
   const [secs, setSecs] = React.useState(0)
   const [ended, setEnded] = React.useState<number | null>(null)
-  const name = config.data?.assistant_name || "Stevin"
+  const name = brand(config.data?.assistant_name || "Stevin")
   const live = call.state === "live"
   React.useEffect(() => {
     if (!live || !call.startedAt) return
