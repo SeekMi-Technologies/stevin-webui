@@ -154,8 +154,9 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
                     <span className="relative inline-flex">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell -mx-1 h-6 px-1.5 text-xs font-normal">
-                            {VALUE_LABEL.label(row, row.v[r])}<ChevronDown aria-hidden="true" className="size-3 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100" />
+                          {/* The chevron sits outside the flow, so the word stays centred in its cell. */}
+                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell relative h-6 px-1.5 text-xs font-normal">
+                            {VALUE_LABEL.label(row, row.v[r])}<ChevronDown aria-hidden="true" className="absolute top-1/2 -right-2.5 size-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -164,7 +165,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
                           </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      {dot(unsaved(row, r))}
+                      {unsaved(row, r) && <span aria-hidden="true" className="absolute top-1/2 -right-5.5 size-1.5 -translate-y-1/2 rounded-full bg-warning" />}
                     </span>
                   )
                 ) : (
