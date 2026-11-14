@@ -88,9 +88,10 @@ function AuthShell({ children }: { children: ReactNode }) {
 
 function LoginHeading() {
   return (
-    <div className="flex flex-col gap-1">
+    // The workspace at the right, named as the sidebar names it (the host's first label).
+    <div className="flex items-baseline justify-between gap-3">
       <h1 className="text-xl leading-7 font-medium">{tr("登录")}</h1>
-      <p className="text-sm text-muted-foreground">{isLiveAuth ? window.location.host : `${DEMO_WORKSPACE_ADDR}.stevin.app`}</p>
+      <p className="truncate text-sm text-muted-foreground">{isLiveAuth ? window.location.hostname.split(".")[0] : DEMO_WORKSPACE_ADDR}</p>
     </div>
   )
 }
