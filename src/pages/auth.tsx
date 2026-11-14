@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { lang, setLang, tr } from "@/i18n"
-import { AuthApiError, completeSignIn, isLiveAuth, sanitizeNext, sendEmailCode, ssoStartUrl, verifyEmailCode, type SsoProvider } from "@/lib/auth-api"
+import { AuthApiError, completeSignIn, isLiveAuth, passwordLogin, sanitizeNext, sendEmailCode, ssoStartUrl, verifyEmailCode, type SsoProvider } from "@/lib/auth-api"
 import { marketingUrl } from "@/lib/marketing"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { useQuery } from "@tanstack/react-query"
@@ -37,6 +37,12 @@ const SSO_ERRORS: Record<string, string> = {
   "sso_no_account": "这个 Google 邮箱还没有账号。请管理员先邀请你，再重新登录。",
   "sso_use_email_code": "Google 无法证明你现在仍拥有这个邮箱（它不是 Gmail 或 Google Workspace 邮箱）。请改用邮箱验证码登录。"
 }
+// Two doors into the same session, as core's login.html: a password, or a six-digit code
+// mailed to the account's address. Password first, the code side a link beside the password
+// label (忘记密码？); an invitation (?email=) opens the code side, because the invited person
+// has no password yet.
+type LoginMethod = "password" | "code"
+
 const PROVIDER_ART = { feishu: feishuLogo, lark: feishuLogo, google: googleLogo, slack: slackLogo }
 const PROVIDER_NAMES = { feishu: "Feishu", lark: "Lark", google: "Google", slack: "Slack" }
 
@@ -113,12 +119,14 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
   const next = sanitizeNext(params.get("next"))
   const errorCode = params.get("error") || ""
   const ssoError = Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : undefined
+  const [method, setMethod] = useState<LoginMethod>(params.get("email") ? "code" : "password")
   const [email, setEmail] = useState(params.get("email") || "")
+  const [password, setPassword] = useState("")
   const [step, setStep] = useState(1)
   const [sentEmail, setSentEmail] = useState("")
   const [code, setCode] = useState("")
   const [error, setError] = useState("")
-  const [busy, setBusy] = useState<"send" | "verify" | null>(null)
+  const [busy, setBusy] = useState<"login" | "send" | "verify" | null>(null)
   const [resendUntil, setResendUntil] = useState(0)
   const [resendSeconds, setResendSeconds] = useState(0)
   const requestPending = useRef(false)
@@ -132,6 +140,27 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
     }, 250)
     return () => window.clearInterval(timer)
   }, [resendUntil])
+
+  function switchMethod(value: string) {
+    if (value !== "password" && value !== "code") return
+    setMethod(value)
+    setError("")
+  }
+
+  async function loginWithPassword() {
+    if (requestPending.current) return
+    requestPending.current = true
+    setError("")
+    setBusy("login")
+    try {
+      completeSignIn(await passwordLogin({ email: email.trim(), password }), next)
+    } catch (err) {
+      setError(tr(err instanceof AuthApiError && err.status === 401 ? "邮箱或密码不正确。" : err instanceof AuthApiError && err.status === 429 ? "尝试次数过多，请稍后再试。" : "网络错误，请重试。"))
+    } finally {
+      requestPending.current = false
+      setBusy(null)
+    }
+  }
 
   async function sendCode(resend = false) {
     if (requestPending.current || (resend && resendSeconds > 0)) return
@@ -180,16 +209,37 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
         <CardContent className="flex flex-col gap-5 px-[26px]">
           {step === 1 ? <>
             <LoginHeading />
-            <form onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
-              <FieldGroup className="gap-4">
-                <Field>
-                  <FieldLabel htmlFor="code-email">{tr("邮箱")}</FieldLabel>
-                  <Input className="h-9 text-sm" id="code-email" type="email" autoComplete="email" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
-                </Field>
-                {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "send" ? tr("发送中…") : tr("继续|登录")}</Button>
-              </FieldGroup>
-            </form>
+            {method === "password" ? (
+              <form onSubmit={(event) => { event.preventDefault(); void loginWithPassword() }}>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="email">{tr("邮箱")}</FieldLabel>
+                    <Input className="h-9 text-sm" id="email" type="email" autoComplete="username" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
+                  </Field>
+                  <Field>
+                    <div className="flex items-center justify-between gap-3">
+                      <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
+                      <Button type="button" variant="link" size="sm" className="h-auto p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("code")}>{tr("忘记密码？用验证码登录")}</Button>
+                    </div>
+                    <Input className="h-9 text-sm" id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
+                  </Field>
+                  {error && <Alert id="password-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+                  <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
+                </FieldGroup>
+              </form>
+            ) : (
+              <form onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="code-email">{tr("邮箱")}</FieldLabel>
+                    <Input className="h-9 text-sm" id="code-email" type="email" autoComplete="username" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!!busy} />
+                  </Field>
+                  {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+                  <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "send" ? tr("发送中…") : tr("发送验证码")}</Button>
+                  <Button type="button" variant="link" size="sm" className="h-auto self-center p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("password")}>{tr("改用密码登录")}</Button>
+                </FieldGroup>
+              </form>
+            )}
             {ssoError && <Alert variant="destructive"><AlertDescription>{tr(ssoError)}</AlertDescription></Alert>}
             {providers.length > 0 && <>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">{tr("或")}</FieldSeparator>
