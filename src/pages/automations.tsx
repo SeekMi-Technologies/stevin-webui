@@ -38,6 +38,8 @@ import { Switch } from "@/components/ui/switch"
 import { Bell, Bot, MessagesSquare, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
 import { navigate } from "@/lib/router"
+import { LiveAutomationsPage } from "@/pages/automations-live"
+import { useSession } from "@/session"
 
 const TRIGGER_ICON: Record<TriggerKind, typeof Clock> = { schedule: Clock, base: Table2, github: GitBranch, webhook: Webhook }
 const MODELS = [{ value: "default", label: tr("默认（gpt-5.1）") }, { value: "gpt-5.1", label: "gpt-5.1" }, { value: "gpt-5.1-mini", label: "gpt-5.1-mini" }]
@@ -426,6 +428,12 @@ function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNo
 }
 
 export function AutomationsPage({ sub }: { sub?: string }) {
+  const { live } = useSession()
+  if (live) return <LiveAutomationsPage sub={sub} />
+  return <DemoAutomationsPage sub={sub} />
+}
+
+function DemoAutomationsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState(() => (fresh ? [] : [...seed]))
   const [deleting, setDeleting] = useState<Automation | null>(null)
