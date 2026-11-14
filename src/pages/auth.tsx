@@ -310,7 +310,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                     if (value.length === 6) void verifyCode(value)
                   }} disabled={!!busy} aria-invalid={!!error} aria-describedby={"code-hint" + (error ? " code-error" : "") + (isLiveAuth ? "" : " code-demo")} containerClassName="w-full">
                     <InputOTPGroup className="w-full">
-                      {Array.from({ length: 6 }, (_, index) => <InputOTPSlot key={index} index={index} aria-invalid={!!error} className="h-12 min-w-0 flex-1 text-lg" />)}
+                      {Array.from({ length: 6 }, (_, index) => <InputOTPSlot key={index} index={index} aria-invalid={!!error} className="h-10 min-w-0 flex-1 text-base" />)}
                     </InputOTPGroup>
                   </InputOTP>
                   {error && <FieldError id="code-error">{error}</FieldError>}
