@@ -6,11 +6,13 @@
 // buttons on the page. Core has no pause: an automation runs until it is cancelled.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarClock, CircleAlert, Copy, Eye, GitBranch, KeyRound, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
+import { ArrowUpRight, CalendarClock, CircleAlert, Copy, Eye, GitBranch, KeyRound, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "sonner"
 
 import { DetailGrid, DetailHead, EditActions, HeadMore, openDetail, PageBlock, Prop, SidePanel } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
+import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
@@ -20,12 +22,14 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
 import { lang, tr } from "@/i18n"
@@ -42,11 +46,6 @@ const when = (iso: string | null | undefined) => stamp(iso || null)?.toLocaleStr
 const KIND_ICON: Record<string, typeof Zap> = { schedule: CalendarClock, github: GitBranch, custom: Webhook, feishu_base: Table2 }
 const KIND_LABEL: Record<string, string> = { schedule: tr("按时间"), github: "GitHub", custom: "Webhook", feishu_base: tr("多维表格") }
 const kindOf = (a: { triggers: CoreTrigger[] }) => a.triggers[0]?.type ?? "custom"
-// A trigger as a line the reader can check: a schedule's sentence when its fields can say it.
-const triggerLine = (t: CoreTrigger, described?: string) => {
-  if (t.type === "schedule") { const s = parseRule(String((t as { rrule: string }).rrule)); if (s) return scheduleText(s) }
-  return described ?? t.type
-}
 // The list's one line: the kind in the reader's words, then what sets it off. A rule that names no
 // hour fires at midnight; a GitHub trigger is its repository and event, the owner left out.
 const triggerBrief = (t: CoreTrigger, described?: string) => {
@@ -231,6 +230,14 @@ const OUTCOME: Record<string, { tone: "ok" | "info" | "warn" | "bad" | "idle" | 
   rejected: { tone: "warn", label: tr("已拒收") },
 }
 
+const runsConfig = {
+  ok: { label: tr("完成|结果"), color: "var(--chart-2)" },
+  failed: { label: tr("失败"), color: "var(--destructive)" },
+  skipped: { label: tr("跳过|结果"), color: "var(--chart-3)" },
+} satisfies ChartConfig
+// A run's summary on one line: Markdown's marks off, a link down to its words.
+const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim()
+
 function LiveAutomation({ id }: { id: string }) {
   const queries = useQueryClient()
   const detail = useQuery({ queryKey: ["automations", "one", id], queryFn: () => api<AutomationDetail>(path(id)) })
@@ -239,6 +246,7 @@ function LiveAutomation({ id }: { id: string }) {
   const [cancelling, setCancelling] = React.useState(false)
   const [rotating, setRotating] = React.useState(false)
   const [showKey, setShowKey] = React.useState(false)
+  const [showGoal, setShowGoal] = React.useState(false)
   const act = useMutation({
     mutationFn: ({ verb }: { verb: string; done?: string }) => api<{ secret?: string }>(`${path(id)}/${verb}`, { method: "POST" }),
     onSuccess: (r, { done }) => { if (done) toast(done); if (r?.secret) setShowKey(true) },
@@ -253,11 +261,14 @@ function LiveAutomation({ id }: { id: string }) {
       <AlertDescription>{errorText(detail.error)}</AlertDescription>
     </Alert>
   )
-  if (!a) return <div aria-busy="true" className="h-64" />
+  if (!a) return <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8"><div className="flex items-center gap-4"><Skeleton className="size-12 rounded-xl" /><div className="flex flex-col gap-2"><Skeleton className="h-5 w-64" /><Skeleton className="h-3 w-40" /></div></div><Skeleton className="h-28 w-full rounded-xl" /><Skeleton className="h-52 w-full rounded-xl" /></div>
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
   const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
   const rows = events.data?.rows ?? []
   const limit = maxRuns(a.rate_limit)
+  const stats = events.data?.stats
+  const days = (events.data?.daily ?? []).map((d) => ({ date: String(d.day).slice(5).replace("-", "/"), ok: count(d, "succeeded"), failed: count(d, "failed"), skipped: count(d, "skipped") + count(d, "rejected") }))
+  const longGoal = a.goal.length > 200 || a.goal.split("\n").length > 4
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
@@ -278,7 +289,11 @@ function LiveAutomation({ id }: { id: string }) {
       {a.stalled && <Alert><CircleAlert /><AlertTitle>{tr("已停止触发")}</AlertTitle><AlertDescription>{tr("它的触发源已经不再送达事件。检查一下集成或 Webhook 的配置。")}</AlertDescription></Alert>}
       <DetailGrid aside={
         <SidePanel>
-          <Prop label={tr("触发")}>{a.triggers.map((t, i) => { const I = KIND_ICON[t.type] ?? Zap; return <span key={i} className="flex items-start gap-2"><I className="mt-0.5 size-4 shrink-0 text-muted-foreground" />{triggerLine(t, a.describe[i])}</span> })}</Prop>
+          <Prop label={tr("触发条件")}>
+            {a.triggers.map((t, i) => { const I = KIND_ICON[t.type] ?? Zap; return <span key={i} className="flex items-start gap-2"><I className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 [overflow-wrap:anywhere]">{triggerBrief(t, a.describe[i])}</span></span> })}
+            {a.triggers.length > 1 && <span className="text-xs text-muted-foreground">{tr("满足任意一个就运行")}</span>}
+          </Prop>
+          <Prop label={tr("上次触发")}><span>{a.last_run_at ? when(a.last_run_at) : tr("还没运行过")}</span></Prop>
           {a.triggers.some((t) => t.type === "schedule") && <Prop label={tr("时区")}><span>{a.triggers.map((t) => t.type === "schedule" ? zoneOf(String((t as { rrule: string }).rrule)) : null).filter(Boolean).join("、")}</span></Prop>}
           <Prop label={tr("模型")}><span>{a.model_display_name}{a.model_uses_default && <span className="text-muted-foreground"> · {tr("跟随默认")}</span>}{!a.model_available && <span className="text-destructive"> · {tr("不可用")}</span>}</span></Prop>
           <Prop label={tr("可用的 MCP")}>
@@ -290,7 +305,15 @@ function LiveAutomation({ id }: { id: string }) {
           <Prop label={tr("创建于")}><span>{when(a.created)}</span></Prop>
         </SidePanel>
       }>
-        <Prop label={tr("要做什么")}><p className="text-base whitespace-pre-wrap">{a.goal}</p></Prop>
+        <div className="overflow-hidden rounded-xl border">
+          <div className="flex h-10 items-center bg-muted/50 pr-1.5 pl-4 text-sm">{tr("要做什么")}
+            {longGoal && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
+          </div>
+          <div className="relative border-t">
+            <Markdown text={a.goal} breaks className={longGoal && !showGoal ? "max-h-28 overflow-hidden px-4 py-3.5" : "px-4 py-3.5"} />
+            {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />}
+          </div>
+        </div>
         {(a.address || a.address_error) && (
           <PageBlock title={tr("Webhook 地址")} description={tr("把事件 POST 到这个地址，请求头带上密钥。")}>
             <Card><CardContent className="flex flex-col gap-3">
@@ -306,25 +329,68 @@ function LiveAutomation({ id }: { id: string }) {
             </CardContent></Card>
           </PageBlock>
         )}
-        <PageBlock title={tr("最近运行")} description={events.data ? tr("最近 {0} 天触发 {1} 次{2}", [events.data.window_days, events.data.stats.fires, events.data.stats.success_rate !== null ? tr("，成功率 {0}%", [events.data.stats.success_rate]) : ""]) : undefined}>
-          {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p> : !events.data ? <div aria-busy="true" className="h-24" /> : rows.length === 0 ? <p className="text-sm text-muted-foreground">{tr("还没运行过。")}</p> : (
-            <Card className="gap-0 py-0">
-              {rows.map((r, i) => {
-                const o = OUTCOME[r.outcome] ?? { tone: "idle" as const, label: r.outcome }
-                return (
-                  <div key={`${r.at}-${i}`} className="flex min-h-12 items-center gap-3 border-t px-4 py-2 text-sm first:border-t-0">
-                    <span className="w-28 shrink-0 text-xs text-muted-foreground tabular-nums">{when(r.at)}</span>
-                    <StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground" title={r.what}>{r.what}</span>
-                    {r.seconds !== null && <span className="hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline">{r.seconds}s</span>}
-                    {r.task_id && <Button size="sm" variant="ghost" asChild><a href={`/activity/${r.task_id}`}>{tr("查看")}</a></Button>}
-                    {r.retryable && a.can_write && <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") })}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>}
-                  </div>
-                )
-              })}
-            </Card>
-          )}
-        </PageBlock>
+        <Card>
+          <CardHeader>
+            <CardTitle className="tabular-nums">{stats ? stats.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires, stats.success_rate]) : tr("{0} 次", [stats.fires]) : tr("还没运行过") : tr("运行情况")}</CardTitle>
+            <CardDescription>{events.data ? tr("近 {0} 天", [events.data.window_days]) : tr("运行情况")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p> : !events.data ? <Skeleton className="h-36 w-full" /> : (
+              <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
+                <BarChart data={days} margin={{ left: -8, right: 4 }}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
+                  <YAxis domain={[0, (dataMax: number) => Math.max(2, dataMax)]} allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+                  <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+                  <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" maxBarSize={18} />
+                  <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" maxBarSize={18} />
+                  <Bar dataKey="skipped" stackId="r" fill="var(--color-skipped)" radius={[2, 2, 0, 0]} maxBarSize={18} />
+                  <ChartLegend itemSorter={null} content={<ChartLegendContent />} />
+                </BarChart>
+              </ChartContainer>
+            )}
+          </CardContent>
+        </Card>
+        <Card className="[--card-spacing:--spacing(5)]">
+          <CardHeader>
+            <CardTitle>{tr("运行记录")}</CardTitle>
+            <CardDescription>{!events.data ? tr("加载中") : rows.length ? tr("最近 {0} 条", [rows.length]) : tr("尚无运行记录")}</CardDescription>
+          </CardHeader>
+          <CardContent className="px-0">
+            {events.error && !events.data ? <p className="px-5 text-sm text-destructive">{errorText(events.error)}</p>
+              : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3 px-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
+              : rows.length === 0 ? <p className="px-5 text-muted-foreground">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</p> : (
+              <Table className="[&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-24">{tr("结果")}</TableHead>
+                    <TableHead>{tr("摘要")}</TableHead>
+                    <TableHead className="w-32">{tr("时间")}</TableHead>
+                    <TableHead className="w-8 sm:w-24"><span className="sr-only">{tr("对话")}</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((r, i) => {
+                    const o = OUTCOME[r.outcome] ?? { tone: "idle" as const, label: r.outcome }
+                    const what = plain(r.what)
+                    return (
+                      <TableRow key={`${r.at}-${i}`}>
+                        <TableCell><StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge></TableCell>
+                        <TableCell className="max-w-0 truncate text-muted-foreground!" title={what}>{what || "—"}</TableCell>
+                        <TableCell className="truncate text-muted-foreground! tabular-nums" title={r.seconds !== null ? tr("用时 {0}", [`${r.seconds}s`]) : undefined}>{when(r.at)}</TableCell>
+                        <TableCell className="text-right">
+                          {r.retryable && a.can_write ? <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") })}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+                            : r.task_id ? <Button variant="link" size="sm" className="h-auto px-0 max-sm:size-6" asChild><a href={`/activity/${r.task_id}`} aria-label={tr("查看对话")}><span className="max-sm:hidden">{tr("查看对话")}</span><ArrowUpRight className="sm:hidden" /></a></Button>
+                            : <span className="text-muted-foreground">—</span>}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
       </DetailGrid>
       <RunDialog a={running ? a : null} onOpenChange={(o) => !o && setRunning(false)} />
       <CancelDialog a={cancelling ? a : null} onOpenChange={(o) => !o && setCancelling(false)} onDone={() => navigate("automations")} />
@@ -412,7 +478,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const options = mcps.data?.resources ?? []
   return (
     <div className="flex flex-col gap-8">
-      <DetailHead media={<Zap className="text-muted-foreground" />} title={title || tr("新建自动化")}
+      <DetailHead media={React.createElement(KIND_ICON[triggers[0]?.type ?? ""] ?? Zap, { className: "text-muted-foreground" })} title={title || tr("新建自动化")}
         editTitle={{ value: title, onChange: setTitle, label: tr("名称"), placeholder: tr("自动化名称"), invalid: tried && !title.trim() }} />
       <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
       <DetailGrid aside={
@@ -443,7 +509,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
       }>
         <Card>
           <CardHeader><CardTitle>{tr("要做什么")}</CardTitle><CardDescription>{tr("每次触发时 Stevin 按这段说明去做，结果发给你。")}</CardDescription></CardHeader>
-          <CardContent><Textarea value={goal} onChange={(e) => setGoal(e.target.value)} aria-label={tr("要做什么")} aria-invalid={tried && !goal.trim() || undefined} className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} /></CardContent>
+          <CardContent><Textarea value={goal} onChange={(e) => setGoal(e.target.value)} aria-label={tr("要做什么")} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} /></CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-4">

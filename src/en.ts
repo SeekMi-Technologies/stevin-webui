@@ -1573,4 +1573,7 @@ export const en: Record<string, string> = {
   "Stevin 会通过飞书把一个 6 位配对码私信给对方，对方用自己的 WhatsApp 把它发给公司的 WhatsApp 号码即可完成绑定。配对码不会显示在这里。": "Stevin sends them a 6-digit pairing code on Feishu; they send it to the company WhatsApp number from their own WhatsApp to finish linking. The code is not shown here.",
   "发送配对码": "Send pairing code",
   "加载中": "Loading",
+  "近 {0} 天": "Last {0} days",
+  "最近 {0} 条": "Latest {0}",
+  "{0} 次": "{0} run||{0} runs",
 }
