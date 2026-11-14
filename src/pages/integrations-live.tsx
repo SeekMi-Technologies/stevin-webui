@@ -4,7 +4,7 @@
 // (console/locales), carried over.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CircleAlert, Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
+import { CircleAlert, Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
@@ -20,6 +20,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
@@ -452,7 +453,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const query = useQuery({ queryKey: key, queryFn: () => api<ToolSurface>(`/api/${p.id}/tools`), staleTime: 60_000 })
   const [draft, setDraft] = React.useState<Set<string> | null>(null)
   const [q, setQ] = React.useState("")
-  const [onlyOn, setOnlyOn] = React.useState(false)
+  const [filter, setFilter] = React.useState("on")
   const save = useMutation({
     mutationFn: (tools: string[] | null) => api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } }),
     onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast(tr("已保存")) },
@@ -461,40 +462,55 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const all = React.useMemo(() => query.data?.tools ?? [], [query.data])
   const saved = React.useMemo(() => new Set(all.filter((t) => t.enabled).map((t) => t.slug)), [all])
   const on = draft ?? saved
+  const changed = draft ? all.filter((t) => draft.has(t.slug) !== saved.has(t.slug)).length : 0
   const needle = q.trim().toLowerCase()
-  const shown = all.filter((t) => (!onlyOn || on.has(t.slug)) && (!needle || t.slug.toLowerCase().includes(needle) || t.description.toLowerCase().includes(needle)))
-  const toggle = (slug: string) => { const next = new Set(on); if (next.has(slug)) next.delete(slug); else next.add(slug); setDraft(next) }
+  // The tabs sort by what is saved, so a row stays put while it is being switched.
+  const shown = all.filter((t) => (filter === "all" || (filter === "on") === saved.has(t.slug) || (draft?.has(t.slug) ?? false) !== saved.has(t.slug))
+    && (!needle || t.slug.toLowerCase().includes(needle) || t.description.toLowerCase().includes(needle)))
+  const toggle = (slug: string) => { const next = new Set(on); if (next.has(slug)) next.delete(slug); else next.add(slug); setDraft(next.size === saved.size && [...next].every((x) => saved.has(x)) ? null : next) }
+  // GITHUB_CREATE_AN_ISSUE reads as "Create an issue"; the slug itself stays underneath.
+  const prefix = `${p.id.toUpperCase()}_`
+  const nameOf = (slug: string) => { const words = (slug.startsWith(prefix) ? slug.slice(prefix.length) : slug).replace(/_/g, " ").toLowerCase(); return words.charAt(0).toUpperCase() + words.slice(1) }
   return (
-    <PageBlock title={tr("工具")} count={query.data ? on.size : undefined} description={tr("Stevin 可以调用这个集成的哪些工具。")}>
-      <Card><CardContent className="flex flex-col gap-3">
-        {query.isLoading ? <span className="text-sm text-muted-foreground">{tr("正在加载工具…")}</span>
-          : query.isError ? <span className="text-sm text-muted-foreground">{errorText(query.error)}</span>
-          : <>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")} className="max-w-xs" />
-              <label className="flex items-center gap-2 text-sm text-muted-foreground"><Switch checked={onlyOn} onCheckedChange={setOnlyOn} />{tr("只看已启用")}</label>
-              <span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("已启用")} {on.size} / {all.length}{query.data!.source === "default" && !draft ? ` · ${tr("默认选择")}` : ""}</span>
+    <PageBlock title={tr("工具")} description={tr("Stevin 可以调用这个集成的哪些工具。")}
+      action={write && query.data?.source === "custom" && !draft ? <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}><RotateCw />{tr("恢复默认")}</Button> : undefined}>
+      {query.isLoading ? <span className="text-sm text-muted-foreground">{tr("正在加载工具…")}</span>
+        : query.isError ? <span className="text-sm text-muted-foreground">{errorText(query.error)}</span>
+        : <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Tabs value={filter} onValueChange={setFilter}>
+              <TabsList>
+                <TabsTrigger value="on" aria-controls={undefined} className="gap-1.5 px-3">{tr("已启用")}<span className="text-muted-foreground tabular-nums">{on.size}</span></TabsTrigger>
+                <TabsTrigger value="off" aria-controls={undefined} className="gap-1.5 px-3">{tr("未启用")}<span className="text-muted-foreground tabular-nums">{all.length - on.size}</span></TabsTrigger>
+                <TabsTrigger value="all" aria-controls={undefined} className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{all.length}</span></TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className="relative ml-auto w-56 max-sm:w-full">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")} className="pl-8" />
             </div>
-            <div className="flex max-h-96 flex-col divide-y overflow-y-auto rounded-md border">
+          </div>
+          <Card className="gap-0 overflow-hidden py-0">
+            <div className="flex max-h-[26rem] flex-col divide-y overflow-y-auto">
               {shown.slice(0, TOOLS_SHOWN).map((t) => (
-                <div key={t.slug} className="flex items-center gap-3 px-3 py-2">
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-mono text-xs">{t.slug}</span>
-                    <span className="truncate text-xs text-muted-foreground" title={t.description}>{t.description}</span>
+                <label key={t.slug} className="flex cursor-pointer items-center gap-4 px-5 py-3 hover:bg-muted/40">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-baseline gap-2 overflow-hidden"><span className="max-w-full shrink-0 truncate text-sm font-medium">{nameOf(t.slug)}</span><span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">{t.slug}</span></span>
+                    <span className="line-clamp-2 text-xs text-muted-foreground">{t.description}</span>
                   </div>
                   <Switch checked={on.has(t.slug)} disabled={!write || save.isPending} onCheckedChange={() => toggle(t.slug)} aria-label={t.slug} />
-                </div>
+                </label>
               ))}
-              {shown.length === 0 && <span className="px-3 py-6 text-center text-sm text-muted-foreground">{tr("没有匹配的工具")}</span>}
-              {shown.length > TOOLS_SHOWN && <span className="px-3 py-2 text-xs text-muted-foreground">{tr("还有 {0} 个，搜索以缩小范围", [shown.length - TOOLS_SHOWN])}</span>}
+              {shown.length === 0 && <span className="px-5 py-8 text-center text-sm text-muted-foreground">{needle ? tr("没有匹配的工具") : filter === "on" ? tr("还没有启用任何工具") : tr("没有匹配的工具")}</span>}
+              {shown.length > TOOLS_SHOWN && <span className="px-5 py-3 text-xs text-muted-foreground">{tr("还有 {0} 个，搜索以缩小范围", [shown.length - TOOLS_SHOWN])}</span>}
             </div>
-            {write && <div className="flex gap-2">
-              <Button size="sm" disabled={!draft || draft.size === 0 || save.isPending} onClick={() => save.mutate([...draft!])}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
-              {draft && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>}
-              {query.data!.source === "custom" && <Button size="sm" variant="ghost" className="ml-auto" disabled={save.isPending} onClick={() => save.mutate(null)}>{tr("恢复默认")}</Button>}
+            {draft && <div className="flex items-center gap-2 border-t bg-muted/30 px-5 py-3">
+              <span className="text-sm">{draft.size === 0 ? tr("至少保留一个工具") : tr("{0} 项更改未保存", [changed])}</span>
+              <Button size="sm" variant="ghost" className="ml-auto" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>
+              <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate([...draft])}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
             </div>}
-          </>}
-      </CardContent></Card>
+          </Card>
+        </>}
     </PageBlock>
   )
 }

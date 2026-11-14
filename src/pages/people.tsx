@@ -30,16 +30,19 @@ import { tr } from "@/i18n"
 // A live row also carries core's id (what every write addresses) and whether it is you.
 type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string; wa?: string[] }
 const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp"), slack: "Slack", phone: tr("电话") }
+const WhatsAppIcon = ({ className }: { className?: string }) => <BrandIcon icon={BRAND_ICONS.whatsapp} className={className} />
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 
 // Core's row as the page draws it (core has no separate "invited": an account is active from the
 // moment it is opened; `verified` tells whether anyone has signed in with its address yet).
 function toPerson(p: CorePerson, ownId: string | null): Person {
   const account = p.account ?? "none"
-  const channels = [
+  const linked = [
     ...(p.open_id ? [{ id: "feishu", account: p.open_id }] : []),
     ...p.identities.filter((i) => i.provider !== "feishu").map((i) => ({ id: i.provider, account: i.id })),
   ]
+  // A bound WhatsApp number shows beside the other channels, so the menu's 解绑 has a visible subject.
+  const channels = [...linked, ...(linked.some((c) => c.id === "whatsapp") ? [] : (p.wa ?? []).map((n) => ({ id: "whatsapp", account: n })))]
   return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
@@ -172,6 +175,7 @@ export function PeoplePage() {
   const canEdit = !live || !!view.data?.can_edit
   const withAccounts = !live || !!view.data?.with_accounts
   const [opening, setOpening] = useState<Person | null>(null)
+  const [whatsApp, setWhatsApp] = useState<{ person: Person; act: "pair" | "unbind" } | null>(null)
   const [openEmail, setOpenEmail] = useState("")
   const write = useMutation({
     mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT" | "DELETE"; body?: unknown; done?: string; detail?: string }) => api<Record<string, unknown>>(path, { method, body }),
@@ -383,8 +387,8 @@ export function PeoplePage() {
                       // WhatsApp, where core says this viewer may (people:whatsapp and the channel on):
                       // a bound number is unbound before a new code can be sent.
                       ...(view.data?.can_wa ? (p.wa?.length
-                        ? [{ label: tr("解绑 WhatsApp"), icon: Unlink, destructive: true, onSelect: () => write.mutate({ path: `/api/people/${p.id}/whatsapp`, method: "DELETE", done: tr("已解绑 WhatsApp"), detail: p.name }) }]
-                        : p.account !== "disabled" ? [{ label: tr("发送 WhatsApp 配对码"), icon: MessagesSquare, onSelect: () => write.mutate({ path: `/api/people/${p.id}/pairing-code`, detail: p.name }) }] : []) : []),
+                        ? ["separator" as const, { label: tr("解绑 WhatsApp"), icon: Unlink, destructive: true, onSelect: () => setWhatsApp({ person: p, act: "unbind" }) }]
+                        : p.account !== "disabled" ? ["separator" as const, { label: tr("绑定 WhatsApp"), icon: WhatsAppIcon, onSelect: () => setWhatsApp({ person: p, act: "pair" }) }] : []) : []),
                       ...(canEdit && !p.self && p.role !== "owner" ? [
                         "separator" as const,
                         ...(p.account === "none"
@@ -427,6 +431,25 @@ export function PeoplePage() {
 
       {/* Opening an account on a roster row (or re-addressing an unused invitation): core mails
           a sign-in link to this address; no password is made. */}
+      <AlertDialog open={!!whatsApp} onOpenChange={(o) => !o && setWhatsApp(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{whatsApp?.act === "unbind" ? tr("解绑 {0} 的 WhatsApp？", [whatsApp.person.name]) : tr("给 {0} 绑定 WhatsApp", [whatsApp?.person.name])}</AlertDialogTitle>
+            <AlertDialogDescription>{whatsApp?.act === "unbind"
+              ? tr("{0} 解绑后，Stevin 不再认得这个号码发来的消息；要再用，需要重新配对。", [whatsApp.person.wa?.join("、")])
+              : tr("Stevin 会通过飞书把一个 6 位配对码私信给对方，对方用自己的 WhatsApp 把它发给公司的 WhatsApp 号码即可完成绑定。配对码不会显示在这里。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant={whatsApp?.act === "unbind" ? "destructive" : "default"} onClick={() => {
+              const { person, act } = whatsApp!
+              if (act === "unbind") write.mutate({ path: `/api/people/${person.id}/whatsapp`, method: "DELETE", done: tr("已解绑 WhatsApp"), detail: person.name })
+              else write.mutate({ path: `/api/people/${person.id}/pairing-code`, detail: person.name })
+              setWhatsApp(null)
+            }}>{whatsApp?.act === "unbind" ? tr("解绑") : tr("发送配对码")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!opening} onOpenChange={(o) => !o && setOpening(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

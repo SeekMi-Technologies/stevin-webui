@@ -7,7 +7,7 @@
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { Building2, Copy, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 
@@ -457,9 +457,17 @@ function PhoneRow() {
 // Live's own address as a QR code: scanned, it opens 实时对话 on the phone, which signs in like
 // any other device. Core gives the address (voice.live_url); the page draws the code.
 function LiveQr({ url }: { url: string }) {
-  return <Block title={tr("在手机上打开实时对话")} description={tr("用手机扫码打开，登录后即可通话。")}>
-    <SettingRow inline label={tr("扫码打开")} description={<span className="font-mono [overflow-wrap:anywhere]">{url}</span>}>
-      <QRCodeSVG value={url} size={112} marginSize={2} className="rounded-md border bg-white" />
-    </SettingRow>
-  </Block>
+  return (
+    <section className="flex items-center gap-5 rounded-lg border p-4">
+      <QRCodeSVG value={url} size={96} marginSize={2} className="shrink-0 rounded-md border bg-white" />
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="text-base font-medium">{tr("在手机上使用实时对话")}</h3>
+        <p className="text-xs text-muted-foreground">{tr("用手机相机扫码打开，登录后即可通话。")}</p>
+        <div className="mt-2 flex items-center gap-2">
+          <span className="truncate font-mono text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
+          <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard?.writeText(url); toast(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
+        </div>
+      </div>
+    </section>
+  )
 }
