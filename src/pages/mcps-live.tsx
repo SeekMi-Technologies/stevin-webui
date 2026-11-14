@@ -8,7 +8,7 @@ import { ChevronDown, CircleAlert, ExternalLink, Eye, Info, Plug, PlugZap, Plus,
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
-import { DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
@@ -16,7 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -334,10 +334,10 @@ function LiveMcp({ id }: { id: string }) {
         </SidePanel>
       }>
         {!m.installed ? (
-          <Card>
-            <CardHeader><CardTitle>{tr("安装后")}</CardTitle><CardDescription>{tr("安装只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。")}</CardDescription></CardHeader>
-            {write && <CardContent><Button disabled={act.isPending} onClick={() => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })}><Plus data-icon="inline-start" />{tr("安装")} {m.title}</Button></CardContent>}
-          </Card>
+          <Block title={tr("安装后")}>
+            <CardContent className="flex flex-col items-start gap-3 border-t px-5 py-4"><p className="text-sm leading-6 text-muted-foreground">{tr("安装只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。")}</p>
+            {write && <><Button disabled={act.isPending} onClick={() => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })}><Plus data-icon="inline-start" />{tr("安装")} {m.title}</Button></>}</CardContent>
+          </Block>
         ) : <>
           {(m.status === "failed" || m.status === "invalid") && m.detail && <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle><AlertDescription>{m.detail}</AlertDescription></Alert>}
           <ConnectSessionNote session={session} />
@@ -371,12 +371,8 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
   const [values, setValues] = React.useState<Record<string, string>>({})
   const stages = [["account", null], ["config", tr("应用身份（本部署在对方那里注册的应用，所有人共用，选填）")]] as const
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{tr("连接账号")}</CardTitle>
-        <CardDescription>{fields.length ? tr("填好后连接；密钥只存在服务器上，不会回传到浏览器。") : tr("会打开对方的授权页面，授权后回到这里。")}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Block title={tr("连接账号")} hint={fields.length ? tr("填好后连接；密钥只存在服务器上，不会回传到浏览器。") : tr("会打开对方的授权页面，授权后回到这里。")}>
+      <CardContent className="border-t px-5 py-4">
         <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onConnect(Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()))) }}>
           {m.dcr === "failed" && <p className="text-sm text-destructive">{tr("上次没能读到对方的授权信息，不确定是否需要应用身份。点连接会再试一次。")}</p>}
           {stages.map(([stage, title]) => {
@@ -394,7 +390,7 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
           <Button type="submit" className="w-fit" disabled={busy}><Plug data-icon="inline-start" />{busy ? tr("连接中…") : tr("连接")}</Button>
         </form>
       </CardContent>
-    </Card>
+    </Block>
   )
 }
 

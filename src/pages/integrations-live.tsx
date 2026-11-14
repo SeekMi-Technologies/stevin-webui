@@ -8,13 +8,13 @@ import { CircleAlert, Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, 
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
-import { DetailGrid, DetailHead, HeadMore, openDetail, PageBlock, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { CardContent } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -182,7 +182,7 @@ function LiveIntegration({ id }: { id: string }) {
       <DetailGrid aside={
         <SidePanel>
           <Prop label={tr("简介")}><span>{p.description}</span></Prop>
-          {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="font-mono text-xs">{v}</span></Prop>)}
+          {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="break-all">{v}</span></Prop>)}
         </SidePanel>
       }>
         <SessionBanner p={p} onNewLink={write ? () => connect.mutate({ restart: true }) : undefined} />
@@ -265,9 +265,8 @@ function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; 
     </form>
   ) : null
   return (
-    <PageBlock title={tr("连接 {0}", [p.title])}>
-      <Card>
-        <CardContent className="flex flex-col gap-4">
+    <Block title={tr("连接 {0}", [p.title])}>
+        <CardContent className="flex flex-col gap-4 border-t px-5 py-4">
           {p.blocked_by ? <p className="text-sm">{tr("这个工作区已经连了{0}。飞书和 Lark 是同一个位置的两个版本，只能留一个 —— 要换的话请先断开{0}。", [p.blocked_by])}</p>
             : <p className="text-sm text-muted-foreground">{p.description}</p>}
           {!write && !p.blocked_by && <p className="text-sm text-muted-foreground">{tr("只有有集成管理权限的人才能连接。")}</p>}
@@ -291,8 +290,7 @@ function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; 
             {form}
           </> : <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}><Plug data-icon="inline-start" />{busy || pending ? tr("连接中…") : p.kind === "toolkit" ? tr("启用") : tr("连接")}</Button>)}
         </CardContent>
-      </Card>
-    </PageBlock>
+    </Block>
   )
 }
 
@@ -356,9 +354,9 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
   const rows = p.permissions!
   const missing = rows.filter((f) => f.state !== "granted")
   return (
-    <PageBlock title={tr("能力")} count={rows.length} description={tr("Stevin 只能使用已在 {0} 管理后台批准的权限。你可以在这里批准所需权限，也可以随时在后台收回。", [p.title])}>
+    <Block title={tr("能力")} hint={tr("{0} 项 · 只能使用已在 {1} 管理后台批准的权限", [rows.length, p.title])}>
       {p.grant_all_urls.length > 0 && (
-        <Alert>
+        <Alert className="rounded-none border-x-0 border-b-0">
           <TriangleAlert />
           <AlertTitle>{tr("待批准权限：{0} 项", [missing.length])}</AlertTitle>
           <AlertDescription>{tr("每个链接都会打开 {0} 管理后台。权限批准后立即生效。", [p.title])}</AlertDescription>
@@ -372,7 +370,7 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
           </div>
         </Alert>
       )}
-      <Card className="gap-0 py-0">
+      <div className="flex flex-col border-t">
         {rows.map((f) => (
           <div key={f.key} className="flex min-h-12 items-center gap-3 border-t px-5 py-2 text-sm first:border-t-0">
             <div className="flex min-w-0 flex-col">
@@ -384,8 +382,8 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
               : <StatusBadge tone="warn">{tr("待授权")}</StatusBadge>}</span>
           </div>
         ))}
-      </Card>
-    </PageBlock>
+      </div>
+    </Block>
   )
 }
 
@@ -394,8 +392,8 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
 function SettingsForm({ p, busy, onSave }: { p: Provider; busy: boolean; onSave: (body: Record<string, string>) => void }) {
   const [values, setValues] = React.useState(p.settings_values)
   return (
-    <PageBlock title={tr("设置")}>
-      <Card><CardContent>
+    <Block title={tr("设置")}>
+      <CardContent className="border-t px-5 py-4">
         <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSave(Object.fromEntries(p.settings_form!.map((k) => [k, (values[k] ?? "").trim()]))) }}>
           <FieldGroup>
             {p.settings_form!.map((k) => <Field key={k}>
@@ -405,8 +403,8 @@ function SettingsForm({ p, busy, onSave }: { p: Provider; busy: boolean; onSave:
           </FieldGroup>
           <Button type="submit" className="w-fit" disabled={busy}>{busy ? tr("保存中…") : tr("保存")}</Button>
         </form>
-      </CardContent></Card>
-    </PageBlock>
+      </CardContent>
+    </Block>
   )
 }
 
@@ -424,8 +422,8 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
     onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
   })
   return (
-    <PageBlock title={tr("默认仓库")} description={tr("没有指明仓库时，Stevin 用这一个。")}>
-      <Card><CardContent className="flex flex-wrap items-center gap-2">
+    <Block title={tr("默认仓库")} hint={tr("没有指明仓库时，Stevin 用这一个。")}>
+      <CardContent className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
         {editing ? <>
           <Input list={`repos-${p.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name" className="max-w-xs font-mono text-sm" aria-label={tr("默认仓库")} autoFocus />
           <datalist id={`repos-${p.id}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>
@@ -433,15 +431,17 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
           <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{tr("取消")}</Button>
           {repos.isLoading && <span className="text-xs text-muted-foreground">{tr("正在加载仓库…")}</span>}
         </> : <>
-          <span className="font-mono text-sm">{current.repo || <span className="font-sans text-muted-foreground">{tr("未设置 — 助手会主动询问")}</span>}</span>
-          {current.repo && <span className="text-xs text-muted-foreground">{current.source === "env" ? tr("来自环境变量") : tr("在此设置")}</span>}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-sm break-all">{current.repo || <span className="text-muted-foreground">{tr("未设置 — 助手会主动询问")}</span>}</span>
+            {current.repo && <span className="text-xs text-muted-foreground">{current.source === "env" ? tr("来自环境变量") : tr("在此设置")}</span>}
+          </div>
           {write && <span className="ml-auto flex gap-2">
             <Button size="sm" variant="outline" onClick={() => { setDraft(current.repo ?? ""); setEditing(true) }}>{current.repo ? tr("更改") : tr("设置")}</Button>
             {current.repo && current.source !== "env" && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>{tr("清除")}</Button>}
           </span>}
         </>}
-      </CardContent></Card>
-    </PageBlock>
+      </CardContent>
+    </Block>
   )
 }
 
@@ -475,12 +475,12 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const prefix = `${p.id.toUpperCase()}_`
   const nameOf = (slug: string) => { const words = (slug.startsWith(prefix) ? slug.slice(prefix.length) : slug).replace(/_/g, " ").toLowerCase(); return words.charAt(0).toUpperCase() + words.slice(1) }
   return (
-    <PageBlock title={tr("工具")} description={tr("Stevin 可以调用这个集成的哪些工具。")}
+    <Block title={tr("工具")} hint={tr("Stevin 可以调用这个集成的哪些工具。")}
       action={write && query.data?.source === "custom" && !draft ? <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}><RotateCw />{tr("恢复默认")}</Button> : undefined}>
-      {query.isLoading ? <div role="status" aria-busy="true" aria-label={tr("正在加载工具…")} className="flex flex-col gap-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-44" /><Skeleton className="h-3 w-80 max-w-full" /></div><Skeleton className="h-5 w-9 rounded-full" /></div>)}</div>
-        : query.isError ? <span className="text-sm text-muted-foreground">{errorText(query.error)}</span>
+      {query.isLoading ? <div role="status" aria-busy="true" aria-label={tr("正在加载工具…")} className="flex flex-col gap-4 border-t px-5 py-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-44" /><Skeleton className="h-3 w-80 max-w-full" /></div><Skeleton className="h-5 w-9 rounded-full" /></div>)}</div>
+        : query.isError ? <span className="border-t px-5 py-4 text-sm text-muted-foreground">{errorText(query.error)}</span>
         : <>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
             <Tabs value={filter} onValueChange={setFilter}>
               <TabsList>
                 <TabsTrigger value="on" aria-controls={undefined} className="gap-1.5 px-3">{tr("已启用")}<span className="text-muted-foreground tabular-nums">{on.size}</span></TabsTrigger>
@@ -493,7 +493,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")} className="pl-8" />
             </div>
           </div>
-          <Card className="gap-0 overflow-hidden py-0">
+          <div className="border-t">
             <div className="flex max-h-[26rem] flex-col divide-y overflow-y-auto">
               {shown.slice(0, TOOLS_SHOWN).map((t) => (
                 <label key={t.slug} className="flex cursor-pointer items-center gap-4 px-5 py-3 hover:bg-muted/40">
@@ -512,8 +512,8 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
               <Button size="sm" variant="ghost" className="ml-auto" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>
               <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate([...draft])}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
             </div>}
-          </Card>
+          </div>
         </>}
-    </PageBlock>
+    </Block>
   )
 }

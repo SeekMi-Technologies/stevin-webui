@@ -9,7 +9,7 @@ import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
-import { DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, Prop, SidePanel } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
 import { byName, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
@@ -19,7 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { FieldGroup } from "@/components/ui/field"
@@ -171,13 +171,13 @@ function LiveSkillList() {
 function FoldCard({ title, note, children, defaultOpen = false }: { title: React.ReactNode; note?: string; children: React.ReactNode; defaultOpen?: boolean }) {
   return (
     <Collapsible asChild defaultOpen={defaultOpen}>
-      <Card className="gap-0 py-0">
-        <CollapsibleTrigger className="group/fold flex h-12 w-full items-center gap-2 bg-muted/30 px-4 text-left text-sm font-medium hover:bg-muted/60 data-[state=open]:border-b">
+      <Card className="gap-0 overflow-hidden py-0">
+        <CollapsibleTrigger className="group/fold flex h-11 w-full items-center gap-2 px-5 text-left text-sm font-medium hover:bg-muted/40 data-[state=open]:border-b">
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
           {title}
           {note && <span className="ml-auto truncate text-xs font-normal text-muted-foreground">{note}</span>}
         </CollapsibleTrigger>
-        <CollapsibleContent><CardContent className="py-4">{children}</CardContent></CollapsibleContent>
+        <CollapsibleContent><CardContent className="px-5 py-4">{children}</CardContent></CollapsibleContent>
       </Card>
     </Collapsible>
   )
@@ -252,7 +252,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       {s.writable && !s.content && !edit && <p className="text-xs text-muted-foreground">{tr("这里还不能编辑：需要更新服务端。")}</p>}
       <DetailGrid aside={
         <SidePanel>
-          <Prop label={tr("标识")}><span className="font-mono text-xs">{s.publisher}/{s.name}</span></Prop>
+          <Prop label={tr("标识")}><span className="break-all">{s.publisher}/{s.name}</span></Prop>
           <Prop label={tr("权限")}>
             {s.scopes.length ? <div className="flex flex-wrap gap-1.5">{s.scopes.map((a) => <Badge key={a} variant="outline" className="bg-background font-mono font-normal"><ShieldCheck />{a}</Badge>)}</div>
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
@@ -262,13 +262,12 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
         </SidePanel>
       }>
         {edit ? <>
-          <Card>
-            <CardHeader><CardTitle>SKILL.md</CardTitle><CardDescription>{tr("开头的 name 和 description 决定 Stevin 何时使用它；保存后成为新版本并立即生效。")}</CardDescription></CardHeader>
-            <CardContent><Textarea value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} aria-label="SKILL.md" spellCheck={false} className="min-h-80 font-mono text-xs leading-relaxed md:text-xs" /></CardContent>
-          </Card>
+          <Block title="SKILL.md" hint={tr("开头的 name 和 description 决定 Stevin 何时使用它；保存后成为新版本并立即生效。")}>
+            <CardContent className="border-t px-5 py-4"><Textarea value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} aria-label="SKILL.md" spellCheck={false} className="max-h-[60vh] min-h-80 font-mono text-xs leading-relaxed md:text-xs" /></CardContent>
+          </Block>
           <RefsEditor refs={edit.refs} onChange={(refs) => setEdit({ ...edit, refs })} />
         </> : <>
-          {s.blurb && <Prop label={tr("做什么")}><p className="text-base">{s.blurb}</p></Prop>}
+          {s.blurb && <Block title={tr("做什么")}><CardContent className="border-t px-5 py-4 text-sm leading-6">{s.blurb}</CardContent></Block>}
           <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
             <Markdown text={s.body} />
           </FoldCard>
@@ -316,9 +315,8 @@ function RefsEditor({ refs, onChange }: { refs: Ref[]; onChange: (refs: Ref[]) =
   const upload = React.useRef<HTMLInputElement>(null)
   const next = () => Math.max(0, ...refs.map((r) => r.key)) + 1
   return (
-    <Card>
-      <CardHeader><CardTitle>{tr("补充资料")}</CardTitle><CardDescription>{tr("技能里让 Stevin 打开的文件；.py 文件会成为沙箱里的辅助脚本。")}</CardDescription></CardHeader>
-      <CardContent className="flex flex-col gap-3">
+    <Block title={tr("补充资料")} hint={tr("技能里让 Stevin 打开的文件；.py 文件会成为沙箱里的辅助脚本。")}>
+      <CardContent className="flex flex-col gap-3 border-t px-5 py-4">
         {refs.length > 0 && <ItemGroup className="gap-2">
           {refs.map((f) => <Item key={f.key} variant="outline" size="sm" className="flex-col items-stretch gap-2 py-2">
             <div className="flex items-center gap-2">
@@ -345,7 +343,7 @@ function RefsEditor({ refs, onChange }: { refs: Ref[]; onChange: (refs: Ref[]) =
           }} />
         </div>
       </CardContent>
-    </Card>
+    </Block>
   )
 }
 
@@ -396,14 +394,12 @@ function LiveNewSkill() {
           </FieldGroup>
         </SidePanel>
       ) : undefined}>
-        <Card>
-          <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</CardDescription></CardHeader>
-          <CardContent><Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20 bg-sidebar dark:bg-sidebar" /></CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>{tr("完整说明")}</CardTitle><CardDescription>{tr("Stevin 用这个技能时读到的全文，Markdown。")}</CardDescription></CardHeader>
-          <CardContent><Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label={tr("完整说明")} spellCheck={false} className="min-h-64 bg-sidebar font-mono text-xs leading-relaxed md:text-xs dark:bg-sidebar" /></CardContent>
-        </Card>
+        <Block title={tr("做什么")} hint={tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}>
+          <CardContent className="border-t px-5 py-4"><Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20 bg-sidebar dark:bg-sidebar" /></CardContent>
+        </Block>
+        <Block title={tr("完整说明")} hint={tr("Stevin 用这个技能时读到的全文，Markdown。")}>
+          <CardContent className="border-t px-5 py-4"><Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label={tr("完整说明")} spellCheck={false} className="min-h-64 bg-sidebar font-mono text-xs leading-relaxed md:text-xs dark:bg-sidebar" /></CardContent>
+        </Block>
         <RefsEditor refs={refs} onChange={setRefs} />
       </DetailGrid>
       {consent.dialog}

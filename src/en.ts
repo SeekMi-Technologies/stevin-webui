@@ -1577,4 +1577,5 @@ export const en: Record<string, string> = {
   "最近 {0} 条": "Latest {0}",
   "{0} 次": "{0} run||{0} runs",
   "小时": "Hour",
+  "{0} 项 · 只能使用已在 {1} 管理后台批准的权限": "{0} · only what is approved in the {1} admin console",
 }
