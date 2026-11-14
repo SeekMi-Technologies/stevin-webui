@@ -1576,4 +1576,5 @@ export const en: Record<string, string> = {
   "近 {0} 天": "Last {0} days",
   "最近 {0} 条": "Latest {0}",
   "{0} 次": "{0} run||{0} runs",
+  "小时": "Hour",
 }

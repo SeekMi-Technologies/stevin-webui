@@ -28,6 +28,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
@@ -596,13 +597,36 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
 }
 
 const FREQS: { value: Freq; label: string }[] = [{ value: "daily", label: tr("每天") }, { value: "weekdays", label: tr("工作日") }, { value: "weekly", label: tr("每周") }, { value: "monthly", label: tr("每月") }]
+const two = (n: number) => String(n).padStart(2, "0")
+const HOURS = Array.from({ length: 24 }, (_, i) => two(i))
+const MINUTES = Array.from({ length: 60 }, (_, i) => two(i))
+const DATES = Array.from({ length: 31 }, (_, i) => String(i + 1))
+
+// One number out of a short run of them (an hour, a minute, a day of the month), as the shared Select.
+function NumberSelect({ value, values, label, onChange, format }: { value: string; values: string[]; label: string; onChange: (v: string) => void; format?: (v: string) => string }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label={label} className="w-full min-w-18 font-normal tabular-nums"><SelectValue /></SelectTrigger>
+      <SelectContent position="popper" className="max-h-64 min-w-(--radix-select-trigger-width)">
+        <SelectGroup>{values.map((v) => <SelectItem key={v} value={v} className="tabular-nums">{format ? format(v) : v}</SelectItem>)}</SelectGroup>
+      </SelectContent>
+    </Select>
+  )
+}
+
 function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; onChange: (s: Schedule) => void; onRaw: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3">
         <Field className="w-32"><FieldLabel>{tr("频率")}</FieldLabel><MenuSelect value={s.freq} onValueChange={(v) => onChange({ ...s, freq: v as Freq })} label={tr("频率")} className="w-full" options={FREQS} /></Field>
-        {s.freq === "monthly" && <Field className="w-24"><FieldLabel>{tr("日期")}</FieldLabel><Input type="number" min={1} max={31} value={s.date} onChange={(e) => onChange({ ...s, date: Math.min(31, Math.max(1, Number(e.target.value) || 1)) })} /></Field>}
-        <Field className="w-32"><FieldLabel>{tr("时间")}</FieldLabel><Input type="time" value={s.time} onChange={(e) => onChange({ ...s, time: e.target.value || "09:00" })} /></Field>
+        {s.freq === "monthly" && <Field className="w-24"><FieldLabel>{tr("日期")}</FieldLabel><NumberSelect value={String(s.date)} values={DATES} label={tr("日期")} onChange={(v) => onChange({ ...s, date: Number(v) })} format={(v) => tr("{0} 日", [v])} /></Field>}
+        <Field className="w-auto"><FieldLabel>{tr("时间")}</FieldLabel>
+          <div className="flex items-center gap-1.5">
+            <NumberSelect value={s.time.slice(0, 2)} values={HOURS} label={tr("小时")} onChange={(h) => onChange({ ...s, time: `${h}:${s.time.slice(3, 5)}` })} />
+            <span className="text-muted-foreground">:</span>
+            <NumberSelect value={s.time.slice(3, 5)} values={MINUTES} label={tr("分钟")} onChange={(m) => onChange({ ...s, time: `${s.time.slice(0, 2)}:${m}` })} />
+          </div>
+        </Field>
         <span className="pb-2 text-xs text-muted-foreground">{tz}</span>
       </div>
       {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
