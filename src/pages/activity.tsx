@@ -233,18 +233,18 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 ))}
                 {done.length > 0 && <Collapsible open={doneOpen} onOpenChange={setDoneOpen}>
                   <CollapsibleTrigger asChild>
-                    <Button variant="ghost" size="sm" className="mt-1 -ml-0.5 w-fit font-normal text-muted-foreground">
+                    <Button variant="ghost" size="sm" className={cn("mt-1 w-fit font-normal text-muted-foreground", todo.length ? "-ml-0.5" : "-ml-2.5")}>
                       <Check />{tr("已完成 {0} 项", [done.length])}
                       <ChevronDown className={`transition-transform ${doneOpen ? "" : "-rotate-90"}`} />
                     </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     {/* The finished steps are only a record: 28-tall lines, no gaps, the tick on the
-                        numbers' column above. */}
+                        numbers' column above, or flush with the card's text once nothing is left to do. */}
                     <ul className="flex flex-col">
                       {done.map((s) => (
-                        <li key={s.key} className="flex h-7 items-center gap-2 px-3 text-sm text-muted-foreground">
-                          <span className="flex w-6 justify-center"><Check className="size-3.5 text-success" /></span>
+                        <li key={s.key} className={cn("flex h-7 items-center gap-2 text-sm text-muted-foreground", todo.length ? "px-3" : "px-0")}>
+                          <span className={cn("flex justify-center", todo.length ? "w-6" : "w-4")}><Check className="size-3.5 text-success" /></span>
                           <span className="truncate line-through">{s.key}</span>
                         </li>
                       ))}
