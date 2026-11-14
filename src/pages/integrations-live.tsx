@@ -486,7 +486,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
                 </div>
               ))}
               {shown.length === 0 && <span className="px-3 py-6 text-center text-sm text-muted-foreground">{tr("没有匹配的工具")}</span>}
-              {shown.length > TOOLS_SHOWN && <span className="px-3 py-2 text-xs text-muted-foreground">{tr("还有")} {shown.length - TOOLS_SHOWN} {tr("个，搜索以缩小范围")}</span>}
+              {shown.length > TOOLS_SHOWN && <span className="px-3 py-2 text-xs text-muted-foreground">{tr("还有 {0} 个，搜索以缩小范围", [shown.length - TOOLS_SHOWN])}</span>}
             </div>
             {write && <div className="flex gap-2">
               <Button size="sm" disabled={!draft || draft.size === 0 || save.isPending} onClick={() => save.mutate([...draft!])}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>

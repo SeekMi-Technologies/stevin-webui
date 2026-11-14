@@ -459,6 +459,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
         : <Field>
           <FieldDescription>{tr("这条规则用上面的选项说不出来，按原文编辑。")}</FieldDescription>
           <Textarea value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" aria-label="RRULE" />
+          <RuleCheck rrule={t.rrule} />
         </Field>)}
       {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
         <Field className="sm:col-span-2">
@@ -505,4 +506,20 @@ function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; o
       <Button type="button" variant="link" size="sm" className="w-fit px-0 text-xs text-muted-foreground" onClick={onRaw}>{tr("改用 RRULE 原文")}</Button>
     </div>
   )
+}
+
+// A hand-written rule, checked by core's own parser (POST /api/automations/validate-schedule,
+// which provisions nothing) a moment after typing stops, so a bad one is known before saving.
+function RuleCheck({ rrule }: { rrule: string }) {
+  const [settled, setSettled] = React.useState(rrule.trim())
+  React.useEffect(() => { const t = setTimeout(() => setSettled(rrule.trim()), 500); return () => clearTimeout(t) }, [rrule])
+  const check = useQuery({
+    queryKey: ["automations", "validate-schedule", settled],
+    queryFn: () => api("/api/automations/validate-schedule", { method: "POST", body: { rrule: settled } }).then(() => true, (e) => { if (e instanceof ApiError && e.status === 400) return false; throw e }),
+    enabled: !!settled, staleTime: Infinity, retry: false,
+  })
+  if (!settled || settled !== rrule.trim() || check.data === undefined) return null
+  return check.data
+    ? <FieldDescription className="text-success">{tr("规则有效")}</FieldDescription>
+    : <FieldDescription className="text-destructive">{tr("这条规则无法识别，保存会失败。")}</FieldDescription>
 }

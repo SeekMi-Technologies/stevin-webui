@@ -59,11 +59,14 @@ function LiveMcpList() {
   const installed = useQuery({ queryKey: ["mcps", "installed"], queryFn: () => api<{ resources: InstalledMcp[] }>("/api/resources") })
   // The directory searches server-side; installed rows take their summary and logo from it.
   const catalog = useQuery({ queryKey: ["mcps", "catalog", q], queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`), placeholderData: keepPreviousData })
-  const known = new Map((catalog.data?.entries ?? []).map((e) => [e.resource_id, e]))
+  // Custom registrations nobody holds installed (an undone install): offered beside the
+  // directory, where they can be installed again or forgotten for good.
+  const registered = useQuery({ queryKey: ["mcps", "catalog", "custom"], queryFn: () => api<CatalogPage>("/api/resources/catalog?source=custom") })
+  const known = new Map([...(catalog.data?.entries ?? []), ...(registered.data?.entries ?? [])].map((e) => [e.resource_id, e]))
   type Row = { id: string; title: string; summary: string; source: string; logo?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
   const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, logo: known.get(r.resource_id)?.logo, status: r.status, connected: r.connected, installed: true }))
   const ids = new Set(mine.map((r) => r.id))
-  const offered: Row[] = (catalog.data?.entries ?? []).filter((e) => !ids.has(e.resource_id) && e.status === "not_installed").map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, status: e.status, connected: false, installed: false }))
+  const offered: Row[] = [...known.values()].filter((e) => !ids.has(e.resource_id) && e.status === "not_installed").map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, status: e.status, connected: false, installed: false }))
   const rows = view === "yours" ? mine : offered
   const tools = useListTools<Row>(rows, (r) => `${r.title} ${r.summary}`, byName((r: Row) => r.title))
   React.useEffect(() => { if (view === "discover") { const t = setTimeout(() => setQ(tools.q.trim()), 250); return () => clearTimeout(t) } }, [view, tools.q])
@@ -76,6 +79,13 @@ function LiveMcpList() {
   })
   const [removing, setRemoving] = React.useState<Row | null>(null)
   const uninstall = useUninstall()
+  const [forgetting, setForgetting] = React.useState<Row | null>(null)
+  const forget = useMutation({
+    mutationFn: (id: string) => api(`/api/resources/custom/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: () => toast(tr("已删除注册")),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
+  })
 
   if (installed.error && !installed.data) return (
     <Alert variant="destructive">
@@ -123,7 +133,7 @@ function LiveMcpList() {
                   <TableCell>
                     <RowMenu items={[
                       { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
-                      ...(write ? r.installed ? ["separator" as const, { label: tr("卸载"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : [{ label: tr("安装"), icon: Plus, onSelect: () => install.mutate(r) }] : []),
+                      ...(write ? r.installed ? ["separator" as const, { label: tr("卸载"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : [{ label: tr("安装"), icon: Plus, onSelect: () => install.mutate(r) }, ...(r.source === "custom" ? ["separator" as const, { label: tr("删除注册"), icon: Trash2, destructive: true, onSelect: () => setForgetting(r) }] : [])] : []),
                     ]} />
                   </TableCell>
                 </OpenableTableRow>
@@ -135,6 +145,18 @@ function LiveMcpList() {
       ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
       <TablePager paged={paged} />
       <UninstallDialog title={removing?.title} open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} onConfirm={() => { uninstall.mutate(removing!.id); setRemoving(null) }} />
+      <AlertDialog open={!!forgetting} onOpenChange={(o) => !o && setForgetting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("删除 {0} 的注册？", [forgetting?.title])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("它会从列表里消失；以后要用，需要重新添加自定义 MCP。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => { forget.mutate(forgetting!.id); setForgetting(null) }}>{tr("删除注册")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <CustomMcpDialog open={custom} onOpenChange={setCustom} />
     </div>
   )
