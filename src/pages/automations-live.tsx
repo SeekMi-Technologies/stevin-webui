@@ -247,6 +247,7 @@ function LiveAutomation({ id }: { id: string }) {
   const [rotating, setRotating] = React.useState(false)
   const [showKey, setShowKey] = React.useState(false)
   const [showGoal, setShowGoal] = React.useState(false)
+  const paged = usePaged(events.data?.rows ?? [])
   const act = useMutation({
     mutationFn: ({ verb }: { verb: string; done?: string }) => api<{ secret?: string }>(`${path(id)}/${verb}`, { method: "POST" }),
     onSuccess: (r, { done }) => { if (done) toast(done); if (r?.secret) setShowKey(true) },
@@ -264,7 +265,7 @@ function LiveAutomation({ id }: { id: string }) {
   if (!a) return <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8"><div className="flex items-center gap-4"><Skeleton className="size-12 rounded-xl" /><div className="flex flex-col gap-2"><Skeleton className="h-5 w-64" /><Skeleton className="h-3 w-40" /></div></div><Skeleton className="h-28 w-full rounded-xl" /><Skeleton className="h-52 w-full rounded-xl" /></div>
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
   const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
-  const rows = events.data?.rows ?? []
+  const rows = paged.rows
   const limit = maxRuns(a.rate_limit)
   const stats = events.data?.stats
   const days = (events.data?.daily ?? []).map((d) => ({ date: String(d.day).slice(5).replace("-", "/"), ok: count(d, "succeeded"), failed: count(d, "failed"), skipped: count(d, "skipped") + count(d, "rejected") }))
@@ -354,13 +355,13 @@ function LiveAutomation({ id }: { id: string }) {
         <Card className="[--card-spacing:--spacing(5)]">
           <CardHeader>
             <CardTitle>{tr("运行记录")}</CardTitle>
-            <CardDescription>{!events.data ? tr("加载中") : rows.length ? tr("最近 {0} 条", [rows.length]) : tr("尚无运行记录")}</CardDescription>
+            <CardDescription>{!events.data ? tr("加载中") : paged.total ? tr("最近 {0} 条", [paged.total]) : tr("尚无运行记录")}</CardDescription>
           </CardHeader>
           <CardContent className="px-0">
             {events.error && !events.data ? <p className="px-5 text-sm text-destructive">{errorText(events.error)}</p>
               : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3 px-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
-              : rows.length === 0 ? <p className="px-5 text-muted-foreground">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</p> : (
-              <Table className="[&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
+              : paged.total === 0 ? <p className="px-5 text-muted-foreground">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</p> : (
+              <Table className="table-fixed [&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-24">{tr("结果")}</TableHead>
@@ -374,7 +375,7 @@ function LiveAutomation({ id }: { id: string }) {
                     const o = OUTCOME[r.outcome] ?? { tone: "idle" as const, label: r.outcome }
                     const what = plain(r.what)
                     return (
-                      <TableRow key={`${r.at}-${i}`}>
+                      <TableRow key={`${r.at}-${paged.start + i}`}>
                         <TableCell><StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge></TableCell>
                         <TableCell className="max-w-0 truncate text-muted-foreground!" title={what}>{what || "—"}</TableCell>
                         <TableCell className="truncate text-muted-foreground! tabular-nums" title={r.seconds !== null ? tr("用时 {0}", [`${r.seconds}s`]) : undefined}>{when(r.at)}</TableCell>
@@ -386,9 +387,11 @@ function LiveAutomation({ id }: { id: string }) {
                       </TableRow>
                     )
                   })}
+                  <FillerRows paged={paged} cols={4} />
                 </TableBody>
               </Table>
             )}
+            {paged.pages > 1 && <div className="border-t px-5 pt-4"><TablePager paged={paged} /></div>}
           </CardContent>
         </Card>
       </DetailGrid>
