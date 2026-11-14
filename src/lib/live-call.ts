@@ -10,7 +10,8 @@
 import * as React from "react"
 
 export type CallState = "idle" | "connecting" | "live" | "ending"
-export type Line = { key: string; who: "you" | "stevin" | "note"; text: string; at: number }
+// at: when the line began (its place in the record); seen: when it last changed (the one being said now).
+export type Line = { key: string; who: "you" | "stevin" | "note"; text: string; at: number; seen?: number }
 export type Job = {
   id: string; title: string; request?: string; state: string; effect?: string; mode?: string
   approval_id?: string; parent?: string; steps: { key: string; text: string; state?: string }[]
@@ -91,10 +92,10 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       const who = kind === "assistant" ? "stevin" : kind.startsWith("caller") ? "you" : "note"
       const key = who === "note" ? `note:${all.length}` : `${who}:${id || all.length}`
       const i = all.findIndex((l) => l.key === key)
-      if (i < 0) return text.trim() ? [...all, { key, who, text, at: Date.now() }] : all
+      if (i < 0) return text.trim() ? [...all, { key, who, text, at: Date.now(), seen: Date.now() }] : all
       const prev = all[i]
       const next = kind === "caller" ? text : prev.text + text
-      return [...all.slice(0, i), { ...prev, text: next }, ...all.slice(i + 1)]
+      return [...all.slice(0, i), { ...prev, text: next, seen: Date.now() }, ...all.slice(i + 1)]
     })
   }, [])
 

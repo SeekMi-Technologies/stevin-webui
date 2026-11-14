@@ -90,7 +90,9 @@ export function LiveCallPage() {
   const running = call.jobs.filter((j) => j.state === "running")
   const phase = waiting.length ? "waiting" : call.speaking ? "speaking" : running.length ? "thinking" : "listening"
   const label = call.state === "connecting" ? tr("连接中") : call.state === "ending" ? tr("正在结束") : !live ? tr("准备好") : call.muted && phase === "listening" ? tr("已静音") : { waiting: tr("等你确认"), speaking: tr("在说"), thinking: tr("在处理"), listening: tr("在听") }[phase]
-  const last = call.lines[call.lines.length - 1]
+  // The line being said now: the one that changed last, not the one that began last — your
+  // words keep arriving on a line that began before Stevin's reply did.
+  const last = call.lines.reduce<typeof call.lines[number] | undefined>((a, l) => !a || (l.seen ?? l.at) >= (a.seen ?? a.at) ? l : a, undefined)
   const inCall = live || call.state === "ending"
   const lens = call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "listening" ? "muted" : phase
   const shownJobs = [...waiting, ...running].slice(0, 3)
@@ -165,7 +167,10 @@ export function LiveCallPage() {
                   <div key={last.key} aria-live="polite" className="flex max-w-full flex-col items-center gap-2 duration-300 animate-in fade-in">
                     {/* Whose words these are: a filled tag for the assistant, an outlined one and quieter words for you. */}
                     <span className={cn("rounded-full px-2 py-0.5 text-xs", last.who === "stevin" ? "bg-foreground text-background" : "border text-muted-foreground")}>{last.who === "you" ? tr("你") : last.who === "stevin" ? name : tr("系统")}</span>
-                    <p className={cn("line-clamp-2 text-lg leading-8 text-pretty", last.who !== "stevin" && "text-muted-foreground")}>{last.text}</p>
+                    {/* Two lines, anchored at the foot: a long line shows its newest words as they come. */}
+                    <div className="flex max-h-16 w-full flex-col justify-end overflow-hidden">
+                      <p className={cn("text-lg leading-8", last.who !== "stevin" && "text-muted-foreground")}>{last.text}</p>
+                    </div>
                   </div>
                 ) : (
                   <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
