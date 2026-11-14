@@ -40,22 +40,46 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   const [muted, setMutedState] = React.useState(false)
   const [startedAt, setStartedAt] = React.useState<number | null>(null)
   const [speaking, setSpeaking] = React.useState(false)
-  const r = React.useRef<{ ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; meter?: AnalyserNode; level?: number; ending?: boolean }>({})
+  // One record per call. Every async step and every socket handler checks it is still the
+  // current call: a call cancelled mid-startup (the page left while the admission, the
+  // microphone prompt or ICE was pending) releases what it got and goes no further, and an
+  // old socket can never tear down a newer call.
+  type Call = { ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; meter?: AnalyserNode; level?: number; ending?: boolean }
+  const r = React.useRef<Call>({})
+  const alive = React.useRef(true)
 
-  const teardown = React.useCallback(() => {
-    const c = r.current
+  const release = React.useCallback((c: Call) => {
     if (c.level) clearInterval(c.level)
+    if (c.ws) {
+      c.ws.onopen = c.ws.onmessage = c.ws.onerror = c.ws.onclose = null
+      if (c.ws.readyState === WebSocket.CONNECTING || c.ws.readyState === WebSocket.OPEN) {
+        try { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ event: "stop" })); c.ws.close(1000) } catch { /* gone */ }
+      }
+    }
     try { c.pc?.close() } catch { /* gone */ }
     if (c.audio) { c.audio.pause(); c.audio.srcObject = null }
     c.out?.getTracks().forEach((t) => t.stop())
     c.mic?.getTracks().forEach((t) => t.stop())
     c.ctx?.close().catch(() => {})
-    r.current = { ending: c.ending }
-    setSpeaking(false)
-    setMutedState(false)
   }, [])
 
-  const fail = React.useCallback((why: CallError) => { teardown(); setError(why); setState("idle") }, [teardown])
+  const teardown = React.useCallback((c: Call = r.current) => {
+    release(c)
+    if (r.current !== c) return
+    r.current = {}
+    if (!alive.current) return
+    setSpeaking(false)
+    setMutedState(false)
+    setStartedAt(null)
+  }, [release])
+
+  const fail = React.useCallback((why: CallError, c: Call = r.current) => {
+    if (r.current !== c) { release(c); return }
+    teardown(c)
+    if (!alive.current) return
+    setError(why)
+    setState("idle")
+  }, [teardown, release])
 
   // Caller lines arrive as an open, partial pieces, a final text or a drop; Stevin's as pieces
   // of one reply under one id.
@@ -98,22 +122,27 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   }, [])
 
   const start = React.useCallback(async () => {
+    release(r.current)
+    const c: Call = {}
+    r.current = c
+    const gone = () => r.current !== c || !alive.current
     setError(null)
     setLines([])
     setJobs([])
     setState("connecting")
-    r.current.ending = false
     let admission: { call_sid: string; stream_sid: string; token: string }
     try {
       const res = await fetch("/api/live/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
+      if (gone()) return release(c)
       if (res.status === 401) { window.location.assign("/login?next=/live"); return }
-      if (!res.ok) return fail(res.status === 503 ? "unavailable" : "refused")
+      if (!res.ok) return fail(res.status === 503 ? "unavailable" : "refused", c)
       admission = await res.json()
-    } catch { return fail("refused") }
-    const c = r.current
+    } catch { return fail("refused", c) }
+    if (gone()) return release(c)
     try {
       const plain = !hifi
       c.mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: plain, autoGainControl: plain, echoCancellation: plain } })
+      if (gone()) return release(c)
       try { c.ctx = new AudioContext({ sampleRate: RATE, latencyHint: "playback" }) } catch { c.ctx = new AudioContext() }
       await c.ctx.resume()
       const source = c.ctx.createMediaStreamSource(c.mic)
@@ -124,7 +153,8 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       lower.connect(dest)
       c.out = dest.stream
       c.meter = c.ctx.createAnalyser(); c.meter.fftSize = 512
-    } catch { return fail("mic") }
+    } catch { return fail("mic", c) }
+    if (gone()) return release(c)
     try {
       const pc = new RTCPeerConnection()
       c.pc = pc
@@ -134,18 +164,20 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       c.audio = new Audio()
       c.audio.autoplay = true
       pc.ontrack = (e) => {
+        if (gone()) return
         c.audio!.srcObject = e.streams[0]
         try { c.ctx!.createMediaStreamSource(e.streams[0]).connect(c.meter!) } catch { /* no level */ }
         void c.audio!.play().catch(() => {})
       }
-      pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") fail("dropped") }
+      pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") fail("dropped", c) }
       await pc.setLocalDescription(await pc.createOffer())
       await iceGathered(pc)
-    } catch { return fail("dropped") }
+    } catch { return fail("dropped", c) }
+    if (gone()) return release(c)
     // Who is talking, for the voice's motion: Stevin's level from the remote track.
     const buf = new Uint8Array(512)
     c.level = window.setInterval(() => {
-      if (!c.meter) return
+      if (!c.meter || gone()) return
       c.meter.getByteTimeDomainData(buf)
       let peak = 0
       for (const v of buf) peak = Math.max(peak, Math.abs(v - 128))
@@ -156,36 +188,38 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     const ws = new WebSocket(url.href)
     c.ws = ws
     ws.onopen = () => {
+      if (gone()) return
       ws.send(JSON.stringify({ event: "start", call_sid: admission.call_sid, stream_sid: admission.stream_sid, token: admission.token, sdp: c.pc?.localDescription?.sdp ?? "" }))
       setStartedAt(Date.now())
       setState("live")
     }
     ws.onmessage = (e) => {
+      if (gone()) return
       let msg: Record<string, unknown>
       try { msg = JSON.parse(String(e.data)) } catch { return }
-      if (msg.event === "answer" && typeof msg.sdp === "string") void c.pc?.setRemoteDescription({ type: "answer", sdp: msg.sdp }).catch(() => fail("dropped"))
+      if (msg.event === "answer" && typeof msg.sdp === "string") void c.pc?.setRemoteDescription({ type: "answer", sdp: msg.sdp }).catch(() => fail("dropped", c))
       else if (msg.event === "transcript") {
-        if (msg.kind === "hangup") { r.current.ending = true; setState("ending"); return }
+        if (msg.kind === "hangup") { c.ending = true; setState("ending"); return }
         if (typeof msg.text === "string" && msg.kind !== "tool") onTranscript(String(msg.kind), String(msg.id ?? ""), msg.text)
       } else if (msg.event === "work") onWork(msg as never)
-      else if (msg.event === "stop") r.current.ending = true
+      else if (msg.event === "stop") c.ending = true
     }
-    ws.onerror = () => { if (!r.current.ending) fail("dropped") }
+    ws.onerror = () => { if (!c.ending) fail("dropped", c) }
     ws.onclose = (e) => {
-      const ending = r.current.ending
-      teardown()
-      setStartedAt(null)
-      if (ending || e.code === 1000 || e.code === 1005) setState("idle")
-      else fail(e.code === 1008 ? "refused" : "dropped")
+      if (r.current !== c) return
+      c.ws = undefined
+      if (c.ending || e.code === 1000 || e.code === 1005) { teardown(c); if (alive.current) setState("idle") }
+      else fail(e.code === 1008 ? "refused" : "dropped", c)
     }
-  }, [hifi, fail, teardown, onTranscript, onWork])
+  }, [hifi, fail, release, teardown, onTranscript, onWork])
 
   const stop = React.useCallback(() => {
-    const ws = r.current.ws
-    r.current.ending = true
+    const c = r.current
+    const ws = c.ws
+    c.ending = true
     setState("ending")
     if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ event: "stop" })); ws.close(1000) }
-    else { teardown(); setState("idle") }
+    else { teardown(c); setState("idle") }
   }, [teardown])
 
   const setMuted = React.useCallback((on: boolean) => {
@@ -202,11 +236,13 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     ws.send(JSON.stringify({ event: "decide", job: job.id, choice }))
   }, [])
 
+  // Leaving the page ends the call, including one still connecting.
   React.useEffect(() => {
-    const leave = () => { if (r.current.ws) stop() }
+    alive.current = true
+    const leave = () => release(r.current)
     window.addEventListener("pagehide", leave)
-    return () => { window.removeEventListener("pagehide", leave); leave() }
-  }, [stop])
+    return () => { window.removeEventListener("pagehide", leave); alive.current = false; teardown(r.current) }
+  }, [release, teardown])
 
   return { state, error, lines, jobs, muted, setMuted, start, stop, decide, startedAt, speaking }
 }

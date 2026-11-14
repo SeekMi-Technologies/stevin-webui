@@ -208,6 +208,10 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   )
   if (!s) return <div aria-busy="true" className="h-64" />
   const personal = s.publisher === "person"
+  // Another member's personal skill (?owner=): core reads, edits and publishes it for an
+  // administrator, but its switch, rollback, unpin and delete only address the caller's own —
+  // offering them here would act on the administrator's skill of the same name.
+  const foreign = !!owner
   const save = () => {
     if (!edit) return
     const refs = Object.fromEntries(edit.refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
@@ -227,13 +231,13 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
         media={<Lightbulb className={cn("size-5", !s.enabled && "text-muted-foreground")} />}
         title={s.name}
         meta={<>{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}{!s.enabled && <span>{tr("已停用")}</span>}</>}
-        toggle={edit || !s.writable ? undefined : { checked: s.enabled, onCheckedChange: (on) => act.mutate({ path: `${skillApi(s)}/enabled`, method: "PUT", body: { enabled: on }, done: on ? tr("已启用 {0}", [s.name]) : tr("已停用 {0}", [s.name]) }), label: tr("启用或关闭 {0}", [s.name]) }}
+        toggle={edit || !s.writable || foreign ? undefined : { checked: s.enabled, onCheckedChange: (on) => act.mutate({ path: `${skillApi(s)}/enabled`, method: "PUT", body: { enabled: on }, done: on ? tr("已启用 {0}", [s.name]) : tr("已停用 {0}", [s.name]) }), label: tr("启用或关闭 {0}", [s.name]) }}
         actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={save} /> : s.writable ? <>
           {s.content ? <HeadEdit onClick={() => startEdit(s)} /> : null}
           <HeadMore>
             {personal && s.can_team && <DropdownMenuItem onSelect={publish}><Share2 />{tr("发布为团队技能")}</DropdownMenuItem>}
-            {s.pinned && s.can_team && <DropdownMenuItem onSelect={() => act.mutate({ path: `${skillApi(s)}/unpin`, done: tr("已取消固定，跟随仓库最新版本") })}><RotateCw />{tr("跟随仓库最新版本")}</DropdownMenuItem>}
-            {(personal || s.can_team) && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("删除")}</DropdownMenuItem></>}
+            {s.pinned && s.can_team && !foreign && <DropdownMenuItem onSelect={() => act.mutate({ path: `${skillApi(s)}/unpin`, done: tr("已取消固定，跟随仓库最新版本") })}><RotateCw />{tr("跟随仓库最新版本")}</DropdownMenuItem>}
+            {(personal || s.can_team) && !foreign && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("删除")}</DropdownMenuItem></>}
           </HeadMore>
         </> : undefined}
       />
@@ -275,7 +279,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
                 <span className="font-mono text-xs">{r.revision.slice(0, 10)}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">{when(r.created)}</span>
                 {r.active ? <Badge variant="secondary" className="ml-auto font-normal">{tr("当前")}</Badge>
-                  : s.writable && <Button size="sm" variant="ghost" className="ml-auto" disabled={act.isPending} onClick={() => act.mutate({ path: `${skillApi(s)}/revisions/${encodeURIComponent(r.revision)}/activate`, done: tr("已切回这个版本") })}>{tr("切回这个版本")}</Button>}
+                  : s.writable && !foreign && <Button size="sm" variant="ghost" className="ml-auto" disabled={act.isPending} onClick={() => act.mutate({ path: `${skillApi(s)}/revisions/${encodeURIComponent(r.revision)}/activate`, done: tr("已切回这个版本") })}>{tr("切回这个版本")}</Button>}
               </li>)}
             </ul>
           </FoldCard>}
@@ -358,7 +362,8 @@ function LiveNewSkill() {
   const reason = !n ? tr("请输入技能名称") : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -。") : !what.trim() ? tr("请描述需要完成的工作") : undefined
   const create = () => {
     if (reason) return
-    const content = `---\nname: ${n}\ndescription: ${what.trim().replace(/\n+/g, " ")}\n---\n${body}`
+    // JSON's quoted string is a valid YAML double-quoted scalar: a ":" or "#" stays text.
+    const content = `---\nname: ${n}\ndescription: ${JSON.stringify(what.trim().replace(/\s*\n+\s*/g, " "))}\n---\n${body}`
     const files = Object.fromEntries(refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
     consent.guard(
       (confirm) => api<SkillRow>("/api/skills", { method: "POST", body: { content, refs: files, team, confirm_code: confirm } }),

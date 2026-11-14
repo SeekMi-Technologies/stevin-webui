@@ -206,8 +206,11 @@ export function PeoplePage() {
       // One request per address; core mails each its own sign-in link.
       void Promise.allSettled(list.map((x) => api<Invited>("/api/people/invite", { method: "POST", body: { email: x.email, role: x.role } }))).then((results) => {
         const failed = results.flatMap((r, i) => r.status === "rejected" ? [`${list[i].email}：${errorText(r.reason)}`] : [])
-        const sent = results.length - failed.length
+        // Saved but not mailed: the account exists, the person signs in with a code instead.
+        const unsent = results.flatMap((r, i) => r.status === "fulfilled" && r.value.email_sent === false ? [list[i].email] : [])
+        const sent = results.length - failed.length - unsent.length
         if (sent) toast(tr("已发出 {0} 封邀请", [sent]))
+        if (unsent.length) toast.warning(tr("已保存，但邮件没有发出去。对方可以在登录页用邮箱验证码登录。"), { description: unsent.join("、") })
         if (failed.length) toast.error(tr("有 {0} 个邀请没有成功", [failed.length]), { description: failed.join("\n") })
         void queries.invalidateQueries({ queryKey: ["people"] })
       })

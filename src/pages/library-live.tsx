@@ -52,8 +52,9 @@ function LiveLibraryList() {
   const all = list.data?.artifacts ?? []
   const [kind, setKind] = React.useState("all")
   const [owner, setOwner] = React.useState("all")
-  const owners = [...new Set(all.map((a) => a.person_name).filter(Boolean))]
-  const rows = all.filter((a) => (kind === "all" || (kind === "file") === isFile(a)) && (owner === "all" || a.person_name === owner))
+  // Keyed by person, labelled by name: two people may share a name.
+  const owners = [...new Map(all.filter((a) => a.person_id).map((a) => [a.person_id, a.person_name || a.person_id])).entries()]
+  const rows = all.filter((a) => (kind === "all" || (kind === "file") === isFile(a)) && (owner === "all" || a.person_id === owner))
   const tools = useListTools(rows, (a) => `${nameOf(a)} ${a.summary}`, byName((a: Listed) => nameOf(a)))
   const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
   if (list.error && !list.data) return (
@@ -73,11 +74,11 @@ function LiveLibraryList() {
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-          {owners.length > 1 && <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />}
+          {owners.length > 1 && <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map(([id, name]) => ({ value: id, label: name }))} />}
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((a: Listed) => nameOf(a))} />
         </ListIcons>
       </ListToolbar>
-      <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owner}`, onClear: () => setOwner("all") }]} />
+      <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owners.find(([id]) => id === owner)?.[1] ?? owner}`, onClear: () => setOwner("all") }]} />
       {!list.data ? <div aria-busy="true" className="h-64" /> : all.length === 0 ? (
         <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
