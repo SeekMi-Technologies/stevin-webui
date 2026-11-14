@@ -9,6 +9,7 @@ import slackLogo from "@/assets/providers/slack.png"
 import { StevinLogo } from "@/components/brand"
 import { useTheme } from "@/components/theme-provider"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
@@ -207,13 +208,16 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
   }
 
   const providerLabels = { feishu: tr("用飞书登录"), lark: tr("用 Lark 登录"), google: tr("用 Google 登录"), slack: tr("用 Slack 登录") }
-  // The address as the second step shows it: read back above the password, with 换一个邮箱.
+  // The address read back on the later steps: a bordered row with its initials, 更改 at the right.
+  const address = (step === "code" ? sentEmail : email).trim()
   const emailLine = (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="min-w-0 truncate" title={email}>{email.trim()}</span>
-      <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => go("email")}>{tr("换一个邮箱")}</Button>
+    <div className="flex h-12 items-center gap-3 rounded-xl border px-3 text-sm">
+      <Avatar className="size-8 shrink-0"><AvatarFallback className="bg-muted text-xs font-medium uppercase">{address.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
+      <span className="min-w-0 flex-1 truncate" title={address}>{address}</span>
+      <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => go("email")}>{tr("更改")}</Button>
     </div>
   )
+  const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
   return (
     <AuthShell>
       <Card className="bg-background py-[22px]">
@@ -266,31 +270,31 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
             </form>
           </>}
           {step === "code" && <>
-            <div className="flex flex-col gap-2">
-              <h1 className="text-xl leading-7 font-medium">{tr("查收邮箱验证码")}</h1>
-              <p id="code-notice" className="text-sm text-muted-foreground">{tr("如果该邮箱有账号，验证码已发出，10 分钟内有效。")}</p>
-              <p id="code-hint" className="text-sm break-words text-muted-foreground">{tr("输入发送到 {0} 的 6 位验证码。", [sentEmail])}</p>
-              <p className="text-sm text-muted-foreground">{tr("登录后可在账户页设置新密码。")}</p>
+            <div className="flex flex-col gap-1">
+              <h1 className="text-xl leading-7 font-medium">{tr("查收邮箱")}</h1>
+              <p id="code-hint" className="text-sm text-muted-foreground">{tr("输入我们发送的 6 位验证码，10 分钟内有效。")}</p>
             </div>
+            {emailLine}
             <form noValidate onSubmit={(event) => { event.preventDefault(); void verifyCode(code) }}>
               <FieldGroup className="gap-4">
                 <Field>
-                  <FieldLabel htmlFor="code">{tr("6 位验证码")}</FieldLabel>
+                  <FieldLabel htmlFor="code">{tr("验证码")}</FieldLabel>
                   <InputOTP id="code" maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(value) => {
                     setCode(value)
                     if (value.length === 6) void verifyCode(value)
-                  }} disabled={!!busy} aria-invalid={!!error} aria-describedby={"code-notice code-hint" + (error ? " code-error" : "")} containerClassName="w-full">
+                  }} disabled={!!busy} aria-invalid={!!error} aria-describedby={"code-hint" + (error ? " code-error" : "") + (isLiveAuth ? "" : " code-demo")} containerClassName="w-full">
                     <InputOTPGroup className="w-full">
                       {Array.from({ length: 6 }, (_, index) => <InputOTPSlot key={index} index={index} aria-invalid={!!error} className="h-12 min-w-0 flex-1 text-lg" />)}
                     </InputOTPGroup>
                   </InputOTP>
+                  {error && <FieldError id="code-error">{error}</FieldError>}
+                  {!isLiveAuth && <p id="code-demo" className="text-sm text-muted-foreground">{tr("演示模式：除 000000 外，任意 6 位数字都可以。")}</p>}
                 </Field>
-                {error && <FieldError id="code-error" className="-mt-2">{error}</FieldError>}
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证并登录")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy || resendSeconds > 0} onClick={() => void sendCode(true)}>
-                    {busy === "send" ? tr("发送中…") : resendSeconds > 0 ? tr("{0} 秒后可重发", [resendSeconds]) : tr("重新发送")}
-                  </Button>
+                  {resendSeconds > 0
+                    ? <span className="px-3 text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">{tr("{0} 后可重新发送", [mmss(resendSeconds)])}</span>
+                    : <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => void sendCode(true)}>{busy === "send" ? tr("发送中…") : tr("重新发送")}</Button>}
                   <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => go("password")}>{tr("改用密码登录")}</Button>
                 </div>
               </FieldGroup>
