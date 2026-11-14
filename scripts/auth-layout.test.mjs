@@ -19,3 +19,10 @@ test("workspace helpers share a centered wrapping row without question prefixes"
   }
   assert.doesNotMatch(source, /tr\("不是你的工作区？"\)|tr\("需要新工作区？"\)/)
 })
+
+test("login offers a password tab first and the email code tab beside it", () => {
+  const source = readFileSync(new URL("../src/pages/auth.tsx", import.meta.url), "utf8")
+  for (const token of ['useState<LoginMethod>(params.get("email") ? "code" : "password")', 'value="password"', 'value="code"', 'autoComplete="current-password"', 'autoComplete="username"', "passwordLogin(", "completeSignIn(", 'err.status === 429']) {
+    assert.ok(source.includes(token), token)
+  }
+})

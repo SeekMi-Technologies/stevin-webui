@@ -87,16 +87,17 @@ npm run build      # 类型检查 + 打包
 
 ### 登录模式与 API
 
-默认是纯演示模式，不发送认证请求：输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
+登录页有「密码 / 邮箱验证码」两个 Tab，和 core 的 `login.html` 一样：默认密码，地址带 `?email=`（邀请链接）时默认验证码。默认是纯演示模式，不发送认证请求：密码任意非空（`wrong` 报错）即可登录；输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
 
 `VITE_AUTH_MODE=live npm run dev` 或 `VITE_AUTH_MODE=live npm run build` 启用真实登录（Vite 构建时变量）。`src/lib/auth-api.ts` 使用同源相对路径、JSON 和 `credentials: "include"`：
 
+- `POST /auth/login`：`{ email, password }`（错误密码 401，限流 429）
 - `POST /auth/email/start`：`{ email }`
 - `POST /auth/email/verify`：`{ email, code }`
 - `GET /auth/me`；`POST /auth/refresh`：`{ refresh_token? }`（默认 `{}`，用 Cookie）；`POST /auth/logout`
 - SSO：`/auth/sso/{feishu|google|slack}/start?next=...`，Lark 仍用 `feishu` provider。
 
-验证码验证成功返回 `{ access_token, refresh_token, token_type, user: { id, email, role, must_change_password } }`。浏览器依赖后端 HttpOnly Cookie，不保存返回的 token；跳转到安全的同源 `next`（默认 `/`），需要修改密码时到 `/account`。这只是登录入口接线，不会把其余演示页面变成生产控制台，也不启用自动会话恢复。Live 模式需要同源后端或反向代理提供这些端点；Vite / Python 静态服务器本身不提供认证后端。InputOTP 使用 radix-nova 注册表组件及 `input-otp` 依赖；未新增 API 代理。
+密码登录和验证码验证成功都返回 `{ access_token, refresh_token, token_type, user: { id, email, role, must_change_password } }`。浏览器依赖后端 HttpOnly Cookie，不保存返回的 token；跳转到安全的同源 `next`（默认 `/`），需要修改密码时到 `/account`。这只是登录入口接线，不会把其余演示页面变成生产控制台，也不启用自动会话恢复。Live 模式需要同源后端或反向代理提供这些端点；Vite / Python 静态服务器本身不提供认证后端。InputOTP 使用 radix-nova 注册表组件及 `input-otp` 依赖；未新增 API 代理。
 
 认证契约测试：`node --test scripts/auth-api.test.mjs`。
 

@@ -11,6 +11,7 @@ export type SessionUser = Pick<AuthUser, "id" | "role">
 export type EmailStartResponse = { status: string }
 
 export const AUTH_ENDPOINTS = {
+  login: "/auth/login",
   emailStart: "/auth/email/start",
   emailVerify: "/auth/email/verify",
   me: "/auth/me",
@@ -53,6 +54,15 @@ const demoResponse = (email: string): AuthResponse => ({
   ...demoTokens,
   user: { id: "demo", email, role: "owner", must_change_password: false },
 })
+
+// A password and an emailed code are two doors into the same session: core answers both
+// with the same cookies and the same token pair + user.
+export async function passwordLogin(body: { email: string; password: string }): Promise<AuthResponse> {
+  if (isLiveAuth) return request(AUTH_ENDPOINTS.login, "POST", body)
+  await demoPause()
+  if (!body.password || body.password === "wrong") throw new AuthApiError("invalid email or password", 401)
+  return demoResponse(body.email)
+}
 
 export async function sendEmailCode(body: { email: string }): Promise<EmailStartResponse> {
   if (isLiveAuth) return request(AUTH_ENDPOINTS.emailStart, "POST", body)
