@@ -53,7 +53,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
               placeholder={editTitle.placeholder} autoFocus
               // Light, so the head doesn't jump: the title's own size and line, a field's outline
               // only on hover and focus.
-              className="-ml-2 h-7 max-w-md border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
+              className="-ml-2 h-7 max-w-2xl border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
           ) : (
             <h2 className="truncate text-xl font-semibold">{title}</h2>
           )}
@@ -145,6 +145,20 @@ export function PageBlock({ title, count, description, action, children }: { tit
 
 // The side of a second-level page: one grey panel (the sidebar's grey), each property a small
 // label over its value (automations, integrations, MCP).
+// A block of a detail page: a one-line head (its name, a quiet hint, an action) over its content.
+export function Block({ title, hint, action, children }: { title: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex min-h-11 items-center gap-3 py-1.5 pr-2 pl-5 text-sm">
+        <span className="shrink-0 font-medium">{title}</span>
+        {hint && <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{hint}</span>}
+        {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
+      </div>
+      {children}
+    </Card>
+  )
+}
+
 export function SidePanel({ children, className }: { children: React.ReactNode; className?: string }) {
   return <Card className="gap-0 bg-sidebar py-0 ring-0"><CardContent className={cn("flex flex-col gap-5 p-5", className)}>{children}</CardContent></Card>
 }

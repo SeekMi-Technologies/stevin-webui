@@ -10,7 +10,7 @@ import { ArrowUpRight, CalendarClock, CircleAlert, Copy, Eye, GitBranch, KeyRoun
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "sonner"
 
-import { DetailGrid, DetailHead, EditActions, HeadMore, openDetail, PageBlock, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, EditActions, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
@@ -319,8 +319,8 @@ function LiveAutomation({ id }: { id: string }) {
           </div>
         </Card>
         {(a.address || a.address_error) && (
-          <PageBlock title={tr("Webhook 地址")} description={tr("把事件 POST 到这个地址，请求头带上密钥。")}>
-            <Card><CardContent className="flex flex-col gap-3">
+          <Block title={tr("Webhook 地址")} hint={tr("把事件 POST 到这个地址，请求头带上密钥。")}>
+            <CardContent className="flex flex-col gap-3 border-t px-5 py-4">
               {a.address_error ? <p className="text-sm text-destructive">{a.address_error}</p> : <>
                 <div className="flex items-center gap-2"><Input readOnly value={a.address} className="font-mono text-xs" aria-label={tr("Webhook 地址")} onFocus={(e) => e.currentTarget.select()} /><Button size="sm" variant="outline" onClick={() => void copy(a.address!)}><Copy data-icon="inline-start" />{tr("复制")}</Button></div>
                 {a.secret !== undefined && <div className="flex items-center gap-2">
@@ -330,8 +330,8 @@ function LiveAutomation({ id }: { id: string }) {
                 </div>}
                 {a.webhook_filter && <p className="text-xs text-muted-foreground">{tr("只处理匹配这个正则的请求：")}<code className="font-mono">{a.webhook_filter}</code></p>}
               </>}
-            </CardContent></Card>
-          </PageBlock>
+            </CardContent>
+          </Block>
         )}
         <Card className="gap-0 overflow-hidden py-0">
           <div className="flex h-11 items-center justify-between gap-3 px-5 text-sm">
@@ -488,7 +488,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
         editTitle={{ value: title, onChange: setTitle, label: tr("名称"), placeholder: tr("自动化名称"), invalid: tried && !title.trim() }} />
       <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
       <DetailGrid aside={
-        <SidePanel>
+        <SidePanel className="[&_[data-slot=field-label]]:text-xs [&_[data-slot=field-label]]:font-normal [&_[data-slot=field-label]]:text-muted-foreground">
           {models?.can_choose_model && <Field>
             <FieldLabel>{tr("模型")}</FieldLabel>
             <MenuSelect value={model} onValueChange={setModel} label={tr("模型")} className="w-full" options={[
@@ -537,20 +537,6 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
         </Block>}
       </DetailGrid>
     </div>
-  )
-}
-
-// A block of the page: a one-line head (its name, a quiet hint, an action) over its content.
-function Block({ title, hint, action, children }: { title: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <div className="flex min-h-11 items-center gap-3 py-1.5 pr-2 pl-5 text-sm">
-        <span className="shrink-0 font-medium">{title}</span>
-        {hint && <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{hint}</span>}
-        {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
-      </div>
-      {children}
-    </Card>
   )
 }
 
