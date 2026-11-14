@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
+import { byName, OpenableTableRow, PagerBar, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -31,7 +31,6 @@ import { tr } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError } from "@/lib/api"
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
@@ -99,22 +98,9 @@ function TaskSkeleton() {
 function ServerPager({ index, shown, total, previous, next }: { index: number; shown: number; total: number; previous?: () => void; next?: () => void }) {
   if (!previous && !next) return null
   const start = index * LIVE_PAGE
-  const off = "pointer-events-none opacity-50"
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [start + 1, start + shown, total])}</span>
-      {/* The same pager every other list draws. Core pages by cursor, so only the neighbours can be reached. */}
-      <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
-        <PaginationContent>
-          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={(e) => { e.preventDefault(); previous?.() }} /></PaginationItem>
-          {previous && <PaginationItem><PaginationLink href="#" className="tabular-nums" onClick={(e) => { e.preventDefault(); previous() }}>{index}</PaginationLink></PaginationItem>}
-          <PaginationItem><PaginationLink href="#" isActive className="tabular-nums" onClick={(e) => e.preventDefault()}>{index + 1}</PaginationLink></PaginationItem>
-          {next && <PaginationItem><PaginationLink href="#" className="tabular-nums" onClick={(e) => { e.preventDefault(); next() }}>{index + 2}</PaginationLink></PaginationItem>}
-          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={next ? undefined : -1} aria-disabled={!next} className={next ? "" : off} onClick={(e) => { e.preventDefault(); next?.() }} /></PaginationItem>
-        </PaginationContent>
-      </Pagination>
-    </div>
-  )
+  // Core pages by cursor, so only the neighbours can be reached.
+  return <PagerBar from={start + 1} to={start + shown} total={total} previous={previous} next={next}
+    pages={[...(previous ? [{ n: index, go: previous }] : []), { n: index + 1, active: true }, ...(next ? [{ n: index + 2, go: next }] : [])]} />
 }
 
 export function ActivityPage({ sub }: { sub?: string }) {

@@ -337,24 +337,39 @@ export function FillerRows({ paged, cols }: { paged: Paged; cols: number }) {
 }
 
 // Under a list with more than one page: where you are on the left, the pages on the right.
-export function TablePager({ paged }: { paged: Paged }) {
-  if (paged.pages < 2) return null
-  const go = (p: number) => (e: React.MouseEvent) => { e.preventDefault(); if (p >= 1 && p <= paged.pages) paged.setPage(p) }
+// The one pager every list draws: where you are on the left; previous, the pages that can be
+// reached (a list too long for all of them keeps the ends and the current one's neighbours),
+// next on the right.
+export function PagerBar({ from, to, total, pages, previous, next }: {
+  from: number; to: number; total: number
+  pages: ({ n: number; active?: boolean; go?: () => void } | "gap")[]
+  previous?: () => void; next?: () => void
+}) {
   const off = "pointer-events-none opacity-50"
+  const on = (f?: () => void) => (e: React.MouseEvent) => { e.preventDefault(); f?.() }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [paged.start + 1, paged.start + paged.rows.length, paged.total])}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [from, to, total])}</span>
       <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
         <PaginationContent>
-          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={paged.page === 1 ? -1 : undefined} aria-disabled={paged.page === 1} className={paged.page === 1 ? off : ""} onClick={go(paged.page - 1)} /></PaginationItem>
-          {Array.from({ length: paged.pages }, (_, i) => (
-            <PaginationItem key={i}><PaginationLink href="#" isActive={paged.page === i + 1} className="tabular-nums" onClick={go(i + 1)}>{i + 1}</PaginationLink></PaginationItem>
-          ))}
-          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={paged.page === paged.pages ? -1 : undefined} aria-disabled={paged.page === paged.pages} className={paged.page === paged.pages ? off : ""} onClick={go(paged.page + 1)} /></PaginationItem>
+          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={on(previous)} /></PaginationItem>
+          {pages.map((p, i) => p === "gap"
+            ? <PaginationItem key={`gap-${i}`} aria-hidden="true" className="px-1 text-sm text-muted-foreground">…</PaginationItem>
+            : <PaginationItem key={p.n}><PaginationLink href="#" isActive={p.active} className="tabular-nums" onClick={on(p.go)}>{p.n}</PaginationLink></PaginationItem>)}
+          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={next ? undefined : -1} aria-disabled={!next} className={next ? "" : off} onClick={on(next)} /></PaginationItem>
         </PaginationContent>
       </Pagination>
     </div>
   )
+}
+
+export function TablePager({ paged }: { paged: Paged }) {
+  if (paged.pages < 2) return null
+  const { page, pages } = paged
+  const shown = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 1)
+  const items = shown.flatMap((n, i) => [...(i && n - shown[i - 1] > 1 ? ["gap" as const] : []), { n, active: n === page, go: () => paged.setPage(n) }])
+  return <PagerBar from={paged.start + 1} to={paged.start + paged.rows.length} total={paged.total} pages={items}
+    previous={page > 1 ? () => paged.setPage(page - 1) : undefined} next={page < pages ? () => paged.setPage(page + 1) : undefined} />
 }
 
 // What stands in for a list while core answers: a toolbar's worth, then rows of a mark, a name and a detail.
