@@ -318,13 +318,13 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               {tr("最近的改动")}
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
             </div>
-            <ul className="divide-y border-t">
+            <ul className="max-h-[25rem] divide-y overflow-y-auto border-t">
               {!audit.length && <li className="flex h-10 items-center px-4 text-sm text-muted-foreground">{tr("尚无权限变更记录。")}</li>}
               {audit.map((a, i) => (
                 <li key={i} className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:flex-nowrap sm:py-0">
-                  <span className="shrink-0 text-foreground">{a.who}</span>
-                  <span className="min-w-0 text-muted-foreground sm:truncate">{a.what}</span>
-                  {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
+                  <span className="max-w-56 shrink-0 truncate text-foreground">{a.who}</span>
+                  <span className="min-w-0 shrink-[2] text-muted-foreground sm:truncate" title={a.what}>{a.what}</span>
+                  {a.to && <Badge variant="outline" className="max-w-full min-w-0 shrink justify-start font-normal sm:max-w-[45%]" title={a.to}><span className="truncate">{a.to}</span></Badge>}
                   <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">{a.at}</span>
                 </li>
               ))}

@@ -1577,5 +1577,9 @@ export const en: Record<string, string> = {
   "最近 {0} 条": "Latest {0}",
   "{0} 次": "{0} run||{0} runs",
   "小时": "Hour",
+  "当前版本": "Current version",
+  "{0} 行": "1 line||{0} lines",
+  "开头的 name 和 description 决定 Stevin 何时使用它。": "The name and description at the top decide when Stevin uses it.",
+  "保存后成为新版本并立即生效。": "Saving makes a new version that takes effect at once.",
   "{0} 项 · 只能使用已在 {1} 管理后台批准的权限": "{0} · only what is approved in the {1} admin console",
 }

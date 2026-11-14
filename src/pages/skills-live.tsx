@@ -215,6 +215,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   )
   if (!s) return <DetailSkeleton />
   const personal = s.publisher === "person"
+  const current = s.revisions.find((r) => r.active)
   // Another member's personal skill (?owner=): core reads, edits and publishes it for an
   // administrator, but its switch, rollback, unpin and delete only address the caller's own —
   // offering them here would act on the administrator's skill of the same name.
@@ -258,12 +259,16 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
           <Prop label={tr("范围|技能")}><span>{personal ? tr("个人技能") : tr("团队技能")}</span></Prop>
+          {current && <Prop label={tr("当前版本")}><span>{current.revision.slice(0, 10)}</span><span className="text-xs text-muted-foreground tabular-nums">{when(current.created)}</span></Prop>}
           {s.required_by.length > 0 && <Prop label={tr("被这些依赖")}><span className="text-xs">{s.required_by.join("、")}</span></Prop>}
         </SidePanel>
       }>
         {edit ? <>
-          <Block title="SKILL.md" hint={tr("开头的 name 和 description 决定 Stevin 何时使用它；保存后成为新版本并立即生效。")}>
-            <CardContent className="border-t px-5 py-4"><Textarea value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} aria-label="SKILL.md" spellCheck={false} className="max-h-[60vh] min-h-80 font-mono text-xs leading-relaxed md:text-xs" /></CardContent>
+          <Block title="SKILL.md" hint={tr("保存后成为新版本并立即生效。")} action={<span className="pr-3 text-xs text-muted-foreground tabular-nums">{tr("{0} 行", [edit.content.split("\n").length])}</span>}>
+            <CardContent className="flex flex-col gap-2 border-t px-5 py-4">
+              <Textarea value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} aria-label="SKILL.md" spellCheck={false} className="h-[max(20rem,calc(100svh-26rem))] [field-sizing:fixed] bg-sidebar font-mono text-xs leading-relaxed md:text-xs dark:bg-sidebar" />
+              <p className="text-xs text-muted-foreground">{tr("开头的 name 和 description 决定 Stevin 何时使用它。")}</p>
+            </CardContent>
           </Block>
           <RefsEditor refs={edit.refs} onChange={(refs) => setEdit({ ...edit, refs })} />
         </> : <>
