@@ -22,6 +22,7 @@ export type CallError = "unavailable" | "refused" | "mic" | "dropped"
 
 const RATE = 24000
 const HIGHPASS_HZ = 150
+const SPEAKING_HOLD_MS = 900
 
 function iceGathered(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === "complete") return Promise.resolve()
@@ -175,13 +176,18 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     } catch { return fail("dropped", c) }
     if (gone()) return release(c)
     // Who is talking, for the voice's motion: Stevin's level from the remote track.
+    // Speech pauses between words: the voice stays "speaking" through a short silence, so the
+    // state does not flicker with every breath.
     const buf = new Uint8Array(512)
+    let loudAt = -Infinity
     c.level = window.setInterval(() => {
       if (!c.meter || gone()) return
       c.meter.getByteTimeDomainData(buf)
       let peak = 0
       for (const v of buf) peak = Math.max(peak, Math.abs(v - 128))
-      setSpeaking(peak > 6)
+      const now = performance.now()
+      if (peak > 6) loudAt = now
+      setSpeaking(now - loudAt < SPEAKING_HOLD_MS)
     }, 120)
     const url = new URL("/api/live/control", window.location.href)
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:"

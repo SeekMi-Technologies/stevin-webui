@@ -43,13 +43,13 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
   return (
     <Item variant={compact ? "muted" : "outline"} size="xs" className={cn("flex-col items-stretch gap-1 rounded-xl px-3 py-2 text-left", compact && "mx-auto w-full max-w-[34rem]")}>
       <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1.5">
-        <ItemMedia variant="icon" className="size-5">{icon}</ItemMedia>
-        <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full font-normal">{job.title || job.request}</ItemTitle>{last?.text && running && <ItemDescription className="truncate text-xs">{last.text}</ItemDescription>}</ItemContent>
+        <ItemMedia variant="icon" className="size-5 self-center">{icon}</ItemMedia>
+        <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full font-normal">{job.title || job.request}</ItemTitle>{running && <ItemDescription className="truncate text-xs">{last?.text && last.text !== "…" ? last.text : tr("正在处理…")}</ItemDescription>}</ItemContent>
         <ItemActions className="ml-auto shrink-0 gap-2 text-xs text-muted-foreground">
           {running && job.mode === "client" ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : waiting ? <>
             <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
             <Button size="sm" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "approved" : "send")}>{job.deciding === "yes" ? <Spinner /> : null}{job.state === "approval" ? tr("批准") : tr("确认")}</Button>
-          </> : STATE_LABEL[job.state] ?? job.state}
+          </> : running ? null : STATE_LABEL[job.state] ?? job.state}
         </ItemActions>
       </div>
       {job.error && (waiting || running) && <span className="pl-7 text-xs text-destructive">{job.error}</span>}
@@ -151,9 +151,13 @@ export function LiveCallPage() {
               <VoiceLens label={label} state={call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "listening" ? "muted" : phase} />
             </div>
             <p className="mt-2 text-sm font-medium text-muted-foreground" aria-hidden="true">{label}</p>
-            <div className="mt-2 flex min-h-14 w-full max-w-[36rem] shrink-0 flex-col items-center justify-end">
+            <div className="mt-4 flex min-h-[4.75rem] w-full max-w-[36rem] shrink-0 flex-col items-center justify-end">
               {live && last ? (
-                <p key={last.key} aria-live="polite" className={cn("line-clamp-2 text-base leading-7 duration-300 animate-in fade-in", last.who === "you" && "text-muted-foreground")}>{last.text}</p>
+                <div key={last.key} aria-live="polite" className="flex flex-col items-center gap-0.5 duration-300 animate-in fade-in">
+                  {/* Whose words these are: named, and yours quieter and set in a bubble as in the record. */}
+                  <span className="text-xs text-muted-foreground">{last.who === "you" ? tr("你") : last.who === "stevin" ? name : tr("系统")}</span>
+                  <p className={cn("line-clamp-2 text-base leading-7", last.who === "you" ? "rounded-2xl bg-muted px-3.5 text-muted-foreground" : last.who === "note" && "text-muted-foreground")}>{last.text}</p>
+                </div>
               ) : (
                 <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
               )}

@@ -1577,6 +1577,7 @@ export const en: Record<string, string> = {
   "最近 {0} 条": "Latest {0}",
   "{0} 次": "{0} run||{0} runs",
   "小时": "Hour",
+  "正在处理…": "Working on it…",
   "浏览器已拒绝；请在地址栏的网站设置里改为允许。": "The browser has blocked it. Allow it in the site settings from the address bar.",
   "已拒绝": "Denied",
   "在手机上使用": "On your phone",
