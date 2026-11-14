@@ -1,0 +1,444 @@
+// The MCP page on core's data. The list is what is installed (GET /api/resources, names and
+// summaries from the directory) and what can be (GET /api/resources/catalog); a server's own
+// page reads GET /api/resources/{id} and drives install, connect (OAuth link or typed key),
+// test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
+import * as React from "react"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ChevronDown, CircleAlert, ExternalLink, Eye, Info, Plug, PlugZap, Plus, RefreshCw, RotateCw, Server, Trash2, TriangleAlert } from "lucide-react"
+import { toast } from "sonner"
+
+import { CustomizeNav } from "@/components/customize"
+import { DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { MenuSelect } from "@/components/menu-select"
+import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { StatusBadge } from "@/components/status"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { tr } from "@/i18n"
+import { api, ApiError } from "@/lib/api"
+import { ACCESS, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
+import { navigate } from "@/lib/router"
+import { cn } from "@/lib/utils"
+import { useSession } from "@/session"
+
+const errorText = (e: unknown) => e instanceof ApiError ? (typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")) : tr("请求失败，请重试")
+const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
+
+function Logo({ src, size }: { src?: string; size?: "default" | "lg" }) {
+  return <LogoTile size={size}>{src ? <img src={src} alt="" className="size-full object-contain p-1.5" /> : <Server />}</LogoTile>
+}
+
+export function LiveMcpsPage({ sub }: { sub?: string }) {
+  if (sub) return <LiveMcp key={sub} id={sub} />
+  return <LiveMcpList />
+}
+
+function LiveMcpList() {
+  const { can } = useSession()
+  const write = can("resources:write")
+  const queries = useQueryClient()
+  const [view, setView] = React.useState("yours")
+  const [custom, setCustom] = React.useState(false)
+  const [q, setQ] = React.useState("")
+  React.useEffect(() => {
+    const on = () => setCustom(true)
+    window.addEventListener("hl:new-mcp", on)
+    return () => window.removeEventListener("hl:new-mcp", on)
+  }, [])
+  const installed = useQuery({ queryKey: ["mcps", "installed"], queryFn: () => api<{ resources: InstalledMcp[] }>("/api/resources") })
+  // The directory searches server-side; installed rows take their summary and logo from it.
+  const catalog = useQuery({ queryKey: ["mcps", "catalog", q], queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`), placeholderData: keepPreviousData })
+  const known = new Map((catalog.data?.entries ?? []).map((e) => [e.resource_id, e]))
+  type Row = { id: string; title: string; summary: string; source: string; logo?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
+  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, logo: known.get(r.resource_id)?.logo, status: r.status, connected: r.connected, installed: true }))
+  const ids = new Set(mine.map((r) => r.id))
+  const offered: Row[] = (catalog.data?.entries ?? []).filter((e) => !ids.has(e.resource_id) && e.status === "not_installed").map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, status: e.status, connected: false, installed: false }))
+  const rows = view === "yours" ? mine : offered
+  const tools = useListTools<Row>(rows, (r) => `${r.title} ${r.summary}`, byName((r: Row) => r.title))
+  React.useEffect(() => { if (view === "discover") { const t = setTimeout(() => setQ(tools.q.trim()), 250); return () => clearTimeout(t) } }, [view, tools.q])
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  const install = useMutation({
+    mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
+    onSuccess: (_, r) => { toast(tr("已安装 {0}", [r.title]), { description: tr("连接账号并审核工具后才会开放。") }); openDetail("mcps", r.id) },
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
+  })
+  const [removing, setRemoving] = React.useState<Row | null>(null)
+  const uninstall = useUninstall()
+
+  if (installed.error && !installed.data) return (
+    <Alert variant="destructive">
+      <CircleAlert />
+      <AlertTitle>{tr("MCP 加载失败")}</AlertTitle>
+      <AlertDescription>{errorText(installed.error)}</AlertDescription>
+      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void installed.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+    </Alert>
+  )
+  return (
+    <div className="flex flex-col gap-4">
+      <ListToolbar lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
+        { value: "yours", label: tr("已接入"), count: mine.length },
+        { value: "discover", label: tr("可接入"), count: offered.length },
+      ]}>
+        <ListIcons>
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
+        </ListIcons>
+        {write && <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>}
+      </ListToolbar>
+      {catalog.data?.errors.length ? <p className="text-xs text-muted-foreground">{tr("部分目录暂时读不到：{0}", [catalog.data.errors.map((e) => e.source).join("、")])}</p> : null}
+      {!installed.data ? <div aria-busy="true" className="h-64" /> : view === "yours" && mine.length === 0 ? (
+        <PageEmpty icon={<Server />} title={tr("添加 MCP 工具")} description={tr("连接更多服务，审核后启用需要的工具。")}>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
+        </PageEmpty>
+      ) : tools.rows.length ? (
+        <ListTable>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{tr("名称")}</TableHead>
+              <TableHead className="w-32">{tr("状态")}</TableHead>
+              <TableHead className="w-12" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {paged.rows.map((r) => {
+              const s = mcpState(r.status, r.connected)
+              return (
+                <OpenableTableRow key={r.id} onOpen={() => openDetail("mcps", r.id)}>
+                  <TableCell className="max-w-0"><NameCell media={<Logo src={r.logo} />} title={r.title} sub={[r.installed ? SOURCE_LABEL[r.source] ?? r.source : "", r.summary].filter(Boolean).join(" · ")} /></TableCell>
+                  <TableCell onClick={(e) => r.installed || e.stopPropagation()}>
+                    {r.installed || !write ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" disabled={install.isPending} onClick={() => install.mutate(r)}>{tr("安装")}</Button>}
+                  </TableCell>
+                  <TableCell>
+                    <RowMenu items={[
+                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
+                      ...(write ? r.installed ? ["separator" as const, { label: tr("卸载"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : [{ label: tr("安装"), icon: Plus, onSelect: () => install.mutate(r) }] : []),
+                    ]} />
+                  </TableCell>
+                </OpenableTableRow>
+              )
+            })}
+            <FillerRows paged={paged} cols={3} />
+          </TableBody>
+        </ListTable>
+      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
+      <TablePager paged={paged} />
+      <UninstallDialog title={removing?.title} open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} onConfirm={() => { uninstall.mutate(removing!.id); setRemoving(null) }} />
+      <CustomMcpDialog open={custom} onOpenChange={setCustom} />
+    </div>
+  )
+}
+
+function useUninstall() {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api<{ removed?: boolean; held_by?: unknown }>(path(id), { method: "DELETE" }),
+    onSuccess: () => toast(tr("已卸载")),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
+  })
+}
+
+function UninstallDialog({ title, open, onOpenChange, onConfirm }: { title?: string; open: boolean; onOpenChange: (o: boolean) => void; onConfirm: () => void }) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tr("卸载 {0}？", [title])}</AlertDialogTitle>
+          <AlertDialogDescription>{tr("它的工具会立刻对 Agent 关闭，已授权的账号连接也会撤销。")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onConfirm}>{tr("卸载")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+// 添加自定义 MCP: registered and installed in one act (POST /api/resources/custom).
+const IDENT = /^[a-z0-9-]{1,24}$/
+function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const queries = useQueryClient()
+  const [id, setId] = React.useState("")
+  const [desc, setDesc] = React.useState("")
+  const [url, setUrl] = React.useState("")
+  const [auth, setAuth] = React.useState("auto")
+  const i = id.trim(), u = url.trim()
+  const idBad = !!i && !IDENT.test(i)
+  const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
+  const ready = !!i && !idBad && !!u && !urlBad
+  const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  const register = useMutation({
+    mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
+    onSuccess: (r) => { reset(false); toast(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); navigate(`mcps/${r.resource_id}`) },
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
+  })
+  return (
+    <Dialog open={open} onOpenChange={reset}>
+      <DialogContent className="gap-5 sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
+          <DialogDescription>{tr("按地址接入一个远程 MCP 服务器：厂商的官方服务器，或者你们自己部署的。")}</DialogDescription>
+        </DialogHeader>
+        <FieldGroup className="gap-5">
+          <Field data-invalid={idBad || undefined}>
+            <FieldLabel htmlFor="m-id">{tr("标识")}</FieldLabel>
+            <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
+            <FieldDescription className="flex justify-between gap-3">
+              <span>{idBad ? tr("只能用小写字母、数字和 -。") : tr("小写字母、数字和 -；会成为每个工具名的前缀。")}</span>
+              <span className="shrink-0 tabular-nums">{i.length}/24</span>
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
+            <Input id="m-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("公司 GitHub，acme 组织下的仓库")} />
+            <FieldDescription>{tr("同一个服务装了不止一个时，Stevin 靠它区分。")}</FieldDescription>
+          </Field>
+          <Field data-invalid={urlBad || undefined}>
+            <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
+            <Input id="m-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
+            <FieldDescription>{urlBad ? tr("要以 https:// 开头的完整地址。") : tr("只支持 HTTPS。")}</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>{tr("认证方式")}</FieldLabel>
+            <MenuSelect value={auth} onValueChange={setAuth} label={tr("认证方式")} className="w-full" options={[
+              { value: "auto", label: tr("自动（第一次连接时由服务器决定）") }, { value: "none", label: tr("不需要") }, { value: "bearer", label: "Bearer token" }, { value: "oauth", label: "OAuth" },
+            ]} />
+            <FieldDescription>{tr("额外的请求头在连接时再填。")}</FieldDescription>
+          </Field>
+        </FieldGroup>
+        <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => reset(false)}>{tr("取消")}</Button>
+          <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function LiveMcp({ id }: { id: string }) {
+  const { can } = useSession()
+  const write = can("resources:write")
+  const policy = can("resources:policy")
+  const queries = useQueryClient()
+  const detail = useQuery({ queryKey: ["mcps", "one", id], queryFn: () => api<McpDetail>(path(id)) })
+  const refresh = () => queries.invalidateQueries({ queryKey: ["mcps"] })
+  const act = useMutation({
+    mutationFn: ({ verb, method = "POST", body }: { verb: string; method?: "POST" | "DELETE"; body?: unknown; done?: string }) => api<{ status?: string; detail?: string }>(verb ? `${path(id)}/${verb}` : "/api/resources", { method, body }),
+    onSuccess: (r, { done }) => { if (r?.status === "failed" || r?.status === "invalid") toast.error(r.detail || tr("连接失败")); else if (done) toast(done, { description: r?.detail || undefined }) },
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: refresh,
+  })
+  const uninstall = useUninstall()
+  const [removing, setRemoving] = React.useState(false)
+  // A connect is a session: the POST answers once the authorization link exists, then this
+  // polls GET .../connect until the vendor (and you) are done.
+  const [session, setSession] = React.useState<McpSession | null>(null)
+  const alive = React.useRef(true)
+  React.useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  const connecting = session?.state === "starting" || session?.state === "pending"
+  const connect = async (body: { fields?: Record<string, string>; force?: boolean }) => {
+    setSession({ state: "starting", url: null, detail: null })
+    try {
+      let s = await api<McpSession>(`${path(id)}/connect`, { method: "POST", body: { fields: body.fields ?? {}, ...(body.force ? { force: true } : {}) } })
+      // Up to ten minutes for the person to finish at the vendor, as core's page allows.
+      for (let i = 0; alive.current && i < 300 && (s.state === "starting" || s.state === "pending"); i += 1) {
+        setSession(s)
+        await new Promise((done) => setTimeout(done, 2000))
+        s = await api<McpSession>(`${path(id)}/connect`)
+      }
+      if (!alive.current) return
+      if (s.state === "connected") { setSession(null); toast(tr("已连接")) } else setSession(s)
+      void refresh()
+    } catch (e) {
+      if (!alive.current) return
+      setSession({ state: "error", url: null, detail: errorText(e) })
+      // The plan grew a field the page never showed: read the installation again.
+      if (e instanceof ApiError && e.status === 422) void refresh()
+    }
+  }
+
+  const m = detail.data
+  if (detail.error && !m) return (
+    <Alert variant="destructive">
+      <CircleAlert />
+      <AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个 MCP") : tr("MCP 加载失败")}</AlertTitle>
+      <AlertDescription>{errorText(detail.error)}</AlertDescription>
+    </Alert>
+  )
+  if (!m) return <div aria-busy="true" className="h-64" />
+  const s = mcpState(m.status, m.connected)
+  const enabled = m.status !== "disabled"
+  return (
+    <div className="flex flex-col gap-8">
+      <DetailHead
+        media={m.logo ? <img src={m.logo} alt="" className="size-full object-contain p-2" /> : <Server />}
+        title={m.title}
+        meta={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge>{m.installed && <span>{tr("{0} 个工具", [m.tools.length])}</span>}</>}
+        toggle={m.installed && write ? { checked: enabled, onCheckedChange: (on) => act.mutate({ verb: on ? "enable" : "disable", done: on ? tr("已启用 {0}", [m.title]) : tr("已停用 {0}", [m.title]) }), label: enabled ? tr("停用 {0}", [m.title]) : tr("启用 {0}", [m.title]) } : undefined}
+        actions={!write ? undefined : m.installed ? <HeadMore>
+          {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => void connect({ force: true })}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => act.mutate({ verb: "test", done: tr("{0} 连接正常", [m.title]) })}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("卸载")}</DropdownMenuItem>
+        </HeadMore> : <Button disabled={act.isPending} onClick={() => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
+      />
+      <DetailGrid aside={
+        <SidePanel>
+          {m.summary && <Prop label={tr("简介")}><span>{m.summary}</span></Prop>}
+          <Prop label={tr("来源")}><span>{SOURCE_LABEL[m.source] ?? m.source}</span></Prop>
+          {m.homepage && <Prop label={tr("主页")}><a href={m.homepage} target="_blank" rel="noopener" className="w-fit underline-offset-4 hover:underline [overflow-wrap:anywhere]">{m.homepage.replace(/^https?:\/\//, "")}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>}
+          {m.detail && <Prop label={tr("状态说明")}><span className="text-xs text-muted-foreground">{m.detail}</span></Prop>}
+        </SidePanel>
+      }>
+        {!m.installed ? (
+          <Card>
+            <CardHeader><CardTitle>{tr("安装后")}</CardTitle><CardDescription>{tr("安装只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。")}</CardDescription></CardHeader>
+            {write && <CardContent><Button disabled={act.isPending} onClick={() => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })}><Plus data-icon="inline-start" />{tr("安装")} {m.title}</Button></CardContent>}
+          </Card>
+        ) : <>
+          {(m.status === "failed" || m.status === "invalid") && m.detail && <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle><AlertDescription>{m.detail}</AlertDescription></Alert>}
+          <ConnectSessionNote session={session} />
+          {write && (!m.connected || m.status === "pending_auth") && <ConnectForm m={m} busy={connecting} onConnect={(fields) => void connect({ fields })} />}
+          <ToolReview m={m} editable={policy} onSaved={refresh} />
+        </>}
+      </DetailGrid>
+      <UninstallDialog title={m.title} open={removing} onOpenChange={setRemoving} onConfirm={() => { uninstall.mutate(id, { onSuccess: () => navigate("mcps") }); setRemoving(false) }} />
+    </div>
+  )
+}
+
+function ConnectSessionNote({ session }: { session: McpSession | null }) {
+  if (!session) return null
+  if (session.state === "error") return <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle>{session.detail && <AlertDescription>{session.detail}</AlertDescription>}</Alert>
+  return (
+    <Alert>
+      <Info />
+      <AlertTitle>{session.url ? tr("等待你在对方页面授权") : tr("正在获取授权链接…")}</AlertTitle>
+      <AlertDescription>{session.url ? tr("在新标签页里完成授权，这里会自动更新。") : session.detail || tr("稍等片刻。")}</AlertDescription>
+      {session.url && <Button size="sm" className="col-start-2 mt-2 w-fit" asChild><a href={session.url} target="_blank" rel="noopener"><ExternalLink data-icon="inline-start" />{tr("打开授权页面")}</a></Button>}
+    </Alert>
+  )
+}
+
+// The fields come from the installation's auth plan: an account's key or token, or the app
+// identity this deployment is registered as at the vendor. None at all for a consent screen.
+// Write-only: posted once and never shown back.
+function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onConnect: (fields: Record<string, string>) => void }) {
+  const fields = (m.auth?.fields ?? []).filter((f) => f.stage !== "header")
+  const [values, setValues] = React.useState<Record<string, string>>({})
+  const stages = [["account", null], ["config", tr("应用身份（本部署在对方那里注册的应用，所有人共用，选填）")]] as const
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{tr("连接账号")}</CardTitle>
+        <CardDescription>{fields.length ? tr("填好后连接；密钥只存在服务器上，不会回传到浏览器。") : tr("会打开对方的授权页面，授权后回到这里。")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onConnect(Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()))) }}>
+          {m.dcr === "failed" && <p className="text-sm text-destructive">{tr("上次没能读到对方的授权信息，不确定是否需要应用身份。点连接会再试一次。")}</p>}
+          {stages.map(([stage, title]) => {
+            const group = fields.filter((f) => f.stage === stage)
+            if (!group.length) return null
+            return <FieldGroup key={stage}>
+              {title && <p className="text-xs text-muted-foreground">{title}</p>}
+              {group.map((f) => <Field key={f.name}>
+                <FieldLabel htmlFor={`auth-${f.name}`}>{f.name === "token" ? tr("令牌") : f.label}{!f.required && <span className="font-normal text-muted-foreground">{tr("（选填）")}</span>}</FieldLabel>
+                <Input id={`auth-${f.name}`} type={f.secret ? "password" : "text"} autoComplete="off" required={f.required} placeholder={f.description} value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+              </Field>)}
+            </FieldGroup>
+          })}
+          {m.auth?.guide_url && <a className="w-fit text-sm underline-offset-4 hover:underline" href={m.auth.guide_url} target="_blank" rel="noopener">{tr("去哪里拿这些？")}<ExternalLink className="ml-1 inline size-3.5" /></a>}
+          <Button type="submit" className="w-fit" disabled={busy}><Plug data-icon="inline-start" />{busy ? tr("连接中…") : tr("连接")}</Button>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+// The review approves an EXACT set of tools: every change saves the whole set, optimistic, and
+// is put back if core refuses it.
+function ToolReview({ m, editable, onSaved }: { m: McpDetail; editable: boolean; onSaved: () => void }) {
+  const [filter, setFilter] = React.useState("all")
+  const [allowed, setAllowed] = React.useState(() => new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name)))
+  const [seen, setSeen] = React.useState(m)
+  if (seen !== m) { setSeen(m); setAllowed(new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name))) }
+  const save = useMutation({
+    mutationFn: (next: Set<string>) => api<{ status: string; detail: string }>(`${path(m.resource_id)}/tools`, { method: "PUT", body: { tools: [...next] } }),
+    onError: (e, _next, before) => { setAllowed(before as Set<string>); toast.error(errorText(e)) },
+    onMutate: () => allowed,
+    onSettled: onSaved,
+  })
+  const apply = (next: Set<string>) => { setAllowed(next); save.mutate(next) }
+  if (!m.tools.length) return <InlineEmpty>{m.connected ? tr("这个服务器还没有报告任何工具。测试一下连接再看。") : tr("连接账号后，审核并启用需要的工具。")}</InlineEmpty>
+  // tools and tool_groups are separate copies in core's answer: match them by name.
+  const shown = new Set(m.tools.filter((t) => filter === "all" || (filter === "on") === allowed.has(t.name)).map((t) => t.name))
+  const groups = m.tool_groups.length ? m.tool_groups : [{ access: "data:read", tools: m.tools }]
+  const firstGroup = groups.find((g) => g.tools.some((t) => shown.has(t.name)))?.access
+  return (
+    <div className="flex flex-col gap-3">
+      {m.unreviewed && <p className="text-sm text-muted-foreground">{tr("还没审核过：在下面逐个允许 Stevin 使用的工具。")}</p>}
+      <Tabs value={filter} onValueChange={setFilter}>
+        <TabsList>
+          <TabsTrigger value="all" aria-controls={undefined} className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{m.tools.length}</span></TabsTrigger>
+          <TabsTrigger value="on" aria-controls={undefined} className="gap-1.5 px-3">{tr("已允许")}<span className="text-muted-foreground tabular-nums">{allowed.size}</span></TabsTrigger>
+          <TabsTrigger value="off" aria-controls={undefined} className="gap-1.5 px-3">{tr("未允许")}<span className="text-muted-foreground tabular-nums">{m.tools.length - allowed.size}</span></TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <Card className="gap-0 py-0">
+        {groups.map((g, gi) => {
+          const meta = ACCESS[g.access] ?? { label: g.access, hint: "" }
+          const rows = g.tools.filter((t) => shown.has(t.name))
+          if (!rows.length) return null
+          const n = g.tools.filter((t) => allowed.has(t.name)).length
+          const mode = n === g.tools.length ? "allow" : n === 0 ? "deny" : "custom"
+          const setMode = (v: string) => apply(v === "allow" ? new Set([...allowed, ...g.tools.map((t) => t.name)]) : new Set([...allowed].filter((x) => !g.tools.some((t) => t.name === x))))
+          return (
+            <Collapsible key={g.access} defaultOpen={g.access === firstGroup} className={cn(gi > 0 && "border-t")}>
+              <div className="flex h-12 items-center gap-3 bg-muted/30 px-5">
+                <CollapsibleTrigger className="group/tg flex min-w-0 flex-1 items-center gap-2 text-left">
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
+                  <span className="font-medium">{meta.label}</span>
+                  <Badge variant="outline" className="rounded-full font-normal tabular-nums">{n}/{g.tools.length}</Badge>
+                </CollapsibleTrigger>
+                {editable && g.access !== "data:delete" && (
+                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [meta.label])} className="w-28" disabled={save.isPending}
+                    options={[{ value: "allow", label: tr("全部允许") }, { value: "deny", label: tr("全部拒绝") }, { value: "custom", label: tr("自定义"), disabled: true }]} />
+                )}
+              </div>
+              <CollapsibleContent>
+                {meta.hint && <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{meta.hint}</p>}
+                {rows.map((t) => (
+                  <div key={t.name} className="flex items-center gap-4 border-t py-3 pr-5 pl-11">
+                    <div className="min-w-0 flex-1" title={t.name}>
+                      <div className="truncate">{t.label}</div>
+                      {t.description && <div className="truncate text-xs text-muted-foreground">{t.description}</div>}
+                    </div>
+                    {t.confirm && <Badge variant="secondary" className="font-normal">{tr("需确认")}</Badge>}
+                    <Switch checked={allowed.has(t.name)} disabled={!editable || save.isPending} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
+                      onCheckedChange={(v) => { const next = new Set(allowed); if (v) next.add(t.name); else next.delete(t.name); apply(next) }} />
+                  </div>
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
+          )
+        })}
+      </Card>
+      {!editable && <p className="text-xs text-muted-foreground">{tr("审核工具需要「资源策略」权限。")}</p>}
+    </div>
+  )
+}
