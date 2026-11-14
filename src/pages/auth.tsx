@@ -224,7 +224,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                     <InputGroup className="col-span-2 row-start-2 h-9">
                       <InputGroupInput className="text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
                       <InputGroupAddon align="inline-end">
-                        <InputGroupButton size="icon-xs" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</InputGroupButton>
+                        <InputGroupButton size="icon-xs" className="size-7 rounded-full text-muted-foreground hover:text-foreground aria-pressed:text-foreground" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</InputGroupButton>
                       </InputGroupAddon>
                     </InputGroup>
                     <Button type="button" variant="link" size="sm" className="col-start-2 row-start-1 h-auto p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => switchMethod("code")}>{tr("忘记密码？用验证码登录")}</Button>
