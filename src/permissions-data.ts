@@ -3,10 +3,13 @@ import schema from '@/permissions-schema.json'
 import { lang } from '@/i18n'
 import type { Role } from '@/data'
 
-export type PermissionValue = 'allow' | 'deny' | 'none' | 'own' | 'all'
+// Core also has ladders of its own (autonomy: ask … auto), so a value is any string.
+export type PermissionValue = 'allow' | 'deny' | 'none' | 'own' | 'all' | (string & {})
 export type PermissionRow = {
   id: string; label: string; description: string; scopeHint?: string; scoped: boolean
   choices: PermissionValue[]; v: Record<Role, PermissionValue>
+  // Live: where this row's option labels live in core's catalog (scope. or autonomy.).
+  prefix?: string
 }
 const brand = (s: string) => s.replace(/\bOla\b/g, "Stevin")
 export const PERMISSION_ROLE_LABEL = Object.fromEntries(Object.entries(schema.roles).map(([key, text]) => [key, text[lang]])) as Record<Role, string>

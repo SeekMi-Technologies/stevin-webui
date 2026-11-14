@@ -195,6 +195,8 @@ export const en: Record<string, string> = {
   "设置登录密码": "Set a sign-in password",
   "同步通讯录": "Sync the directory",
   "聊天": "Chat",
+  "权限加载失败": "Couldn't load permissions",
+  "有 {0} 处没有保存": "{0} change wasn't saved||{0} changes weren't saved",
   "已保存，但邮件没有发出去。对方可以在登录页用邮箱验证码登录。": "Saved, but the email didn't go out. They can still sign in with an email code on the sign-in page.",
   "已同步通讯录（{0} 人）": "Directory synced ({0} people)",
   "有 {0} 个邀请没有成功": "{0} invitation failed||{0} invitations failed",
