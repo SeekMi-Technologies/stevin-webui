@@ -239,7 +239,9 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   // Leaving the page ends the call, including one still connecting.
   React.useEffect(() => {
     alive.current = true
-    const leave = () => release(r.current)
+    // pagehide may be a bfcache freeze, not an unmount: end the call AND reset the UI, so a page
+    // restored by Back shows a call you can start, not a dead one still ticking.
+    const leave = () => { teardown(r.current); setState("idle") }
     window.addEventListener("pagehide", leave)
     return () => { window.removeEventListener("pagehide", leave); alive.current = false; teardown(r.current) }
   }, [release, teardown])
