@@ -291,7 +291,7 @@ export function PeoplePage() {
               {paged.rows.map((p) => disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
                 // 停用 asks in place: the row turns into its question, as the reference block's "Remove …?".
                 <TableRow key={p.id ?? p.email} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
-                  <TableCell colSpan={5}>
+                  <TableCell colSpan={5} className="whitespace-normal">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium">{tr("停用 {0} 的账号？", [p.name])}</div>
