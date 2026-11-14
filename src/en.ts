@@ -1605,4 +1605,5 @@ export const en: Record<string, string> = {
   "修改了可安装的软件包": "Changed the packages that may be installed",
   "修改了设置": "Changed a setting",
   "已关联到你的飞书账号，在飞书里可以直接找 Stevin。": "Linked to your Feishu account: message Stevin there directly.",
+  "连续 {0} 次运行": "{0} runs in a row",
 }

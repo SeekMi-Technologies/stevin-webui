@@ -2,7 +2,7 @@ import { openSettings } from "@/components/settings-dialog"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
@@ -50,6 +50,16 @@ const currentUser = people.find((member) => member.role === "owner") ?? people[0
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
 const LIVE_PAGE = PAGE_SIZE
+
+// Neighbouring finished runs of one automation, as one row: a routine firing every few minutes
+// would otherwise fill the page with its own name. Anything still asking for attention (running,
+// awaiting approval, failed) stays a row of its own. Within a page only — core pages by cursor.
+const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
+  const last = out[out.length - 1]
+  if (t.automation && t.status === "done" && last?.[0].status === "done" && last[0].automation === t.automation) last.push(t)
+  else out.push([t])
+  return out
+}, [])
 const message = (error: unknown) => error instanceof ApiError && typeof error.detail === "string" ? error.detail : tr("请求失败，请重试")
 
 // Core's ledger, a page at a time. The first page follows the newest rows (polled, as core's own
@@ -112,6 +122,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const setOpen = (task: Task | null) => setOpenId(task ? String(task.id) : null)
   const feed = useTaskFeed(filter, live)
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
   const [showGoal, setShowGoal] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -326,24 +337,44 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.rows.map((t) => {
+            {(() => {
+              const row = (t: Task, nested = false) => {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
-              return (
-                <OpenableTableRow key={t.id} className={t.status === "review" ? "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]" : undefined} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
-                  <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
-                  <TableCell className="hidden md:table-cell">{t.source}</TableCell>
-                  <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
-                  <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
-                  <TableCell>
-                    <RowMenu items={[
-                      { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },
-                      ...(t.automation ? [{ label: tr("查看自动化"), icon: Zap, href: `/automations/${t.automation}` }] : []),
-                      ...(t.status === "failed" && mayCreate && !live ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
-                    ]} />
-                  </TableCell>
-                </OpenableTableRow>
-              )
-            })}
+                return (
+                  <OpenableTableRow key={t.id} className={cn(t.status === "review" && "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]", nested && "bg-muted/30 [&>td:first-child]:pl-6")} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
+                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
+                    <TableCell className="hidden md:table-cell">{t.source}</TableCell>
+                    <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
+                    <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
+                    <TableCell>
+                      <RowMenu items={[
+                        { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },
+                        ...(t.automation ? [{ label: tr("查看自动化"), icon: Zap, href: `/automations/${t.automation}` }] : []),
+                        ...(t.status === "failed" && mayCreate && !live ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
+                      ]} />
+                    </TableCell>
+                  </OpenableTableRow>
+                )
+              }
+              return runsOf(paged.rows).map((g) => {
+                if (g.length < 2) return row(g[0])
+                const [head] = g
+                const key = `${head.automation}:${g[g.length - 1].id}`
+                const open = unfolded.has(key)
+                return (
+                  <Fragment key={key}>
+                    <OpenableTableRow aria-expanded={open} onOpen={() => setUnfolded((was) => { const now = new Set(was); if (!now.delete(key)) now.add(key); return now })}>
+                      <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Zap /></LogoTile><TaskStatusIcon status="done" className="hidden size-4 max-sm:block" /></>} title={head.title} sub={<span className="text-muted-foreground!">{tr("连续 {0} 次运行", [g.length])}<span className="sm:hidden"> · {head.day === tr("今天") ? head.time : head.day}</span></span>} /></TableCell>
+                      <TableCell className="hidden md:table-cell">{head.source}</TableCell>
+                      <TableCell className="hidden sm:table-cell"><span className="flex items-center gap-1.5"><TaskBadge status="done" /><span className="text-xs text-muted-foreground tabular-nums">×{g.length}</span></span></TableCell>
+                      <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{head.day === tr("今天") ? head.time : head.day}</TableCell>
+                      <TableCell><span className="flex size-8 items-center justify-center text-muted-foreground"><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></span></TableCell>
+                    </OpenableTableRow>
+                    {open && g.map((t) => row(t, true))}
+                  </Fragment>
+                )
+              })
+            })()}
             <FillerRows paged={paged} cols={5} />
           </TableBody>
         </ListTable>
