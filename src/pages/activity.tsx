@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -46,7 +46,7 @@ const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...
 const currentUser = people.find((member) => member.role === "owner") ?? people[0]
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
-const LIVE_PAGE = 25
+const LIVE_PAGE = PAGE_SIZE
 const message = (error: unknown) => error instanceof ApiError && typeof error.detail === "string" ? error.detail : tr("请求失败，请重试")
 
 // Core's ledger, a page at a time. The first page follows the newest rows (polled, as core's own

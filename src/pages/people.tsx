@@ -2,7 +2,7 @@ import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, Undo2, UserCheck, UserPlus, UserX, X } from "lucide-react"
+import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, UserCheck, UserPlus, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -14,8 +14,10 @@ import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { StatusBadge } from "@/components/status"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { since } from "@/lib/tasks"
+import { cn } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
@@ -26,7 +28,7 @@ import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
 // A live row also carries core's id (what every write addresses) and whether it is you.
-type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean }
+type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string }
 const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp"), slack: "Slack", phone: tr("电话") }
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 
@@ -38,12 +40,17 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
     ...(p.open_id ? [{ id: "feishu", account: p.open_id }] : []),
     ...p.identities.filter((i) => i.provider !== "feishu").map((i) => ({ id: i.provider, account: i.id })),
   ]
-  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, ids: channels.length, channels }
+  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
+// The account state as a dot on the avatar (the column it had now says when they joined).
+const DOT: Record<keyof typeof ACCOUNT, string> = { active: "bg-success", disabled: "bg-destructive", none: "bg-muted-foreground/40", invited: "bg-info-border" }
+// The demo's join dates, so the column reads as it will live: hours to months ago, by row.
+const DEMO_JOINED = [400, 390, 380, 120, 95, 60, 0.05, 30, 21, 200, 9, 1.2, 0.002, 3, 150, 140, 130, 110, 100, 90, 80, 70, 50, 40, 20, 12, 6, 2, 0.5, 0.3]
+const demoCreated = (i: number) => new Date(Date.now() - (DEMO_JOINED[i] ?? 100) * 86400000).toISOString()
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Can sign in to the console (or could, if re-enabled): not roster-only, not an invitation yet.
-const LOGIN = (p: { account: string }) => p.account === "active" || p.account === "disabled"
+const LOGIN = (p: { account: string }) => p.account !== "none"
 type Invite = { key: number; email: string; role: Role }
 let nextKey = 1
 const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
@@ -92,7 +99,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     <div className="overflow-hidden rounded-xl border">
       <div className="flex h-10 items-center gap-2 bg-muted/50 pr-1.5 pl-4 text-sm">
         {tr("通过邮箱邀请新成员")}
-        <Button size="sm" className="ml-auto" onClick={invite}><UserPlus data-icon="inline-start" />{tr("邀请")}</Button>
+        <Button size="sm" className="ml-auto" disabled={!filled.length} onClick={invite}><Mail data-icon="inline-start" />{tr("发送邀请")}</Button>
       </div>
       <ul className="divide-y border-t">
         {rows.map((r) => (
@@ -159,7 +166,7 @@ export function PeoplePage() {
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
   const [inviting, setInviting] = useState(false)
-  const [demoItems, setItems] = useState<Person[]>(() => (fresh ? seed.filter((p) => p.role === "owner") : seed))
+  const [demoItems, setItems] = useState<Person[]>(() => (fresh ? seed.filter((p) => p.role === "owner") : seed).map((p, i) => ({ ...p, created: demoCreated(i) })))
   const items: Person[] = live ? (view.data?.people.map((p) => toPerson(p, view.data!.own_id)) ?? []) : demoItems
   // What this viewer may do: everything in the demo; live, what core says.
   const canEdit = !live || !!view.data?.can_edit
@@ -184,12 +191,23 @@ export function PeoplePage() {
   const [role, setRole] = useState("all")
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)
+  const [revoking, setRevoking] = useState<Person | null>(null)
+  // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.
+  const confirmCols = useIsMobile() ? 3 : 5
+  // Invited but never signed in (live: an active account whose address no one has verified;
+  // demo: 已邀请). They lead the list, in whatever order, and count like everyone else.
+  const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
   const rows = items.filter(
     (p) =>
       (role === "all" || p.role === role) &&
       (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
   )
-  const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, byName((p: Person) => p.name))
+  // Default order: owner, admins, members, guests, each by name; the sort menu offers names too.
+  const SORTS = [
+    { value: "role", label: tr("按角色"), compare: (a: Person, b: Person) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name, "zh-Hans-CN") },
+    ...byName((p: Person) => p.name),
+  ].map((o) => ({ ...o, compare: (a: Person, b: Person) => Number(PENDING(b)) - Number(PENDING(a)) || (o.compare?.(a, b) ?? 0) }))
+  const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, SORTS)
   const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
   const setRoleOf = (p: Person, next: Role) => {
@@ -217,7 +235,7 @@ export function PeoplePage() {
       setAcct("all"); setRole("all")
       return
     }
-    setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0 })), ...all])
+    setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0, created: new Date().toISOString() })), ...all])
     setAcct("all"); setRole("all")
     toast(tr("已发出 {0} 封邀请", [list.length]), { description: list.map((x) => x.email).join("、") })
   }
@@ -228,26 +246,27 @@ export function PeoplePage() {
         { value: "all", label: tr("全部"), count: items.length },
         // Below people:accounts core sends no account state, so there is nothing to split by.
         ...(withAccounts ? [
-          { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
-          { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
+          { value: "account", label: tr("已开账号"), count: items.filter(LOGIN).length },
+          { value: "roster", label: tr("未开账号"), count: items.filter((p) => p.account === "none").length },
         ] : []),
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
           <ListFilterMenu value={role} onValueChange={setRole} label={tr("按角色筛选")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={SORTS} />
         </ListIcons>
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
         {live && view.data?.can_sync && <Tooltip>
           <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}><RefreshCw className={sync.isPending ? "motion-safe:animate-spin" : undefined} /></Button></TooltipTrigger>
           <TooltipContent>{tr("同步通讯录")}</TooltipContent>
         </Tooltip>}
-        {canEdit && <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
-          <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
+        {canEdit && <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
+          <UserPlus data-icon="inline-start" />{tr("邀请|成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
         </Button>}
       </ListToolbar>
       <ActiveFilters items={role === "all" ? [] : [{ label: `${tr("角色")}：${ROLE_LABEL[role as Role]}`, onClear: () => setRole("all") }]} />
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />
+
 
       {live && view.data && view.data.can_claim && (
         <Alert>
@@ -268,23 +287,89 @@ export function PeoplePage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("成员")}</TableHead>
-                <TableHead className="w-28">{tr("状态")}</TableHead>
-                <TableHead className="hidden w-28 sm:table-cell">{tr("角色")}</TableHead>
+                <TableHead className="w-32">{tr("加入时间")}</TableHead>
+                <TableHead className="hidden w-28 text-center sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 md:table-cell">{tr("已绑定渠道")}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paged.rows.map((p) => (
+              {/* Invited, not yet signed in: the first rows of page 1, in the same columns (邀请时间
+                  under 加入时间); they become members once they sign in. */}
+              {paged.rows.map((p) => PENDING(p) ? (
+                revoking && revoking.email === p.email ? (
+                  <TableRow key={`invite-${p.id ?? p.email}`} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
+                    <TableCell colSpan={confirmCols} className="whitespace-normal">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
+                          <div className="text-sm font-medium">{tr("撤销对 {0} 的邀请？", [p.email])}</div>
+                          <div className="text-xs text-muted-foreground">{tr("邀请链接立即失效，可以再次邀请。")}</div>
+                        </div>
+                        <Button variant="outline" size="sm" onClick={() => setRevoking(null)}>{tr("取消")}</Button>
+                        <Button variant="destructive" size="sm" autoFocus onClick={() => {
+                          setRevoking(null)
+                          // Core has no "uninvite": the account is closed instead, so the link stops working.
+                          if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤销 {0} 的邀请", [p.email]) }); return }
+                          setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤销 {0} 的邀请", [p.email]))
+                        }}>{tr("撤销")}</Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+            <TableRow key={`invite-${p.id ?? p.email}`} className="group/row">
+              <TableCell className="max-w-0">
+                  <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
+                    title={emailSub(p.email)} subTitle={p.email} sub={tr("已邀请，尚未登录")} wrapSub />
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-muted-foreground">{p.created ? since(p.created) : "—"}</TableCell>
+              <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
+              <TableCell className="hidden md:table-cell" />
+              <TableCell>
+                  {canEdit && <RowMenu items={[
+                    { label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
+                    "separator",
+                    { label: tr("重发邀请"), icon: Mail, onSelect: () => live
+                      ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
+                      : toast(tr("已重新发送邀请"), { description: p.email }) },
+                    { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
+                  ]} />}
+              </TableCell>
+            </TableRow>
+              )
+              ) : disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
+                // 停用 asks in place: the row turns into its question, as the reference block's "Remove …?".
+                <TableRow key={p.id ?? p.email} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
+                  <TableCell colSpan={confirmCols} className="whitespace-normal">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
+                        <div className="text-sm font-medium">{tr("停用 {0} 的账号？", [p.name])}</div>
+                        <div className="text-xs text-muted-foreground">{tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")}</div>
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => setDisabling(null)}>{tr("取消")}</Button>
+                      <Button variant="destructive" size="sm" autoFocus onClick={() => { setStatusOf(p, "disabled"); setDisabling(null) }}>{tr("停用")}</Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
                 <TableRow key={p.id ?? p.email} className="group/row">
                   <TableCell className="max-w-0">
-                    <NameCell media={<Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>} title={p.name}
+                    <NameCell media={
+                      <span className="relative inline-flex">
+                        <Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>
+                        {withAccounts && (
+                          <Tooltip>
+                            <TooltipTrigger asChild><span role="img" tabIndex={0} aria-label={ACCOUNT[p.account].label} className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background outline-none focus-visible:ring-ring", DOT[p.account])} /></TooltipTrigger>
+                            <TooltipContent>{ACCOUNT[p.account].label}</TooltipContent>
+                          </Tooltip>
+                        )}
+                      </span>
+                    } title={p.name}
                       badge={<>{p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
                       sub={p.email ? emailSub(p.email) : undefined} subTitle={p.email || undefined} wrapSub />
                   </TableCell>
-                  <TableCell>{withAccounts ? <StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge> : <span className="text-muted-foreground">—</span>}</TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    <MenuSelect className="border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
+                  <TableCell className="hidden text-center sm:table-cell">
+                    <MenuSelect className="relative mx-auto justify-center px-2.5 border-transparent bg-transparent shadow-none hover:bg-transparent focus-visible:bg-transparent dark:bg-transparent dark:hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0 data-[state=open]:border-transparent data-[state=open]:ring-0 aria-expanded:border-transparent focus-visible:underline data-[state=open]:underline underline-offset-4 decoration-muted-foreground [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:-right-3.5 [&>svg]:-translate-y-1/2 [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
                       onValueChange={(v) => setRoleOf(p, v as Role)}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
@@ -311,7 +396,7 @@ export function PeoplePage() {
                       ...(p.account === "invited"
                         ? [
                             { label: tr("重发邀请"), icon: Mail, onSelect: () => toast(tr("已重新发送邀请"), { description: p.email }) },
-                            { label: tr("撤回邀请"), icon: Undo2, destructive: true, onSelect: () => { setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email])) } },
+                            { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => { setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤销 {0} 的邀请", [p.email])) } },
                           ]
                         : p.account === "none"
                         ? [{ label: tr("开账号"), icon: UserPlus, onSelect: () => { update(p.email, { account: "active" }); toast(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
@@ -331,18 +416,7 @@ export function PeoplePage() {
         ) : <NoMatch onClear={() => { setAcct("all"); setRole("all"); tools.setQ("") }} />}
       <TablePager paged={paged} />
 
-      <AlertDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr("停用 {0} 的账号？", [disabling?.name])}</AlertDialogTitle>
-            <AlertDialogDescription>{tr("对方会立即退出所有设备，之后无法登录控制台。飞书里仍然可以跟 Stevin 对话。随时可以再启用。")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { setStatusOf(disabling!, "disabled"); setDisabling(null) }}>{tr("停用")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+
 
       {/* Opening an account on a roster row (or re-addressing an unused invitation): core mails
           a sign-in link to this address; no password is made. */}
