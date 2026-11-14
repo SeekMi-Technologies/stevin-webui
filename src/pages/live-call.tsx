@@ -151,12 +151,14 @@ export function LiveCallPage() {
               <VoiceLens label={label} state={call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "listening" ? "muted" : phase} />
             </div>
             <p className="mt-2 text-sm font-medium text-muted-foreground" aria-hidden="true">{label}</p>
-            <div className="mt-4 flex min-h-[4.75rem] w-full max-w-[36rem] shrink-0 flex-col items-center justify-end">
+            <div className="mt-4 flex min-h-[5.5rem] w-full max-w-[36rem] shrink-0 flex-col items-center justify-end">
               {live && last ? (
-                <div key={last.key} aria-live="polite" className="flex flex-col items-center gap-0.5 duration-300 animate-in fade-in">
+                <div key={last.key} aria-live="polite" className={cn("flex max-w-full flex-col items-center duration-300 animate-in fade-in", last.who === "you" ? "gap-1.5" : "gap-0.5")}>
                   {/* Whose words these are: named, and yours quieter and set in a bubble as in the record. */}
                   <span className="text-xs text-muted-foreground">{last.who === "you" ? tr("你") : last.who === "stevin" ? name : tr("系统")}</span>
-                  <p className={cn("line-clamp-2 text-base leading-7", last.who === "you" ? "rounded-2xl bg-muted px-3.5 text-muted-foreground" : last.who === "note" && "text-muted-foreground")}>{last.text}</p>
+                  {last.who === "you"
+                    ? <div className="w-fit max-w-full rounded-2xl bg-muted px-4 py-2"><p className="line-clamp-2 text-[15px] leading-6 text-pretty">{last.text}</p></div>
+                    : <p className={cn("line-clamp-2 text-base leading-7", last.who === "note" && "text-muted-foreground")}>{last.text}</p>}
                 </div>
               ) : (
                 <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
