@@ -369,7 +369,7 @@ export function PeoplePage() {
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
                   <TableCell className="hidden text-center sm:table-cell">
-                    <MenuSelect className="relative mx-auto justify-center px-2.5 border-transparent bg-transparent shadow-none dark:bg-transparent dark:hover:bg-muted [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:-right-3.5 [&>svg]:-translate-y-1/2 hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
+                    <MenuSelect className="relative mx-auto justify-center px-2.5 border-transparent bg-transparent shadow-none hover:bg-transparent focus-visible:bg-transparent dark:bg-transparent dark:hover:bg-transparent [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:-right-3.5 [&>svg]:-translate-y-1/2 [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
                       onValueChange={(v) => setRoleOf(p, v as Role)}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
