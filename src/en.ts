@@ -195,6 +195,7 @@ export const en: Record<string, string> = {
   "设置登录密码": "Set a sign-in password",
   "同步通讯录": "Sync the directory",
   "聊天": "Chat",
+  "已放弃": "Dropped",
   "实时对话暂时不可用，请稍后再试。": "Live conversation isn't available right now. Try again later.",
   "这次没能接通。刷新页面后再试一次。": "Couldn't connect this time. Reload the page and try again.",
   "没能打开麦克风。请在浏览器里允许使用麦克风。": "Couldn't open the microphone. Allow microphone access in your browser.",
