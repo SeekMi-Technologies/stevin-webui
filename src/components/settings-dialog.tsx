@@ -67,7 +67,14 @@ type EditSession = { active: string | null; dirty: boolean; setActive: (id: stri
 const EditContext = React.createContext<EditSession | null>(null)
 const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-foreground [overflow-wrap:anywhere]">{children}</span>
 
-export const openSettings = (section: SectionId = "account") => window.dispatchEvent(new CustomEvent("hl:settings", { detail: section }))
+// Live, the dialog mounts only once the session has loaded: an open asked for before that
+// (a /usage or /account address) waits here for the dialog to pick up.
+let listening = false
+let queued: SectionId | null = null
+export const openSettings = (section: SectionId = "account") => {
+  if (listening) window.dispatchEvent(new CustomEvent("hl:settings", { detail: section }))
+  else queued = section
+}
 
 export function SettingsDialog() {
   const [open, setOpen] = React.useState(false)
@@ -94,7 +101,9 @@ export function SettingsDialog() {
     const off = () => request(() => setOpen(false))
     window.addEventListener("hl:settings", on)
     window.addEventListener("hl:settings-close", off)
-    return () => { window.removeEventListener("hl:settings", on); window.removeEventListener("hl:settings-close", off) }
+    listening = true
+    if (queued) { const section = queued; queued = null; openSettings(section) }
+    return () => { listening = false; window.removeEventListener("hl:settings", on); window.removeEventListener("hl:settings-close", off) }
   }, [request])
   const { live } = useSession()
   // Live, the dialog reads the signed-in account from core while it is open.
