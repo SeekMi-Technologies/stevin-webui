@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { CardContent } from "@/components/ui/card"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -488,10 +489,10 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
                 <TabsTrigger value="all" aria-controls={undefined} className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{all.length}</span></TabsTrigger>
               </TabsList>
             </Tabs>
-            <div className="relative ml-auto w-56 max-sm:w-full">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")} className="pl-8" />
-            </div>
+            <InputGroup className="ml-auto w-56 max-sm:w-full">
+              <InputGroupAddon><Search /></InputGroupAddon>
+              <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")} />
+            </InputGroup>
           </div>
           <div className="border-t">
             <div className="flex max-h-[26rem] flex-col divide-y overflow-y-auto">
