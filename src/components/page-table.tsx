@@ -94,7 +94,7 @@ export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub }: 
           <span title={typeof title === "string" ? title : undefined} className="truncate text-sm font-medium text-foreground">{title}</span>
           {badge}
         </div>
-        {sub && <div title={subTitle ?? (typeof sub === "string" ? sub : undefined)} className={cn("truncate text-xs text-text-secondary", wrapSub && "max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]")}>{sub}</div>}
+        {sub && <div title={subTitle ?? (typeof sub === "string" ? sub : undefined)} className={cn("truncate text-xs text-muted-foreground", wrapSub && "max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]")}>{sub}</div>}
       </div>
     </div>
   )
