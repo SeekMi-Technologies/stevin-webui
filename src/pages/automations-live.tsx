@@ -21,7 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -506,17 +506,14 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
           <Field>
             <FieldLabel htmlFor="a-max">{tr("每小时最多运行")}</FieldLabel>
             <Input id="a-max" inputMode="numeric" value={maxPerHour} onChange={(e) => setMaxPerHour(e.target.value.replace(/\D/g, ""))} placeholder={tr("不限")} />
-            <FieldDescription>{tr("事件太多时多出来的会被跳过。")}</FieldDescription>
+            <FieldDescription className="text-xs">{tr("事件太多时多出来的会被跳过。")}</FieldDescription>
           </Field>
         </SidePanel>
       }>
-        <Card>
-          <CardHeader><CardTitle>{tr("要做什么")}</CardTitle><CardDescription>{tr("每次触发时 Stevin 按这段说明去做，结果发给你。")}</CardDescription></CardHeader>
-          <CardContent><Textarea value={goal} onChange={(e) => setGoal(e.target.value)} aria-label={tr("要做什么")} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} /></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-4">
-            <div className="flex flex-col gap-1.5"><CardTitle>{tr("触发")}</CardTitle><CardDescription>{tr("任何一个触发条件满足时都会运行。")}</CardDescription></div>
+        <Block title={tr("要做什么")} hint={tr("每次触发时 Stevin 按这段说明去做，结果发给你。")}>
+          <CardContent className="border-t px-5 py-4"><Textarea value={goal} onChange={(e) => setGoal(e.target.value)} aria-label={tr("要做什么")} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} /></CardContent>
+        </Block>
+        <Block title={tr("触发")} hint={tr("任何一个触发条件满足时都会运行。")} action={
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Plus data-icon="inline-start" />{tr("添加触发")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -526,18 +523,31 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
                 {!hasCustom && <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "custom" }])}><Webhook />Webhook</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          }>
+          <CardContent className="flex flex-col gap-3 border-t px-5 py-4">
             {triggers.map((t) => <TriggerEditor key={t.key} t={t} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
             {!triggers.length && <p className="text-sm text-muted-foreground">{tr("还没有触发条件。")}</p>}
           </CardContent>
-        </Card>
-        {hasCustom && <Card>
-          <CardHeader><CardTitle>{tr("Webhook 过滤")}</CardTitle><CardDescription>{tr("只处理请求体匹配这个正则的事件；留空则全部处理。")}</CardDescription></CardHeader>
-          <CardContent><Input value={filter} onChange={(e) => setFilter(e.target.value)} className="font-mono text-sm" placeholder={'"status":\\s*"failed"'} aria-label={tr("Webhook 过滤")} /></CardContent>
-        </Card>}
+        </Block>
+        {hasCustom && <Block title={tr("Webhook 过滤")} hint={tr("只处理请求体匹配这个正则的事件；留空则全部处理。")}>
+          <CardContent className="border-t px-5 py-4"><Input value={filter} onChange={(e) => setFilter(e.target.value)} className="font-mono text-sm" placeholder={'"status":\\s*"failed"'} aria-label={tr("Webhook 过滤")} /></CardContent>
+        </Block>}
       </DetailGrid>
     </div>
+  )
+}
+
+// A block of the page: a one-line head (its name, a quiet hint, an action) over its content.
+function Block({ title, hint, action, children }: { title: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex min-h-11 items-center gap-3 py-1.5 pr-2 pl-5 text-sm">
+        <span className="shrink-0 font-medium">{title}</span>
+        {hint && <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{hint}</span>}
+        {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
+      </div>
+      {children}
+    </Card>
   )
 }
 
@@ -552,7 +562,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
       </div>
       {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
         : <Field>
-          <FieldDescription>{tr("这条规则用上面的选项说不出来，按原文编辑。")}</FieldDescription>
+          <FieldDescription className="text-xs">{tr("这条规则用上面的选项说不出来，按原文编辑。")}</FieldDescription>
           <Textarea value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" aria-label="RRULE" />
           <RuleCheck rrule={t.rrule} />
         </Field>)}
@@ -561,7 +571,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
           <FieldLabel htmlFor={`g-repo-${t.key}`}>{tr("仓库")}</FieldLabel>
           <Input id={`g-repo-${t.key}`} list={`g-repos-${t.key}`} value={t.repo} onChange={(e) => onChange({ repo: e.target.value })} placeholder="owner/name" className="font-mono text-sm" />
           <datalist id={`g-repos-${t.key}`}>{repoNames.map((n) => <option key={n} value={n} />)}</datalist>
-          {repos.data?.error && <FieldDescription>{repos.data.error}</FieldDescription>}
+          {repos.data?.error && <FieldDescription className="text-xs">{repos.data.error}</FieldDescription>}
         </Field>
         <Field>
           <FieldLabel>{tr("事件")}</FieldLabel>
@@ -578,7 +588,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
           <Field><FieldLabel htmlFor={`b-table-${t.key}`}>{tr("数据表")}</FieldLabel><Input id={`b-table-${t.key}`} value={t.table} onChange={(e) => onChange({ table: e.target.value })} /></Field>
           <Field><FieldLabel htmlFor={`b-field-${t.key}`}>{tr("盯住的字段")}</FieldLabel><Input id={`b-field-${t.key}`} value={t.watched_field} onChange={(e) => onChange({ watched_field: e.target.value })} /></Field>
         </div>
-        <FieldDescription>{tr("这个字段有了值就运行一次。")}</FieldDescription>
+        <FieldDescription className="text-xs">{tr("这个字段有了值就运行一次。")}</FieldDescription>
       </FieldGroup>}
       {t.type === "custom" && <p className="text-xs text-muted-foreground">{tr("创建后会有自己的地址和密钥，显示在自动化页面上。")}</p>}
     </div>
