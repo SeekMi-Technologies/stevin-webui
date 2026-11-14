@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, PagerBar, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
+import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -102,6 +102,10 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
     index,
     before,
     loading: short && hasNextPage,
+    // The pages read so far; with more of the ledger unread the last of them may still grow.
+    pages: Math.max(index + 1, Math.ceil((groups?.length ?? 0) / LIVE_PAGE)),
+    unread: !!hasNextPage,
+    go: (n: number) => setAt({ filter, index: n - 1 }),
     next: more && !(short && hasNextPage) ? () => setAt({ filter, index: index + 1 }) : undefined,
     previous: index > 0 ? () => setAt({ filter, index: index - 1 }) : undefined,
   }
@@ -120,11 +124,11 @@ function TaskSkeleton() {
   )
 }
 
-function ServerPager({ index, before, shown, total, previous, next }: { index: number; before: number; shown: number; total: number; previous?: () => void; next?: () => void }) {
+function ServerPager({ index, pages, unread, go, before, shown, total, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total: number; previous?: () => void; next?: () => void }) {
   if (!previous && !next) return null
-  // Core pages by cursor, so only the neighbours can be reached.
+  // The same numbers as any list; pages core has not been asked for yet stand as an ellipsis.
   return <PagerBar from={before + 1} to={before + shown} total={total} previous={previous} next={next}
-    pages={[...(previous ? [{ n: index, go: previous }] : []), { n: index + 1, active: true }, ...(next ? [{ n: index + 2, go: next }] : [])]} />
+    pages={[...pageItems(index + 1, pages, go), ...(unread ? ["gap" as const] : [])]} />
 }
 
 export function ActivityPage({ sub }: { sub?: string }) {
@@ -398,7 +402,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         </ListTable>
         )}
 
-        {live ? <ServerPager index={feed.index} before={feed.before} shown={all.length} total={count(filter)} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
+        {live ? <ServerPager index={feed.index} pages={feed.pages} unread={feed.unread} go={feed.go} before={feed.before} shown={all.length} total={count(filter)} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
       </div>
 
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,

@@ -17,7 +17,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination"
 import { Separator } from "@/components/ui/separator"
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -354,7 +354,7 @@ export function PagerBar({ from, to, total, pages, previous, next }: {
         <PaginationContent>
           <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={on(previous)} /></PaginationItem>
           {pages.map((p, i) => p === "gap"
-            ? <PaginationItem key={`gap-${i}`} aria-hidden="true" className="px-1 text-sm text-muted-foreground">…</PaginationItem>
+            ? <PaginationItem key={`gap-${i}`}><PaginationEllipsis className="text-muted-foreground" /></PaginationItem>
             : <PaginationItem key={p.n}><PaginationLink href="#" isActive={p.active} className="tabular-nums" onClick={on(p.go)}>{p.n}</PaginationLink></PaginationItem>)}
           <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={next ? undefined : -1} aria-disabled={!next} className={next ? "" : off} onClick={on(next)} /></PaginationItem>
         </PaginationContent>
@@ -363,11 +363,16 @@ export function PagerBar({ from, to, total, pages, previous, next }: {
   )
 }
 
+// The page numbers a pager shows: all of them, or for a long list the ends and the current one's neighbours.
+export function pageItems(page: number, pages: number, go: (n: number) => void) {
+  const shown = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 1)
+  return shown.flatMap((n, i) => [...(i && n - shown[i - 1] > 1 ? ["gap" as const] : []), { n, active: n === page, go: () => go(n) }])
+}
+
 export function TablePager({ paged }: { paged: Paged }) {
   if (paged.pages < 2) return null
   const { page, pages } = paged
-  const shown = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 1)
-  const items = shown.flatMap((n, i) => [...(i && n - shown[i - 1] > 1 ? ["gap" as const] : []), { n, active: n === page, go: () => paged.setPage(n) }])
+  const items = pageItems(page, pages, paged.setPage)
   return <PagerBar from={paged.start + 1} to={paged.start + paged.rows.length} total={paged.total} pages={items}
     previous={page > 1 ? () => paged.setPage(page - 1) : undefined} next={page < pages ? () => paged.setPage(page + 1) : undefined} />
 }
