@@ -294,8 +294,8 @@ export function PeoplePage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("成员")}</TableHead>
-                <TableHead className="w-32">{tr("加入时间")}</TableHead>
-                <TableHead className="hidden w-28 text-center sm:table-cell">{tr("角色")}</TableHead>
+                <TableHead className="w-24">{tr("加入时间")}</TableHead>
+                <TableHead className="hidden w-24 text-center sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 text-center md:table-cell">{tr("已绑定渠道")}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
