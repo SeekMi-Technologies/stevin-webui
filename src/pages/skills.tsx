@@ -27,8 +27,16 @@ import { CustomizeNav } from "@/components/customize"
 import { useDemo } from "@/demo"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
+import { LiveSkillsPage } from "@/pages/skills-live"
+import { useSession } from "@/session"
 
 export function SkillsPage({ sub }: { sub?: string }) {
+  const { live } = useSession()
+  if (live) return <LiveSkillsPage sub={sub} />
+  return <DemoSkillsPage sub={sub} />
+}
+
+function DemoSkillsPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const [items, setItems] = useState<Skill[]>(() => (fresh ? [] : [...seed]))
   // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).

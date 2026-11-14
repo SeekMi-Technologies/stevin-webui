@@ -87,7 +87,7 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
   library: (id) => library.find((l) => String(l.id) === id)?.name,
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
   mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
-  skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name),
+  skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
 }
 
 // The status pages (404, no network, failed) and how the demo reaches them.
@@ -455,7 +455,9 @@ export default function App() {
     window.addEventListener("hl:saved", on)
     return () => window.removeEventListener("hl:saved", on)
   }, [])
-  const [base, sub] = route.split("/")
+  // A page's record may be more than one segment (a skill is /skills/<publisher>/<name>).
+  const [base, ...rest] = route.split("/")
+  const sub = rest.join("/") || undefined
   useEffect(() => {
     let label: string
     if (base === "login") label = tr("登录")
