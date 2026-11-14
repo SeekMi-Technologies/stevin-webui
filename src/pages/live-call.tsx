@@ -41,19 +41,18 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
   const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : <Check className="text-chart-2" />
   const last = job.steps[job.steps.length - 1]
   return (
-    <Item variant={compact ? "muted" : "outline"} size="xs" className={cn("flex-col items-stretch gap-2 rounded-xl px-3 py-2 text-left", compact && "mx-auto w-full max-w-[34rem]")}>
-      <div className="flex items-center gap-2">
+    <Item variant={compact ? "muted" : "outline"} size="xs" className={cn("flex-col items-stretch gap-1 rounded-xl px-3 py-2 text-left", compact && "mx-auto w-full max-w-[34rem]")}>
+      <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1.5">
         <ItemMedia variant="icon" className="size-5">{icon}</ItemMedia>
-        <ItemContent className="min-w-0"><ItemTitle className="w-full font-normal">{job.title || job.request}</ItemTitle>{last?.text && running && <ItemDescription className="truncate text-xs">{last.text}</ItemDescription>}</ItemContent>
-        <ItemActions className="shrink-0 text-xs text-muted-foreground">{STATE_LABEL[job.state] ?? job.state}</ItemActions>
+        <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full font-normal">{job.title || job.request}</ItemTitle>{last?.text && running && <ItemDescription className="truncate text-xs">{last.text}</ItemDescription>}</ItemContent>
+        <ItemActions className="ml-auto shrink-0 gap-2 text-xs text-muted-foreground">
+          {running && job.mode === "client" ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : waiting ? <>
+            <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
+            <Button size="sm" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "approved" : "send")}>{job.deciding === "yes" ? <Spinner /> : null}{job.state === "approval" ? tr("批准") : tr("确认")}</Button>
+          </> : STATE_LABEL[job.state] ?? job.state}
+        </ItemActions>
       </div>
-      {(waiting || (running && job.mode === "client")) && <div className="flex flex-wrap items-center justify-end gap-2">
-        {job.error && <span className="mr-auto text-xs text-destructive">{job.error}</span>}
-        {running ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : <>
-          <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
-          <Button size="sm" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "approved" : "send")}>{job.deciding === "yes" ? <Spinner /> : null}{job.state === "approval" ? tr("批准") : tr("确认")}</Button>
-        </>}
-      </div>}
+      {job.error && (waiting || running) && <span className="pl-7 text-xs text-destructive">{job.error}</span>}
     </Item>
   )
 }
@@ -152,9 +151,9 @@ export function LiveCallPage() {
               <VoiceLens label={label} state={call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "listening" ? "muted" : phase} />
             </div>
             <p className="mt-2 text-sm font-medium text-muted-foreground" aria-hidden="true">{label}</p>
-            <div className="flex h-14 w-full max-w-[36rem] shrink-0 flex-col items-center justify-end overflow-hidden mask-t-from-75%">
+            <div className="mt-2 flex min-h-14 w-full max-w-[36rem] shrink-0 flex-col items-center justify-end">
               {live && last ? (
-                <p key={last.key} aria-live="polite" className={cn("text-base leading-7 duration-300 animate-in fade-in", last.who === "you" && "text-muted-foreground")}>{last.text}</p>
+                <p key={last.key} aria-live="polite" className={cn("line-clamp-2 text-base leading-7 duration-300 animate-in fade-in", last.who === "you" && "text-muted-foreground")}>{last.text}</p>
               ) : (
                 <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
               )}

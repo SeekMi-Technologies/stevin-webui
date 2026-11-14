@@ -317,8 +317,8 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <ConfirmSetting label={tr("你开口时压低 Stevin 的声音")} description={tr("在本机立刻降低音量，不等服务器判断你是否在打断。")} value={data.duck} display={(v) => v ? tr("已启用") : tr("已停用")} onSave={(duck) => setData((d) => ({ ...d, duck }))}>
         {(value, select) => <Switch checked={value} onCheckedChange={select} aria-label={tr("你开口时压低 Stevin 的声音")} />}
       </ConfirmSetting>
+      <MicPermission />
     </Block>
-    <Block title={tr("麦克风权限")} description={tr("开始对话时浏览器会询问，也可以现在先允许。")}><SettingRow inline label={tr("麦克风权限")}><StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="outline">{tr("允许")}</Button></SettingRow></Block>
   </>
   return null
 }
@@ -480,18 +480,39 @@ function PhoneRow() {
 
 // Live's own address as a QR code: scanned, it opens 实时对话 on the phone, which signs in like
 // any other device. Core gives the address (voice.live_url); the page draws the code.
+// The browser's own answer for the microphone, kept current; 允许 asks for it and lets it go.
+function MicPermission() {
+  const [state, setState] = React.useState<PermissionState | "unknown">("unknown")
+  React.useEffect(() => {
+    let status: PermissionStatus | undefined
+    const on = () => { if (status) setState(status.state) }
+    navigator.permissions?.query({ name: "microphone" as PermissionName }).then((s) => { status = s; on(); s.addEventListener("change", on) }).catch(() => {})
+    return () => status?.removeEventListener("change", on)
+  }, [])
+  const ask = async () => {
+    try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); setState("granted") }
+    catch { setState("denied"); toast.error(tr("没能打开麦克风。请在浏览器里允许使用麦克风。")) }
+  }
+  return (
+    <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始对话时浏览器会询问，也可以现在先允许。")}>
+      {state === "granted" ? <StatusBadge tone="ok">{tr("已允许")}</StatusBadge> : state === "denied" ? <StatusBadge tone="bad">{tr("已拒绝")}</StatusBadge> : <>
+        <StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="outline" onClick={() => void ask()}>{tr("允许")}</Button>
+      </>}
+    </SettingRow>
+  )
+}
+
 function LiveQr({ url }: { url: string }) {
   return (
-    <section className="flex items-center gap-5 rounded-lg border p-4">
-      <QRCodeSVG value={url} size={96} marginSize={2} className="shrink-0 rounded-md border bg-white" />
-      <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="text-base font-medium">{tr("在手机上使用实时对话")}</h3>
-        <p className="text-xs text-muted-foreground">{tr("用手机相机扫码打开，登录后即可通话。")}</p>
-        <div className="mt-2 flex items-center gap-2">
-          <span className="truncate font-mono text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
-          <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard?.writeText(url); toast(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
+    <Block title={tr("在手机上使用")} description={tr("用手机相机扫码打开，登录后即可通话。")}>
+      <div className="flex items-center gap-4">
+        <QRCodeSVG value={url} size={88} marginSize={2} className="shrink-0 rounded-md border bg-white" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-sm">{tr("实时对话")}</span>
+          <span className="truncate text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
         </div>
+        <Button variant="outline" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
       </div>
-    </section>
+    </Block>
   )
 }
