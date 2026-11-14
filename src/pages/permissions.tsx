@@ -346,6 +346,12 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       </div>
       )}
 
+      {/* The legend, as the reference: the locked column and the unsaved dot explained once. */}
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-2"><Lock aria-hidden="true" className="size-4" />{tr("所有者始终拥有全部权限")}</span>
+        <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("未保存的改动")}</span>
+      </p>
+
       {/* The save bar: floats at the foot while there are unsaved cells, as the sheet's footer.
           Sticky, so it sits over the table and settles under it at the page's end. */}
       {(dirty || saved) && (

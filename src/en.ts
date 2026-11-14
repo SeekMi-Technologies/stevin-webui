@@ -405,6 +405,8 @@ export const en: Record<string, string> = {
   "{0} 处未保存": "{0} unsaved changes",
   "影响 {0} 人": "affects {0} people",
   "权限已保存": "Permissions saved",
+  "所有者始终拥有全部权限": "Owners always have every permission",
+  "未保存的改动": "Unsaved change",
   "保存改动": "Save changes",
   "已记在「最近的改动」里。": "Recorded under Recent changes.",
   "展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。与默认值不同的单元格会高亮显示。":
