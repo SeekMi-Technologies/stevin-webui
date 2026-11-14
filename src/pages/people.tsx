@@ -299,7 +299,7 @@ export function PeoplePage() {
                   <TableRow key={`invite-${p.id ?? p.email}`} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
                     <TableCell colSpan={5} className="whitespace-normal">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
                           <div className="text-sm font-medium">{tr("撤销对 {0} 的邀请？", [p.email])}</div>
                           <div className="text-xs text-muted-foreground">{tr("邀请链接立即失效，可以再次邀请。")}</div>
                         </div>
@@ -339,7 +339,7 @@ export function PeoplePage() {
                 <TableRow key={p.id ?? p.email} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
                   <TableCell colSpan={5} className="whitespace-normal">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
                         <div className="text-sm font-medium">{tr("停用 {0} 的账号？", [p.name])}</div>
                         <div className="text-xs text-muted-foreground">{tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")}</div>
                       </div>
