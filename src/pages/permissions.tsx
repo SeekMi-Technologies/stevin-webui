@@ -36,8 +36,8 @@ import { useSession } from "@/session"
 // Editing is in place: every cell is a control (a checkbox; a scope or ask level is its word,
 // which opens a menu), except the owner's column, which is locked. An unsaved cell carries an
 // amber dot and its column sits on a faint band; a bar floats at the foot counting the unsaved
-// cells with 放弃 / 保存改动, and says 权限已保存 for a moment after. A cell that differs from the
-// default is tinted, and 已修改 counts them (its segment shows only the permissions that differ).
+// cells with 放弃 / 保存改动, and says 权限已保存 for a moment after. 已修改 counts the cells that
+// differ from the default (its segment shows only the permissions that differ).
 // Saving writes each cell and adds each change to 最近的改动.
 type GroupId = string
 type Group = { id: GroupId; title: string; rows: Row[] }
@@ -108,7 +108,6 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
   onChange: (rowId: string, r: Role, v: Value) => void
   model: Model
 }) {
-  const changed = isChanged(model)
   const VALUE_LABEL = { label: (row: Row, v: Value) => model.valueLabel(row, v) }
   const ROLE_LABEL = model.roleLabel
   const dot = (on: boolean) => on && <span aria-hidden="true" className="absolute top-1/2 -right-3 size-1.5 -translate-y-1/2 rounded-full bg-warning" />
@@ -140,7 +139,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
             const locked = r === "owner"
             const name = `${ROLE_LABEL[r]} · ${row.label}`
             return (
-              <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center whitespace-normal break-words leading-5", changed(g.id, row, r) ? "bg-warning-soft" : (dirtyRoles.includes(r) || hover === r) && "bg-muted/40")}>
+              <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center whitespace-normal break-words leading-5", (dirtyRoles.includes(r) || hover === r) && "bg-muted/40")}>
                 {row.scoped ? (
                   locked ? <span className="text-xs text-muted-foreground">{VALUE_LABEL.label(row, row.v[r])}</span> : (
                     <span className="relative inline-flex">
@@ -291,7 +290,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       ]}>
         <Tooltip>
           <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
-          <TooltipContent className="max-w-72">{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。与默认值不同的单元格会高亮显示。")}</TooltipContent>
+          <TooltipContent className="max-w-72">{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</TooltipContent>
         </Tooltip>
         {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
             unfolding under the toolbar. */}
@@ -363,7 +362,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
           <div className="min-w-0 flex-1">
             {dirty ? (
               <>
-                <div className="text-sm font-medium">{tr("{0} 处未保存", [unsavedCells.length])}</div>
+                <div className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("{0} 处未保存", [unsavedCells.length])}</div>
                 <div className="truncate text-xs text-muted-foreground">{dirtyRoles.map((r) => ROLE_LABEL[r]).join("、")} · {tr("影响 {0} 人", [affected])}</div>
               </>
             ) : (

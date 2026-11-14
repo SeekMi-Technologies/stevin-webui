@@ -409,8 +409,8 @@ export const en: Record<string, string> = {
   "未保存的改动": "Unsaved change",
   "保存改动": "Save changes",
   "已记在「最近的改动」里。": "Recorded under Recent changes.",
-  "展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。与默认值不同的单元格会高亮显示。":
-    "Expand a group and click a cell to change it, then Save changes at the foot. The owner's permissions are fixed. Cells that differ from the default are highlighted.",
+  "展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。":
+    "Expand a group and click a cell to change it, then Save changes at the foot. The owner's permissions are fixed. Customized lists only the permissions that differ from the default.",
   "切换到「全部」，展开分组后直接点击格子即可修改。": "Switch to All, expand a group and click a cell to change it.",
   "未设置 — 助手会主动询问": "Not set — the assistant will ask",
   "来自开发者后台（永不离开服务器）": "From the developer console (never leaves the server)",
