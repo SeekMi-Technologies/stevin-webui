@@ -16,6 +16,7 @@ import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/com
 import { Input } from "@/components/ui/input"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { Spinner } from "@/components/ui/spinner"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { lang, setLang, tr } from "@/i18n"
 import { AuthApiError, completeSignIn, isLiveAuth, passwordLogin, sanitizeNext, sendEmailCode, ssoStartUrl, verifyEmailCode, type SsoProvider } from "@/lib/auth-api"
@@ -49,6 +50,7 @@ const SSO_ERRORS: Record<string, string> = {
 // password for it, with 发送验证码 a link away; then the code. An invitation (?email=) starts
 // at the second step with its address filled in.
 type LoginStep = "email" | "password" | "code"
+type LoginMethod = "password" | "code"
 
 const PROVIDER_ART = { feishu: feishuLogo, lark: feishuLogo, google: googleLogo, slack: slackLogo }
 const PROVIDER_NAMES = { feishu: "Feishu", lark: "Lark", google: "Google", slack: "Slack" }
@@ -126,6 +128,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
   const ssoError = Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : undefined
   const [email, setEmail] = useState(params.get("email") || "")
   const [step, setStep] = useState<LoginStep>(params.get("email") ? "password" : "email")
+  const [method, setMethod] = useState<LoginMethod>("password")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [sentEmail, setSentEmail] = useState("")
@@ -149,7 +152,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
   function go(to: LoginStep) {
     setStep(to)
     setError("")
-    if (to === "email") { setPassword(""); setCode(""); setResendUntil(0); setResendSeconds(0) }
+    if (to === "email") { setMethod("password"); setPassword(""); setCode(""); setResendUntil(0); setResendSeconds(0) }
   }
 
   async function loginWithPassword() {
@@ -252,7 +255,24 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
           {step === "password" && <>
             <LoginHeading />
             {emailLine}
-            <form onSubmit={(event) => { event.preventDefault(); void loginWithPassword() }}>
+            {/* Password by default; the code a tab away (no auto-send: the person picks it). The
+                form under the tabs is the panel, so the triggers point at nothing. */}
+            <Tabs value={method} onValueChange={(value) => { if (value === "password" || value === "code") { setMethod(value); setError("") } }}>
+              <TabsList aria-label={tr("登录方式")} className="w-full">
+                <TabsTrigger value="password" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("密码")}</TabsTrigger>
+                <TabsTrigger value="code" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("邮箱验证码")}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            {method === "code" ? (
+              <form key="code" onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
+                <FieldGroup className="gap-4">
+                  <p className="text-sm text-muted-foreground">{tr("我们会把 6 位验证码发送到上面的邮箱，10 分钟内有效。")}</p>
+                  {error && <FieldError>{error}</FieldError>}
+                  <Button type="submit" className="h-9 w-full" autoFocus disabled={!!busy}>{busy === "send" && <Spinner aria-hidden="true" />}{busy === "send" ? tr("发送中…") : tr("发送验证码")}</Button>
+                </FieldGroup>
+              </form>
+            ) : (
+            <form key="password" onSubmit={(event) => { event.preventDefault(); void loginWithPassword() }}>
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
@@ -265,9 +285,10 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                 </Field>
                 <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "login" && <Spinner aria-hidden="true" />}{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
                 {/* No password, or forgotten: the code goes to the same address. */}
-                <Button type="button" variant="ghost" size="sm" className="self-center text-sm leading-5" disabled={!!busy} onClick={() => void sendCode()}>{busy === "send" && <Spinner aria-hidden="true" />}{busy === "send" ? tr("发送中…") : tr("忘记密码？发送邮箱验证码")}</Button>
+                <Button type="button" variant="ghost" size="sm" className="self-center text-sm leading-5" disabled={!!busy} onClick={() => { setMethod("code"); setError("") }}>{tr("忘记密码？用验证码登录")}</Button>
               </FieldGroup>
             </form>
+            )}
           </>}
           {step === "code" && <>
             <div className="flex flex-col gap-1">
