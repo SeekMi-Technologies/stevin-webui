@@ -30,7 +30,7 @@ import { useSession } from "@/session"
 // the cards' 12px corners, no card padding), a 40-tall head on a muted band naming each role
 // and who holds it (the owner's locked). The permissions sit in groups; a group is a 48-tall row
 // on a faint band with a keyboard-accessible disclosure button, its count, and what each role has.
-// A permission is a 48-tall row: its name, then ? with its description and what its scopes mean. A cell is a tick (a
+// A permission is a 44-tall row, as the people list: its name, then ? with its description and what its scopes mean. A cell is a tick (a
 // permission), a scope (无 · 本人 · 全部) or an ask level.
 //
 // Editing is in place: every cell is a control (a checkbox; a scope or ask level is its word,
@@ -116,7 +116,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
       <TableRow className="h-12 hover:bg-transparent">
         <TableCell className="rounded-l-lg bg-muted/30 pl-2 font-medium text-foreground">
-          <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
+          <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
             <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
           </Button>
         </TableCell>
@@ -125,7 +125,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       </TableBody>
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
       {rows.map((row) => (
-        <TableRow key={row.id} className="h-12">
+        <TableRow key={row.id} className="h-11">
           <TableCell className="pl-9">
             {/* One line: the name, then ? with what it does (and what its scopes mean). */}
             <span className="flex min-w-0 items-center gap-1.5">
