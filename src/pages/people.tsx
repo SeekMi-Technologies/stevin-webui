@@ -241,8 +241,8 @@ export function PeoplePage() {
         { value: "all", label: tr("全部"), count: members.length },
         // Below people:accounts core sends no account state, so there is nothing to split by.
         ...(withAccounts ? [
-          { value: "account", label: tr("可登录"), count: members.filter(LOGIN).length },
-          { value: "roster", label: tr("仅通讯录"), count: members.filter((p) => p.account === "none").length },
+          { value: "account", label: tr("已开账号"), count: members.filter(LOGIN).length },
+          { value: "roster", label: tr("未开账号"), count: members.filter((p) => p.account === "none").length },
         ] : []),
       ]}>
         <ListIcons>
