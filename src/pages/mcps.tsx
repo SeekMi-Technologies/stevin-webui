@@ -95,7 +95,6 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-32 md:table-cell">{view === "yours" ? tr("已启用 / 总工具") : tr("工具数量")}</TableHead>
               <TableHead className="w-32">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -106,7 +105,6 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
               return (
                 <OpenableTableRow key={m.id} onOpen={() => openDetail("mcps", m.id)}>
                   <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} /> : <Server />}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
-                  <TableCell className="hidden md:table-cell tabular-nums">{mine ? tr("{0}/{1} 个", [mine.enabled, m.tools]) : tr("{0} 个", [m.tools])}</TableCell>
                   <TableCell onClick={(e) => mine || e.stopPropagation()}>
                     {mine ? (mine.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>)
                       : <Button size="sm" variant="outline" onClick={() => install(m as (typeof mcpCatalog)[number])}>{tr("安装")}</Button>}

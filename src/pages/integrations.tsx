@@ -125,7 +125,6 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-24 md:table-cell">{tr("能力数量")}</TableHead>
               <TableHead className="w-36">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -137,7 +136,6 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
               return (
                 <OpenableTableRow key={i.id} onOpen={() => openDetail("integrations", i.id)}>
                   <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[i.id] ? <BrandIcon icon={BRAND_ICONS[i.id]} /> : <Icon />}</LogoTile>} title={i.name} sub={i.status === "error" ? i.issue?.summary : i.desc} /></TableCell>
-                  <TableCell className="hidden md:table-cell tabular-nums">{tr("{0} 项", [i.caps])}</TableCell>
                   <TableCell onClick={(e) => yours(i) || e.stopPropagation()}>
                     {yours(i) ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" onClick={() => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i)}>{isBuiltin(i) ? tr("启用") : tr("连接")}</Button>}
                   </TableCell>
