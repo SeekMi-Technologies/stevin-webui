@@ -10,13 +10,14 @@ import { MenuSelect } from "@/components/menu-select"
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
 import * as React from "react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ArrowUpDown, Ellipsis, Inbox, ListFilter, Search, X } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination"
 import { Separator } from "@/components/ui/separator"
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -105,7 +106,12 @@ export type RowMenuItem =
   | "separator"
 
 // A row's ⋯ menu. A click on it never reaches the row's own click (which opens the row).
-export function RowMenu({ items, label = tr("更多操作") }: { items: RowMenuItem[]; label?: string }) {
+export function RowMenu({ items: given, label = tr("更多操作") }: { items: RowMenuItem[]; label?: string }) {
+  // A separator only ever stands between two items: callers leave out what the viewer may not do,
+  // which can strand one at an end or beside another.
+  const items = given.filter((it, i) => it !== "separator" || (given.slice(0, i).some((x) => x !== "separator") && given[i - 1] !== "separator" && given.slice(i + 1).some((x) => x !== "separator")))
+  // Nothing this viewer may do with the row: no ⋯ rather than one that opens on nothing.
+  if (!items.length) return null
   return (
     <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
       <DropdownMenu>
@@ -336,22 +342,58 @@ export function FillerRows({ paged, cols }: { paged: Paged; cols: number }) {
 }
 
 // Under a list with more than one page: where you are on the left, the pages on the right.
-export function TablePager({ paged }: { paged: Paged }) {
-  if (paged.pages < 2) return null
-  const go = (p: number) => (e: React.MouseEvent) => { e.preventDefault(); if (p >= 1 && p <= paged.pages) paged.setPage(p) }
+// The one pager every list draws: where you are on the left; previous, the pages that can be
+// reached (a list too long for all of them keeps the ends and the current one's neighbours),
+// next on the right.
+export function PagerBar({ from, to, total, pages, previous, next }: {
+  from: number; to: number; total: number
+  pages: ({ n: number; active?: boolean; go?: () => void } | "gap")[]
+  previous?: () => void; next?: () => void
+}) {
   const off = "pointer-events-none opacity-50"
+  const on = (f?: () => void) => (e: React.MouseEvent) => { e.preventDefault(); f?.() }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [paged.start + 1, paged.start + paged.rows.length, paged.total])}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [from, to, total])}</span>
       <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
         <PaginationContent>
-          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={paged.page === 1 ? -1 : undefined} aria-disabled={paged.page === 1} className={paged.page === 1 ? off : ""} onClick={go(paged.page - 1)} /></PaginationItem>
-          {Array.from({ length: paged.pages }, (_, i) => (
-            <PaginationItem key={i}><PaginationLink href="#" isActive={paged.page === i + 1} className="tabular-nums" onClick={go(i + 1)}>{i + 1}</PaginationLink></PaginationItem>
-          ))}
-          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={paged.page === paged.pages ? -1 : undefined} aria-disabled={paged.page === paged.pages} className={paged.page === paged.pages ? off : ""} onClick={go(paged.page + 1)} /></PaginationItem>
+          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={on(previous)} /></PaginationItem>
+          {pages.map((p, i) => p === "gap"
+            ? <PaginationItem key={`gap-${i}`}><PaginationEllipsis className="text-muted-foreground" /></PaginationItem>
+            : <PaginationItem key={p.n}><PaginationLink href="#" isActive={p.active} className="tabular-nums" onClick={on(p.go)}>{p.n}</PaginationLink></PaginationItem>)}
+          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={next ? undefined : -1} aria-disabled={!next} className={next ? "" : off} onClick={on(next)} /></PaginationItem>
         </PaginationContent>
       </Pagination>
+    </div>
+  )
+}
+
+// The page numbers a pager shows: all of them, or for a long list the ends and the current one's neighbours.
+export function pageItems(page: number, pages: number, go: (n: number) => void) {
+  const shown = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 1)
+  return shown.flatMap((n, i) => [...(i && n - shown[i - 1] > 1 ? ["gap" as const] : []), { n, active: n === page, go: () => go(n) }])
+}
+
+export function TablePager({ paged }: { paged: Paged }) {
+  if (paged.pages < 2) return null
+  const { page, pages } = paged
+  const items = pageItems(page, pages, paged.setPage)
+  return <PagerBar from={paged.start + 1} to={paged.start + paged.rows.length} total={paged.total} pages={items}
+    previous={page > 1 ? () => paged.setPage(page - 1) : undefined} next={page < pages ? () => paged.setPage(page + 1) : undefined} />
+}
+
+// What stands in for a list while core answers: a toolbar's worth, then rows of a mark, a name and a detail.
+export function ListSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col">
+      <div className="flex items-center gap-4 border-b pb-3"><Skeleton className="h-3 w-16" /><Skeleton className="ml-auto h-3 w-24" /></div>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 border-b py-3.5">
+          <Skeleton className="size-9 shrink-0 rounded-lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-48 max-w-full" /><Skeleton className="h-3 w-72 max-w-full" /></div>
+          <Skeleton className="hidden h-3 w-24 sm:block" />
+        </div>
+      ))}
     </div>
   )
 }

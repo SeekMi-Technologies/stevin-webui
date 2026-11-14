@@ -25,6 +25,7 @@ import { api, ApiError } from "@/lib/api"
 import { stamp } from "@/lib/tasks"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
 import { useSession } from "@/session"
+import { BlockSkeleton } from "@/components/detail"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
 // the cards' 12px corners, no card padding), a 40-tall head on a muted band naming each role
@@ -114,22 +115,22 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
   return (
     <>
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
-      <TableRow className="h-12 hover:bg-transparent">
-        <TableCell className="rounded-l-lg bg-muted/30 pl-2 font-medium text-foreground">
+      <TableRow className="h-12 hover:bg-transparent has-aria-expanded:bg-transparent">
+        <TableCell className="bg-muted/30 pl-2! font-medium text-foreground">
           <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
             <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
           </Button>
         </TableCell>
-        {ROLES.map((r, index) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", index === ROLES.length - 1 && "rounded-r-lg", hover === r && "bg-muted/60")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
+        {ROLES.map((r) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", hover === r && "bg-muted/60")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
       </TableRow>
       </TableBody>
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
       {rows.map((row) => (
         <TableRow key={row.id} className="h-11">
-          <TableCell className="pl-9">
+          <TableCell className="pl-3! sm:pl-9!">
             {/* One line: the name, then ? with what it does (and what its scopes mean). */}
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="min-w-0 truncate leading-5 text-foreground">{row.label}</span>
+              <span className="min-w-0 leading-5 text-foreground max-sm:whitespace-normal sm:truncate">{row.label}</span>
               {(row.description || row.scopeHint) && (
                 <Tooltip>
                   <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [row.label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
@@ -205,16 +206,38 @@ export function PermissionsPage() {
       <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
     </Alert>
   )
-  if (!model) return <div aria-busy="true" className="h-64" />
+  if (!model) return <BlockSkeleton />
   const permLabel = (id: string) => model.groups.flatMap((g) => g.rows).find((row) => row.id === id)
+  // Core's audit names people by id and actions by key: said here as who did what to whom.
+  const folk = people.data?.people ?? []
+  const person = (ref: string) => { const p = folk.find((x) => x.id === ref || x.open_id === ref || x.email === ref); return p ? p.name || p.email || tr("成员") : "" }
+  const short = (ref: string) => ref.includes("@") ? ref : tr("已移除的成员")
+  const roleName = (v: string) => model.roleLabel[v as Role] ?? v
+  const modelName = (v: string) => v === "deployment-default" ? tr("跟随默认") : v
+  const STATUS: Record<string, string> = { active: tr("启用"), disabled: tr("停用"), invited: tr("已邀请") }
+  const MODEL_USE: Record<string, string> = { "model.task": tr("任务"), "model.chat": tr("对话"), "model.automation": tr("自动化") }
+  const change = (before: string, after: string, say: (v: string) => string) => before || after ? `${before ? say(before) : "—"} → ${after ? say(after) : "—"}` : ""
+  const listDiff = (before: string, after: string) => {
+    const a = new Set(before.split(",").map((x) => x.trim()).filter(Boolean)), b = new Set(after.split(",").map((x) => x.trim()).filter(Boolean))
+    return [...[...b].filter((x) => !a.has(x)).map((x) => `+ ${x}`), ...[...a].filter((x) => !b.has(x)).map((x) => `− ${x}`)].join("  ")
+  }
   const entries: AuditEntry[] = (audit.data?.entries ?? []).map((e) => {
     const row = permLabel(e.permission)
     const role = model.roleLabel[e.target as Role]
     const value = (v: string) => row ? model.valueLabel(row, v as Value) : v
+    const whom = person(e.target) || short(e.target)
+    const [what, to] =
+      row && role ? [tr("修改了 {0} · {1}", [role, row.label]), change(e.before, e.after, value)]
+      : e.action === "user.role" ? [tr("修改了 {0} 的角色", [whom]), change(e.before, e.after, roleName)]
+      : e.action === "user.status" ? [tr("修改了 {0} 的账号状态", [whom]), change(e.before, e.after, (v) => STATUS[v] ?? v)]
+      : e.action === "user.invite" ? [tr("邀请了 {0}", [whom]), ""]
+      : e.action === "user.provision" ? [tr("给 {0} 开通了账号", [whom]), ""]
+      : MODEL_USE[e.action] ? [tr("修改了{0}的默认模型", [MODEL_USE[e.action]]), change(e.before, e.after, modelName)]
+      : e.action.startsWith("pkg_allow") ? [tr("修改了可安装的软件包"), listDiff(e.before, e.after)]
+      : [tr("修改了设置"), change(e.before, e.after, (v) => v)]
     return {
-      who: e.actor,
-      what: row && role ? tr("修改了 {0} · {1}", [role, row.label]) : [e.action, e.target, e.permission].filter(Boolean).join(" · "),
-      to: e.before || e.after ? `${e.before ? value(e.before) : "—"} → ${e.after ? value(e.after) : "—"}` : "",
+      who: person(e.actor) || short(e.actor),
+      what, to,
       at: stamp(e.ts)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? e.ts,
     }
   })
@@ -317,13 +340,13 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               {tr("最近的改动")}
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
             </div>
-            <ul className="divide-y border-t">
+            <ul className="max-h-[25rem] divide-y overflow-y-auto border-t">
               {!audit.length && <li className="flex h-10 items-center px-4 text-sm text-muted-foreground">{tr("尚无权限变更记录。")}</li>}
               {audit.map((a, i) => (
                 <li key={i} className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:flex-nowrap sm:py-0">
-                  <span className="shrink-0 text-foreground">{a.who}</span>
-                  <span className="min-w-0 text-muted-foreground sm:truncate">{a.what}</span>
-                  {a.to && <Badge variant="outline" className="shrink-0">{a.to}</Badge>}
+                  <span className="max-w-56 shrink-0 truncate text-foreground">{a.who}</span>
+                  <span className="min-w-0 shrink-[2] text-muted-foreground sm:truncate" title={a.what}>{a.what}</span>
+                  {a.to && <Badge variant="outline" className="max-w-full min-w-0 shrink justify-start font-normal sm:max-w-[45%]" title={a.to}><span className="truncate">{a.to}</span></Badge>}
                   <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">{a.at}</span>
                 </li>
               ))}
@@ -336,13 +359,13 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
       ) : (
       <div className="overflow-x-auto rounded-xl border">
-        <Table className="min-w-[640px] table-fixed">
+        <Table className="table-fixed sm:min-w-[640px] max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:text-xs">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-auto w-[40%] py-2 pl-4 text-xs font-normal text-muted-foreground align-bottom">{tr("权限")}</TableHead>
+              <TableHead className="h-auto w-[36%] py-2 pl-4! text-xs sm:w-[40%] font-normal text-muted-foreground align-bottom">{tr("权限")}</TableHead>
               {ROLES.map((r) => (
                 <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle", (dirtyRoles.includes(r) || hover === r) && "bg-muted")}>
-                  <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />}{ROLE_LABEL[r]}</span>
+                  <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground max-sm:hidden" />}{ROLE_LABEL[r]}</span>
                   {/* Who holds the role; an amber dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
                     {dirtyRoles.includes(r) && <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />}{tr("{0} 人", [headcount.byRole[r] ?? 0])}

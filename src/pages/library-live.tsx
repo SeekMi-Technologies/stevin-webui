@@ -7,18 +7,20 @@ import { useQuery } from "@tanstack/react-query"
 import { CircleAlert, Download, Eye, FileAudio, FileText, Library, Link2, RotateCw } from "lucide-react"
 import { toast } from "sonner"
 
-import { DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { CardContent } from "@/components/ui/card"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { stamp } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
+import { ListSkeleton } from "@/components/page-table"
+import { DetailSkeleton } from "@/components/detail"
 
 type Listed = {
   id: string; kind: string; created: string | null; chars: number; person_id: string; person_name: string
@@ -40,6 +42,19 @@ const minutes = (s: number) => s >= 60 ? tr("{0} 分钟", [Math.round(s / 60)]) 
 const bytes = (n: number) => n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`
 const when = (iso: string | null) => stamp(iso)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? "—"
 const nameOf = (a: { kind: string; title: string; filename?: string; created: string | null }) => isFile(a) ? a.filename || tr("文件") : a.title || tr("通话 {0}", [when(a.created)])
+const typeOf = (a: { kind: string; filename?: string }) => isFile(a) ? a.filename?.includes(".") ? a.filename.split(".").pop()!.toUpperCase() : tr("文件") : tr("逐字稿")
+// A transcript without sections still arrives one turn a line: "[00:10–00:12] speaker_0: text".
+const TURN = /^\[(\d[\d:]*)\s*[–-]\s*[\d:]+\]\s*(?:([^:：]{1,40})[:：]\s*)?(.*)$/
+const turnsOf = (body: string) => {
+  const lines = body.split("\n").filter((l) => l.trim())
+  const turns = lines.map((l) => TURN.exec(l))
+  return lines.length && turns.every(Boolean) ? turns.map((m) => ({ at: m![1], who: m![2]?.trim() ?? "", text: m![3] })) : null
+}
+// Core names a language by its ISO 639 code and an unnamed voice "speaker_0": said in words here.
+const LANGUAGES: Record<string, string> = { zho: "中文", cmn: "中文", zh: "中文", yue: "粤语", eng: "英语", en: "英语", jpn: "日语", ja: "日语", kor: "韩语", ko: "韩语", fra: "法语", fr: "法语", deu: "德语", de: "德语", spa: "西班牙语", es: "西班牙语" }
+const languageName = (code: string) => { const k = code.toLowerCase().split(/[-_]/)[0]; return LANGUAGES[k] ? tr(LANGUAGES[k]) : code }
+const speakerName = (who: string) => { const m = /^speaker[_ ]?(\d+)$/i.exec(who); return m ? tr("说话人 {0}", [Number(m[1]) + 1]) : who }
+const Aside = ({ children }: { children: React.ReactNode }) => <span className="pr-3 text-xs text-muted-foreground tabular-nums">{children}</span>
 const sizeOf = (a: Listed) => isFile(a) ? bytes(a.size_bytes) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])
 
 export function LiveLibraryPage({ sub }: { sub?: string }) {
@@ -57,6 +72,7 @@ function LiveLibraryList() {
   const rows = all.filter((a) => (kind === "all" || (kind === "file") === isFile(a)) && (owner === "all" || a.person_id === owner))
   const tools = useListTools(rows, (a) => `${nameOf(a)} ${a.summary}`, byName((a: Listed) => nameOf(a)))
   const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
+  useListed("library", tools.rows.map((a) => `/library/${a.id}`))
   if (list.error && !list.data) return (
     <Alert variant="destructive">
       <CircleAlert />
@@ -79,7 +95,7 @@ function LiveLibraryList() {
         </ListIcons>
       </ListToolbar>
       <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owners.find(([id]) => id === owner)?.[1] ?? owner}`, onClear: () => setOwner("all") }]} />
-      {!list.data ? <div aria-busy="true" className="h-64" /> : all.length === 0 ? (
+      {!list.data ? <ListSkeleton /> : all.length === 0 ? (
         <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
         <ListTable>
@@ -94,7 +110,7 @@ function LiveLibraryList() {
           <TableBody>
             {paged.rows.map((a) => (
               <OpenableTableRow key={a.id} onOpen={() => openDetail("library", a.id)}>
-                <TableCell className="max-w-0"><NameCell media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>} title={nameOf(a)} sub={a.person_name || undefined} /></TableCell>
+                <TableCell className="max-w-0"><NameCell media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>} title={nameOf(a)} sub={[typeOf(a), a.person_name].filter(Boolean).join(" · ")} /></TableCell>
                 <TableCell className="hidden tabular-nums sm:table-cell">{sizeOf(a)}</TableCell>
                 <TableCell className="text-muted-foreground! tabular-nums">{when(a.created)}</TableCell>
                 <TableCell>
@@ -126,8 +142,9 @@ function LiveArtifact({ id }: { id: string }) {
       <AlertDescription>{errorText(one.error)}</AlertDescription>
     </Alert>
   )
-  if (!a) return <div aria-busy="true" className="h-64" />
+  if (!a) return <DetailSkeleton />
   const file = isFile(a)
+  const turns = file || a.sections.length ? null : turnsOf(a.body)
   const name = nameOf(a)
   const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
   const jump = (sid: string) => { setActive(sid); refs.current[sid]?.scrollIntoView({ behavior: "smooth", block: "center" }); window.setTimeout(() => setActive(null), 1300) }
@@ -136,17 +153,17 @@ function LiveArtifact({ id }: { id: string }) {
       <DetailHead
         media={file ? <FileText /> : <FileAudio />}
         title={name}
-        meta={<><span>{file ? (a.filename?.split(".").pop()?.toUpperCase() ?? tr("文件")) : tr("逐字稿")}</span><span>{file ? bytes(a.size_bytes ?? 0) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])}</span></>}
+        meta={<><span>{typeOf(a)}</span><span>{file ? bytes(a.size_bytes ?? 0) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])}</span></>}
         actions={<>
-          {a.download && <Button variant="outline" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
+          {a.download && (!file || a.body) && <Button variant="outline" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
           <HeadMore><DropdownMenuItem onSelect={() => void copyLink()}><Link2 />{tr("复制链接")}</DropdownMenuItem></HeadMore>
         </>}
       />
       <DetailGrid aside={
         <SidePanel>
-          {file && a.filename && <Prop label={tr("文件名")}><span className="font-mono text-xs break-all">{a.filename}</span></Prop>}
+          {file && a.filename && <Prop label={tr("文件名")}><span className="break-all">{a.filename}</span></Prop>}
           {!file && a.duration_s > 0 && <Prop label={tr("时长")}><span>{clock(a.duration_s)}</span></Prop>}
-          {a.language && <Prop label={tr("语言")}><span>{a.language}</span></Prop>}
+          {a.language && <Prop label={tr("语言")}><span>{languageName(a.language)}</span></Prop>}
           <Prop label={tr("创建于")}><span>{when(a.created)}</span></Prop>
           {file && a.versions && a.versions.length > 1 && <Prop label={tr("版本")}>
             {a.versions.map((v) => v.id === a.id
@@ -162,31 +179,45 @@ function LiveArtifact({ id }: { id: string }) {
           </Prop>}
         </SidePanel>
       }>
-        {a.summary && <Card><CardHeader><CardTitle>{tr("摘要")}</CardTitle></CardHeader><CardContent className="whitespace-pre-wrap text-text-secondary">{a.summary}</CardContent></Card>}
+        {a.summary && <Block title={tr("摘要")}><CardContent className="border-t px-5 py-4 text-sm leading-6 whitespace-pre-wrap">{a.summary}</CardContent></Block>}
         {file ? (
-          <Card>
-            <CardHeader><CardTitle>{tr("预览")}</CardTitle></CardHeader>
-            <CardContent>
-              {a.body ? <pre className="max-h-[60vh] overflow-auto rounded-lg bg-sidebar p-4 font-mono text-xs whitespace-pre-wrap">{a.body}</pre>
-                : <PageEmpty compact icon={<FileText />} title={tr("{0} 文件", [a.filename?.split(".").pop()?.toUpperCase() ?? ""])} description={tr("暂不支持预览，请下载后查看。")}>
-                  {a.download && <Button variant="secondary" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
-                </PageEmpty>}
-            </CardContent>
-          </Card>
+          a.body
+            ? <Block title={tr("内容")} action={<Aside>{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</Aside>}>
+              <CardContent className="border-t px-5 py-4">
+                <pre className="max-h-[60vh] overflow-auto rounded-lg bg-sidebar p-4 font-mono text-xs whitespace-pre-wrap">{a.body}</pre>
+              </CardContent>
+            </Block>
+            // A file is read where it opens best: one row to take it from, no empty preview.
+            : <Block title={tr("文件")}>
+              <CardContent className="flex items-center gap-3 border-t px-5 py-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground [&_svg]:size-4"><FileText /></span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-medium">{a.filename || name}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</span>
+                </span>
+                {a.download && <Button asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
+              </CardContent>
+            </Block>
         ) : (
-          <Card>
-            <CardHeader><CardTitle>{tr("逐字稿")}</CardTitle></CardHeader>
-            <CardContent>
-              {a.sections.length ? <div className="flex flex-col gap-4">
+          <Block title={tr("逐字稿")} action={<Aside>{[a.duration_s ? minutes(a.duration_s) : "", turns ? tr("{0} 段", [turns.length]) : a.sections.length ? tr("{0} 段", [a.sections.length]) : "", tr("{0} 字", [a.chars])].filter(Boolean).join(" · ")}</Aside>}>
+            <CardContent className="max-h-[70vh] overflow-auto border-t px-5 py-4">
+              {a.sections.length ? <div className="flex flex-col gap-3">
                 {a.sections.map((s) => (
-                  <div key={s.id} ref={(el) => { refs.current[s.id] = el }} className={cn("flex gap-3 rounded-md p-1 transition-colors duration-500", active === s.id && "bg-muted")}>
-                    <span className="w-12 shrink-0 font-mono text-xs leading-5 text-muted-foreground tabular-nums">{clock(s.start_s)}</span>
-                    <p className="min-w-0 text-sm whitespace-pre-wrap text-text-secondary">{s.text}</p>
+                  <div key={s.id} ref={(el) => { refs.current[s.id] = el }} className={cn("flex gap-3 rounded-md transition-colors duration-500", active === s.id && "bg-muted")}>
+                    <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{clock(s.start_s)}</span>
+                    <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{s.text}</p>
                   </div>
                 ))}
-              </div> : <p className="text-sm whitespace-pre-wrap text-text-secondary">{a.body || tr("这份逐字稿没有内容。")}</p>}
+              </div> : turns ? <div className="flex flex-col gap-3">
+                {turns.map((t, i) => (
+                  <div key={i} className="flex gap-3">
+                    <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{t.at}</span>
+                    <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{t.who && <span className="mr-2 text-xs text-muted-foreground">{speakerName(t.who)}</span>}{t.text}</p>
+                  </div>
+                ))}
+              </div> : <p className="text-sm leading-6 whitespace-pre-wrap">{a.body || tr("这份逐字稿没有内容。")}</p>}
             </CardContent>
-          </Card>
+          </Block>
         )}
       </DetailGrid>
     </div>

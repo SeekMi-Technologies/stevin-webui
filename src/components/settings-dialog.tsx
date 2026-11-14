@@ -7,7 +7,8 @@
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { Building2, Copy, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -36,6 +37,7 @@ import { api, ApiError } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
+import { Skeleton } from "@/components/ui/skeleton"
 
 type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice"
 const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
@@ -67,7 +69,14 @@ type EditSession = { active: string | null; dirty: boolean; setActive: (id: stri
 const EditContext = React.createContext<EditSession | null>(null)
 const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-foreground [overflow-wrap:anywhere]">{children}</span>
 
-export const openSettings = (section: SectionId = "account") => window.dispatchEvent(new CustomEvent("hl:settings", { detail: section }))
+// Live, the dialog mounts only once the session has loaded: an open asked for before that
+// (a /usage or /account address) waits here for the dialog to pick up.
+let listening = false
+let queued: SectionId | null = null
+export const openSettings = (section: SectionId = "account") => {
+  if (listening) window.dispatchEvent(new CustomEvent("hl:settings", { detail: section }))
+  else queued = section
+}
 
 export function SettingsDialog() {
   const [open, setOpen] = React.useState(false)
@@ -94,7 +103,9 @@ export function SettingsDialog() {
     const off = () => request(() => setOpen(false))
     window.addEventListener("hl:settings", on)
     window.addEventListener("hl:settings-close", off)
-    return () => { window.removeEventListener("hl:settings", on); window.removeEventListener("hl:settings-close", off) }
+    listening = true
+    if (queued) { const section = queued; queued = null; openSettings(section) }
+    return () => { listening = false; window.removeEventListener("hl:settings", on); window.removeEventListener("hl:settings-close", off) }
   }, [request])
   const { live } = useSession()
   // Live, the dialog reads the signed-in account from core while it is open.
@@ -144,6 +155,7 @@ export function SettingsDialog() {
               {live && LIVE_SECTIONS.includes(section)
                 ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
                 : <SectionBody key={section} id={section} data={data} setData={setData} />}
+              {live && section === "voice" && typeof account.data?.voice.live_url === "string" && <LiveQr url={account.data.voice.live_url} />}
             </div>
           </ScrollArea>
         </div>
@@ -172,6 +184,29 @@ function Block({ title, description, action, children }: { title: string; descri
       </div>
       <FieldGroup className={SETTING_ROWS}>{children}</FieldGroup>
     </section>
+  )
+}
+
+// One setting while core answers: its name and a line about it, the control on the right.
+function SettingRowSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-2"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-3 w-56 max-w-full" /></div>
+      <Skeleton className="h-8 w-28 shrink-0" />
+    </div>
+  )
+}
+// A section while core answers: two blocks of settings, laid out as the real ones are.
+function SettingsSkeleton() {
+  return (
+    <div className="flex flex-col gap-8">
+      {[3, 2].map((rows, b) => (
+        <section key={b} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2"><Skeleton className="h-4 w-20" /><Skeleton className="h-3 w-48" /></div>
+          <div className={SETTING_ROWS}>{Array.from({ length: rows }, (_, i) => <SettingRowSkeleton key={i} />)}</div>
+        </section>
+      ))}
+    </div>
   )
 }
 
@@ -282,8 +317,8 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <ConfirmSetting label={tr("你开口时压低 Stevin 的声音")} description={tr("在本机立刻降低音量，不等服务器判断你是否在打断。")} value={data.duck} display={(v) => v ? tr("已启用") : tr("已停用")} onSave={(duck) => setData((d) => ({ ...d, duck }))}>
         {(value, select) => <Switch checked={value} onCheckedChange={select} aria-label={tr("你开口时压低 Stevin 的声音")} />}
       </ConfirmSetting>
+      <MicPermission />
     </Block>
-    <Block title={tr("麦克风权限")} description={tr("开始对话时浏览器会询问，也可以现在先允许。")}><SettingRow inline label={tr("麦克风权限")}><StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="outline">{tr("允许")}</Button></SettingRow></Block>
   </>
   return null
 }
@@ -317,7 +352,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     onError: (e) => toast.error(errorText(e)),
   })
   if (error) return <p className="text-sm text-destructive">{errorText(error)}</p>
-  if (!account) return <div aria-busy="true" className="h-40" />
+  if (!account) return <SettingsSkeleton />
   const person = account.account
   const name = person?.name || me.user.name || person?.email || ""
   const role = ROLE_LABEL[me.user.role as Role] ?? me.user.role
@@ -357,7 +392,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
   if (id === "identities") {
     const ids = account.identities
     return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>
-      <SettingRow inline label={tr("飞书")} description={ids.feishu_open_id ? <span className="font-mono">{ids.feishu_open_id}</span> : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
+      <SettingRow inline label={tr("飞书")} description={ids.feishu_open_id ? tr("已关联到你的飞书账号，在飞书里可以直接找 Stevin。") : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
         {ids.feishu_open_id ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>}
       </SettingRow>
       {ids.slack_available && <SettingRow inline label="Slack">
@@ -367,7 +402,117 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
           <form method="post" action="/auth/sso/slack/link"><Button type="submit" variant="outline">{tr("关联")}</Button></form>
         </>}
       </SettingRow>}
+      {account.whatsapp_enabled && <WhatsAppRow />}
+      {account.phone_enabled && <PhoneRow />}
     </Block>
   }
   return null
+}
+
+// Core's self-service pairing: POST /api/account/pairing-code mints a code for the caller, who
+// sends it to the company's WhatsApp number from the phone they want linked.
+function WhatsAppRow() {
+  const pair = useMutation({
+    mutationFn: () => api<{ code: string; ttl_s: number }>("/api/account/pairing-code", { method: "POST" }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  return <SettingRow inline label="WhatsApp" description={pair.data
+    ? tr("用你的 WhatsApp 把这 6 位数字发给公司的 WhatsApp 号码。{0} 分钟内有效，只能使用一次。", [Math.max(1, Math.floor(pair.data.ttl_s / 60))])
+    : tr("生成配对码，再用你的 WhatsApp 把它发给公司的 WhatsApp 号码。")}>
+    {pair.data && <span className="font-mono text-lg tracking-widest tabular-nums">{pair.data.code}</span>}
+    <Button variant="outline" disabled={pair.isPending} onClick={() => pair.mutate()}>{pair.data ? tr("重新生成") : tr("生成配对码")}</Button>
+  </SettingRow>
+}
+
+type PhoneStatus = { bound: boolean; masked_phone: string | null; pending_challenge_id: string | null }
+const PHONE_ERRORS: Record<string, string> = {
+  phone_code_invalid: "验证码不正确。",
+  phone_number_not_allowed: "这个号码不能绑定。",
+  phone_binding_conflict: "这个号码已绑定到其他账号。",
+  phone_rate_limited: "操作太频繁，请稍后再试。",
+  phone_verification_in_progress: "验证码已发送，请稍后再试。",
+  phone_challenge_invalid: "验证码已失效，请重新发送。",
+  phone_challenge_finished: "验证码已失效，请重新发送。",
+}
+const phoneError = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" && PHONE_ERRORS[e.detail] ? tr(PHONE_ERRORS[e.detail]) : tr("请求失败，请重试")
+
+// Core's phone binding (routers/phone.py): start texts a code to the number, check redeems it.
+function PhoneRow() {
+  const queries = useQueryClient()
+  const status = useQuery({ queryKey: ["account", "phone"], queryFn: () => api<PhoneStatus>("/api/account/phone") })
+  const [phone, setPhone] = React.useState("")
+  const [code, setCode] = React.useState("")
+  const [challenge, setChallenge] = React.useState<string | null>(null)
+  const [retype, setRetype] = React.useState(false)
+  const refresh = () => queries.invalidateQueries({ queryKey: ["account", "phone"] })
+  const start = useMutation({
+    mutationFn: () => api<{ challenge_id: string }>("/api/account/phone/start", { method: "POST", body: { phone: phone.trim() } }),
+    onSuccess: (r) => { setChallenge(r.challenge_id); setCode(""); setRetype(false) },
+    onError: (e) => toast.error(phoneError(e)),
+  })
+  const pending = retype ? null : challenge ?? status.data?.pending_challenge_id ?? null
+  const check = useMutation({
+    mutationFn: () => api("/api/account/phone/check", { method: "POST", body: { challenge_id: pending, code: code.trim() } }),
+    onSuccess: () => { setChallenge(null); setPhone(""); setCode(""); toast(tr("电话号码已绑定")); void refresh() },
+    onError: (e) => toast.error(phoneError(e)),
+  })
+  const unbind = useMutation({
+    mutationFn: () => api("/api/account/phone/unbind", { method: "POST", body: {} }),
+    onSuccess: () => { setChallenge(null); toast(tr("已解绑")); void refresh() },
+    onError: (e) => toast.error(phoneError(e)),
+  })
+  const s = status.data
+  if (!s) return <SettingRowSkeleton />
+  return <SettingRow inline label={tr("电话")} description={s.bound ? <span className="font-mono">{s.masked_phone}</span> : pending ? tr("输入短信里的验证码。") : tr("绑定后，用这个号码打进来时 Stevin 能认出你。")}>
+    {s.bound ? <>
+      <StatusBadge tone="ok">{tr("已关联")}</StatusBadge>
+      <Button variant="outline" disabled={unbind.isPending} onClick={() => unbind.mutate()}>{tr("解绑")}</Button>
+    </> : pending ? <>
+      <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className="w-28" />
+      <Button variant="outline" disabled={check.isPending || !/^[0-9]{4,10}$/.test(code.trim())} onClick={() => check.mutate()}>{tr("验证")}</Button>
+      <Button variant="ghost" onClick={() => setRetype(true)}>{tr("换个号码")}</Button>
+    </> : <>
+      <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className="w-44" />
+      <Button variant="outline" disabled={start.isPending || !/^\+[1-9][0-9]{7,14}$/.test(phone.trim())} onClick={() => start.mutate()}>{tr("发送验证码")}</Button>
+    </>}
+  </SettingRow>
+}
+
+// Live's own address as a QR code: scanned, it opens 实时对话 on the phone, which signs in like
+// any other device. Core gives the address (voice.live_url); the page draws the code.
+// The browser's own answer for the microphone, kept current; 允许 asks for it and lets it go.
+function MicPermission() {
+  const [state, setState] = React.useState<PermissionState | "unknown">("unknown")
+  React.useEffect(() => {
+    let status: PermissionStatus | undefined
+    const on = () => { if (status) setState(status.state) }
+    navigator.permissions?.query({ name: "microphone" as PermissionName }).then((s) => { status = s; on(); s.addEventListener("change", on) }).catch(() => {})
+    return () => status?.removeEventListener("change", on)
+  }, [])
+  const ask = async () => {
+    try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); setState("granted") }
+    catch { setState("denied"); toast.error(tr("没能打开麦克风。请在浏览器里允许使用麦克风。")) }
+  }
+  return (
+    <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始对话时浏览器会询问，也可以现在先允许。")}>
+      {state === "granted" ? <StatusBadge tone="ok">{tr("已允许")}</StatusBadge> : state === "denied" ? <StatusBadge tone="bad">{tr("已拒绝")}</StatusBadge> : <>
+        <StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="outline" onClick={() => void ask()}>{tr("允许")}</Button>
+      </>}
+    </SettingRow>
+  )
+}
+
+function LiveQr({ url }: { url: string }) {
+  return (
+    <Block title={tr("在手机上使用")} description={tr("用手机相机扫码打开，登录后即可通话。")}>
+      <div className="flex items-center gap-4">
+        <QRCodeSVG value={url} size={88} marginSize={2} className="shrink-0 rounded-md border bg-white" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-sm">{tr("实时对话")}</span>
+          <span className="truncate text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
+        </div>
+        <Button variant="outline" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
+      </div>
+    </Block>
+  )
 }

@@ -12,9 +12,11 @@ import { toast } from "sonner"
 // stay as they are) and the head's controls become 取消 and 保存 (EditActions; ⌘/Ctrl+Enter
 // saves). Saving writes the change back and says so in a toast; 取消 drops the draft.
 import * as React from "react"
-import { Ellipsis, Pencil } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ChevronDown, ChevronUp, Ellipsis, Pencil } from "lucide-react"
 
 import { LogoTile } from "@/components/page-table"
+import { TopBar } from "@/components/top-bar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -27,6 +29,45 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 import { navigate } from "@/lib/router"
+
+// The list a second-level page was opened from, as it stood then (its segment, search and
+// sort), by the addresses of its rows: what ↑ and ↓ in the page's head step through. Kept for
+// the tab, so a reload of the page keeps its place; a page opened by its address alone has no
+// list, and no arrows.
+const LISTED = "stevin-listed:"
+export function useListed(base: string, urls: string[]) {
+  const key = urls.join("\n")
+  React.useEffect(() => { try { sessionStorage.setItem(LISTED + base, key) } catch { /* private mode */ } }, [base, key])
+}
+function stepOf() {
+  // A name in an address may stand escaped or not, by who wrote it.
+  const plain = (url: string) => { try { return decodeURI(url) } catch { return url } }
+  let urls: string[] = []
+  try { urls = (sessionStorage.getItem(LISTED + location.pathname.split("/")[1]) ?? "").split("\n").filter(Boolean) } catch { /* private mode */ }
+  const at = urls.map(plain).indexOf(plain(location.pathname + location.search))
+  if (at < 0 || urls.length < 2) return null
+  const to = (url?: string) => url ? () => navigate(url.slice(1)) : undefined
+  return { previous: to(urls[at - 1]), next: to(urls[at + 1]) }
+}
+
+// 上一条 / 下一条: ↑ and ↓, each off at its end of the list.
+export function HeadStep({ previous, next }: { previous?: () => void; next?: () => void }) {
+  const arrow = (label: string, go: (() => void) | undefined, icon: React.ReactNode) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* Off, it still takes the pointer, so its name shows. */}
+        <Button variant="ghost" size="icon" aria-label={label} aria-disabled={!go} className={cn(!go && "opacity-40 hover:bg-transparent")} onClick={go}>{icon}</Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+  return (
+    <div className="flex shrink-0 items-center">
+      {arrow(tr("上一条"), previous, <ChevronUp />)}
+      {arrow(tr("下一条"), next, <ChevronDown />)}
+    </div>
+  )
+}
 
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
   // The entity's tile.
@@ -42,6 +83,8 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   desc?: React.ReactNode
   actions?: React.ReactNode
 }) {
+  // Not while the page is its own form: leaving would drop the draft.
+  const step = editTitle ? null : stepOf()
   return (
     <header className="flex flex-wrap items-start gap-4">
       {media && <LogoTile size="lg">{media}</LogoTile>}
@@ -52,7 +95,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
               placeholder={editTitle.placeholder} autoFocus
               // Light, so the head doesn't jump: the title's own size and line, a field's outline
               // only on hover and focus.
-              className="-ml-2 h-7 max-w-md border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
+              className="-ml-2 h-7 max-w-2xl border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
           ) : (
             <h2 className="truncate text-xl font-semibold">{title}</h2>
           )}
@@ -63,6 +106,9 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
       </div>
       {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
           description under the name runs. */}
+      {/* In the top bar, across from ← and the list's name: the head keeps its width for the
+          name and the page's own controls. */}
+      {step && <TopBar slot="actions"><HeadStep {...step} /></TopBar>}
       {(actions || toggle) && (
         <div className={cn("flex shrink-0 items-center gap-3", media && "h-12")}>
           {actions && <div className="group/head-actions flex items-center gap-2">{actions}</div>}
@@ -103,6 +149,8 @@ export function HeadEdit({ onClick }: { onClick: () => void }) {
 }
 
 export function HeadMore({ children }: { children: React.ReactNode }) {
+  // Every action left out (not this viewer's to do, or not this item's): no ⋯ that opens on nothing.
+  if (!React.Children.toArray(children).length) return null
   return (
     <DropdownMenu>
       {/* A lone ⋯ stays ghost; its action group supplies an outline only beside another outline action. */}
@@ -144,6 +192,20 @@ export function PageBlock({ title, count, description, action, children }: { tit
 
 // The side of a second-level page: one grey panel (the sidebar's grey), each property a small
 // label over its value (automations, integrations, MCP).
+// A block of a detail page: a one-line head (its name, a quiet hint, an action) over its content.
+export function Block({ title, hint, action, children }: { title: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex min-h-11 items-center gap-3 py-1.5 pr-2 pl-5 text-sm">
+        <span className="shrink-0 font-medium">{title}</span>
+        {hint && <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{hint}</span>}
+        {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
+      </div>
+      {children}
+    </Card>
+  )
+}
+
 export function SidePanel({ children, className }: { children: React.ReactNode; className?: string }) {
   return <Card className="gap-0 bg-sidebar py-0 ring-0"><CardContent className={cn("flex flex-col gap-5 p-5", className)}>{children}</CardContent></Card>
 }
@@ -222,3 +284,27 @@ export const announceSaved = () => window.dispatchEvent(new CustomEvent("hl:save
 
 // Opens a second-level page: the list's route plus the entity's id (#automations/41).
 export const openDetail = (base: string, id: string | number) => { navigate(`${base}/${id}`) }
+
+// What stands in for a detail page while core answers: its head, then blocks beside a side panel.
+export function DetailSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
+      <div className="flex items-center gap-4"><Skeleton className="size-12 rounded-xl" /><div className="flex flex-col gap-2"><Skeleton className="h-5 w-64 max-w-full" /><Skeleton className="h-3 w-40" /></div></div>
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-6"><Skeleton className="h-28 w-full rounded-xl" /><Skeleton className="h-52 w-full rounded-xl" /></div>
+        <Skeleton className="h-64 w-full shrink-0 rounded-xl lg:w-72" />
+      </div>
+    </div>
+  )
+}
+
+// What stands in for a page of settings or blocks while core answers.
+export function BlockSkeleton({ blocks = 3 }: { blocks?: number }) {
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
+      {Array.from({ length: blocks }, (_, i) => (
+        <div key={i} className="flex flex-col gap-3"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-64 max-w-full" /><Skeleton className="h-16 w-full rounded-xl" /></div>
+      ))}
+    </div>
+  )
+}

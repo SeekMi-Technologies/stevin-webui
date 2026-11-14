@@ -2,7 +2,7 @@ import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, UserCheck, UserPlus, UserX, X } from "lucide-react"
+import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, Unlink, UserCheck, UserPlus, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -26,21 +26,25 @@ import type { CorePerson, Invited, PeopleView } from "@/lib/people"
 import { useSession } from "@/session"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
+import { ListSkeleton } from "@/components/page-table"
 
 // A live row also carries core's id (what every write addresses) and whether it is you.
-type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string }
+type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string; wa?: string[] }
 const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp"), slack: "Slack", phone: tr("电话") }
+const WhatsAppIcon = ({ className }: { className?: string }) => <BrandIcon icon={BRAND_ICONS.whatsapp} className={className} />
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 
 // Core's row as the page draws it (core has no separate "invited": an account is active from the
 // moment it is opened; `verified` tells whether anyone has signed in with its address yet).
 function toPerson(p: CorePerson, ownId: string | null): Person {
   const account = p.account ?? "none"
-  const channels = [
+  const linked = [
     ...(p.open_id ? [{ id: "feishu", account: p.open_id }] : []),
     ...p.identities.filter((i) => i.provider !== "feishu").map((i) => ({ id: i.provider, account: i.id })),
   ]
-  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, ids: channels.length, channels }
+  // A bound WhatsApp number shows beside the other channels, so the menu's 解绑 has a visible subject.
+  const channels = [...linked, ...(linked.some((c) => c.id === "whatsapp") ? [] : (p.wa ?? []).map((n) => ({ id: "whatsapp", account: n })))]
+  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
 // The account state as a dot on the avatar (the column it had now says when they joined).
@@ -141,7 +145,7 @@ function ChannelIdentities({ person }: { person: Person }) {
   const channels = person.channels ?? []
   if (!channels.length) return <span className="text-xs text-muted-foreground">{tr("未绑定")}</span>
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center justify-center gap-2">
       {channels.map(({ id, account }) => {
         const label = CHANNEL_LABEL[id] ?? id
         return (
@@ -172,11 +176,14 @@ export function PeoplePage() {
   const canEdit = !live || !!view.data?.can_edit
   const withAccounts = !live || !!view.data?.with_accounts
   const [opening, setOpening] = useState<Person | null>(null)
+  const [whatsApp, setWhatsApp] = useState<{ person: Person; act: "pair" | "unbind" } | null>(null)
   const [openEmail, setOpenEmail] = useState("")
   const write = useMutation({
-    mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT"; body?: unknown; done?: string; detail?: string }) => api<Record<string, unknown>>(path, { method, body }),
+    mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT" | "DELETE"; body?: unknown; done?: string; detail?: string }) => api<Record<string, unknown>>(path, { method, body }),
     onSuccess: (result, { done, detail }) => {
       if (result && result.email_sent === false) toast.warning(tr("已保存，但邮件没有发出去。对方可以在登录页用邮箱验证码登录。"), { description: detail })
+      // A pairing code is DM'd, never shown here: say who got it (core's delivered / owner_notified).
+      else if (result && "owner_notified" in result) toast(result.delivered ? tr("配对码已通过飞书发给本人") : tr("本人没有收到，配对码只发给了所有者"), { description: detail })
       else if (done) toast(done, { description: detail })
     },
     onError: (e) => toast.error(errorText(e)),
@@ -282,14 +289,14 @@ export function PeoplePage() {
           <AlertDescription>{errorText(view.error)}</AlertDescription>
           <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
         </Alert>
-      ) : live && !view.data ? <div aria-busy="true" className="h-64" /> : tools.rows.length ? (
+      ) : live && !view.data ? <ListSkeleton /> : tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("成员")}</TableHead>
-                <TableHead className="w-32">{tr("加入时间")}</TableHead>
-                <TableHead className="hidden w-28 text-center sm:table-cell">{tr("角色")}</TableHead>
-                <TableHead className="hidden w-28 md:table-cell">{tr("已绑定渠道")}</TableHead>
+                <TableHead className="w-24">{tr("加入时间")}</TableHead>
+                <TableHead className="hidden w-24 text-center sm:table-cell">{tr("角色")}</TableHead>
+                <TableHead className="hidden w-28 text-center md:table-cell">{tr("已绑定渠道")}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -373,11 +380,16 @@ export function PeoplePage() {
                       onValueChange={(v) => setRoleOf(p, v as Role)}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
-                  <TableCell className="hidden md:table-cell"><ChannelIdentities person={p} /></TableCell>
+                  <TableCell className="hidden text-center md:table-cell"><ChannelIdentities person={p} /></TableCell>
                   <TableCell>
                     {live ? <RowMenu items={[
                       ...(p.email ? [{ label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } }] : []),
                       ...(view.data?.can_claim && p.openId && p.account === "none" ? [{ label: tr("这是我"), icon: Fingerprint, onSelect: () => write.mutate({ path: `/api/people/${p.id}/claim`, done: tr("已关联你的飞书身份") }) }] : []),
+                      // WhatsApp, where core says this viewer may (people:whatsapp and the channel on):
+                      // a bound number is unbound before a new code can be sent.
+                      ...(view.data?.can_wa ? (p.wa?.length
+                        ? ["separator" as const, { label: tr("解绑 WhatsApp"), icon: Unlink, destructive: true, onSelect: () => setWhatsApp({ person: p, act: "unbind" }) }]
+                        : p.account !== "disabled" ? ["separator" as const, { label: tr("绑定 WhatsApp"), icon: WhatsAppIcon, onSelect: () => setWhatsApp({ person: p, act: "pair" }) }] : []) : []),
                       ...(canEdit && !p.self && p.role !== "owner" ? [
                         "separator" as const,
                         ...(p.account === "none"
@@ -420,6 +432,25 @@ export function PeoplePage() {
 
       {/* Opening an account on a roster row (or re-addressing an unused invitation): core mails
           a sign-in link to this address; no password is made. */}
+      <AlertDialog open={!!whatsApp} onOpenChange={(o) => !o && setWhatsApp(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{whatsApp?.act === "unbind" ? tr("解绑 {0} 的 WhatsApp？", [whatsApp.person.name]) : tr("给 {0} 绑定 WhatsApp", [whatsApp?.person.name])}</AlertDialogTitle>
+            <AlertDialogDescription>{whatsApp?.act === "unbind"
+              ? tr("{0} 解绑后，Stevin 不再认得这个号码发来的消息；要再用，需要重新配对。", [whatsApp.person.wa?.join("、")])
+              : tr("Stevin 会通过飞书把一个 6 位配对码私信给对方，对方用自己的 WhatsApp 把它发给公司的 WhatsApp 号码即可完成绑定。配对码不会显示在这里。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant={whatsApp?.act === "unbind" ? "destructive" : "default"} onClick={() => {
+              const { person, act } = whatsApp!
+              if (act === "unbind") write.mutate({ path: `/api/people/${person.id}/whatsapp`, method: "DELETE", done: tr("已解绑 WhatsApp"), detail: person.name })
+              else write.mutate({ path: `/api/people/${person.id}/pairing-code`, detail: person.name })
+              setWhatsApp(null)
+            }}>{whatsApp?.act === "unbind" ? tr("解绑") : tr("发送配对码")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!opening} onOpenChange={(o) => !o && setOpening(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

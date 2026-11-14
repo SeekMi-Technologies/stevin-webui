@@ -393,7 +393,7 @@ export default function App() {
   return (
     <SessionGate>
     <TooltipProvider>
-      <SidebarProvider style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
+      <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
         <AppSidebar route={cur.id} />
         {/* The page is a panel on the sidebar's ground (shadcn's inset sidebar). */}
         {/* The page beside the sidebar, no box around it. It scrolls in shadcn's ScrollArea (a

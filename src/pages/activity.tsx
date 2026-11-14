@@ -2,8 +2,8 @@ import { openSettings } from "@/components/settings-dialog"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useEffect, useMemo, useState } from "react"
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Fragment, useEffect, useMemo, useState } from "react"
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
@@ -19,9 +19,9 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Prop, SidePanel } from "@/components/detail"
+import { HeadStep, Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
+import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -31,8 +31,11 @@ import { tr } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError } from "@/lib/api"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession } from "@/session"
+import { ListSkeleton } from "@/components/page-table"
 
 const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
   { id: "all", label: tr("全部"), match: () => true },
@@ -47,50 +50,85 @@ const currentUser = people.find((member) => member.role === "owner") ?? people[0
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
 const LIVE_PAGE = PAGE_SIZE
+
+// Neighbouring finished runs of one automation, as one row: a routine firing every few minutes
+// would otherwise fill the page with its own name. Anything still asking for attention (running,
+// awaiting approval, failed) stays a row of its own. 
+const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
+  const last = out[out.length - 1]
+  if (t.automation && t.status === "done" && last?.[0].status === "done" && last[0].automation === t.automation) last.push(t)
+  else out.push([t])
+  return out
+}, [])
 const message = (error: unknown) => error instanceof ApiError && typeof error.detail === "string" ? error.detail : tr("请求失败，请重试")
 
-// Core's ledger, a page at a time. The first page follows the newest rows (polled, as core's own
-// board does every 3 s); a later page holds the first page's anchor so rows don't slide under it.
+// Core's ledger, read in chunks and shown a page of rows at a time: a folded run takes one row, so
+// a page reads on until it has its rows (or the ledger ends). The first chunk follows the newest
+// rows (polled, as core's own board does every 3 s); later chunks hold its anchor so rows don't
+// slide under them.
+const CHUNK = 50
 function useTaskFeed(filter: TaskFilter, live: boolean) {
-  const [at, setAt] = useState<{ filter: TaskFilter; anchor: string | null; cursors: (string | null)[] }>({ filter, anchor: null, cursors: [null] })
-  const where = at.filter === filter ? at : { filter, anchor: null, cursors: [null] }
-  const index = where.cursors.length - 1
-  const params = new URLSearchParams({ filter, limit: String(LIVE_PAGE) })
-  if (index > 0 && where.anchor) params.set("anchor", where.anchor)
-  if (where.cursors[index]) params.set("cursor", where.cursors[index]!)
-  const query = useQuery({
-    queryKey: ["tasks", "page", params.toString()],
-    queryFn: () => api<TaskPage>(`/api/tasks/page?${params}`),
+  const [at, setAt] = useState({ filter, index: 0 })
+  const index = at.filter === filter ? at.index : 0
+  const query = useInfiniteQuery({
+    queryKey: ["tasks", "page", filter],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ filter, limit: String(CHUNK) })
+      if (pageParam) { params.set("anchor", pageParam.anchor); params.set("cursor", pageParam.cursor) }
+      return api<TaskPage>(`/api/tasks/page?${params}`)
+    },
+    initialPageParam: null as { anchor: string; cursor: string } | null,
+    getNextPageParam: (last, all) => last.next_cursor && all[0].anchor ? { anchor: all[0].anchor, cursor: last.next_cursor } : undefined,
     enabled: live,
     refetchInterval: 3000,
     placeholderData: keepPreviousData,
   })
-  const data = query.data
+  const chunks = query.data?.pages
+  const groups = useMemo(() => chunks && runsOf(chunks.flatMap((c) => c.tasks).map(toTask)), [chunks])
+  // The last group read may go on in the next chunk, so a page is whole only with a group after it.
+  const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE
+  const { hasNextPage, isFetching, fetchNextPage } = query
+  useEffect(() => {
+    if (short && hasNextPage && !isFetching) void fetchNextPage()
+  }, [short, hasNextPage, isFetching, fetchNextPage])
+  const mine = groups?.slice(index * LIVE_PAGE, (index + 1) * LIVE_PAGE)
+  const before = groups?.slice(0, index * LIVE_PAGE).reduce((n, g) => n + g.length, 0) ?? 0
+  const more = !!groups && (groups.length > (index + 1) * LIVE_PAGE || hasNextPage)
   return {
-    data,
-    rows: useMemo(() => data?.tasks.map(toTask), [data]),
+    data: chunks?.[0],
+    rows: useMemo(() => mine?.flat(), [mine]),
     error: query.error,
     retry: () => void query.refetch(),
     index,
-    // While the next page loads, `data` is still the previous page's (keepPreviousData): its
-    // cursor would be applied twice, so paging waits for the current query's own answer.
-    next: data?.next_cursor && !query.isPlaceholderData ? () => setAt({ filter, anchor: where.anchor ?? data.anchor, cursors: [...where.cursors, data.next_cursor] }) : undefined,
-    previous: index > 0 && !query.isPlaceholderData ? () => setAt({ ...where, cursors: where.cursors.slice(0, -1), anchor: index > 1 ? where.anchor : null }) : undefined,
+    before,
+    loading: short && hasNextPage,
+    // The pages read so far; with more of the ledger unread the last of them may still grow.
+    pages: Math.max(index + 1, Math.ceil((groups?.length ?? 0) / LIVE_PAGE)),
+    unread: !!hasNextPage,
+    go: (n: number) => setAt({ filter, index: n - 1 }),
+    next: more && !(short && hasNextPage) ? () => setAt({ filter, index: index + 1 }) : undefined,
+    previous: index > 0 ? () => setAt({ filter, index: index - 1 }) : undefined,
   }
 }
 
-function ServerPager({ index, shown, total, previous, next }: { index: number; shown: number; total: number; previous?: () => void; next?: () => void }) {
-  if (!previous && !next) return null
-  const start = index * LIVE_PAGE
+// What stands in for a task's body while core answers: the goal's lines, then a result block.
+function TaskSkeleton() {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [start + 1, start + shown, total])}</span>
-      <div className="flex gap-2">
-        <Button variant="outline" size="sm" disabled={!previous} onClick={previous}>{tr("上一页")}</Button>
-        <Button variant="outline" size="sm" disabled={!next} onClick={next}>{tr("下一页")}</Button>
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2"><Skeleton className="h-3 w-10" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div>
+      <div className="overflow-hidden rounded-xl border">
+        <div className="flex h-10 items-center bg-muted/50 px-4"><Skeleton className="h-3 w-10" /></div>
+        <div className="flex flex-col gap-2.5 border-t px-4 py-3.5"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-2/3" /></div>
       </div>
     </div>
   )
+}
+
+function ServerPager({ index, pages, unread, go, before, shown, total, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total: number; previous?: () => void; next?: () => void }) {
+  if (!previous && !next) return null
+  // The same numbers as any list; pages core has not been asked for yet stand as an ellipsis.
+  return <PagerBar from={before + 1} to={before + shown} total={total} previous={previous} next={next}
+    pages={[...pageItems(index + 1, pages, go), ...(unread ? ["gap" as const] : [])]} />
 }
 
 export function ActivityPage({ sub }: { sub?: string }) {
@@ -100,9 +138,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(fresh || live ? [] : seed)
   const [filter, setFilter] = useState<TaskFilter>("all")
   const [openId, setOpenId] = useState<string | null>(null)
-  const setOpen = (task: Task | null) => setOpenId(task ? String(task.id) : null)
+  // 下一条 past the page's last row (or 上一条 before its first) turns the page; the task shown
+  // is then the new page's first (or last) row, once that page stands.
+  const [turned, setTurned] = useState<{ from: string; by: 1 | -1 } | null>(null)
+  const setOpen = (task: Task | null) => { setTurned(null); setOpenId(task ? String(task.id) : null) }
   const feed = useTaskFeed(filter, live)
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
+  const [showGoal, setShowGoal] = useState(false)
   const [creating, setCreating] = useState(false)
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
   const [moreOpen, setMoreOpen] = useState(false)
@@ -143,7 +186,17 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const clientPaged = usePaged(tools.rows, `${filter}|${tools.key}`)
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
 
-  const openKey = sub ?? openId
+  const ids = tools.rows.map((t) => String(t.id))
+  const landed = turned && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
+  const openKey = sub ?? landed ?? openId
+  // 上一条 / 下一条 in an open task: the list's rows as they stand, a folded run's among them.
+  const at = sub || !openKey ? -1 : ids.indexOf(openKey)
+  const stepTo = (by: 1 | -1) => {
+    const to = ids[at + by]
+    if (to) return () => { setTurned(null); setOpenId(to); setShowAllAffected(false); setShowGoal(false) }
+    const turn = live ? (by > 0 ? feed.next : feed.previous) : undefined
+    return turn && (() => { setOpenId(openKey); setTurned({ from: openKey!, by }); setShowAllAffected(false); setShowGoal(false); turn() })
+  }
   // Live, a task's body (goal, result, what waits for approval) is read when it is opened.
   const detail = useQuery({
     queryKey: ["tasks", "detail", openKey],
@@ -168,7 +221,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const done = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
 
-  const closeTask = () => { setOpenId(null); setShowAllAffected(false); if (sub) navigate("activity") }
+  const longGoal = (taskOpen?.goal?.length ?? 0) > 200 || (taskOpen?.goal?.split("\n").length ?? 0) > 4
+  const closeTask = () => { setTurned(null); setOpenId(null); setShowAllAffected(false); setShowGoal(false); if (sub) navigate("activity") }
   const decision = useMutation({
     mutationFn: ({ task, ok, remember }: { task: Task; ok: boolean; remember?: boolean }) =>
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
@@ -199,7 +253,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     <div className="flex flex-col gap-6">
       {/* Getting started, compact: where you are (a line, a slim bar and n/m), the steps left as
           links onward, the finished ones folded behind one line. Skip hides the card. */}
-      {!skipped && (
+      {!skipped && todo.length > 0 && (
         <Collapsible open={setupOpen} onOpenChange={setSetupOpen}>
           <Card className="gap-0 py-0">
             <CardHeader className="py-4">
@@ -264,7 +318,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         <Tabs value={filter} onValueChange={(v) => setFilter(v as TaskFilter)} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
-              <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3">
+              <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs">
                 {f.label}<span className="text-muted-foreground tabular-nums">{count(f.id)}</span>
               </TabsTrigger>
             ))}
@@ -294,7 +348,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
           </Alert>
         ) : live && !feed.data ? (
-          <div aria-busy="true" className="h-64" />
+          <ListSkeleton />
         ) : total === 0 ? (
           <PageEmpty icon={<ListTodo />} title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
@@ -314,30 +368,54 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.rows.map((t) => {
+            {(() => {
+              // A run's source opens the automation that fired it.
+              const source = (t: Task) => t.automation
+                ? <a href={`/automations/${t.automation}`} className="inline-flex items-center gap-0.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">{t.source}<ArrowUpRight className="size-3.5 text-muted-foreground" /></a>
+                : t.source
+              const row = (t: Task, nested = false) => {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
-              return (
-                <OpenableTableRow key={t.id} className={t.status === "review" ? "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]" : undefined} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
-                  <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
-                  <TableCell className="hidden md:table-cell">{t.source}</TableCell>
-                  <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
-                  <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
-                  <TableCell>
-                    <RowMenu items={[
-                      { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },
-                      ...(t.automation ? [{ label: tr("查看自动化"), icon: Zap, href: `/automations/${t.automation}` }] : []),
-                      ...(t.status === "failed" && mayCreate && !live ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
-                    ]} />
-                  </TableCell>
-                </OpenableTableRow>
-              )
-            })}
+                return (
+                  <OpenableTableRow key={t.id} className={cn(t.status === "review" && "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]", nested && "bg-muted/30 [&>td:first-child]:pl-6")} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
+                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
+                    <TableCell className="hidden md:table-cell">{source(t)}</TableCell>
+                    <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
+                    <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
+                    <TableCell>
+                      <RowMenu items={[
+                        { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },
+                        ...(t.automation ? [{ label: tr("查看自动化"), icon: Zap, href: `/automations/${t.automation}` }] : []),
+                        ...(t.status === "failed" && mayCreate && !live ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
+                      ]} />
+                    </TableCell>
+                  </OpenableTableRow>
+                )
+              }
+              return runsOf(paged.rows).map((g) => {
+                if (g.length < 2) return row(g[0])
+                const [head] = g
+                const key = `${head.automation}:${g[g.length - 1].id}`
+                const open = unfolded.has(key)
+                return (
+                  <Fragment key={key}>
+                    <OpenableTableRow aria-expanded={open} onOpen={() => setUnfolded((was) => { const now = new Set(was); if (!now.delete(key)) now.add(key); return now })}>
+                      <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Zap /></LogoTile><TaskStatusIcon status="done" className="hidden size-4 max-sm:block" /></>} title={head.title} sub={<span className="text-muted-foreground!">{tr("连续 {0} 次运行", [g.length])}<span className="sm:hidden"> · {head.day === tr("今天") ? head.time : head.day}</span></span>} /></TableCell>
+                      <TableCell className="hidden md:table-cell">{source(head)}</TableCell>
+                      <TableCell className="hidden sm:table-cell"><span className="flex items-center gap-1.5"><TaskBadge status="done" /><span className="text-xs text-muted-foreground tabular-nums">×{g.length}</span></span></TableCell>
+                      <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{head.day === tr("今天") ? head.time : head.day}</TableCell>
+                      <TableCell><span className="flex size-8 items-center justify-center text-muted-foreground"><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></span></TableCell>
+                    </OpenableTableRow>
+                    {open && g.map((t) => row(t, true))}
+                  </Fragment>
+                )
+              })
+            })()}
             <FillerRows paged={paged} cols={5} />
           </TableBody>
         </ListTable>
         )}
 
-        {live ? <ServerPager index={feed.index} shown={all.length} total={count(filter)} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
+        {live ? <ServerPager index={feed.index} pages={feed.pages} unread={feed.unread} go={feed.go} before={feed.before} shown={all.length} total={count(filter)} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
       </div>
 
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
@@ -354,15 +432,18 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </div>
             <div className="p-6">
               {detail.error ? <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
-                : <div aria-busy="true" className="h-32" />}
+                : <TaskSkeleton />}
             </div>
           </>}
           {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
               <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">#{String(taskOpen.id).slice(0, 8)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums max-sm:hidden">#{String(taskOpen.id).slice(0, 8)}</span>
               <DialogDescription className="sr-only">{taskOpen.goal}</DialogDescription>
-              <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                {at >= 0 && <HeadStep previous={stepTo(-1)} next={stepTo(1)} />}
+                <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
+              </div>
             </div>
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
@@ -392,7 +473,32 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {live && openKey && detail.error && !detail.data && (
                     <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
-                  {taskOpen.goal && <Prop label={tr("目标")}><p className="whitespace-pre-wrap text-base">{taskOpen.goal}</p></Prop>}
+                  {/* What came of it reads first; the goal, often an automation's whole instructions, folds to a few lines. */}
+                  {/* The list row is all there is until the task's own answer arrives. */}
+                  {live && detail.isPending && <TaskSkeleton />}
+                  {taskOpen.result && (
+                    <div className="overflow-hidden rounded-xl border">
+                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
+                      <Markdown text={taskOpen.result} breaks className="border-t px-4 py-3.5" />
+                    </div>
+                  )}
+                  {taskOpen.error && (
+                    <div className="overflow-hidden rounded-xl border border-destructive/40">
+                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm text-destructive">{tr("错误")}</div>
+                      <pre className="border-t px-4 py-3.5 text-xs leading-relaxed whitespace-pre-wrap">{taskOpen.error}</pre>
+                    </div>
+                  )}
+                  {taskOpen.goal && (
+                    <div className="overflow-hidden rounded-xl border">
+                      <div className="flex h-10 items-center bg-muted/50 pr-1.5 pl-4 text-sm">{tr("目标")}
+                        {longGoal && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
+                      </div>
+                      <div className="relative border-t">
+                        <Markdown text={taskOpen.goal} breaks className={longGoal && !showGoal ? "max-h-28 overflow-hidden px-4 py-3.5" : "px-4 py-3.5"} />
+                        {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />}
+                      </div>
+                    </div>
+                  )}
                   {taskOpen.steps.length > 0 && <div className="overflow-hidden rounded-xl border">
                     <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
                     <ol className="divide-y border-t">
@@ -403,18 +509,6 @@ export function ActivityPage({ sub }: { sub?: string }) {
                       ))}
                     </ol>
                   </div>}
-                  {taskOpen.result && (
-                    <div className="overflow-hidden rounded-xl border">
-                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
-                      <p className="border-t px-4 py-3.5 text-sm leading-relaxed whitespace-pre-wrap">{taskOpen.result}</p>
-                    </div>
-                  )}
-                  {taskOpen.error && (
-                    <div className="overflow-hidden rounded-xl border border-destructive/40">
-                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm text-destructive">{tr("错误")}</div>
-                      <pre className="border-t px-4 py-3.5 text-xs leading-relaxed whitespace-pre-wrap">{taskOpen.error}</pre>
-                    </div>
-                  )}
                   {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (
                     <p className="text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
                   )}
