@@ -339,7 +339,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         <Table className="min-w-[640px] table-fixed">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-auto w-[40%] py-2 pl-4 align-middle">{tr("权限")}</TableHead>
+              <TableHead className="h-auto w-[40%] py-2 pl-4 text-xs font-normal text-muted-foreground align-bottom">{tr("权限")}</TableHead>
               {ROLES.map((r) => (
                 <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle", (dirtyRoles.includes(r) || hover === r) && "bg-muted")}>
                   <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />}{ROLE_LABEL[r]}</span>
