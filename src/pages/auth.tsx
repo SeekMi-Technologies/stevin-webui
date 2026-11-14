@@ -23,11 +23,14 @@ import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { useQuery } from "@tanstack/react-query"
 import { api, type LoginOptions } from "@/lib/api"
 
+// The buttons' order, whatever order core lists the providers in.
+const PROVIDER_ORDER: readonly SsoProvider["provider"][] = ["slack", "google", "feishu"]
 const DEFAULT_PROVIDERS: readonly SsoProvider[] = [
-  { provider: "feishu", brand: "feishu" },
-  { provider: "google", brand: "google" },
   { provider: "slack", brand: "slack" },
+  { provider: "google", brand: "google" },
+  { provider: "feishu", brand: "feishu" },
 ]
+const byOrder = (providers: readonly SsoProvider[]) => [...providers].sort((a, b) => PROVIDER_ORDER.indexOf(a.provider) - PROVIDER_ORDER.indexOf(b.provider))
 const SSO_ERRORS: Record<string, string> = {
   "sso_link_required": "请先用现有方式登录，再到账号页面绑定 Slack。",
   "sso_denied": "登录被拒绝。如果你的账号被停用，请联系管理员。",
@@ -103,17 +106,17 @@ function useLiveProviders(): readonly SsoProvider[] | undefined {
     staleTime: Infinity,
   })
   if (!isLiveAuth) return undefined
-  return (data?.sso_providers ?? []).flatMap((p): SsoProvider[] => {
+  return byOrder((data?.sso_providers ?? []).flatMap((p): SsoProvider[] => {
     if (p.key === "feishu") return [{ provider: "feishu", brand: p.brand === "lark" ? "lark" : "feishu" }]
     if (p.key === "google") return [{ provider: "google", brand: "google" }]
     if (p.key === "slack") return [{ provider: "slack", brand: "slack" }]
     return [] // a provider this build has no button for
-  })
+  }))
 }
 
 export function LoginPage({ providers: given }: { providers?: readonly SsoProvider[] } = {}) {
   const live = useLiveProviders()
-  const providers = given ?? live ?? DEFAULT_PROVIDERS
+  const providers = given ? byOrder(given) : live ?? DEFAULT_PROVIDERS
   const params = new URLSearchParams(window.location.search)
   const next = sanitizeNext(params.get("next"))
   const errorCode = params.get("error") || ""
