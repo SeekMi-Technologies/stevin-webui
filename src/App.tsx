@@ -20,6 +20,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
+import { useUsage } from "@/lib/billing"
 import { automations, byModel, daily, ruleText, integrations, library, mcpCatalog, mcpInstalled, people, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
@@ -275,9 +276,16 @@ function AppSidebar({ route }: { route: string }) {
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
   const { open, toggleSidebar } = useSidebar()
   const { fresh, setFresh } = useDemo()
+  // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
+  const usage = useUsage()
+  const { live } = useSession()
   const used = fresh ? 0 : byModel.reduce((n, model) => n + model.credits, 0)
-  const quotaPercent = Math.round((used / 10000) * 10) * 10
-  const daysRemaining = Math.max(0, 31 - daily.length)
+  const quotaPercent = live ? Math.round(usage.data?.percent ?? 0) : Math.round((used / 10000) * 10) * 10
+  const [now] = useState(() => Date.now())
+  const daysRemaining = live
+    ? Math.max(0, Math.ceil(((usage.data ? new Date(`${usage.data.period_end.slice(0, 10)}T00:00:00`).getTime() : now) - now) / 86_400_000))
+    : Math.max(0, 31 - daily.length)
+  const showQuota = !live || !!usage.data
   return (
     <Sidebar collapsible="icon">
       {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
@@ -355,14 +363,14 @@ function AppSidebar({ route }: { route: string }) {
                   <span className="text-xs text-muted-foreground">{[me.org_name, role].filter(Boolean).join(" · ")}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 py-2">
+                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 py-2">
                   <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
                     <span>{tr("剩 {0} 天", [daysRemaining])}</span>
                   </span>
-                  <Progress aria-label={tr("本月额度 {0}%", [quotaPercent])} value={quotaPercent} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
+                  <Progress aria-label={tr("本月额度 {0}%", [quotaPercent])} value={Math.min(100, quotaPercent)} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                <DropdownMenuSeparator /></>}
                 <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Sun />{tr("外观")}</DropdownMenuSubTrigger>
