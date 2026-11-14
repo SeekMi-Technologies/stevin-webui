@@ -306,15 +306,15 @@ function LiveAutomation({ id }: { id: string }) {
           <Prop label={tr("创建于")}><span>{when(a.created)}</span></Prop>
         </SidePanel>
       }>
-        <div className="overflow-hidden rounded-xl border">
-          <div className="flex h-10 items-center bg-muted/50 pr-1.5 pl-4 text-sm">{tr("要做什么")}
+        <Card className="gap-0 overflow-hidden py-0">
+          <div className="flex h-11 items-center pr-2 pl-5 text-sm"><span className="font-medium">{tr("要做什么")}</span>
             {longGoal && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
           </div>
           <div className="relative border-t">
-            <Markdown text={a.goal} breaks className={longGoal && !showGoal ? "max-h-28 overflow-hidden px-4 py-3.5" : "px-4 py-3.5"} />
-            {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />}
+            <Markdown text={a.goal} breaks className={longGoal && !showGoal ? "max-h-28 overflow-hidden px-5 py-4" : "px-5 py-4"} />
+            {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-card to-transparent" />}
           </div>
-        </div>
+        </Card>
         {(a.address || a.address_error) && (
           <PageBlock title={tr("Webhook 地址")} description={tr("把事件 POST 到这个地址，请求头带上密钥。")}>
             <Card><CardContent className="flex flex-col gap-3">
@@ -330,12 +330,12 @@ function LiveAutomation({ id }: { id: string }) {
             </CardContent></Card>
           </PageBlock>
         )}
-        <Card>
-          <CardHeader>
-            <CardTitle className="tabular-nums">{stats ? stats.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires, stats.success_rate]) : tr("{0} 次", [stats.fires]) : tr("还没运行过") : tr("运行情况")}</CardTitle>
-            <CardDescription>{events.data ? tr("近 {0} 天", [events.data.window_days]) : tr("运行情况")}</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <Card className="gap-0 overflow-hidden py-0">
+          <div className="flex h-11 items-center justify-between gap-3 px-5 text-sm">
+            <span className="font-medium">{tr("运行情况")}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{!events.data ? tr("加载中") : [tr("近 {0} 天", [events.data.window_days]), stats?.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires, stats.success_rate]) : tr("{0} 次", [stats.fires]) : tr("还没运行过")].join(" · ")}</span>
+          </div>
+          <CardContent className="border-t px-5 py-4">
             {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p> : !events.data ? <Skeleton className="h-36 w-full" /> : (
               <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
                 <BarChart data={days} margin={{ left: -8, right: 4 }}>
