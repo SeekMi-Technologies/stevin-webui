@@ -1,7 +1,8 @@
 import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { ChevronDown, CirclePlus, Copy, KeyRound, Mail, MessagesSquare, Undo2, UserCheck, UserPlus, UserX, X } from "lucide-react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, Undo2, UserCheck, UserPlus, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -15,12 +16,30 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusBadge } from "@/components/status"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Input } from "@/components/ui/input"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
+import { api, ApiError } from "@/lib/api"
+import type { CorePerson, Invited, PeopleView } from "@/lib/people"
+import { useSession } from "@/session"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
-type Person = (typeof seed)[number]
-const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp") }
+// A live row also carries core's id (what every write addresses) and whether it is you.
+type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean }
+const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp"), slack: "Slack", phone: tr("电话") }
+const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
+
+// Core's row as the page draws it (core has no separate "invited": an account is active from the
+// moment it is opened; `verified` tells whether anyone has signed in with its address yet).
+function toPerson(p: CorePerson, ownId: string | null): Person {
+  const account = p.account ?? "none"
+  const channels = [
+    ...(p.open_id ? [{ id: "feishu", account: p.open_id }] : []),
+    ...p.identities.filter((i) => i.provider !== "feishu").map((i) => ({ id: i.provider, account: i.id })),
+  ]
+  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, ids: channels.length, channels }
+}
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Can sign in to the console (or could, if re-enabled): not roster-only, not an invitation yet.
@@ -136,8 +155,32 @@ function ChannelIdentities({ person }: { person: Person }) {
 export function PeoplePage() {
   // A first login: the workspace has only you, its owner.
   const { fresh } = useDemo()
+  const { live } = useSession()
+  const queries = useQueryClient()
+  const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
   const [inviting, setInviting] = useState(false)
-  const [items, setItems] = useState(() => (fresh ? seed.filter((p) => p.role === "owner") : seed))
+  const [demoItems, setItems] = useState<Person[]>(() => (fresh ? seed.filter((p) => p.role === "owner") : seed))
+  const items: Person[] = live ? (view.data?.people.map((p) => toPerson(p, view.data!.own_id)) ?? []) : demoItems
+  // What this viewer may do: everything in the demo; live, what core says.
+  const canEdit = !live || !!view.data?.can_edit
+  const withAccounts = !live || !!view.data?.with_accounts
+  const [opening, setOpening] = useState<Person | null>(null)
+  const [openEmail, setOpenEmail] = useState("")
+  const write = useMutation({
+    mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT"; body?: unknown; done?: string; detail?: string }) => api<Record<string, unknown>>(path, { method, body }),
+    onSuccess: (result, { done, detail }) => {
+      if (result && result.email_sent === false) toast.warning(tr("已保存，但邮件没有发出去。对方可以在登录页用邮箱验证码登录。"), { description: detail })
+      else if (done) toast(done, { description: detail })
+    },
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
+  })
+  const sync = useMutation({
+    mutationFn: () => api<{ synced: number }>("/api/people/sync", { method: "POST" }),
+    onSuccess: (r) => toast(tr("已同步通讯录（{0} 人）", [r.synced])),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
+  })
   const [role, setRole] = useState("all")
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)
@@ -149,8 +192,28 @@ export function PeoplePage() {
   const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, byName((p: Person) => p.name))
   const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`)
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
+  const setRoleOf = (p: Person, next: Role) => {
+    if (live) { write.mutate({ path: `/api/people/${p.id}/role`, method: "PUT", body: { role: next }, done: tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[next]]) }); return }
+    update(p.email, { role: next }); toast(tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[next]]))
+  }
+  const setStatusOf = (p: Person, next: "active" | "disabled") => {
+    if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: next }, done: next === "active" ? tr("已启用 {0}", [p.name]) : tr("已停用 {0}", [p.name]) }); return }
+    update(p.email, { account: next }); if (next === "disabled") toast(tr("已停用 {0}", [p.name]))
+  }
 
   const invite = (list: Invite[]) => {
+    if (live) {
+      // One request per address; core mails each its own sign-in link.
+      void Promise.allSettled(list.map((x) => api<Invited>("/api/people/invite", { method: "POST", body: { email: x.email, role: x.role } }))).then((results) => {
+        const failed = results.flatMap((r, i) => r.status === "rejected" ? [`${list[i].email}：${errorText(r.reason)}`] : [])
+        const sent = results.length - failed.length
+        if (sent) toast(tr("已发出 {0} 封邀请", [sent]))
+        if (failed.length) toast.error(tr("有 {0} 个邀请没有成功", [failed.length]), { description: failed.join("\n") })
+        void queries.invalidateQueries({ queryKey: ["people"] })
+      })
+      setAcct("all"); setRole("all")
+      return
+    }
     setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0 })), ...all])
     setAcct("all"); setRole("all")
     toast(tr("已发出 {0} 封邀请", [list.length]), { description: list.map((x) => x.email).join("、") })
@@ -160,8 +223,11 @@ export function PeoplePage() {
     <div className="flex flex-col gap-4">
       <ListToolbar value={acct} onValueChange={setAcct} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
-        { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
-        { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
+        // Below people:accounts core sends no account state, so there is nothing to split by.
+        ...(withAccounts ? [
+          { value: "account", label: tr("可登录"), count: items.filter(LOGIN).length },
+          { value: "roster", label: tr("仅通讯录"), count: items.filter((p) => p.account === "none").length },
+        ] : []),
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
@@ -169,14 +235,32 @@ export function PeoplePage() {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Person) => p.name)} />
         </ListIcons>
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
-        <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
+        {live && view.data?.can_sync && <Tooltip>
+          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}><RefreshCw className={sync.isPending ? "motion-safe:animate-spin" : undefined} /></Button></TooltipTrigger>
+          <TooltipContent>{tr("同步通讯录")}</TooltipContent>
+        </Tooltip>}
+        {canEdit && <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv">
           <UserPlus data-icon="inline-start" />{tr("邀请成员")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180" />
-        </Button>
+        </Button>}
       </ListToolbar>
       <ActiveFilters items={role === "all" ? [] : [{ label: `${tr("角色")}：${ROLE_LABEL[role as Role]}`, onClear: () => setRole("all") }]} />
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />
 
-      {tools.rows.length ? (
+      {live && view.data && view.data.can_claim && (
+        <Alert>
+          <Fingerprint />
+          <AlertTitle>{tr("你的账号还没有关联飞书身份")}</AlertTitle>
+          <AlertDescription>{tr("在列表里找到你自己，在行菜单里选「这是我」。之后 Stevin 才能在飞书里联系到你。")}</AlertDescription>
+        </Alert>
+      )}
+      {live && view.error && !view.data ? (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>{tr("成员列表加载失败")}</AlertTitle>
+          <AlertDescription>{errorText(view.error)}</AlertDescription>
+          <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+        </Alert>
+      ) : live && !view.data ? <div aria-busy="true" className="h-64" /> : tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -189,21 +273,36 @@ export function PeoplePage() {
             </TableHeader>
             <TableBody>
               {paged.rows.map((p) => (
-                <TableRow key={p.email} className="group/row">
+                <TableRow key={p.id ?? p.email} className="group/row">
                   <TableCell className="max-w-0">
                     <NameCell media={<Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>} title={p.name}
-                      badge={p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}
-                      sub={emailSub(p.email)} subTitle={p.email} wrapSub />
+                      badge={<>{p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
+                      sub={p.email ? emailSub(p.email) : undefined} subTitle={p.email || undefined} wrapSub />
                   </TableCell>
-                  <TableCell><StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge></TableCell>
+                  <TableCell>{withAccounts ? <StatusBadge tone={ACCOUNT[p.account].tone}>{ACCOUNT[p.account].label}</StatusBadge> : <span className="text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="hidden sm:table-cell">
-                    <MenuSelect className="border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner"} label={tr("{0} 的角色", [p.name])}
-                      onValueChange={(v) => { update(p.email, { role: v as Role }); toast(tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[v as Role]])) }}
+                    <MenuSelect className="border-transparent bg-transparent shadow-none hover:bg-muted focus-visible:bg-muted [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
+                      onValueChange={(v) => setRoleOf(p, v as Role)}
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} />
                   </TableCell>
                   <TableCell className="hidden md:table-cell"><ChannelIdentities person={p} /></TableCell>
                   <TableCell>
-                    <RowMenu items={[
+                    {live ? <RowMenu items={[
+                      ...(p.email ? [{ label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } }] : []),
+                      ...(view.data?.can_claim && p.openId && p.account === "none" ? [{ label: tr("这是我"), icon: Fingerprint, onSelect: () => write.mutate({ path: `/api/people/${p.id}/claim`, done: tr("已关联你的飞书身份") }) }] : []),
+                      ...(canEdit && !p.self && p.role !== "owner" ? [
+                        "separator" as const,
+                        ...(p.account === "none"
+                          ? [{ label: tr("开账号"), icon: UserPlus, onSelect: () => { setOpenEmail(p.email); setOpening(p) } }]
+                          : p.account === "disabled"
+                          ? [{ label: tr("启用"), icon: UserCheck, onSelect: () => setStatusOf(p, "active") }]
+                          : [
+                              { label: tr("重发登录链接"), icon: Mail, onSelect: () => write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email }) },
+                              ...(p.verified === false ? [{ label: tr("修改邀请邮箱"), icon: KeyRound, onSelect: () => { setOpenEmail(p.email); setOpening(p) } }] : []),
+                              { label: tr("停用"), icon: UserX, destructive: true, onSelect: () => setDisabling(p) },
+                            ]),
+                      ] : []),
+                    ]} /> : <RowMenu items={[
                       { label: tr("复制邮箱"), icon: Copy, onSelect: () => { navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
                       "separator",
                       ...(p.account === "invited"
@@ -219,7 +318,7 @@ export function PeoplePage() {
                               ? { label: tr("停用"), icon: UserX, destructive: true, disabled: p.role === "owner", onSelect: () => setDisabling(p) }
                               : { label: tr("启用"), icon: UserCheck, onSelect: () => update(p.email, { account: "active" }) },
                           ]),
-                    ]} />
+                    ]} />}
                   </TableCell>
                 </TableRow>
               ))}
@@ -237,7 +336,23 @@ export function PeoplePage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { update(disabling!.email, { account: "disabled" }); toast(tr("已停用 {0}", [disabling!.name])); setDisabling(null) }}>{tr("停用")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={() => { setStatusOf(disabling!, "disabled"); setDisabling(null) }}>{tr("停用")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Opening an account on a roster row (or re-addressing an unused invitation): core mails
+          a sign-in link to this address; no password is made. */}
+      <AlertDialog open={!!opening} onOpenChange={(o) => !o && setOpening(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{opening?.account === "none" ? tr("给 {0} 开账号", [opening?.name]) : tr("修改 {0} 的邀请邮箱", [opening?.name])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("Stevin 会把登录链接发到这个邮箱，对方用邮箱验证码登录。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input type="email" aria-label={tr("邮箱地址")} placeholder="jane@example.com" value={openEmail} onChange={(e) => setOpenEmail(e.target.value)} autoFocus />
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction disabled={!EMAIL.test(openEmail.trim())} onClick={() => { write.mutate({ path: `/api/people/${opening!.id}/invite`, body: { email: openEmail.trim() }, done: tr("已发出邀请"), detail: openEmail.trim() }); setOpening(null) }}>{tr("发送邀请")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
