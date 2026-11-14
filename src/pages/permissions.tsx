@@ -50,7 +50,7 @@ const savedPermissions: Partial<Record<"fresh" | "demo", Record<GroupId, Row[]>>
 
 // What the table draws, from the demo's snapshot or from core: the groups and their rows (each
 // row's v the values in effect), each cell's default, and the words for roles and values.
-type Headcount = { org: string; byRole: Partial<Record<Role, number>>; total: number }
+type Headcount = { byRole: Partial<Record<Role, number>>; total: number }
 type Model = {
   groups: Group[]
   defaults: Record<GroupId, Row[]>
@@ -185,7 +185,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
 }
 
 export function PermissionsPage() {
-  const { live, me } = useSession()
+  const { live } = useSession()
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["permissions", lang], queryFn: () => api<PermissionsView>(`/api/permissions?lang=${lang}`), enabled: live })
   const audit = useQuery({ queryKey: ["permissions", "audit"], queryFn: () => api<{ entries: CoreAudit[] }>("/api/permissions/audit?limit=50"), enabled: live })
@@ -194,8 +194,8 @@ export function PermissionsPage() {
   // Who holds each role, for the column heads and the save bar.
   const count = (rows: { role: string }[]) => rows.reduce<Partial<Record<Role, number>>>((n, p) => ({ ...n, [p.role]: (n[p.role as Role] ?? 0) + 1 }), {})
   const headcount: Headcount = live
-    ? { org: me.org_name, byRole: count(people.data?.people ?? []), total: people.data?.counts.all ?? 0 }
-    : { org: me.org_name, byRole: count(demoPeople), total: demoPeople.length }
+    ? { byRole: count(people.data?.people ?? []), total: people.data?.counts.all ?? 0 }
+    : { byRole: count(demoPeople), total: demoPeople.length }
   if (!live) return <PermissionsTable model={demoModel} headcount={headcount} />
   if (view.error) return (
     <Alert variant="destructive">
