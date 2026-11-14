@@ -284,8 +284,6 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                   {error && <FieldError id="password-error">{error}</FieldError>}
                 </Field>
                 <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "login" && <Spinner aria-hidden="true" />}{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
-                {/* No password, or forgotten: the code goes to the same address. */}
-                <Button type="button" variant="ghost" size="sm" className="self-center text-sm leading-5" disabled={!!busy} onClick={() => { setMethod("code"); setError("") }}>{tr("忘记密码？用验证码登录")}</Button>
               </FieldGroup>
             </form>
             )}
