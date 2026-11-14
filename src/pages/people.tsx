@@ -262,48 +262,6 @@ export function PeoplePage() {
       <ActiveFilters items={role === "all" ? [] : [{ label: `${tr("角色")}：${ROLE_LABEL[role as Role]}`, onClear: () => setRole("all") }]} />
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />
 
-      {pending.length > 0 && (
-        // Above the members, as the list's first part: the same head band, two-line rows, columns and ⋯.
-        // Invited, not yet signed in; they move down once they do.
-        <ListTable aria-label={tr("待接受邀请")}>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{tr("待接受邀请")}<span className="ml-2 font-normal text-muted-foreground tabular-nums">{pending.length}</span></TableHead>
-              <TableHead className="w-36">{tr("邀请时间")}</TableHead>
-              <TableHead className="hidden w-28 sm:table-cell">{tr("角色")}</TableHead>
-              <TableHead className="hidden w-28 md:table-cell" />
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {pending.map((p) => (
-              <TableRow key={p.id ?? p.email} className="group/row">
-                <TableCell className="max-w-0">
-                  <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
-                    title={emailSub(p.email)} subTitle={p.email} sub={tr("已邀请，尚未登录")} wrapSub />
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">{p.created ? since(p.created) : "—"}</TableCell>
-                <TableCell className="hidden sm:table-cell"><span className="px-2.5 text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
-                <TableCell className="hidden md:table-cell" />
-                <TableCell>
-                  {canEdit && <RowMenu items={[
-                    { label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
-                    "separator",
-                    { label: tr("重发邀请"), icon: Mail, onSelect: () => live
-                      ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
-                      : toast(tr("已重新发送邀请"), { description: p.email }) },
-                    // Core has no "uninvite": the account is closed instead, so the link stops working.
-                    { label: tr("撤回邀请"), icon: Undo2, destructive: true, onSelect: () => {
-                      if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤回 {0} 的邀请", [p.email]) }); return }
-                      setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email]))
-                    } },
-                  ]} />}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </ListTable>
-      )}
 
       {live && view.data && view.data.can_claim && (
         <Alert>
@@ -331,6 +289,33 @@ export function PeoplePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {/* Invited, not yet signed in: the first rows of page 1, in the same columns (邀请时间
+                  under 加入时间); they become members once they sign in. */}
+              {paged.page === 1 && pending.map((p) => (
+            <TableRow key={`invite-${p.id ?? p.email}`} className="group/row">
+              <TableCell className="max-w-0">
+                <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
+                  title={emailSub(p.email)} subTitle={p.email} sub={tr("已邀请，尚未登录")} wrapSub />
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-muted-foreground">{p.created ? since(p.created) : "—"}</TableCell>
+              <TableCell className="hidden sm:table-cell"><span className="px-2.5 text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
+              <TableCell className="hidden md:table-cell" />
+              <TableCell>
+                {canEdit && <RowMenu items={[
+                  { label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } },
+                  "separator",
+                  { label: tr("重发邀请"), icon: Mail, onSelect: () => live
+                    ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
+                    : toast(tr("已重新发送邀请"), { description: p.email }) },
+                  // Core has no "uninvite": the account is closed instead, so the link stops working.
+                  { label: tr("撤回邀请"), icon: Undo2, destructive: true, onSelect: () => {
+                    if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤回 {0} 的邀请", [p.email]) }); return }
+                    setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤回 {0} 的邀请", [p.email]))
+                  } },
+                ]} />}
+              </TableCell>
+            </TableRow>
+              ))}
               {paged.rows.map((p) => disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
                 // 停用 asks in place: the row turns into its question, as the reference block's "Remove …?".
                 <TableRow key={p.id ?? p.email} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
