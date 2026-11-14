@@ -15,8 +15,16 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { tr } from "@/i18n"
+import { LiveLibraryPage } from "@/pages/library-live"
+import { useSession } from "@/session"
 
 export function LibraryPage({ sub }: { sub?: string }) {
+  const { live } = useSession()
+  if (live) return <LiveLibraryPage sub={sub} />
+  return <DemoLibraryPage sub={sub} />
+}
+
+function DemoLibraryPage({ sub }: { sub?: string }) {
   const { fresh } = useDemo()
   const all = fresh ? [] : library
   const [kind, setKind] = useState("all")
