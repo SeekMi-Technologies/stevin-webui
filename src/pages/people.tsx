@@ -191,7 +191,7 @@ export function PeoplePage() {
   const [acct, setAcct] = useState("all")
   const [disabling, setDisabling] = useState<Person | null>(null)
   // Invited but never signed in (live: an active account whose address no one has verified;
-  // demo: 已邀请). They sit in 待接受邀请 under the list, not among the members.
+  // demo: 已邀请). They lead page 1 of the list, outside the segments' counts and the paging.
   const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
   const pending = items.filter(PENDING)
   const members = items.filter((p) => !PENDING(p))
