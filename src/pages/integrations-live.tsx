@@ -19,6 +19,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
@@ -187,6 +188,7 @@ function LiveIntegration({ id }: { id: string }) {
         {p.connected && p.permissions && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
         {p.connected && p.settings_form && write && <SettingsForm p={p} busy={connect.isPending} onSave={(body) => connect.mutate({ body }, { onSuccess: () => toast(tr("已保存")) })} />}
         {p.connected && p.default_repo && <DefaultRepo p={p} write={write} />}
+        {p.connected && p.has_tool_catalog && can("tools:read") && <Tools p={p} write={can("tools:write")} />}
       </DetailGrid>
       <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
         <AlertDialogContent>
@@ -434,6 +436,64 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
             {current.repo && current.source !== "env" && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>{tr("清除")}</Button>}
           </span>}
         </>}
+      </CardContent></Card>
+    </PageBlock>
+  )
+}
+
+type ToolSurface = { provider: string; source: "custom" | "default"; tools: { slug: string; description: string; enabled: boolean }[] }
+const TOOLS_SHOWN = 50
+
+// Which of the provider's tools Stevin may call: core's GET /api/{id}/tools is the full
+// surface with the enabled set marked, PUT saves a selection ({ tools: null } is core's default).
+function Tools({ p, write }: { p: Provider; write: boolean }) {
+  const queries = useQueryClient()
+  const key = ["integrations", "tools", p.id]
+  const query = useQuery({ queryKey: key, queryFn: () => api<ToolSurface>(`/api/${p.id}/tools`), staleTime: 60_000 })
+  const [draft, setDraft] = React.useState<Set<string> | null>(null)
+  const [q, setQ] = React.useState("")
+  const [onlyOn, setOnlyOn] = React.useState(false)
+  const save = useMutation({
+    mutationFn: (tools: string[] | null) => api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } }),
+    onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast(tr("已保存")) },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  const all = React.useMemo(() => query.data?.tools ?? [], [query.data])
+  const saved = React.useMemo(() => new Set(all.filter((t) => t.enabled).map((t) => t.slug)), [all])
+  const on = draft ?? saved
+  const needle = q.trim().toLowerCase()
+  const shown = all.filter((t) => (!onlyOn || on.has(t.slug)) && (!needle || t.slug.toLowerCase().includes(needle) || t.description.toLowerCase().includes(needle)))
+  const toggle = (slug: string) => { const next = new Set(on); if (next.has(slug)) next.delete(slug); else next.add(slug); setDraft(next) }
+  return (
+    <PageBlock title={tr("工具")} count={query.data ? on.size : undefined} description={tr("Stevin 可以调用这个集成的哪些工具。")}>
+      <Card><CardContent className="flex flex-col gap-3">
+        {query.isLoading ? <span className="text-sm text-muted-foreground">{tr("正在加载工具…")}</span>
+          : query.isError ? <span className="text-sm text-muted-foreground">{errorText(query.error)}</span>
+          : <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")} className="max-w-xs" />
+              <label className="flex items-center gap-2 text-sm text-muted-foreground"><Switch checked={onlyOn} onCheckedChange={setOnlyOn} />{tr("只看已启用")}</label>
+              <span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("已启用")} {on.size} / {all.length}{query.data!.source === "default" && !draft ? ` · ${tr("默认选择")}` : ""}</span>
+            </div>
+            <div className="flex max-h-96 flex-col divide-y overflow-y-auto rounded-md border">
+              {shown.slice(0, TOOLS_SHOWN).map((t) => (
+                <div key={t.slug} className="flex items-center gap-3 px-3 py-2">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-mono text-xs">{t.slug}</span>
+                    <span className="truncate text-xs text-muted-foreground" title={t.description}>{t.description}</span>
+                  </div>
+                  <Switch checked={on.has(t.slug)} disabled={!write || save.isPending} onCheckedChange={() => toggle(t.slug)} aria-label={t.slug} />
+                </div>
+              ))}
+              {shown.length === 0 && <span className="px-3 py-6 text-center text-sm text-muted-foreground">{tr("没有匹配的工具")}</span>}
+              {shown.length > TOOLS_SHOWN && <span className="px-3 py-2 text-xs text-muted-foreground">{tr("还有")} {shown.length - TOOLS_SHOWN} {tr("个，搜索以缩小范围")}</span>}
+            </div>
+            {write && <div className="flex gap-2">
+              <Button size="sm" disabled={!draft || draft.size === 0 || save.isPending} onClick={() => save.mutate([...draft!])}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
+              {draft && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>}
+              {query.data!.source === "custom" && <Button size="sm" variant="ghost" className="ml-auto" disabled={save.isPending} onClick={() => save.mutate(null)}>{tr("恢复默认")}</Button>}
+            </div>}
+          </>}
       </CardContent></Card>
     </PageBlock>
   )
