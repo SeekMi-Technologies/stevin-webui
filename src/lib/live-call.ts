@@ -11,7 +11,11 @@ import * as React from "react"
 
 export type CallState = "idle" | "connecting" | "live" | "ending"
 // at: when the line began (its place in the record); seen: when it last changed (the one being said now).
-export type Line = { key: string; who: "you" | "stevin" | "note"; text: string; at: number; seen?: number }
+export type Line = {
+  key: string; who: "you" | "stevin" | "note"; text: string; at: number; seen?: number
+  // A caller line: the id core says it under, and whether pieces may still be added to it.
+  utter?: string; open?: boolean
+}
 export type Job = {
   id: string; title: string; request?: string; state: string; effect?: string; mode?: string
   approval_id?: string; parent?: string; steps: { key: string; text: string; state?: string }[]
@@ -24,6 +28,7 @@ export type CallError = "unavailable" | "refused" | "mic" | "dropped"
 const RATE = 24000
 const HIGHPASS_HZ = 150
 const SPEAKING_HOLD_MS = 900
+const CAPTION_PAUSE_MS = 1200
 
 function iceGathered(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === "complete") return Promise.resolve()
@@ -87,8 +92,35 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   // of one reply under one id.
   const onTranscript = React.useCallback((kind: string, id: string, text: string) => {
     setLines((all) => {
-      if (kind === "caller_drop") return all.filter((l) => l.key !== `you:${id}`)
       if (kind === "caller_open") return all
+      if (kind.startsWith("caller") && id) {
+        // One caller id can carry several things you said, Stevin answering in between: a pause
+        // in the pieces starts a new line here (as core's own console does), so each sits in
+        // the record where it was said. The final text then fills only what is still open.
+        const now = Date.now()
+        const mine = all.filter((l) => l.utter === id)
+        if (kind === "caller_drop") return all.filter((l) => l.utter !== id)
+        const cur = mine.find((l) => l.open)
+        const others = all.filter((l) => l !== cur)
+        if (kind === "caller_partial") {
+          if (cur && !(cur.text.trim() && now - (cur.seen ?? cur.at) > CAPTION_PAUSE_MS)) return all.map((l) => l === cur ? { ...l, text: l.text + text, seen: now } : l)
+          if (!text.trim()) return all
+          return [...all.map((l) => l === cur ? { ...l, open: false } : l), { key: `you:${id}:${mine.length}`, who: "you", text, at: now, seen: now, utter: id, open: true }]
+        }
+        const said = mine.filter((l) => !l.open).map((l) => l.text).join("")
+        const closed = (l: Line) => ({ ...l, open: false })
+        if (!text.trim()) return others.map((l) => l.utter === id ? closed(l) : l)
+        if (said && text.startsWith(said)) {
+          const rest = text.slice(said.length)
+          if (!rest.trim()) return others.map((l) => l.utter === id ? closed(l) : l)
+          return cur ? all.map((l) => l === cur ? { ...l, text: rest, seen: now, open: false } : l.utter === id ? closed(l) : l)
+            : [...all.map((l) => l.utter === id ? closed(l) : l), { key: `you:${id}:${mine.length}`, who: "you", text: rest, at: now, seen: now, utter: id, open: false }]
+        }
+        // The final wording differs from what was shown: one line with the whole of it.
+        const first = mine[0]
+        if (!first) return [...all, { key: `you:${id}:0`, who: "you", text, at: now, seen: now, utter: id, open: false }]
+        return all.filter((l) => l.utter !== id || l === first).map((l) => l === first ? { ...l, text, seen: now, open: false } : l)
+      }
       const who = kind === "assistant" ? "stevin" : kind.startsWith("caller") ? "you" : "note"
       const key = who === "note" ? `note:${all.length}` : `${who}:${id || all.length}`
       const i = all.findIndex((l) => l.key === key)
