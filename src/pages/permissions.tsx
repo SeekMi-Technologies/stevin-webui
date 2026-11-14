@@ -204,7 +204,7 @@ function PermissionsTable({ model, liveAudit, onSave }: { model: Model; liveAudi
   const [editing, setEditing] = useState<Role | null>(null)
   // Live, core's grid is the truth: when it changes (after a save, or someone else's), the table
   // shows it, unless a column is being edited.
-  const [seen, setSeen] = useState(model)
+  const [seen, setSeen] = useState<Model | null>(model)
   if (seen !== model && live) { setSeen(model); if (!editing) setPerms(copy()) }
   const [before, setBefore] = useState(perms)
   const dirty = editing !== null && JSON.stringify(perms) !== JSON.stringify(before)
@@ -227,7 +227,8 @@ function PermissionsTable({ model, liveAudit, onSave }: { model: Model; liveAudi
       setSaving(true)
       void onSave!(r, cells).then((failed) => {
         setSaving(false)
-        guard.commit(() => setEditing(null))
+        // Show what core now holds: a refused cell goes back to its saved value.
+        guard.commit(() => { setEditing(null); setSeen(null) })
         if (failed.length) toast.error(tr("有 {0} 处没有保存", [failed.length]), { description: failed.join("\n") })
         else toast(tr("已保存{0}的权限", [ROLE_LABEL[r]]), { description: tr("{0} 处改动，已记在「最近的改动」里。", [cells.length]) })
       })
@@ -294,7 +295,7 @@ function PermissionsTable({ model, liveAudit, onSave }: { model: Model; liveAudi
                 <TableHead key={r} className={cn("h-10 text-center", editing === r && "w-48")}>
                   <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}
                     {editing === r ? (
-                      <span className="flex items-center gap-1"><Button variant="ghost" size="xs" onClick={cancel}>{tr("取消")}</Button><Button size="xs" disabled={!dirty || saving} onClick={done}>{saveCount > 0 ? tr("保存 {0} 处", [saveCount]) : tr("保存")}</Button></span>
+                      <span className="flex items-center gap-1"><Button variant="ghost" size="xs" disabled={saving} onClick={cancel}>{tr("取消")}</Button><Button size="xs" disabled={!dirty || saving} onClick={done}>{saveCount > 0 ? tr("保存 {0} 处", [saveCount]) : tr("保存")}</Button></span>
                     ) : (
                       <Button variant="ghost" size="icon-xs" disabled={editing !== null} aria-label={tr("编辑{0}的权限", [ROLE_LABEL[r]])} onClick={() => startEdit(r)}><Pencil /></Button>
                     )}

@@ -72,8 +72,10 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
     error: query.error,
     retry: () => void query.refetch(),
     index,
-    next: data?.next_cursor ? () => setAt({ filter, anchor: where.anchor ?? data.anchor, cursors: [...where.cursors, data.next_cursor] }) : undefined,
-    previous: index > 0 ? () => setAt({ ...where, cursors: where.cursors.slice(0, -1), anchor: index > 1 ? where.anchor : null }) : undefined,
+    // While the next page loads, `data` is still the previous page's (keepPreviousData): its
+    // cursor would be applied twice, so paging waits for the current query's own answer.
+    next: data?.next_cursor && !query.isPlaceholderData ? () => setAt({ filter, anchor: where.anchor ?? data.anchor, cursors: [...where.cursors, data.next_cursor] }) : undefined,
+    previous: index > 0 && !query.isPlaceholderData ? () => setAt({ ...where, cursors: where.cursors.slice(0, -1), anchor: index > 1 ? where.anchor : null }) : undefined,
   }
 }
 
@@ -325,7 +327,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     <RowMenu items={[
                       { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },
                       ...(t.automation ? [{ label: tr("查看自动化"), icon: Zap, href: `/automations/${t.automation}` }] : []),
-                      ...(t.status === "failed" && mayCreate ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
+                      ...(t.status === "failed" && mayCreate && !live ? [{ label: tr("复制为新任务"), icon: Copy, onSelect: () => createTask(t) }] : []),
                     ]} />
                   </TableCell>
                 </OpenableTableRow>
@@ -345,6 +347,17 @@ export function ActivityPage({ sub }: { sub?: string }) {
       <Dialog open={!!openKey} onOpenChange={(o) => { if (!o) closeTask() }}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+          {!taskOpen && <>
+            <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
+              <DialogTitle className="text-base font-medium">{tr("任务")}</DialogTitle>
+              <DialogDescription className="sr-only">{tr("任务")}</DialogDescription>
+              <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
+            </div>
+            <div className="p-6">
+              {detail.error ? <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
+                : <div aria-busy="true" className="h-32" />}
+            </div>
+          </>}
           {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
               <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>

@@ -189,6 +189,9 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
   const [error, setError] = React.useState<string>()
   const [saving, setSaving] = React.useState(false)
   const editRef = React.useRef<HTMLButtonElement>(null)
+  // Which row is being edited when a save comes back: another row may be open by then.
+  const activeRef = React.useRef(session.active)
+  React.useEffect(() => { activeRef.current = session.active })
   const finish = () => { setDraft(value); setError(undefined); session.setActive(null); session.setDirty(false); requestAnimationFrame(() => editRef.current?.focus()) }
   return <form onSubmit={(e) => {
     e.preventDefault()
@@ -199,13 +202,14 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
     if (!saved) { finish(); toast(tr("已保存")); return }
     // A save that goes to core keeps the row open until core answers, and shows its refusal.
     setSaving(true)
-    saved.then(() => { finish(); toast(tr("已保存")) }, (e: unknown) => setError(errorText(e))).finally(() => setSaving(false))
+    // The row stays locked until core answers, so a later edit can't be cleared by this one.
+    saved.then(() => { if (activeRef.current === id) finish(); toast(tr("已保存")) }, (e: unknown) => setError(errorText(e))).finally(() => setSaving(false))
   }}>
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
-        <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className="w-44 sm:w-52" />
+        <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className="w-44 sm:w-52" />
         {suffix && <span className="text-xs text-muted-foreground">{suffix}</span>}
-        <RowAction label={tr("取消修改{0}", [label])} type="button" onClick={finish}><X /></RowAction>
+        <RowAction label={tr("取消修改{0}", [label])} type="button" disabled={saving} onClick={finish}><X /></RowAction>
         <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty || saving}><Check /></RowAction>
       </div> : <>
         <ValueText>{type === "password" ? "••••••••" : `${value}${suffix ?? ""}`}</ValueText>

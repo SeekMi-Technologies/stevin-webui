@@ -180,7 +180,7 @@ function LiveIntegration({ id }: { id: string }) {
           {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="font-mono text-xs">{v}</span></Prop>)}
         </SidePanel>
       }>
-        <SessionBanner p={p} onNewLink={() => connect.mutate({ restart: true })} />
+        <SessionBanner p={p} onNewLink={write ? () => connect.mutate({ restart: true }) : undefined} />
         {!p.connected && <ConnectBlock p={p} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => connect.mutate({ body })} />}
         {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
         {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
@@ -206,7 +206,7 @@ function LiveIntegration({ id }: { id: string }) {
 
 // What the in-flight connect has to say: waiting on you (with the link, or for Lark the link to
 // copy and its QR), fetching the link, or failed.
-function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink: () => void }) {
+function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }) {
   const s = p.session
   if (!s || p.connected) return null
   if (s.state === "starting") return <Alert><Info /><AlertTitle>{tr("正在获取验证链接…")}</AlertTitle></Alert>
@@ -224,7 +224,7 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink: () => void })
             <Input readOnly value={s.url} onFocus={(e) => e.currentTarget.select()} className="min-w-60 flex-1 font-mono text-xs" aria-label={tr("验证链接")} />
             <Button size="sm" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
             {/* The code is one-shot: a spent link (opened signed out) needs a fresh one. */}
-            <Button size="sm" variant="outline" onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>
+            {onNewLink && <Button size="sm" variant="outline" onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>}
           </div>
           <img src={`/api/${p.id}/qr?u=${encodeURIComponent(s.url)}`} alt={tr("验证链接二维码")} width={168} height={168} className="rounded-lg border bg-white" />
         </> : <Button size="sm" className="w-fit" asChild><a href={s.url} target="_blank" rel="noopener"><ExternalLink data-icon="inline-start" />{tr("打开验证链接")}</a></Button>}

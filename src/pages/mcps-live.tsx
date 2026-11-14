@@ -251,6 +251,10 @@ function LiveMcp({ id }: { id: string }) {
   const alive = React.useRef(true)
   React.useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const connecting = session?.state === "starting" || session?.state === "pending"
+  // Switching account: a server that takes a typed key shows its form again (the new key goes
+  // with force); one that uses a vendor consent goes straight to it.
+  const [switching, setSwitching] = React.useState(false)
+  const typed = (detail.data?.auth?.fields ?? []).some((f) => f.stage === "account")
   const connect = async (body: { fields?: Record<string, string>; force?: boolean }) => {
     setSession({ state: "starting", url: null, detail: null })
     try {
@@ -291,7 +295,7 @@ function LiveMcp({ id }: { id: string }) {
         meta={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge>{m.installed && <span>{tr("{0} 个工具", [m.tools.length])}</span>}</>}
         toggle={m.installed && write ? { checked: enabled, onCheckedChange: (on) => act.mutate({ verb: on ? "enable" : "disable", done: on ? tr("已启用 {0}", [m.title]) : tr("已停用 {0}", [m.title]) }), label: enabled ? tr("停用 {0}", [m.title]) : tr("启用 {0}", [m.title]) } : undefined}
         actions={!write ? undefined : m.installed ? <HeadMore>
-          {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => void connect({ force: true })}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
+          {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => typed ? setSwitching(true) : void connect({ force: true })}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
           <DropdownMenuItem onSelect={() => act.mutate({ verb: "test", done: tr("{0} 连接正常", [m.title]) })}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("卸载")}</DropdownMenuItem>
@@ -313,7 +317,7 @@ function LiveMcp({ id }: { id: string }) {
         ) : <>
           {(m.status === "failed" || m.status === "invalid") && m.detail && <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle><AlertDescription>{m.detail}</AlertDescription></Alert>}
           <ConnectSessionNote session={session} />
-          {write && (!m.connected || m.status === "pending_auth") && <ConnectForm m={m} busy={connecting} onConnect={(fields) => void connect({ fields })} />}
+          {write && (!m.connected || m.status === "pending_auth" || switching) && <ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching }); setSwitching(false) }} />}
           <ToolReview m={m} editable={policy} onSaved={refresh} />
         </>}
       </DetailGrid>

@@ -25,5 +25,5 @@ export type Plans = { plan_name: string; billing_enabled: boolean; manageable: b
 // The current period's usage, shared by the settings dialog and the user menu's bar.
 export function useUsage() {
   const { live, can } = useSession()
-  return useQuery({ queryKey: ["billing", "usage"], queryFn: () => api<Usage>("/api/billing/usage"), enabled: live && can("usage:read"), staleTime: 60_000 })
+  return useQuery({ queryKey: ["billing", "usage"], queryFn: () => api<Usage>("/api/billing/usage"), enabled: live && can("usage:read"), staleTime: 60_000, refetchInterval: 60_000 })
 }

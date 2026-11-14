@@ -62,7 +62,9 @@ function LiveAutomationList() {
   const list = useQuery({ queryKey: ["automations", "list"], queryFn: () => api<{ automations: CoreAutomation[] } & ModelAccess>("/api/automations"), refetchInterval: 15_000 })
   const items = list.data?.automations ?? []
   const [kind, setKind] = React.useState("all")
-  const rows = items.filter((a) => kind === "all" || (kind === "schedule") === (kindOf(a) === "schedule"))
+  // An automation with both a schedule and an event trigger belongs under both tabs.
+  const hasSchedule = (a: CoreAutomation) => a.triggers.some((t) => t.type === "schedule")
+  const rows = items.filter((a) => kind === "all" || (kind === "schedule" ? hasSchedule(a) : eventDriven(a)))
   const tools = useListTools(rows, (a) => `${a.title} ${a.goal}`, byName((a: CoreAutomation) => a.title))
   const paged = usePaged(tools.rows, `${kind}|${tools.key}`)
   const write = can("tasks:write")
@@ -85,8 +87,8 @@ function LiveAutomationList() {
     <div className="flex flex-col gap-4">
       <ListToolbar value={kind} onValueChange={setKind} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
-        { value: "schedule", label: tr("按时间"), count: items.filter((a) => kindOf(a) === "schedule").length },
-        { value: "event", label: tr("按事件"), count: items.filter((a) => kindOf(a) !== "schedule").length },
+        { value: "schedule", label: tr("按时间"), count: items.filter(hasSchedule).length },
+        { value: "event", label: tr("按事件"), count: items.filter(eventDriven).length },
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
@@ -360,8 +362,10 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const [filter, setFilter] = React.useState(initial?.webhook_filter ?? "")
   const [maxPerHour, setMaxPerHour] = React.useState(() => String(maxRuns(initial?.rate_limit) ?? ""))
   const [tried, setTried] = React.useState(false)
-  const start = React.useMemo(() => JSON.stringify({ t: initial?.title ?? "", g: initial?.goal ?? "" }), [initial])
-  const guard = useDraftGuard(JSON.stringify({ t: title, g: goal }) !== start || (!initial && triggers.length !== 1))
+  // Every field the save sends, so changing only a trigger, the model or the scope is guarded too.
+  const snapshot = () => JSON.stringify({ title, goal, t: triggers.map(toCore), model, scope, filter, maxPerHour })
+  const [start] = React.useState(snapshot)
+  const guard = useDraftGuard(snapshot() !== start)
   const reason = !title.trim() ? tr("请输入自动化名称") : !goal.trim() ? tr("请描述需要完成的工作") : !triggers.length ? tr("至少添加一个触发条件")
     : triggers.some((t) => t.type === "schedule" && !t.schedule && !t.rrule.trim()) ? tr("时间规则不能为空")
     : triggers.some((t) => t.type === "schedule" && t.schedule?.freq === "weekly" && !t.schedule.days.length) ? tr("每周的触发至少选一天")
