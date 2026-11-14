@@ -8,6 +8,7 @@
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Building2, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -153,6 +154,7 @@ export function SettingsDialog() {
               {live && LIVE_SECTIONS.includes(section)
                 ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
                 : <SectionBody key={section} id={section} data={data} setData={setData} />}
+              {live && section === "voice" && typeof account.data?.voice.live_url === "string" && <LiveQr url={account.data.voice.live_url} />}
             </div>
           </ScrollArea>
         </div>
@@ -376,7 +378,88 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
           <form method="post" action="/auth/sso/slack/link"><Button type="submit" variant="outline">{tr("关联")}</Button></form>
         </>}
       </SettingRow>}
+      {account.whatsapp_enabled && <WhatsAppRow />}
+      {account.phone_enabled && <PhoneRow />}
     </Block>
   }
   return null
+}
+
+// Core's self-service pairing: POST /api/account/pairing-code mints a code for the caller, who
+// sends it to the company's WhatsApp number from the phone they want linked.
+function WhatsAppRow() {
+  const pair = useMutation({
+    mutationFn: () => api<{ code: string; ttl_s: number }>("/api/account/pairing-code", { method: "POST" }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  return <SettingRow inline label="WhatsApp" description={pair.data
+    ? tr("用你的 WhatsApp 把这 6 位数字发给公司的 WhatsApp 号码。{0} 分钟内有效，只能使用一次。", [Math.max(1, Math.floor(pair.data.ttl_s / 60))])
+    : tr("生成配对码，再用你的 WhatsApp 把它发给公司的 WhatsApp 号码。")}>
+    {pair.data && <span className="font-mono text-lg tracking-widest tabular-nums">{pair.data.code}</span>}
+    <Button variant="outline" disabled={pair.isPending} onClick={() => pair.mutate()}>{pair.data ? tr("重新生成") : tr("生成配对码")}</Button>
+  </SettingRow>
+}
+
+type PhoneStatus = { bound: boolean; masked_phone: string | null; pending_challenge_id: string | null }
+const PHONE_ERRORS: Record<string, string> = {
+  phone_code_invalid: "验证码不正确。",
+  phone_number_not_allowed: "这个号码不能绑定。",
+  phone_binding_conflict: "这个号码已绑定到其他账号。",
+  phone_rate_limited: "操作太频繁，请稍后再试。",
+  phone_verification_in_progress: "验证码已发送，请稍后再试。",
+  phone_challenge_invalid: "验证码已失效，请重新发送。",
+  phone_challenge_finished: "验证码已失效，请重新发送。",
+}
+const phoneError = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" && PHONE_ERRORS[e.detail] ? tr(PHONE_ERRORS[e.detail]) : tr("请求失败，请重试")
+
+// Core's phone binding (routers/phone.py): start texts a code to the number, check redeems it.
+function PhoneRow() {
+  const queries = useQueryClient()
+  const status = useQuery({ queryKey: ["account", "phone"], queryFn: () => api<PhoneStatus>("/api/account/phone") })
+  const [phone, setPhone] = React.useState("")
+  const [code, setCode] = React.useState("")
+  const [challenge, setChallenge] = React.useState<string | null>(null)
+  const [retype, setRetype] = React.useState(false)
+  const refresh = () => queries.invalidateQueries({ queryKey: ["account", "phone"] })
+  const start = useMutation({
+    mutationFn: () => api<{ challenge_id: string }>("/api/account/phone/start", { method: "POST", body: { phone: phone.trim() } }),
+    onSuccess: (r) => { setChallenge(r.challenge_id); setCode(""); setRetype(false) },
+    onError: (e) => toast.error(phoneError(e)),
+  })
+  const pending = retype ? null : challenge ?? status.data?.pending_challenge_id ?? null
+  const check = useMutation({
+    mutationFn: () => api("/api/account/phone/check", { method: "POST", body: { challenge_id: pending, code: code.trim() } }),
+    onSuccess: () => { setChallenge(null); setPhone(""); setCode(""); toast(tr("电话号码已绑定")); void refresh() },
+    onError: (e) => toast.error(phoneError(e)),
+  })
+  const unbind = useMutation({
+    mutationFn: () => api("/api/account/phone/unbind", { method: "POST", body: {} }),
+    onSuccess: () => { setChallenge(null); toast(tr("已解绑")); void refresh() },
+    onError: (e) => toast.error(phoneError(e)),
+  })
+  const s = status.data
+  if (!s) return null
+  return <SettingRow inline label={tr("电话")} description={s.bound ? <span className="font-mono">{s.masked_phone}</span> : pending ? tr("输入短信里的验证码。") : tr("绑定后，用这个号码打进来时 Stevin 能认出你。")}>
+    {s.bound ? <>
+      <StatusBadge tone="ok">{tr("已关联")}</StatusBadge>
+      <Button variant="outline" disabled={unbind.isPending} onClick={() => unbind.mutate()}>{tr("解绑")}</Button>
+    </> : pending ? <>
+      <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className="w-28" />
+      <Button variant="outline" disabled={check.isPending || !/^[0-9]{4,10}$/.test(code.trim())} onClick={() => check.mutate()}>{tr("验证")}</Button>
+      <Button variant="ghost" onClick={() => setRetype(true)}>{tr("换个号码")}</Button>
+    </> : <>
+      <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className="w-44" />
+      <Button variant="outline" disabled={start.isPending || !/^\+[1-9][0-9]{7,14}$/.test(phone.trim())} onClick={() => start.mutate()}>{tr("发送验证码")}</Button>
+    </>}
+  </SettingRow>
+}
+
+// Live's own address as a QR code: scanned, it opens 实时对话 on the phone, which signs in like
+// any other device. Core gives the address (voice.live_url); the page draws the code.
+function LiveQr({ url }: { url: string }) {
+  return <Block title={tr("在手机上打开实时对话")} description={tr("用手机扫码打开，登录后即可通话。")}>
+    <SettingRow inline label={tr("扫码打开")} description={<span className="font-mono [overflow-wrap:anywhere]">{url}</span>}>
+      <QRCodeSVG value={url} size={112} marginSize={2} className="rounded-md border bg-white" />
+    </SettingRow>
+  </Block>
 }

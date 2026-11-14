@@ -2,7 +2,7 @@ import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, UserCheck, UserPlus, UserX, X } from "lucide-react"
+import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, Unlink, UserCheck, UserPlus, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -28,7 +28,7 @@ import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 
 // A live row also carries core's id (what every write addresses) and whether it is you.
-type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string }
+type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string; wa?: string[] }
 const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp"), slack: "Slack", phone: tr("电话") }
 const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 
@@ -40,7 +40,7 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
     ...(p.open_id ? [{ id: "feishu", account: p.open_id }] : []),
     ...p.identities.filter((i) => i.provider !== "feishu").map((i) => ({ id: i.provider, account: i.id })),
   ]
-  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, ids: channels.length, channels }
+  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
 // The account state as a dot on the avatar (the column it had now says when they joined).
@@ -174,9 +174,11 @@ export function PeoplePage() {
   const [opening, setOpening] = useState<Person | null>(null)
   const [openEmail, setOpenEmail] = useState("")
   const write = useMutation({
-    mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT"; body?: unknown; done?: string; detail?: string }) => api<Record<string, unknown>>(path, { method, body }),
+    mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT" | "DELETE"; body?: unknown; done?: string; detail?: string }) => api<Record<string, unknown>>(path, { method, body }),
     onSuccess: (result, { done, detail }) => {
       if (result && result.email_sent === false) toast.warning(tr("已保存，但邮件没有发出去。对方可以在登录页用邮箱验证码登录。"), { description: detail })
+      // A pairing code is DM'd, never shown here: say who got it (core's delivered / owner_notified).
+      else if (result && "owner_notified" in result) toast(result.delivered ? tr("配对码已通过飞书发给本人") : tr("本人没有收到，配对码只发给了所有者"), { description: detail })
       else if (done) toast(done, { description: detail })
     },
     onError: (e) => toast.error(errorText(e)),
@@ -378,6 +380,11 @@ export function PeoplePage() {
                     {live ? <RowMenu items={[
                       ...(p.email ? [{ label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } }] : []),
                       ...(view.data?.can_claim && p.openId && p.account === "none" ? [{ label: tr("这是我"), icon: Fingerprint, onSelect: () => write.mutate({ path: `/api/people/${p.id}/claim`, done: tr("已关联你的飞书身份") }) }] : []),
+                      // WhatsApp, where core says this viewer may (people:whatsapp and the channel on):
+                      // a bound number is unbound before a new code can be sent.
+                      ...(view.data?.can_wa ? (p.wa?.length
+                        ? [{ label: tr("解绑 WhatsApp"), icon: Unlink, destructive: true, onSelect: () => write.mutate({ path: `/api/people/${p.id}/whatsapp`, method: "DELETE", done: tr("已解绑 WhatsApp"), detail: p.name }) }]
+                        : p.account !== "disabled" ? [{ label: tr("发送 WhatsApp 配对码"), icon: MessagesSquare, onSelect: () => write.mutate({ path: `/api/people/${p.id}/pairing-code`, detail: p.name }) }] : []) : []),
                       ...(canEdit && !p.self && p.role !== "owner" ? [
                         "separator" as const,
                         ...(p.account === "none"
