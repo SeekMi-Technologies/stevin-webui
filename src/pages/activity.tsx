@@ -26,7 +26,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
 import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
-import { useDemo } from "@/demo"
 import { Spinner } from "@/components/ui/spinner"
 import { tr } from "@/i18n"
 import { useNavigationGuard } from "@/components/draft-guard"
@@ -141,8 +140,7 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
 export function ActivityPage({ sub }: { sub?: string }) {
   const { live, can } = useSession()
   const queries = useQueryClient()
-  const { fresh } = useDemo()
-  const [items, setItems] = useState(fresh || live ? [] : seed)
+  const [items, setItems] = useState(live ? [] : seed)
   const [filter, setFilter] = useState<TaskFilter>("all")
   const [openId, setOpenId] = useState<string | null>(null)
   // 下一条 past the page's last row (or 上一条 before its first) turns the page; the task shown
@@ -177,7 +175,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     setCreating(true)
   }
   const [setupOpen, setSetupOpen] = useState(true)
-  const setupKey = `stevin-setup-hidden:${live ? "live" : fresh ? "fresh" : "demo"}`
+  const setupKey = `stevin-setup-hidden:${live ? "live" : "demo"}`
   const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(setupKey) === "1" } catch { return false } })
   const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
@@ -233,7 +231,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   // A first login starts the checklist at 0/6.
   const steps: { key: string; href?: string; settings?: "account" | "identities"; done: boolean }[] = live
     ? (onboarding.data?.steps ?? []).map((s) => ({ key: STEP_LABEL[s.key] ?? s.key, href: s.href, settings: s.key === "password" ? "account" as const : undefined, done: s.done }))
-    : fresh ? checklist.map((s) => ({ ...s, done: false })) : checklist
+    : checklist
   const done = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
 

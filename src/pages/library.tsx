@@ -1,5 +1,4 @@
 import { useDraftGuard } from "@/components/draft-guard"
-import { useDemo } from "@/demo"
 import { toast } from "sonner"
 import { ActiveFilters, byName, OpenableTableRow, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
@@ -25,8 +24,7 @@ export function LibraryPage({ sub }: { sub?: string }) {
 }
 
 function DemoLibraryPage({ sub }: { sub?: string }) {
-  const { fresh } = useDemo()
-  const all = fresh ? [] : library
+  const all = library
   const [kind, setKind] = useState("all")
   const [owner, setOwner] = useState("all")
   const shown = sub ? all.find((l) => String(l.id) === sub) : undefined

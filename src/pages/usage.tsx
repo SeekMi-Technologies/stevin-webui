@@ -11,7 +11,6 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Progress } from "@/components/ui/progress"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { byModel, daily } from "@/data"
-import { useDemo } from "@/demo"
 import { lang, tr } from "@/i18n"
 import { toast } from "sonner"
 import { useMutation, useQuery } from "@tanstack/react-query"
@@ -143,9 +142,8 @@ function LiveUsage() {
 
 function DemoUsage() {
   // A first login: nothing used yet this period, every day and every model at 0.
-  const { fresh } = useDemo()
-  const days = fresh ? daily.map((d) => ({ ...d, credits: 0 })) : daily
-  const models = fresh ? byModel.map((m) => ({ ...m, credits: 0 })) : byModel
+  const days = daily
+  const models = byModel
   const used = models.reduce((n, m) => n + m.credits, 0)
   const pct = Math.round((used / included) * 100)
   const topModel = models.reduce((top, model) => model.credits > top.credits ? model : top, models[0])

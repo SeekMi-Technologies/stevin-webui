@@ -26,7 +26,6 @@ import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
 import { api, errorText } from "@/lib/api"
 import type { CorePerson, Invited, PeopleView } from "@/lib/people"
 import { useSession } from "@/session"
-import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 
@@ -171,12 +170,11 @@ function ChannelIdentities({ person }: { person: Person }) {
 
 export function PeoplePage() {
   // A first login: the workspace has only you, its owner.
-  const { fresh } = useDemo()
   const { live } = useSession()
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
   const [inviting, setInviting] = useState(false)
-  const [demoItems, setItems] = useState<Person[]>(() => (fresh ? seed.filter((p) => p.role === "owner") : seed).map((p, i) => ({ ...p, created: demoCreated(i) })))
+  const [demoItems, setItems] = useState<Person[]>(() => seed.map((p, i) => ({ ...p, created: demoCreated(i) })))
   const items: Person[] = live ? (view.data?.people.map((p) => toPerson(p, view.data!.own_id)) ?? []) : demoItems
   // What this viewer may do: everything in the demo; live, what core says.
   const canEdit = !live || !!view.data?.can_edit

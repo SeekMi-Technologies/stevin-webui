@@ -18,7 +18,6 @@ import { people as demoPeople, ROLES, type Role } from "@/data"
 import type { PeopleView } from "@/lib/people"
 import { permissionGroups, PERMISSION_ROLE_LABEL as ROLE_LABEL, PERMISSION_VALUE_LABEL as VALUE_LABEL, type PermissionRow as Row, type PermissionValue as Value } from "@/permissions-data"
 import { lang, tr } from "@/i18n"
-import { useDemo } from "@/demo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { CircleAlert, RotateCw } from "lucide-react"
 import { api, ApiError } from "@/lib/api"
@@ -46,8 +45,8 @@ type Group = { id: GroupId; title: string; rows: Row[] }
 // it only asks every time).
 const allowed = (value: Value) => value !== "deny" && value !== "none"
 type AuditEntry = { who: string; what: string; to: string; at: string }
-const savedAudits: Partial<Record<"fresh" | "demo", AuditEntry[]>> = {}
-const savedPermissions: Partial<Record<"fresh" | "demo", Record<GroupId, Row[]>>> = {}
+const savedAudits: Partial<Record<"demo", AuditEntry[]>> = {}
+const savedPermissions: Partial<Record<"demo", Record<GroupId, Row[]>>> = {}
 
 // What the table draws, from the demo's snapshot or from core: the groups and their rows (each
 // row's v the values in effect), each cell's default, and the words for roles and values.
@@ -264,11 +263,10 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   const [auditOpen, setAuditOpen] = useState(false)
   // Every group starts folded: the page opens as a list of what can be set.
   const [openGroups, setOpenGroups] = useState<GroupId[]>([])
-  const { fresh } = useDemo()
-  const [perms, setPerms] = useState(() => (!live && savedPermissions[fresh ? "fresh" : "demo"]) || copy())
+  const [perms, setPerms] = useState(() => (!live && savedPermissions["demo"]) || copy())
   // What is saved; perms differs from it while there are unsaved cells.
   const [before, setBefore] = useState(perms)
-  const [demoAudit, setAudit] = useState(() => savedAudits[fresh ? "fresh" : "demo"] ?? [])
+  const [demoAudit, setAudit] = useState(() => savedAudits["demo"] ?? [])
   const audit = liveAudit ?? demoAudit
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -308,8 +306,8 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       return
     }
     const changes = unsavedCells.map((c) => ({ who: tr("陈思远"), what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.r], c.row.label]), to: model.valueLabel(c.row, c.row.v[c.r]), at: tr("刚刚") }))
-    guard.commit(() => { savedPermissions[fresh ? "fresh" : "demo"] = perms; setBefore(perms) })
-    setAudit((a) => { const next = [...changes.reverse(), ...a]; savedAudits[fresh ? "fresh" : "demo"] = next; return next })
+    guard.commit(() => { savedPermissions["demo"] = perms; setBefore(perms) })
+    setAudit((a) => { const next = [...changes.reverse(), ...a]; savedAudits["demo"] = next; return next })
     setSaved(true)
   }
   const change = (g: GroupId) => (rowId: string, r: Role, v: Value) =>

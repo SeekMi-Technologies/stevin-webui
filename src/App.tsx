@@ -21,7 +21,6 @@ import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInst
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
-import { useDemo } from "@/demo"
 import { SessionGate, useSession } from "@/session"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
@@ -182,11 +181,10 @@ function AppSidebar({ route }: { route: string }) {
   const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
   const { open, toggleSidebar } = useSidebar()
-  const { fresh } = useDemo()
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
   const { live } = useSession()
-  const used = fresh ? 0 : byModel.reduce((n, model) => n + model.credits, 0)
+  const used = byModel.reduce((n, model) => n + model.credits, 0)
   const quotaPercent = live ? Math.round(usage.data?.percent ?? 0) : Math.round((used / 10000) * 10) * 10
   const [now] = useState(() => Date.now())
   const daysRemaining = live
@@ -338,7 +336,6 @@ export default function App() {
   useShortcuts()
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
-  const { fresh } = useDemo()
   const online = useOnline()
   const [, redraw] = useState(0)
   useEffect(() => {
@@ -414,7 +411,7 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id}><Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} /></PageGate>}
+              {status ? <status.page /> : <PageGate id={cur.id}><Page key={cur.id} sub={detail ? sub : undefined} /></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>

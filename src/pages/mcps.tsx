@@ -1,4 +1,3 @@
-import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
@@ -36,8 +35,7 @@ export function McpsPage({ sub }: { sub?: string }) {
 }
 
 function DemoMcpsPage({ sub }: { sub?: string }) {
-  const { fresh } = useDemo()
-  const [installed, setInstalled] = useState(() => (fresh ? [] : [...mcpInstalled]))
+  const [installed, setInstalled] = useState(() => [...mcpInstalled])
   const [view, setView] = useState("yours")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
