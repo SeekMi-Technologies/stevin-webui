@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession } from "@/session"
@@ -52,6 +53,11 @@ const currentUser = people.find((member) => member.role === "owner") ?? people[0
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
 const LIVE_PAGE = PAGE_SIZE
+
+// A dialog's body scrolls in a ScrollArea like the page does: its bar floats over the edge, so
+// content that grows past the dialog does not get pushed left by a scrollbar. The viewport's
+// inner div is a block (Radix draws it as a table, which would grow to fit a long line).
+const IN_DIALOG = "flex min-h-0 flex-1 flex-col [&_[data-slot=scroll-area-viewport]>div]:block!"
 
 // Neighbouring finished runs of one automation, as one row: a routine firing every few minutes
 // would otherwise fill the page with its own name. Anything still asking for attention (running,
@@ -482,7 +488,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
                 the grey panel at the right with what the task is. */}
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <ScrollArea className={IN_DIALOG}>
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {taskOpen.approval && (
@@ -574,7 +580,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   <Prop label={tr("模型")}><span>{taskOpen.model}</span></Prop>
                 </SidePanel>
               </div>
-            </div>
+            </ScrollArea>
             {/* On a phone the actions share the width, and wrap to a second row rather than run off the side. */}
             <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
               {/* A run of an automation also opens that automation's own page. */}
@@ -609,9 +615,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <DialogDescription className="sr-only">{tr("Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</DialogDescription>
             <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
           </div>
+          <ScrollArea className={IN_DIALOG}>
           <form
             id="create"
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6 max-sm:px-4"
+            className="flex flex-col px-6 py-6 max-sm:px-4"
             noValidate
             onSubmit={(e) => {
               e.preventDefault()
@@ -688,6 +695,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               </Collapsible>
             </FieldGroup>
           </form>
+          </ScrollArea>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
             <Button variant="outline" onClick={closeCreate}>{tr("取消")}</Button>
             <Button type="submit" form="create" disabled={creation.isPending}>{tr("运行")}</Button>
