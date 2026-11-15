@@ -353,8 +353,10 @@ export function FillerRows({ paged, cols }: { paged: Paged; cols: number }) {
 // The one pager every list draws: where you are on the left; previous, the pages that can be
 // reached (a list too long for all of them keeps the ends and the current one's neighbours),
 // next on the right.
-export function PagerBar({ from, to, total, pages, previous, next }: {
+export function PagerBar({ from, to, total, label, pages, previous, next }: {
   from: number; to: number; total: number
+  // Said instead of the range, where the rows shown are not a plain slice of the total.
+  label?: string
   pages: ({ n: number; active?: boolean; go?: () => void } | "gap")[]
   previous?: () => void; next?: () => void
 }) {
@@ -362,7 +364,7 @@ export function PagerBar({ from, to, total, pages, previous, next }: {
   const on = (f?: () => void) => (e: React.MouseEvent) => { e.preventDefault(); f?.() }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [from, to, total])}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{label ?? tr("第 {0}–{1} 条，共 {2} 条", [from, to, total])}</span>
       <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
         <PaginationContent>
           <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={on(previous)} /></PaginationItem>

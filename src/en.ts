@@ -1184,6 +1184,8 @@ export const en: Record<string, string> = {
   "断开 {0}？": "Disconnect {0}?",
   "断开后 Stevin 不再能用它的 {0} 项能力，依赖它的自动化会暂停。凭据会从服务器删除。": "After disconnecting, Stevin can no longer use its {0} capabilities, and automations that depend on it pause. The credentials are deleted from the server.",
   "第 {0}–{1} 条，共 {2} 条": "{0}–{1} of {2}",
+  "第 {0} 页，共 {1} 条": "Page {0} · {1} in total",
+  "这一页有 {0} 条匹配": "{0} match(es) on this page",
   "自动化|来源": "Automation",
   "还差 {0} 步，Stevin 就能替团队干活了。": "1 more step and Stevin can get to work for your team.||{0} more steps and Stevin can get to work for your team.",
   "这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。": "This plugin is deprecated. Install {0} from the MCPs page instead. Existing connections keep working until disconnected.",

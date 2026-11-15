@@ -124,11 +124,16 @@ function TaskSkeleton() {
   )
 }
 
-function ServerPager({ index, pages, unread, go, before, shown, total, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total: number; previous?: () => void; next?: () => void }) {
+function ServerPager({ index, pages, unread, go, before, shown, total, matched, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total: number; matched?: number; previous?: () => void; next?: () => void }) {
   if (!previous && !next) return null
-  // The same numbers as any list; pages core has not been asked for yet stand as an ellipsis.
-  return <PagerBar from={before + 1} to={before + shown} total={total} previous={previous} next={next}
-    pages={[...pageItems(index + 1, pages, go), ...(unread ? ["gap" as const] : [])]} />
+  // The same numbers as any list; pages core has not been asked for yet stand as one ellipsis
+  // (the last page read is not the list's last, so it does not stand after a gap of its own).
+  const items = pageItems(index + 1, pages, go)
+  const gap = unread ? items.findIndex((p, i) => p === "gap" && i > items.findIndex((x) => x !== "gap" && x.active)) : -1
+  // A page's rows fold runs and a search reaches this page only, so neither is a range of the total.
+  const label = matched !== undefined ? tr("这一页有 {0} 条匹配", [matched]) : tr("第 {0} 页，共 {1} 条", [index + 1, total])
+  return <PagerBar from={before + 1} to={before + shown} total={total} label={label} previous={previous} next={next}
+    pages={[...(gap < 0 ? items : items.slice(0, gap)), ...(unread ? ["gap" as const] : [])]} />
 }
 
 export function ActivityPage({ sub }: { sub?: string }) {
@@ -415,7 +420,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         </ListTable>
         )}
 
-        {live ? <ServerPager index={feed.index} pages={feed.pages} unread={feed.unread} go={feed.go} before={feed.before} shown={all.length} total={count(filter)} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
+        {live ? <ServerPager index={feed.index} pages={feed.pages} unread={feed.unread} go={feed.go} before={feed.before} shown={all.length} total={count(filter)} matched={tools.searching ? tools.rows.length : undefined} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
       </div>
 
       {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
