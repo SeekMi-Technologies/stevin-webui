@@ -1,8 +1,13 @@
-# Stevin 控制台 · shadcn/ui 参考实现
+# Stevin 控制台（stevin-webui）
 
-这是 Stevin 控制台换成**原生 shadcn/ui** 之后的参考效果：11 个页面，数据都是写死的演示数据（`src/data.ts`），没有接后端。用途是给实现同事看「控制台用 shadcn 组件做出来应该长什么样」，以及哪些地方需要定制。
+Stevin 控制台的前端，用**原生 shadcn/ui** 组件搭的。它有两种模式，同一份代码：
 
-正式控制台目前在主仓库 `src/hidden_layer/console/`（Jinja + 原生 JS + `app.css`）。两者的设计都以 Figma「Stevin Console — Design System」（`UTXG21oGFIwoX3GJb1IPMf`）为准。
+- **线上（live）**：打包后的默认模式。作为 sidecar 跑在每个组织的 core 旁边（见 `Dockerfile`、`nginx.conf`），登录和数据都走 core 的同源接口（`/auth/*`、`/api/*`）。
+- **演示（demo）**：`npm run dev` 的默认模式。数据是写死的演示数据（`src/data.ts`），不发任何请求，用来看界面和做设计。
+
+用 `VITE_AUTH_MODE=live|demo` 可以强制指定模式（见下面「登录模式与 API」）。这个仓库最初是给实现同事看「控制台用 shadcn 组件做出来应该长什么样」的参考实现，下面关于组件和定制的说明仍然适用。
+
+设计以 Figma「Stevin Console — Design System」（`UTXG21oGFIwoX3GJb1IPMf`）为准。core 里原来的控制台在主仓库 `src/hidden_layer/console/`（Jinja + 原生 JS + `app.css`）。
 
 ## 运行
 
@@ -10,6 +15,9 @@
 npm install
 npm run dev        # http://localhost:5173（加 --port 指定端口）
 npm run build      # 类型检查 + 打包
+npm run typecheck  # 只做类型检查
+npm run lint
+node --test scripts/*.test.mjs
 ```
 
 技术栈：React 19、Vite、TypeScript、Tailwind CSS v4、shadcn 4.22.1（`radix-nova` 风格，见 `components.json`），图标暂用 lucide。
@@ -38,7 +46,7 @@ npm run build      # 类型检查 + 打包
   - **`CompactTable`**：要读的记录（运行历史、发票），放在 Card 里；行上下各 8，单元格用主文字色。
   - **`NameCell`**：可选的类型图标（16）或 36 方块（`LogoTile`）/ 头像，加名称和下面一行说明。
   - **`RowMenu`**：每行的 ⋯ 菜单（DropdownMenu + ghost 图标按钮），点它不会触发整行的点击。
-  - **`ListToolbar`** + **`ListSearch`** / **`ListFilterMenu`** / **`ListSort`**（`useListTools`）+ **`NoMatch`**：列表页上面那一条。左边分段筛选（每段带数量）；右边照 Claude 的列表放一排 ghost 图标按钮，鼠标停上去有提示：🔍 搜索（也可以按 ⌘F / Ctrl+F，点了原地变成输入框，✕ 或 Esc 收起），漏斗是筛选（成员页按角色、资料库按归属人；筛选生效时图标上有个小圆点），⇅ 是排序（最近 / 名称）；图标之间不留空（`ListIcons`），后面才是这一页自己的按钮。所有列表页（活动、自动化、资料库、集成、MCP、技能、成员）都有搜索和排序；搜不到时是「这里没有内容」，按钮可以清掉搜索。
+  - **`ListToolbar`** + **`ListSearch`** / **`ListFilterMenu`** / **`ListSort`**（`useListTools`）+ **`NoMatch`**：列表页上面那一条。左边分段筛选（每段带数量）；右边照 Claude 的列表放一排 ghost 图标按钮，鼠标停上去有提示：🔍 搜索（也可以按 `/`；⌘F / Ctrl+F 留给浏览器的页内查找，点了原地变成输入框，✕ 或 Esc 收起），漏斗是筛选（成员页按角色、资料库按归属人；筛选生效时图标上有个小圆点），⇅ 是排序（最近 / 名称）；图标之间不留空（`ListIcons`），后面才是这一页自己的按钮。所有列表页（活动、自动化、资料库、集成、MCP、技能、成员）都有搜索和排序；搜不到时是「这里没有内容」，按钮可以清掉搜索。
 - `components/brand.tsx`：Stevin 标志，从 Figma「🔺 Brand」（节点 2003:6，Logo/Stevin/Mark/Black）原样导出，`currentColor` 着色。浏览器标签图标是 `public/favicon.svg`（Icon/Stevin/Avatar Dark）。
 - `components/status.tsx`：状态 = 图标 + 文字（无边框，照 shadcn 数据表示例）：完成打勾（绿）、失败打叉（红）、进行中转圈（紫，会转）、需要注意是带感叹号的圈（琥珀）、关闭 / 取消 / 跳过是虚线圈（灰）、提示是带点的圈（蓝）；任务的待审批是手、排队中是时钟（`TaskBadge`）。页头 meta 行里的状态是同一套小一号的图标（`HeadState`）。
 - `components/menu-select.tsx`：**所有下拉框**（`MenuSelect`），不用 shadcn 的 `Select`，而是用和行末 ⋯ 一样的 `DropdownMenu`：触发是描边按钮（值 + 最右的 ⌄，可带图标，`size="sm"` 用在表格行里）；菜单至少和按钮一样宽，每项左边一列 ✓，选中的打勾；长列表（24 个小时）在菜单里滚动；支持整体禁用和单项禁用。用在：筛选（`FilterSelect`）、成员的角色、设置里的模型 / 麦克风 / 主题 / 语言、自动化表单里的模型、频率和时间（时、分两个下拉拼成一个 `ButtonGroup`；shadcn 没有时间选择器，不用浏览器自带的时间输入）。
@@ -83,13 +91,13 @@ npm run build      # 类型检查 + 打包
 
 - **首次登录（空工作区）**：开关，记在这个浏览器里（`src/demo.tsx`）。打开后：「开始使用」从 0/6 开始，六步都列出来；每个空页面是同一个 `PageEmpty`（`components/page-table.tsx`，shadcn `Empty`，照 Claude 项目页的空状态）：没有框也没有底色，上面一幅小线稿（三块描边方块，第四块被拿出来、浅灰、里面是这一页的图标），灰色标题、一句说明，下面是浅灰的 secondary 按钮。活动是「新建任务」+「开始一次实时对话」，自动化是「新建自动化」，资料库是「开始一次实时对话」，集成和 MCP 是「查看可接入的集成 / MCP」，技能是「新建技能」。成员只有所有者一个人，用量全是 0，权限页的分组默认都折叠（不只首次登录）。筛选后没东西（`NoMatch`）和资料库不能预览的文件也用它，线稿小一号。
 - **登录**（`pages/auth.tsx`，`#login`）：Slack 风格的两屏流程，Stevin 字标在 420px 卡片上方。第一屏输入邮箱并点「继续」，下方为飞书 / Google / Slack；第二屏是「查收邮箱验证码」、生产的防账号枚举提示和六格 shadcn InputOTP，填满自动验证，也可点「验证并登录」。重发倒计时为 60 秒，期间禁用；「换一个邮箱」返回第一屏。无密码表单或标签。卡片下方保留中文 / EN、主题 ToggleGroup 和工作区官网链接。飞书 provider 支持 Lark 品牌（复用飞书占位图）。
-- **404 / 断网 / 出错**（`pages/status.tsx`）：在正常的侧栏和顶栏里，内容区中间一个 shadcn `Empty`：48 的图标块、代码（404 / 500）、20 半粗标题、一两句说明，然后主按钮在前、次按钮在后。任何不存在的地址都是 404（「回到活动」「搜索」）；浏览器断网时自动显示断网页（「重试」，连上后自动恢复）；出错页给出错误编号（「重试」「复制错误编号」）。
+- **404 / 断网 / 出错**（`pages/status.tsx`）：在正常的侧栏和顶栏里，内容区中间一个 shadcn `Empty`：48 的图标块、代码（404 / 500）、20 半粗标题、一两句说明，然后主按钮在前、次按钮在后。任何不存在的地址都是 404（「回到活动」）；浏览器断网时自动显示断网页（「重试」，连上后自动恢复）；出错页只有「重试」，有 core 返回的状态码时才显示代码，不编造错误编号。页面渲染时抛错由 `components/error-boundary.tsx` 接住，在内容区显示同一个出错页，侧栏和顶栏照常可用；换到别的页面后恢复。
 
 ### 登录模式与 API
 
-登录页和 core 的 `login.html` 一样有密码和邮箱验证码两种方式：第一步只填邮箱，「继续」后进入第二步——邮箱卡片（可「更改」）下面是「密码 / 邮箱验证码」分段，默认密码，切到验证码后点「发送验证码」进入第三步；地址带 `?email=`（邀请链接）时直接从第二步开始。默认是纯演示模式，不发送认证请求：密码任意非空（`wrong` 报错）即可登录；输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
+登录页和 core 的 `login.html` 一样有密码和邮箱验证码两种方式：第一步只填邮箱，「继续」后进入第二步——邮箱卡片（可「更改」）下面是「密码 / 邮箱验证码」分段，默认密码，切到验证码后点「发送验证码」进入第三步；地址带 `?email=`（邀请链接）时直接从第二步开始。演示模式（`npm run dev` 的默认）不发送认证请求：密码任意非空（`wrong` 报错）即可登录；输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
 
-`VITE_AUTH_MODE=live npm run dev` 或 `VITE_AUTH_MODE=live npm run build` 启用真实登录（Vite 构建时变量）。`src/lib/auth-api.ts` 使用同源相对路径、JSON 和 `credentials: "include"`：
+打包（`npm run build`）默认就是真实登录；开发时用 `VITE_AUTH_MODE=live npm run dev` 启用，打包时用 `VITE_AUTH_MODE=demo npm run build` 可以打出演示版（Vite 构建时变量，见 `src/lib/auth-api.ts` 的 `isLiveAuth`）。`src/lib/auth-api.ts` 使用同源相对路径、JSON 和 `credentials: "include"`：
 
 - `POST /auth/login`：`{ email, password }`（错误密码 401，限流 429）
 - `POST /auth/email/start`：`{ email }`
@@ -97,7 +105,7 @@ npm run build      # 类型检查 + 打包
 - `GET /auth/me`；`POST /auth/refresh`：`{ refresh_token? }`（默认 `{}`，用 Cookie）；`POST /auth/logout`
 - SSO：`/auth/sso/{feishu|google|slack}/start?next=...`，Lark 仍用 `feishu` provider。
 
-密码登录和验证码验证成功都返回 `{ access_token, refresh_token, token_type, user: { id, email, role, must_change_password } }`。浏览器依赖后端 HttpOnly Cookie，不保存返回的 token；跳转到安全的同源 `next`（默认 `/`），需要修改密码时到 `/account`。这只是登录入口接线，不会把其余演示页面变成生产控制台，也不启用自动会话恢复。Live 模式需要同源后端或反向代理提供这些端点；Vite / Python 静态服务器本身不提供认证后端。InputOTP 使用 radix-nova 注册表组件及 `input-otp` 依赖；未新增 API 代理。
+密码登录和验证码验证成功都返回 `{ access_token, refresh_token, token_type, user: { id, email, role, must_change_password } }`。浏览器依赖后端 HttpOnly Cookie，不保存返回的 token；跳转到安全的同源 `next`（默认 `/`），需要修改密码时到 `/account`。Live 模式下各页面也读 core 的 `/api/*`（`src/session.tsx` 先读 `/api/me`，页面各自的 `*-live.tsx` 或 live 分支读自己的数据）。Live 模式需要同源后端或反向代理提供这些端点；Vite / Python 静态服务器本身不提供认证后端。InputOTP 使用 radix-nova 注册表组件及 `input-otp` 依赖；未新增 API 代理。
 
 认证契约测试：`node --test scripts/auth-api.test.mjs`。
 
@@ -172,7 +180,7 @@ npm run build      # 类型检查 + 打包
 
 除了 VoiceLens 光球（CSS 动画支持减少动态效果）、字幕的普通文字和逐字浮现，页面里的东西都是 shadcn 组件：顶栏状态 `Badge`（ghost，无边框，前面是 lucide 的圆点 / `Spinner`）、`Tabs`、`DropdownMenu`；通话控制 `ButtonGroup` + `Toggle` + `ButtonGroupText` + `Button`（三段都是白底描边，挂断只有图标是红色）；审批卡片和 Stevin 做的事是 `Item`，工具名是 `Badge`（outline、等宽字）；文字记录 `ScrollArea` + `ItemGroup`，每句话一个 `Item`，你的话是 `Item`（muted）做的气泡；「回到最新」是默认样式的圆形 `Button`（实色，不透）。
 
-**工具名**统一用 `Badge`（outline、等宽字，不加粗）：实时对话的审批卡片、MCP 详情页的工具列表、权限页的权限编号都是同一种写法。出错页里句子中的错误编号仍是普通 `code`（它不是工具名）。
+**工具名**统一用 `Badge`（outline、等宽字，不加粗）：实时对话的审批卡片、MCP 详情页的工具列表、权限页的权限编号都是同一种写法。
 
 
 ## 权限定义同步
