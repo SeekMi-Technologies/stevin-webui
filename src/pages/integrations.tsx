@@ -2,7 +2,7 @@ import { useDemo } from "@/demo"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
-import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, Globe, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
+import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -24,7 +24,7 @@ import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
 import { LiveIntegrationsPage } from "@/pages/integrations-live"
 import { useSession } from "@/session"
 
-const ICON = { message: MessageSquare, git: GitBranch, chart: ChartColumn, book: BookOpen, globe: Globe, code: Code, package: Package }
+const ICON = { message: MessageSquare, git: GitBranch, chart: ChartColumn, book: BookOpen, code: Code, package: Package }
 const STATUS = {
   connected: { tone: "ok", label: tr("已连接") },
   off: { tone: "idle", label: tr("未连接") },
@@ -32,7 +32,7 @@ const STATUS = {
   deprecated: { tone: "warn", label: tr("已弃用") },
 } as const
 
-const isBuiltin = (i: Integration) => i.id === "web_search" || i.id === "code_exec"
+const isBuiltin = (i: Integration) => i.id === "code_exec"
 const stateOf = (i: Integration) => isBuiltin(i) ? { tone: i.status === "off" ? "idle" as const : "ok" as const, label: i.status === "off" ? tr("已停用") : tr("已启用") } : STATUS[i.status]
 
 export function IntegrationsPage({ sub }: { sub?: string }) {
