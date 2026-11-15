@@ -106,7 +106,7 @@ export const en: Record<string, string> = {
   "下一页": "Next",
   "进行中": "Running",
   "待审批": "Needs approval",
-  "待审批|手机": "To approve",
+  "待审批|分类": "Approvals",
   "已完成": "Done",
   "失败": "Failed",
   "排队中": "Queued",

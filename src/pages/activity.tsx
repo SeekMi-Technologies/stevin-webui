@@ -39,10 +39,10 @@ import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, t
 import { useSession } from "@/session"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 
-const FILTERS: { id: TaskFilter; label: string; narrow?: string; match: (t: Task) => boolean }[] = [
+const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
   { id: "all", label: tr("全部"), match: () => true },
   { id: "routine", label: tr("自动化"), match: (t: Task) => t.source === tr("自动化|来源") },
-  { id: "review", label: tr("待审批"), narrow: tr("待审批|手机"), match: (t: Task) => t.status === "review" },
+  { id: "review", label: tr("待审批|分类"), match: (t: Task) => t.status === "review" },
   { id: "failed", label: tr("失败"), match: (t: Task) => t.status === "failed" },
   { id: "done", label: tr("已完成"), match: (t: Task) => t.status === "done" },
 ]
@@ -329,13 +329,13 @@ export function ActivityPage({ sub }: { sub?: string }) {
       <div className="flex flex-col gap-3">
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
-        {/* On a phone or a tablet the icons and 新建任务 go up into the top bar; a phone shows the count of the chosen segment only (five with counts do not fit), and the shorter English for 待审批. */}
+        {/* On a phone or a tablet the icons and 新建任务 go up into the top bar; a phone shows the count of the chosen segment only (five with counts do not fit). */}
         <div className="flex flex-wrap items-center gap-2">
         <Tabs value={filter} onValueChange={(v) => setFilter(v as TaskFilter)} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
               <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs">
-                {f.narrow && f.narrow !== f.label ? <><span className="sm:hidden">{f.narrow}</span><span className="max-sm:hidden">{f.label}</span></> : f.label}{(!live || feed.data) && <span className="text-muted-foreground tabular-nums max-sm:[[data-state=inactive]_&]:hidden">{count(f.id)}</span>}
+                {f.label}{(!live || feed.data) && <span className="text-muted-foreground tabular-nums max-sm:[[data-state=inactive]_&]:hidden">{count(f.id)}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
