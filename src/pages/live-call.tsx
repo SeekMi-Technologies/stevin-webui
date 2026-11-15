@@ -48,7 +48,7 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
     <Item variant={compact ? "default" : "outline"} size="xs" className={cn("flex-col items-stretch gap-1 px-3 py-2 text-left", compact ? cn("rounded-2xl border-0 bg-muted/60 px-3.5 py-1.5", waiting ? "w-full" : "w-fit max-w-full") : "rounded-xl")}>
       <div className={cn("flex min-h-8 items-center gap-x-2 gap-y-1.5", !(compact && running) && "flex-wrap")}>
         <ItemMedia variant="icon" className="size-5 self-center">{icon}</ItemMedia>
-        <ItemContent className="min-w-0 gap-0"><ItemTitle className={cn("w-full font-normal", compact && "line-clamp-1")}>{job.title || job.request}</ItemTitle>{running && step && <ItemDescription className="truncate text-xs">{step}</ItemDescription>}</ItemContent>
+        <ItemContent className="min-w-0 gap-0"><ItemTitle className={cn("w-full font-normal", compact && !waiting && "line-clamp-1")}>{job.title || job.request}</ItemTitle>{running && step && <ItemDescription className="truncate text-xs">{step}</ItemDescription>}</ItemContent>
         <ItemActions className="ml-auto shrink-0 gap-2 text-xs text-muted-foreground">
           {running && job.mode === "client" ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : waiting ? <>
             <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
