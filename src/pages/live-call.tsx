@@ -40,14 +40,14 @@ const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).pad
 function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void; compact?: boolean }) {
   const waiting = job.state === "confirm" || (job.state === "approval" && !!job.approval_id)
   const running = job.state === "running"
-  const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : <Check className="text-chart-2" />
+  const icon = running ? <Spinner className={cn(compact && "size-3.5 text-muted-foreground")} /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : <Check className="text-chart-2" />
   const last = job.steps[job.steps.length - 1]
   // What it is doing right now, when it has said so; the spinner alone says "working" otherwise.
   const step = last?.text && last.text !== "…" ? last.text : compact ? "" : tr("正在处理…")
   return (
-    <Item variant={compact ? "default" : "outline"} size="xs" className={cn("flex-col items-stretch gap-1 px-3 py-2 text-left", compact ? cn("rounded-2xl border-0 bg-muted/60 px-3.5 py-1.5", waiting ? "w-full" : "w-fit max-w-full") : "rounded-xl")}>
-      <div className={cn("flex min-h-8 items-center gap-x-2 gap-y-1.5", !(compact && running) && "flex-wrap")}>
-        <ItemMedia variant="icon" className="size-5 self-center">{icon}</ItemMedia>
+    <Item variant={compact ? "default" : "outline"} size="xs" className={cn("flex-col items-stretch gap-1 px-3 py-2 text-left", compact ? cn("rounded-2xl border-0 bg-muted/60 px-3.5 py-1.5", waiting ? "w-full" : "w-fit max-w-full py-2 pr-2.5") : "rounded-xl")}>
+      <div className={cn("flex gap-x-2 gap-y-1.5", compact && running ? "items-start" : "min-h-8 flex-wrap items-center")}>
+        <ItemMedia variant="icon" className={cn(compact && running ? "h-[1.2rem] w-3.5 translate-y-0! self-start" : "size-5 self-center")}>{icon}</ItemMedia>
         <ItemContent className="min-w-0 gap-0"><ItemTitle className={cn("w-full font-normal", compact && !waiting && "line-clamp-1")}>{job.title || job.request}</ItemTitle>{running && step && <ItemDescription className="truncate text-xs">{step}</ItemDescription>}</ItemContent>
         <ItemActions className="ml-auto shrink-0 gap-2 text-xs text-muted-foreground">
           {running && job.mode === "client" ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : waiting ? <>
