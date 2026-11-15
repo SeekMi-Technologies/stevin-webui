@@ -92,7 +92,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     for (const r of filled) {
       const e = r.email.trim().toLowerCase()
       if (!EMAIL.test(e)) errs[r.key] = tr("请输入有效的邮箱地址。")
-      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("此用户已是工作区成员。")
+      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("此人已是工作区成员。")
       else if (seen.has(e)) errs[r.key] = tr("此邮箱已在邀请列表中。")
       seen.add(e)
     }
