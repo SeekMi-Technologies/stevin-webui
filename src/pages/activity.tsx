@@ -3,7 +3,7 @@ import { useUrlState } from "@/lib/url-state"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Fragment, useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
@@ -139,16 +139,22 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
     pages={[...(gap < 0 ? items : items.slice(0, gap)), ...(unread ? ["gap" as const] : [])]} />
 }
 
+// A task's own address, the list's filters kept in it.
+const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
+
 export function ActivityPage({ sub }: { sub?: string }) {
   const { live, can } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
   const [filter, setFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
-  const [openId, setOpenId] = useState<string | null>(null)
+  // The open task is the address's (/activity/<id>), so it can be linked to and Back closes it.
+  // True while this page put it there: closing is then a step back, not a new history entry.
+  const opened = useRef(false)
+  useEffect(() => { if (!sub) opened.current = false }, [sub])
   // 下一条 past the page's last row (or 上一条 before its first) turns the page; the task shown
   // is then the new page's first (or last) row, once that page stands.
   const [turned, setTurned] = useState<{ from: string; by: 1 | -1 } | null>(null)
-  const setOpen = (task: Task | null) => { setTurned(null); setOpenId(task ? String(task.id) : null) }
+  const setOpen = (task: Task) => { setTurned(null); opened.current = true; showTask(String(task.id)) }
   const feed = useTaskFeed(filter, live)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
@@ -203,15 +209,18 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
 
   const ids = tools.rows.map((t) => String(t.id))
-  const landed = turned && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
-  const openKey = sub ?? landed ?? openId
-  // 上一条 / 下一条 in an open task: the list's rows as they stand, a folded run's among them.
-  const at = sub || !openKey ? -1 : ids.indexOf(openKey)
+  const landed = turned && sub === turned.from && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
+  useEffect(() => { if (landed) showTask(landed, true) }, [landed])
+  const openKey = landed ?? sub ?? null
+  // 上一条 / 下一条 in an open task: the list's rows as they stand, a folded run's among them (a
+  // task opened by its link that is not on this page has neither). They replace the address,
+  // so Back still closes the task.
+  const at = openKey ? ids.indexOf(openKey) : -1
   const stepTo = (by: 1 | -1) => {
     const to = ids[at + by]
-    if (to) return () => { setTurned(null); setOpenId(to); setShowAllAffected(false); setShowGoal(false) }
+    if (to) return () => { setTurned(null); showTask(to, true); setShowAllAffected(false); setShowGoal(false) }
     const turn = live ? (by > 0 ? feed.next : feed.previous) : undefined
-    return turn && (() => { setOpenId(openKey); setTurned({ from: openKey!, by }); setShowAllAffected(false); setShowGoal(false); turn() })
+    return turn && (() => { setTurned({ from: openKey!, by }); setShowAllAffected(false); setShowGoal(false); turn() })
   }
   // Live, a task's body (goal, result, what waits for approval) is read when it is opened.
   const detail = useQuery({
@@ -238,7 +247,12 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const todo = steps.filter((s) => !s.done)
 
   const longGoal = (taskOpen?.goal?.length ?? 0) > 200 || (taskOpen?.goal?.split("\n").length ?? 0) > 4
-  const closeTask = () => { setTurned(null); setOpenId(null); setShowAllAffected(false); setShowGoal(false); if (sub) navigate("activity") }
+  const closeTask = () => {
+    setTurned(null); setShowAllAffected(false); setShowGoal(false)
+    if (!sub) return
+    if (opened.current) history.back()
+    else navigate("activity", { search: location.search })
+  }
   const decision = useMutation({
     mutationFn: ({ task, ok, remember }: { task: Task; ok: boolean; remember?: boolean }) =>
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
@@ -565,7 +579,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto max-sm:w-full max-sm:justify-start" asChild>
-                  <a href={`/automations/${taskOpen.automation}`} onClick={() => { setOpenId(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
               {taskOpen.status === "review" ? (
@@ -577,7 +591,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               ) : (
                 <>
                   {taskOpen.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  {mayCreate && <Button variant="outline" onClick={() => { setOpenId(null); setShowAllAffected(false); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
+                  {mayCreate && <Button variant="outline" onClick={() => { closeTask(); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
                 </>
               )}
             </div>
@@ -607,7 +621,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
               if (live) { creation.mutate({ title: taskTitle, goal }); return }
               const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
-              setItems((all) => [{ id: Math.max(0, ...all.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }, ...all])
+              // Into the demo's data too: the shell opens /activity/<id> only for a task it knows.
+              const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
+              seed.unshift(task)
+              setItems((all) => all.includes(task) ? [...all] : [task, ...all])
               setCreating(false)
               toast(tr("任务已启动"), { description: taskTitle })
             }}
