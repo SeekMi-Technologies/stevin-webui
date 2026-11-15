@@ -155,8 +155,14 @@ const onNarrow = (on: () => void) => { const m = window.matchMedia(NARROW); m.ad
 export function ListActions({ children }: { children: React.ReactNode }) {
   const narrow = React.useSyncExternalStore(onNarrow, () => window.matchMedia(NARROW).matches, () => false)
   if (narrow) return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
-  return <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
+  return <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 has-[[data-slot=input-group]]:flex-nowrap [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink">{children}</div>
 }
+
+// The segments' line and a segment's count. Beside an open sidebar (an iPad held sideways) the
+// open search does not fit on that line: rather than break in two, the field gives way and the
+// segments that are not chosen drop their counts until the search closes.
+export const LIST_BAR = "group/bar flex flex-wrap items-center gap-2 has-[[data-slot=input-group]]:flex-nowrap has-[[data-slot=input-group]]:[&>[data-slot=tabs]]:shrink-0"
+export const LIST_COUNT = "text-muted-foreground tabular-nums @max-[52rem]:group-has-[[data-slot=input-group]]/bar:[[data-state=inactive]_&]:hidden"
 
 // The bar over a list page: the segmented filter with a count on each segment at the left; at
 // the right, as Claude's lists have them, icon buttons (ListSearch, ListFilterMenu, ListSort),
@@ -175,16 +181,18 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead, loadin
   const known = tabs.some((t) => t.value === value)
   React.useEffect(() => { if (!known && tabs[0]) onValueChange(tabs[0].value) })
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="@container">
+    <div className={LIST_BAR}>
       {lead && <>{lead}<Separator orientation="vertical" className="mx-1.5 h-5! max-sm:hidden" /></>}
       <Tabs value={value} onValueChange={onValueChange}>
         <TabsList>
           {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}{!loading && <span className="text-muted-foreground tabular-nums">{t.count}</span>}</TabsTrigger>
+            <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}{!loading && <span className={LIST_COUNT}>{t.count}</span>}</TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
       {children && <ListActions>{children}</ListActions>}
+    </div>
     </div>
   )
 }
