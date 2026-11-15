@@ -34,7 +34,7 @@ const ERROR_TEXT: Record<CallError, string> = {
 }
 const STATE_LABEL: Record<string, string> = { running: tr("进行中"), confirm: tr("等你确认"), approval: tr("等待审批"), queued: tr("转飞书"), done: tr("已完成"), failed: tr("失败"), late: tr("通话后继续"), cancelled: tr("已放弃") }
 // The state's dot: green while it listens, solid while it speaks, amber while it waits on you.
-const DOT: Record<string, string> = { ready: "bg-muted-foreground/40", listening: "bg-success", speaking: "bg-foreground motion-safe:animate-pulse", waiting: "bg-warning", muted: "bg-muted-foreground/40" }
+const DOT: Record<string, string> = { ready: "bg-muted-foreground/40", waiting: "bg-warning", muted: "bg-muted-foreground/40" }
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
 
 function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void; compact?: boolean }) {
@@ -42,19 +42,39 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
   const running = job.state === "running"
   const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : <Check className="text-chart-2" />
   const last = job.steps[job.steps.length - 1]
+  const step = last?.text && last.text !== "…" ? last.text : ""
+  const title = job.title || job.request
+  const error = job.error && (waiting || running) ? job.error : ""
+  const decide = waiting && <>
+    <Button size="sm" variant="outline" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
+    <Button size="sm" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "approved" : "send")}>{job.deciding === "yes" ? <Spinner /> : null}{job.state === "approval" ? tr("批准") : tr("确认")}</Button>
+  </>
+  // In a call the talk leads: work under way is one line of text, and only what waits on you is a card.
+  if (compact) return waiting ? (
+    <div className="flex w-full flex-col gap-1 rounded-xl border bg-card py-2 pl-4 pr-2.5 text-left">
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5"><span className="min-w-40 flex-1 text-sm">{title}</span><span className="flex shrink-0 gap-1.5">{decide}</span></div>
+      {error && <span className="text-xs text-destructive">{error}</span>}
+    </div>
+  ) : (
+    <div className="flex max-w-full flex-col items-center gap-0.5">
+      <div className="flex max-w-full items-center gap-2 text-sm text-muted-foreground">
+        <Spinner className="size-3.5 shrink-0" />
+        <span className="truncate"><span className="text-foreground">{title}</span>{step && <> · {step}</>}</span>
+        {job.mode === "client" && <Button size="sm" variant="ghost" className="shrink-0" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button>}
+      </div>
+      {error && <span className="text-xs text-destructive">{error}</span>}
+    </div>
+  )
   return (
-    <Item variant={compact ? "default" : "outline"} size="xs" className={cn("flex-col items-stretch gap-1 px-3 py-2 text-left", compact ? "rounded-none border-0 border-b border-border px-4 py-2.5 last:border-b-0" : "rounded-xl")}>
+    <Item variant="outline" size="xs" className="flex-col items-stretch gap-1 rounded-xl px-3 py-2 text-left">
       <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1.5">
         <ItemMedia variant="icon" className="size-5 self-center">{icon}</ItemMedia>
-        <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full font-normal">{job.title || job.request}</ItemTitle>{running && <ItemDescription className="truncate text-xs">{last?.text && last.text !== "…" ? last.text : tr("正在处理…")}</ItemDescription>}</ItemContent>
+        <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full font-normal">{title}</ItemTitle>{running && <ItemDescription className="truncate text-xs">{step || tr("正在处理…")}</ItemDescription>}</ItemContent>
         <ItemActions className="ml-auto shrink-0 gap-2 text-xs text-muted-foreground">
-          {running && job.mode === "client" ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : waiting ? <>
-            <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
-            <Button size="sm" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "approved" : "send")}>{job.deciding === "yes" ? <Spinner /> : null}{job.state === "approval" ? tr("批准") : tr("确认")}</Button>
-          </> : running ? null : STATE_LABEL[job.state] ?? job.state}
+          {running && job.mode === "client" ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : waiting ? decide : running ? null : STATE_LABEL[job.state] ?? job.state}
         </ItemActions>
       </div>
-      {job.error && (waiting || running) && <span className="pl-7 text-xs text-destructive">{job.error}</span>}
+      {error && <span className="pl-7 text-xs text-destructive">{error}</span>}
     </Item>
   )
 }
@@ -88,13 +108,16 @@ export function LiveCallPage() {
 
   const waiting = call.jobs.filter((j) => j.state === "confirm" || (j.state === "approval" && !!j.approval_id))
   const running = call.jobs.filter((j) => j.state === "running")
-  const phase = waiting.length ? "waiting" : call.speaking ? "speaking" : running.length ? "thinking" : "listening"
-  const label = call.state === "connecting" ? tr("连接中") : call.state === "ending" ? tr("正在结束") : !live ? tr("准备好") : call.muted && phase === "listening" ? tr("已静音") : { waiting: tr("等你确认"), speaking: tr("在说"), thinking: tr("在处理"), listening: tr("在听") }[phase]
+  // The model hears and speaks at once (full duplex), so a call has no "listening" or "speaking"
+  // turn to show: only what stands apart from the talk itself — a decision it waits on, work running.
+  const phase = waiting.length ? "waiting" : running.length ? "thinking" : "open"
+  const label = call.state === "connecting" ? tr("连接中") : call.state === "ending" ? tr("正在结束") : !live ? tr("准备好") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("在处理"), open: tr("通话中") }[phase]
   // The line being said now: the one that changed last, not the one that began last — your
   // words keep arriving on a line that began before Stevin's reply did.
   const last = call.lines.reduce<typeof call.lines[number] | undefined>((a, l) => !a || (l.seen ?? l.at) >= (a.seen ?? a.at) ? l : a, undefined)
   const inCall = live || call.state === "ending"
-  const lens = call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "listening" ? "muted" : phase
+  const lens = call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "open" ? "muted" : phase === "open" ? "listening" : phase
+  const stated = !(live && phase === "open" && !call.muted)
   const shownJobs = [...waiting, ...running].slice(0, 3)
 
   // The record: lines and work items in the order they began.
@@ -156,10 +179,11 @@ export function LiveCallPage() {
             {/* The stage: the voice, what it is doing, the latest words, and what it is working on. */}
             <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-5">
               <div className={cn("relative flex size-36 shrink-0 items-center justify-center",
-                live && phase === "listening" && !call.muted && "motion-safe:animate-lens-listening", live && phase === "speaking" && "motion-safe:animate-lens-speaking")}>
+                live && !stated && "motion-safe:animate-lens-listening")}>
                 <VoiceLens label={label} state={lens} />
               </div>
-              <span aria-hidden="true" className="inline-flex h-6 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs font-medium text-muted-foreground">
+              {/* Kept in place and empty while the call is simply open, so nothing moves when a state comes. */}
+              <span aria-hidden="true" className={cn("inline-flex h-6 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs font-medium text-muted-foreground", !stated && "invisible")}>
                 {lens === "connecting" || lens === "thinking" ? <Spinner className="size-3" /> : <span className={cn("size-1.5 rounded-full", DOT[lens])} />}{label}
               </span>
               <div className={cn("flex w-full max-w-[34rem] shrink-0 flex-col items-center gap-2", inCall && "min-h-[6.5rem]")}>
@@ -176,7 +200,7 @@ export function LiveCallPage() {
                   <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
                 )}
               </div>
-              {shownJobs.length > 0 && <div className="w-full max-w-[34rem] overflow-hidden rounded-xl border bg-card text-left">
+              {shownJobs.length > 0 && <div className="flex w-full max-w-[34rem] flex-col items-center gap-2">
                 {shownJobs.map((j) => <WorkItem key={j.id} job={j} onDecide={call.decide} compact />)}
               </div>}
               {!inCall && <>

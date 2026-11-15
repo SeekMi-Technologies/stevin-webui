@@ -90,7 +90,7 @@ function Words({ parts, n }: { parts: string[]; n: number }) {
   return <span aria-hidden="true">{parts.slice(0, n).map((w, i) => <span key={i} className="motion-safe:animate-word-in">{w}</span>)}</span>
 }
 
-const PHASE_LABEL: Record<Phase, string> = { listening: tr("在听"), thinking: tr("在处理"), speaking: tr("在说"), waiting: tr("等你确认") }
+const PHASE_LABEL: Record<Phase, string> = { listening: "", thinking: tr("在处理"), speaking: "", waiting: tr("等你确认") }
 // The turn where Stevin asks before it acts (rescheduling the client weekly): when it has said
 // so, the call waits on you, and what it wants to do takes the transcript's place.
 const ASK_TURN = 1
@@ -338,14 +338,13 @@ function DemoLivePage() {
             <div className={cn(
               "relative flex size-36 shrink-0 items-center justify-center",
               !live && "voice-ready-visual",
-              live && phase === "listening" && !muted && "motion-safe:animate-lens-listening",
-              live && phase === "speaking" && "motion-safe:animate-lens-speaking",
+              live && (phase === "listening" || phase === "speaking") && !muted && "motion-safe:animate-lens-listening",
               waiting && "rounded-full bg-warning-soft/30",
             )}>
               {waiting && <span aria-hidden="true" data-lens-ring="" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[140px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-warning/60" />}
-              <VoiceLens label={label} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : waiting ? "waiting" : phase} />
+              <VoiceLens label={label || tr("通话中")} state={state === "idle" ? "ready" : state === "connecting" ? "connecting" : muted && phase === "listening" ? "muted" : waiting ? "waiting" : phase === "speaking" ? "listening" : phase} />
             </div>
-            <p className={cn("mt-2 flex shrink-0 items-center gap-2 text-sm font-medium text-muted-foreground", waiting && "text-warning")} aria-hidden="true">{label}</p>
+            <p className={cn("mt-2 flex min-h-5 shrink-0 items-center gap-2 text-sm font-medium text-muted-foreground", waiting && "text-warning")} aria-hidden="true">{label}</p>
 
             {/* One line of transcript, whoever is talking: you in the secondary colour, the work
                 Stevin started as a chip, its answer in the foreground. It holds two lines, the
