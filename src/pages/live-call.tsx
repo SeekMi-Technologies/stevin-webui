@@ -42,11 +42,13 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
   const running = job.state === "running"
   const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : <Check className="text-chart-2" />
   const last = job.steps[job.steps.length - 1]
+  // What it is doing right now, when it has said so; the spinner alone says "working" otherwise.
+  const step = last?.text && last.text !== "…" ? last.text : compact ? "" : tr("正在处理…")
   return (
-    <Item variant={compact ? "default" : "outline"} size="xs" className={cn("flex-col items-stretch gap-1 px-3 py-2 text-left", compact ? "rounded-none border-0 border-b border-border px-4 py-2.5 last:border-b-0" : "rounded-xl")}>
-      <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1.5">
+    <Item variant={compact ? "default" : "outline"} size="xs" className={cn("flex-col items-stretch gap-1 px-3 py-2 text-left", compact ? cn("rounded-2xl border-0 bg-muted/60 px-3.5 py-1.5", waiting ? "w-full" : "w-fit max-w-full") : "rounded-xl")}>
+      <div className={cn("flex min-h-8 items-center gap-x-2 gap-y-1.5", !(compact && running) && "flex-wrap")}>
         <ItemMedia variant="icon" className="size-5 self-center">{icon}</ItemMedia>
-        <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full font-normal">{job.title || job.request}</ItemTitle>{running && <ItemDescription className="truncate text-xs">{last?.text && last.text !== "…" ? last.text : tr("正在处理…")}</ItemDescription>}</ItemContent>
+        <ItemContent className="min-w-0 gap-0"><ItemTitle className={cn("w-full font-normal", compact && "line-clamp-1")}>{job.title || job.request}</ItemTitle>{running && step && <ItemDescription className="truncate text-xs">{step}</ItemDescription>}</ItemContent>
         <ItemActions className="ml-auto shrink-0 gap-2 text-xs text-muted-foreground">
           {running && job.mode === "client" ? <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, "cancel")}>{tr("取消")}</Button> : waiting ? <>
             <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
@@ -180,7 +182,7 @@ export function LiveCallPage() {
                   <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
                 )}
               </div>
-              {shownJobs.length > 0 && <div className="w-full max-w-[34rem] overflow-hidden rounded-xl border bg-card text-left">
+              {shownJobs.length > 0 && <div className="flex w-full max-w-[34rem] flex-col items-center gap-1.5 text-left">
                 {shownJobs.map((j) => <WorkItem key={j.id} job={j} onDecide={call.decide} compact />)}
               </div>}
               {!inCall && <>
