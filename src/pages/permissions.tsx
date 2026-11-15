@@ -26,6 +26,7 @@ import { stamp } from "@/lib/tasks"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
 import { useSession } from "@/session"
 import { BlockSkeleton } from "@/components/detail"
+import { ScrollBox } from "@/components/scroll-box"
 
 // The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
 // the cards' 12px corners, no card padding), a 40-tall head on a muted band naming each role
@@ -339,7 +340,8 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               {tr("最近的改动")}
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
             </div>
-            <ul className="max-h-[25rem] divide-y overflow-y-auto border-t">
+            <ScrollBox className="max-h-[25rem] border-t">
+            <ul className="divide-y">
               {!audit.length && <li className="flex h-10 items-center px-4 text-sm text-muted-foreground">{tr("尚无权限变更记录。")}</li>}
               {audit.map((a, i) => (
                 <li key={i} className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:flex-nowrap sm:py-0">
@@ -350,6 +352,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
                 </li>
               ))}
             </ul>
+            </ScrollBox>
           </div>
         </CollapsibleContent>
       </Collapsible>

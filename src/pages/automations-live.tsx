@@ -99,11 +99,6 @@ function LiveAutomationList() {
   const write = can("tasks:write")
   const [running, setRunning] = React.useState<CoreAutomation | null>(null)
   const [cancelling, setCancelling] = React.useState<CoreAutomation | null>(null)
-  React.useEffect(() => {
-    const on = () => navigate("automations/new")
-    window.addEventListener("hl:new-automation", on)
-    return () => window.removeEventListener("hl:new-automation", on)
-  }, [])
   if (list.error && !list.data) return (
     <LoadError title={tr("自动化加载失败")} error={list.error} retry={() => void list.refetch()} />
   )

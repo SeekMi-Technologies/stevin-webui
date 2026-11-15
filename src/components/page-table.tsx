@@ -13,13 +13,13 @@ import { useUrlState } from "@/lib/url-state"
 import { TopBar } from "@/components/top-bar"
 import * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ArrowUpDown, Ellipsis, FileQuestion, Inbox, ListFilter, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
+import { ArrowUpDown, ChevronLeft, ChevronRight, Ellipsis, FileQuestion, Inbox, ListFilter, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination"
+import { Pagination, PaginationContent, PaginationItem, PaginationEllipsis } from "@/components/ui/pagination"
 import { Separator } from "@/components/ui/separator"
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -215,18 +215,22 @@ export const IconTip = ({ label, kbd, children }: { label: string; kbd?: string[
   </Tooltip>
 )
 
-// 🔍: a ghost icon button (⌘F too); pressed, an input in its place, ✕ or Esc to close.
+// 🔍: a ghost icon button (/ too, outside a field; ⌘F stays the browser's find); pressed, an
+// input in its place, ✕ or Esc to close.
 export function ListSearch({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const [open, setOpen] = React.useState(false)
   const ref = React.useRef<HTMLInputElement>(null)
   React.useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.key === "f" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setOpen(true); setTimeout(() => ref.current?.focus()) } }
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable], [role=dialog]")) return
+      e.preventDefault(); setOpen(true); setTimeout(() => ref.current?.focus())
+    }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
   }, [])
   const close = () => { onChange(""); setOpen(false) }
   if (!open && !value) return (
-    <IconTip label={label} kbd={["⌘", "F"]}>
+    <IconTip label={label} kbd={["/"]}>
       <Button variant="ghost" size="icon" aria-label={label} onClick={() => { setOpen(true); setTimeout(() => ref.current?.focus()) }}><Search /></Button>
     </IconTip>
   )
@@ -395,18 +399,16 @@ export function PagerBar({ label, pages, previous, next }: {
   pages: ({ n: number; active?: boolean; go?: () => void } | "gap")[]
   previous?: () => void; next?: () => void
 }) {
-  const off = "pointer-events-none opacity-50"
-  const on = (f?: () => void) => (e: React.MouseEvent) => { e.preventDefault(); f?.() }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="text-xs text-muted-foreground tabular-nums">{label}</span>
       <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
         <PaginationContent>
-          <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={on(previous)} /></PaginationItem>
+          <PaginationItem><Button variant="ghost" className="pl-1.5!" aria-label={tr("上一页")} disabled={!previous} onClick={previous}><ChevronLeft data-icon="inline-start" /><span className="hidden sm:block">{tr("上一页")}</span></Button></PaginationItem>
           {pages.map((p, i) => p === "gap"
             ? <PaginationItem key={`gap-${i}`}><PaginationEllipsis className="text-muted-foreground" /></PaginationItem>
-            : <PaginationItem key={p.n}><PaginationLink href="#" isActive={p.active} className="tabular-nums" onClick={on(p.go)}>{p.n}</PaginationLink></PaginationItem>)}
-          <PaginationItem><PaginationNext text={tr("下一页")} href="#" aria-label={tr("下一页")} tabIndex={next ? undefined : -1} aria-disabled={!next} className={next ? "" : off} onClick={on(next)} /></PaginationItem>
+            : <PaginationItem key={p.n}><Button variant={p.active ? "outline" : "ghost"} size="icon" aria-current={p.active ? "page" : undefined} className="tabular-nums" onClick={p.go}>{p.n}</Button></PaginationItem>)}
+          <PaginationItem><Button variant="ghost" className="pr-1.5!" aria-label={tr("下一页")} disabled={!next} onClick={next}><span className="hidden sm:block">{tr("下一页")}</span><ChevronRight data-icon="inline-end" /></Button></PaginationItem>
         </PaginationContent>
       </Pagination>
     </div>

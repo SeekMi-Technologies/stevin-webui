@@ -3,7 +3,7 @@ import { useUrlState } from "@/lib/url-state"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Fragment, useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ScrollBox } from "@/components/scroll-box"
 import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession } from "@/session"
@@ -139,16 +140,22 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
     pages={[...(gap < 0 ? items : items.slice(0, gap)), ...(unread ? ["gap" as const] : [])]} />
 }
 
+// A task's own address, the list's filters kept in it.
+const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
+
 export function ActivityPage({ sub }: { sub?: string }) {
   const { live, can } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
   const [filter, setFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
-  const [openId, setOpenId] = useState<string | null>(null)
+  // The open task is the address's (/activity/<id>), so it can be linked to and Back closes it.
+  // True while this page put it there: closing is then a step back, not a new history entry.
+  const opened = useRef(false)
+  useEffect(() => { if (!sub) opened.current = false }, [sub])
   // 下一条 past the page's last row (or 上一条 before its first) turns the page; the task shown
   // is then the new page's first (or last) row, once that page stands.
   const [turned, setTurned] = useState<{ from: string; by: 1 | -1 } | null>(null)
-  const setOpen = (task: Task | null) => { setTurned(null); setOpenId(task ? String(task.id) : null) }
+  const setOpen = (task: Task) => { setTurned(null); opened.current = true; showTask(String(task.id)) }
   const feed = useTaskFeed(filter, live)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
@@ -203,15 +210,18 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
 
   const ids = tools.rows.map((t) => String(t.id))
-  const landed = turned && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
-  const openKey = sub ?? landed ?? openId
-  // 上一条 / 下一条 in an open task: the list's rows as they stand, a folded run's among them.
-  const at = sub || !openKey ? -1 : ids.indexOf(openKey)
+  const landed = turned && sub === turned.from && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
+  useEffect(() => { if (landed) showTask(landed, true) }, [landed])
+  const openKey = landed ?? sub ?? null
+  // 上一条 / 下一条 in an open task: the list's rows as they stand, a folded run's among them (a
+  // task opened by its link that is not on this page has neither). They replace the address,
+  // so Back still closes the task.
+  const at = openKey ? ids.indexOf(openKey) : -1
   const stepTo = (by: 1 | -1) => {
     const to = ids[at + by]
-    if (to) return () => { setTurned(null); setOpenId(to); setShowAllAffected(false); setShowGoal(false) }
+    if (to) return () => { setTurned(null); showTask(to, true); setShowAllAffected(false); setShowGoal(false) }
     const turn = live ? (by > 0 ? feed.next : feed.previous) : undefined
-    return turn && (() => { setOpenId(openKey); setTurned({ from: openKey!, by }); setShowAllAffected(false); setShowGoal(false); turn() })
+    return turn && (() => { setTurned({ from: openKey!, by }); setShowAllAffected(false); setShowGoal(false); turn() })
   }
   // Live, a task's body (goal, result, what waits for approval) is read when it is opened.
   const detail = useQuery({
@@ -238,7 +248,12 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const todo = steps.filter((s) => !s.done)
 
   const longGoal = (taskOpen?.goal?.length ?? 0) > 200 || (taskOpen?.goal?.split("\n").length ?? 0) > 4
-  const closeTask = () => { setTurned(null); setOpenId(null); setShowAllAffected(false); setShowGoal(false); if (sub) navigate("activity") }
+  const closeTask = () => {
+    setTurned(null); setShowAllAffected(false); setShowGoal(false)
+    if (!sub) return
+    if (opened.current) history.back()
+    else navigate("activity", { search: location.search })
+  }
   const decision = useMutation({
     mutationFn: ({ task, ok, remember }: { task: Task; ok: boolean; remember?: boolean }) =>
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
@@ -442,7 +457,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
         <DialogContent showCloseButton={false}
           // The dialog itself takes the focus on open: on 上一条, its tooltip would cover the title.
           onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
-          className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+          // One size for every task, so 上一条 / 下一条 and ✕ stay under the pointer while stepping.
+          className="flex h-[min(90vh,48rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {!taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
               <DialogTitle className="text-base font-medium">{tr("任务")}</DialogTitle>
@@ -467,7 +483,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
                 the grey panel at the right with what the task is. */}
-            <div className="min-h-0 overflow-y-auto max-h-[calc(90vh-8rem)] max-sm:max-h-[calc(100svh-8rem)]">
+            <ScrollBox className="min-h-0 flex-1">
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {taskOpen.approval && (
@@ -559,13 +575,13 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   <Prop label={tr("模型")}><span>{taskOpen.model}</span></Prop>
                 </SidePanel>
               </div>
-            </div>
+            </ScrollBox>
             {/* On a phone the actions share the width, and wrap to a second row rather than run off the side. */}
             <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto max-sm:w-full max-sm:justify-start" asChild>
-                  <a href={`/automations/${taskOpen.automation}`} onClick={() => { setOpenId(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
               {taskOpen.status === "review" ? (
@@ -577,7 +593,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               ) : (
                 <>
                   {taskOpen.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  {mayCreate && <Button variant="outline" onClick={() => { setOpenId(null); setShowAllAffected(false); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
+                  {mayCreate && <Button variant="outline" onClick={() => { closeTask(); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
                 </>
               )}
             </div>
@@ -594,9 +610,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <DialogDescription className="sr-only">{tr("Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</DialogDescription>
             <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
           </div>
+          <ScrollBox className="min-h-0 flex-1">
           <form
             id="create"
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6 max-sm:px-4"
+            className="flex flex-col px-6 py-6 max-sm:px-4"
             noValidate
             onSubmit={(e) => {
               e.preventDefault()
@@ -607,7 +624,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
               if (live) { creation.mutate({ title: taskTitle, goal }); return }
               const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
-              setItems((all) => [{ id: Math.max(0, ...all.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }, ...all])
+              // Into the demo's data too: the shell opens /activity/<id> only for a task it knows.
+              const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
+              seed.unshift(task)
+              setItems((all) => all.includes(task) ? [...all] : [task, ...all])
               setCreating(false)
               toast(tr("任务已启动"), { description: taskTitle })
             }}
@@ -670,6 +690,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               </Collapsible>
             </FieldGroup>
           </form>
+          </ScrollBox>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
             <Button variant="outline" onClick={closeCreate}>{tr("取消")}</Button>
             <Button type="submit" form="create" disabled={creation.isPending}>{tr("运行")}</Button>

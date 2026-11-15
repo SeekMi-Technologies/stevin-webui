@@ -123,9 +123,20 @@ export function LiveCallPage() {
   // The record: lines and work items in the order they began.
   const record = [...call.lines.map((l) => ({ at: l.at, line: l, job: undefined })), ...call.jobs.map((j) => ({ at: j.at, job: j, line: undefined }))].sort((a, b) => a.at - b.at)
   const scroller = React.useRef<HTMLDivElement>(null)
+  // The record follows the newest line while you are at its end; scrolled up to read, it stays
+  // where you put it until you come back down.
+  const stick = React.useRef(true)
   React.useEffect(() => {
     const v = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
-    if (v) v.scrollTop = v.scrollHeight
+    if (!v) return
+    stick.current = true
+    const on = () => { stick.current = v.scrollHeight - v.scrollTop - v.clientHeight < 24 }
+    v.addEventListener("scroll", on, { passive: true })
+    return () => v.removeEventListener("scroll", on)
+  }, [view, inCall])
+  React.useEffect(() => {
+    const v = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
+    if (v && stick.current) v.scrollTop = v.scrollHeight
   }, [call.lines, call.jobs, view])
 
   if (config.data && !config.data.live_ready) return (

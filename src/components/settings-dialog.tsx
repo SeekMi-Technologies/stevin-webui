@@ -14,6 +14,7 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
 import { MenuSelect } from "@/components/menu-select"
+import { BAR_INSET } from "@/components/scroll-box"
 import { SETTING_CONTROL, SETTING_ROWS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
@@ -162,7 +163,7 @@ export function SettingsDialog() {
               {!groups.length && <p className="px-3 text-muted-foreground">{tr("未找到与「{0}」匹配的设置。", [q.trim()])}</p>}
             </div>
           </nav>
-          <ScrollArea className="min-h-0 flex-1">
+          <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>
             <div className="flex flex-col gap-10 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
               {live && LIVE_SECTIONS.includes(section)

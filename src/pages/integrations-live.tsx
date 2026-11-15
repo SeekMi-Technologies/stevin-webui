@@ -32,6 +32,7 @@ import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
+import { ScrollBox } from "@/components/scroll-box"
 
 const POLL = 2500
 // Core's catalog describes its integrations in English only; the ones it ships are said here in
@@ -512,7 +513,8 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
             </InputGroup>
           </div>
           <div className="border-t">
-            <div className="flex max-h-[26rem] flex-col divide-y overflow-y-auto">
+            <ScrollBox className="max-h-[26rem]">
+            <div className="flex flex-col divide-y">
               {shown.slice(0, TOOLS_SHOWN).map((t) => (
                 <label key={t.slug} className="flex cursor-pointer items-center gap-4 px-5 py-3 hover:bg-muted/40">
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -525,6 +527,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
               {shown.length === 0 && <span className="px-5 py-8 text-center text-sm text-muted-foreground">{needle ? tr("没有匹配的工具") : filter === "on" ? tr("还没有启用任何工具") : tr("没有匹配的工具")}</span>}
               {shown.length > TOOLS_SHOWN && <span className="px-5 py-3 text-xs text-muted-foreground">{tr("还有 {0} 个，搜索以缩小范围", [shown.length - TOOLS_SHOWN])}</span>}
             </div>
+            </ScrollBox>
             {draft && <div className="flex items-center gap-2 border-t bg-muted/30 px-5 py-3">
               <span className="text-sm">{draft.size === 0 ? tr("至少保留一个工具") : tr("{0} 项更改未保存", [changed])}</span>
               <Button size="sm" variant="ghost" className="ml-auto" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>
