@@ -46,13 +46,13 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
   const title = job.title || job.request
   const error = job.error && (waiting || running) ? job.error : ""
   const decide = waiting && <>
-    <Button size="sm" variant="ghost" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
+    <Button size="sm" variant="outline" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "rejected" : "drop")}>{job.state === "approval" ? tr("拒绝") : tr("放弃")}</Button>
     <Button size="sm" disabled={!!job.deciding} onClick={() => onDecide(job, job.state === "approval" ? "approved" : "send")}>{job.deciding === "yes" ? <Spinner /> : null}{job.state === "approval" ? tr("批准") : tr("确认")}</Button>
   </>
   // In a call the talk leads: work under way is one line of text, and only what waits on you is a card.
   if (compact) return waiting ? (
     <div className="flex w-full flex-col gap-1 rounded-xl border bg-card py-2 pl-4 pr-2.5 text-left">
-      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5"><span className="min-w-40 flex-1 text-sm">{title}</span><span className="flex shrink-0 gap-2">{decide}</span></div>
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5"><span className="min-w-40 flex-1 text-sm">{title}</span><span className="flex shrink-0 gap-1.5">{decide}</span></div>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </div>
   ) : (
