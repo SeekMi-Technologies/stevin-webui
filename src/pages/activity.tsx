@@ -1,4 +1,5 @@
 import { openSettings } from "@/components/settings-dialog"
+import { useUrlState } from "@/lib/url-state"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -67,6 +68,7 @@ const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
 // rows (polled, as core's own board does every 3 s); later chunks hold its anchor so rows don't
 // slide under them.
 const CHUNK = 50
+const TASK_FILTERS: TaskFilter[] = ["all", "routine", "review", "failed", "done"]
 function useTaskFeed(filter: TaskFilter, live: boolean) {
   const [at, setAt] = useState({ filter, index: 0 })
   const index = at.filter === filter ? at.index : 0
@@ -141,7 +143,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const { live, can } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
-  const [filter, setFilter] = useState<TaskFilter>("all")
+  const [filter, setFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
   const [openId, setOpenId] = useState<string | null>(null)
   // 下一条 past the page's last row (or 上一条 before its first) turns the page; the task shown
   // is then the new page's first (or last) row, once that page stands.

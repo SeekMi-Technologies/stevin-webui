@@ -9,6 +9,7 @@ import { MenuSelect } from "@/components/menu-select"
 //   page's TableHead classes), the name takes the rest, so paging never moves a column.
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
+import { useUrlState } from "@/lib/url-state"
 import { TopBar } from "@/components/top-bar"
 import * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -170,6 +171,9 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead, loadin
   // Something before the segments, set off by a short line (自定义's 技能 / 集成 / MCP).
   lead?: React.ReactNode
 }) {
+  // A segment from a stale or hand-edited address that this list does not have: open the first.
+  const known = tabs.some((t) => t.value === value)
+  React.useEffect(() => { if (!known && tabs[0]) onValueChange(tabs[0].value) })
   return (
     <div className="flex flex-wrap items-center gap-2">
       {lead && <>{lead}<Separator orientation="vertical" className="mx-1.5 h-5! max-sm:hidden" /></>}
@@ -189,8 +193,9 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead, loadin
 // useListTools keeps the query and the order and gives back the rows to show.
 export type SortOption<T> = { value: string; label: string; compare?: (a: T, b: T) => number }
 export function useListTools<T>(rows: T[], text: (r: T) => string, sorts: SortOption<T>[]) {
-  const [q, setQ] = React.useState("")
-  const [sort, setSort] = React.useState(sorts[0].value)
+  const [q, setQ] = useUrlState("q", "")
+  const [stored, setSort] = useUrlState("sort", sorts[0].value)
+  const sort = sorts.some((o) => o.value === stored) ? stored : sorts[0].value
   const s = q.trim().toLowerCase()
   let out = s ? rows.filter((r) => text(r).toLowerCase().includes(s)) : rows
   const compare = sorts.find((o) => o.value === sort)?.compare
@@ -353,16 +358,20 @@ export function NoMatch({ onClear }: { onClear?: () => void }) {
 // Every list pages at 10 rows. `resetKey` (the segment, a filter) sends it back to page 1.
 export const PAGE_SIZE = 10
 export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {
-  const [at, setAt] = React.useState({ key: resetKey, page: 1 })
+  const [stored, store] = useUrlState("page", "1")
+  // A changed filter starts again at page 1, in the address too.
+  const [key, setKey] = React.useState(resetKey)
+  if (key !== resetKey) { setKey(resetKey); store("1") }
   const pages = Math.max(1, Math.ceil(all.length / size))
-  const page = at.key === resetKey ? Math.min(at.page, pages) : 1
+  // The page asked for holds in the address while the rows are still being read.
+  const page = key === resetKey ? Math.min(Math.max(1, Math.floor(Number(stored)) || 1), pages) : 1
   const start = (page - 1) * size
   const rows = all.slice(start, start + size)
   return {
     rows, page, pages, total: all.length, start,
     // A short last page is topped up to a full page's height, so turning to it never shortens the page.
     filler: pages > 1 ? size - rows.length : 0,
-    setPage: (p: number) => setAt({ key: resetKey, page: p }),
+    setPage: (p: number) => store(String(p)),
   }
 }
 type Paged = ReturnType<typeof usePaged>

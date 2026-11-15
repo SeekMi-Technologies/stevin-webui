@@ -2,6 +2,7 @@
 // administrator published) and your own; an administrator also sees everyone else's personal
 // ones, to publish. A skill's page is /skills/<publisher>/<name>: its SKILL.md, reference files,
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
+import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronRight, CirclePause, CirclePlay, ExternalLink, Eye, FilePlus, History, Lightbulb, Plus, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload, X } from "lucide-react"
@@ -81,7 +82,7 @@ function LiveSkillList() {
   const { can, me } = useSession()
   const queries = useQueryClient()
   const list = useQuery({ queryKey: ["skills", "list", lang], queryFn: () => api<SkillsView>(`/api/skills?lang=${lang}`) })
-  const [view, setView] = React.useState("team")
+  const [view, setView] = useUrlState("view", "team")
   const data = list.data
   const admin = me.scopes["skills:write"] === "all"
   const rows = (view === "team" ? data?.team : view === "mine" ? data?.mine : data?.others) ?? []

@@ -1,4 +1,5 @@
 import { useDraftGuard } from "@/components/draft-guard"
+import { useUrlState } from "@/lib/url-state"
 import { toast } from "sonner"
 import { ActiveFilters, byName, OpenableTableRow, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
@@ -25,8 +26,8 @@ export function LibraryPage({ sub }: { sub?: string }) {
 
 function DemoLibraryPage({ sub }: { sub?: string }) {
   const all = library
-  const [kind, setKind] = useState("all")
-  const [owner, setOwner] = useState("all")
+  const [kind, setKind] = useUrlState("kind", "all")
+  const [owner, setOwner] = useUrlState("owner", "all")
   const shown = sub ? all.find((l) => String(l.id) === sub) : undefined
   const owners = [...new Set(all.map((l) => l.owner))]
   const rows = all.filter(

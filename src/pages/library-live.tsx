@@ -2,6 +2,7 @@
 // signed-in person may read, under the same scope the agent reads them with. Artifacts are
 // immutable, so there is nothing to edit: a transcript reads (summary, its sections or its
 // text), a file downloads (GET /api/artifacts/{id}/download), each version its own row.
+import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Download, Eye, FileAudio, FileText, Library, Link2 } from "lucide-react"
@@ -63,8 +64,8 @@ export function LiveLibraryPage({ sub }: { sub?: string }) {
 function LiveLibraryList() {
   const list = useQuery({ queryKey: ["library"], queryFn: () => api<{ artifacts: Listed[]; total: number }>("/api/artifacts") })
   const all = list.data?.artifacts ?? []
-  const [kind, setKind] = React.useState("all")
-  const [owner, setOwner] = React.useState("all")
+  const [kind, setKind] = useUrlState("kind", "all")
+  const [owner, setOwner] = useUrlState("owner", "all")
   // Keyed by person, labelled by name: two people may share a name.
   const owners = [...new Map(all.filter((a) => a.person_id).map((a) => [a.person_id, a.person_name || a.person_id])).entries()]
   const rows = all.filter((a) => (kind === "all" || (kind === "file") === isFile(a)) && (owner === "all" || a.person_id === owner))

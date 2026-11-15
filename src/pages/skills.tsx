@@ -1,4 +1,5 @@
 import { useDraftGuard } from "@/components/draft-guard"
+import { useUrlState } from "@/lib/url-state"
 import { Markdown } from "@/components/markdown"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
@@ -39,7 +40,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
 function DemoSkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState<Skill[]>(() => [...seed])
   // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).
-  const [view, setView] = useState("yours")
+  const [view, setView] = useUrlState("view", "yours")
   const toggle = (id: string, on: boolean) => { const source = seed.find((s) => s.id === id); if (source) source.on = on; setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s))) }
   const shown = sub ? items.find((s) => s.id === sub) : undefined
   const catalog = skillCatalog.filter((k) => !items.some((i) => i.id === k.id))

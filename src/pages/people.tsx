@@ -1,4 +1,5 @@
 import { useDraftGuard } from "@/components/draft-guard"
+import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
@@ -199,8 +200,8 @@ export function PeoplePage() {
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
   })
-  const [role, setRole] = useState("all")
-  const [acct, setAcct] = useState("all")
+  const [role, setRole] = useUrlState<string>("role", "all", ["all", ...ROLES])
+  const [acct, setAcct] = useUrlState("acct", "all")
   const [disabling, setDisabling] = useState<Person | null>(null)
   const [revoking, setRevoking] = useState<Person | null>(null)
   // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.

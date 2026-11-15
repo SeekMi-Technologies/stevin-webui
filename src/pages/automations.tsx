@@ -1,4 +1,5 @@
 import { useDraftGuard } from "@/components/draft-guard"
+import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
@@ -448,7 +449,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     toast(tr("已删除这条自动化"))
   }
   // As skills and MCP: 已添加 (yours) and 可添加 (templates the workspace can add).
-  const [view, setView] = useState("yours")
+  const [view, setView] = useUrlState("view", "yours")
   const [added, setAdded] = useState<string[]>([])
   const catalog = automationCatalog.filter((t) => !added.includes(t.key))
   type Row = Automation | (typeof automationCatalog)[number]

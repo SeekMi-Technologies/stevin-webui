@@ -2,6 +2,7 @@
 // own page polls GET /api/integrations/{id} (2.5 s, as core's page does) and acts through core's
 // connect / disconnect / publish / sso / probe routes. The words for each state are core's own
 // (console/locales), carried over.
+import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
@@ -82,7 +83,7 @@ export function LiveIntegrationsPage({ sub }: { sub?: string }) {
 function LiveIntegrationList() {
   const { can } = useSession()
   const list = useQuery({ queryKey: ["integrations", "list"], queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"), refetchInterval: POLL })
-  const [view, setView] = React.useState("yours")
+  const [view, setView] = useUrlState("view", "yours")
   const items = (list.data?.integrations ?? []).map(localized)
   const rows = items.filter((p) => (view === "yours") === yours(p))
   const tools = useListTools(rows, (p) => `${p.title} ${p.description}`, byName((p: Provider) => p.title))
