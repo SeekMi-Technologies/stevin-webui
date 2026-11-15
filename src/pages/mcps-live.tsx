@@ -10,7 +10,7 @@ import { toast } from "sonner"
 import { CustomizeNav } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -37,8 +37,8 @@ import { DetailSkeleton } from "@/components/detail"
 const errorText = (e: unknown) => e instanceof ApiError ? (typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")) : tr("请求失败，请重试")
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
 
-function Logo({ src, size }: { src?: string; size?: "default" | "lg" }) {
-  return <LogoTile size={size}>{src ? <img src={src} alt="" className="size-full object-contain p-1.5" /> : <Server />}</LogoTile>
+function Logo({ src, title, size }: { src?: string; title: string; size?: "default" | "lg" }) {
+  return <LogoTile size={size}><LogoImg src={src} fallback={title.trim().slice(0, 1).toUpperCase() || <Server />} /></LogoTile>
 }
 
 export function LiveMcpsPage({ sub }: { sub?: string }) {
@@ -129,7 +129,7 @@ function LiveMcpList() {
               const s = mcpState(r.status, r.connected)
               return (
                 <OpenableTableRow key={r.id} onOpen={() => openDetail("mcps", r.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<Logo src={r.logo} />} title={r.title} sub={[r.installed ? SOURCE_LABEL[r.source] ?? r.source : "", r.summary].filter(Boolean).join(" · ")} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<Logo src={r.logo} title={r.title} />} title={r.title} sub={[r.installed ? SOURCE_LABEL[r.source] ?? r.source : "", r.summary].filter(Boolean).join(" · ")} /></TableCell>
                   <TableCell onClick={(e) => r.installed || e.stopPropagation()}>
                     {r.installed || !write ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" disabled={install.isPending} onClick={() => install.mutate(r)}>{tr("安装")}</Button>}
                   </TableCell>
@@ -315,7 +315,7 @@ function LiveMcp({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={m.logo ? <img src={m.logo} alt="" className="size-full object-contain p-2" /> : <Server />}
+        media={<LogoImg src={m.logo} className="p-2" fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
         title={m.title}
         meta={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge>{m.installed && <span>{tr("{0} 个工具", [m.tools.length])}</span>}</>}
         toggle={m.installed && write ? { checked: enabled, onCheckedChange: (on) => act.mutate({ verb: on ? "enable" : "disable", done: on ? tr("已启用 {0}", [m.title]) : tr("已停用 {0}", [m.title]) }), label: enabled ? tr("停用 {0}", [m.title]) : tr("启用 {0}", [m.title]) } : undefined}

@@ -9,7 +9,7 @@ import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -61,7 +61,7 @@ const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.include
 const INFO_LABEL: Record<string, string> = { app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
 
 function Logo({ p, size }: { p: Provider; size?: "default" | "lg" }) {
-  return <LogoTile size={size}>{p.logo ? <img src={p.logo} alt="" className="size-full object-contain p-1.5" /> : p.title.slice(0, 1)}</LogoTile>
+  return <LogoTile size={size}><LogoImg src={p.logo} fallback={p.title.slice(0, 1)} /></LogoTile>
 }
 
 function useConnect(id: string) {
@@ -182,7 +182,7 @@ function LiveIntegration({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={p.logo ? <img src={p.logo} alt="" className="size-full object-contain p-2" /> : p.title.slice(0, 1)}
+        media={<LogoImg src={p.logo} className="p-2" fallback={p.title.slice(0, 1)} />}
         title={p.title}
         meta={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
         actions={write && p.connectable && p.connected ? <HeadMore>

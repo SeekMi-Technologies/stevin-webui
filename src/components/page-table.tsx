@@ -75,6 +75,14 @@ export function LogoTile({ children, className, size = "default" }: { children: 
   )
 }
 
+// A remote logo that may not load (an MCP's logo is its vendor's favicon): the fallback takes its
+// place instead of the browser's broken-image mark.
+export function LogoImg({ src, fallback, className }: { src?: string | null; fallback: React.ReactNode; className?: string }) {
+  const [failed, setFailed] = React.useState<string>()
+  if (!src || failed === src) return <>{fallback}</>
+  return <img src={src} alt="" className={cn("size-full object-contain p-1.5", className)} onError={() => setFailed(src)} />
+}
+
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
 // line) and a line under it (13, secondary).
 export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub }: {
