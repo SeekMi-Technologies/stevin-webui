@@ -5,18 +5,18 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
+import { Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { CardContent } from "@/components/ui/card"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { brand } from "@/lib/utils"
+import { brand, cn } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { stateOf, type Provider } from "@/lib/integrations"
@@ -476,6 +476,14 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const [draft, setDraft] = React.useState<Set<string> | null>(null)
   const [q, setQ] = React.useState("")
   const [filter, setFilter] = React.useState("on")
+  // Where the tabs and the search field do not fit one line (a phone, a tablet beside the side
+  // panel), the field is a 🔍 button, as a list page's; pressed, the field takes the tabs' place.
+  // On a phone the tabs show the count of the chosen one only, as 活动's do.
+  const COUNT = "text-muted-foreground tabular-nums @max-[24rem]:[[data-state=inactive]_&]:hidden"
+  const [finding, setFinding] = React.useState(false)
+  const field = React.useRef<HTMLInputElement>(null)
+  const found = finding || !!q
+  const unfind = () => { setQ(""); setFinding(false) }
   const save = useMutation({
     mutationFn: (tools: string[] | null) => api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } }),
     onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast(tr("已保存")) },
@@ -499,18 +507,25 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
       {query.isLoading ? <div role="status" aria-busy="true" aria-label={tr("正在加载工具…")} className="flex flex-col gap-4 border-t px-5 py-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-44" /><Skeleton className="h-3 w-80 max-w-full" /></div><Skeleton className="h-5 w-9 rounded-full" /></div>)}</div>
         : query.isError ? <span className="border-t px-5 py-4 text-sm text-muted-foreground">{errorText(query.error)}</span>
         : <>
-          <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
-            <Tabs value={filter} onValueChange={setFilter}>
-              <TabsList>
-                <TabsTrigger value="on" aria-controls={undefined} className="gap-1.5 px-3">{tr("已启用")}<span className="text-muted-foreground tabular-nums">{on.size}</span></TabsTrigger>
-                <TabsTrigger value="off" aria-controls={undefined} className="gap-1.5 px-3">{tr("未启用")}<span className="text-muted-foreground tabular-nums">{all.length - on.size}</span></TabsTrigger>
-                <TabsTrigger value="all" aria-controls={undefined} className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{all.length}</span></TabsTrigger>
+          <div className="@container border-t">
+          <div className="flex flex-wrap items-center gap-2 px-5 py-3 @max-[34rem]:min-h-15 @max-[34rem]:flex-nowrap">
+            <Tabs value={filter} onValueChange={setFilter} className={cn("min-w-0", found && "@max-[34rem]:hidden")}>
+              <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <TabsTrigger value="on" aria-controls={undefined} className="gap-1.5 px-3">{tr("已启用")}<span className={COUNT}>{on.size}</span></TabsTrigger>
+                <TabsTrigger value="off" aria-controls={undefined} className="gap-1.5 px-3">{tr("未启用")}<span className={COUNT}>{all.length - on.size}</span></TabsTrigger>
+                <TabsTrigger value="all" aria-controls={undefined} className="gap-1.5 px-3">{tr("全部")}<span className={COUNT}>{all.length}</span></TabsTrigger>
               </TabsList>
             </Tabs>
-            <InputGroup className="ml-auto w-56 max-sm:w-full">
+            <IconTip label={tr("搜索工具")}>
+              <Button variant="ghost" size="icon" aria-label={tr("搜索工具")} className={cn("ml-auto @[34rem]:hidden", found && "hidden")} onClick={() => { setFinding(true); setTimeout(() => field.current?.focus()) }}><Search /></Button>
+            </IconTip>
+            <InputGroup className={cn("ml-auto w-56 @max-[34rem]:w-full", !found && "@max-[34rem]:hidden")}>
               <InputGroupAddon><Search /></InputGroupAddon>
-              <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")} />
+              <InputGroupInput ref={field} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")}
+                onKeyDown={(e) => { if (e.key === "Escape" && found) { e.stopPropagation(); unfind() } }} onBlur={() => { if (!q) setFinding(false) }} />
+              <InputGroupAddon align="inline-end" className="@[34rem]:hidden"><InputGroupButton size="icon-xs" aria-label={tr("关闭搜索")} onClick={unfind}><X /></InputGroupButton></InputGroupAddon>
             </InputGroup>
+          </div>
           </div>
           <div className="border-t">
             <ScrollBox className="max-h-[26rem]">
