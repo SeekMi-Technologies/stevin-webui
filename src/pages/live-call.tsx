@@ -34,7 +34,7 @@ const ERROR_TEXT: Record<CallError, string> = {
 }
 const STATE_LABEL: Record<string, string> = { running: tr("进行中"), confirm: tr("等你确认"), approval: tr("等待审批"), queued: tr("转飞书"), done: tr("已完成"), failed: tr("失败"), late: tr("通话后继续"), cancelled: tr("已放弃") }
 // The state's dot: green while it listens, solid while it speaks, amber while it waits on you.
-const DOT: Record<string, string> = { ready: "bg-muted-foreground/40", listening: "bg-success", speaking: "bg-foreground motion-safe:animate-pulse", waiting: "bg-warning", muted: "bg-muted-foreground/40" }
+const DOT: Record<string, string> = { ready: "bg-muted-foreground/40", waiting: "bg-warning", muted: "bg-muted-foreground/40" }
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
 
 function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void; compact?: boolean }) {
@@ -88,13 +88,16 @@ export function LiveCallPage() {
 
   const waiting = call.jobs.filter((j) => j.state === "confirm" || (j.state === "approval" && !!j.approval_id))
   const running = call.jobs.filter((j) => j.state === "running")
-  const phase = waiting.length ? "waiting" : call.speaking ? "speaking" : running.length ? "thinking" : "listening"
-  const label = call.state === "connecting" ? tr("连接中") : call.state === "ending" ? tr("正在结束") : !live ? tr("准备好") : call.muted && phase === "listening" ? tr("已静音") : { waiting: tr("等你确认"), speaking: tr("在说"), thinking: tr("在处理"), listening: tr("在听") }[phase]
+  // The model hears and speaks at once (full duplex), so a call has no "listening" or "speaking"
+  // turn to show: only what stands apart from the talk itself — a decision it waits on, work running.
+  const phase = waiting.length ? "waiting" : running.length ? "thinking" : "open"
+  const label = call.state === "connecting" ? tr("连接中") : call.state === "ending" ? tr("正在结束") : !live ? tr("准备好") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("在处理"), open: tr("通话中") }[phase]
   // The line being said now: the one that changed last, not the one that began last — your
   // words keep arriving on a line that began before Stevin's reply did.
   const last = call.lines.reduce<typeof call.lines[number] | undefined>((a, l) => !a || (l.seen ?? l.at) >= (a.seen ?? a.at) ? l : a, undefined)
   const inCall = live || call.state === "ending"
-  const lens = call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "listening" ? "muted" : phase
+  const lens = call.state === "idle" ? "ready" : call.state === "connecting" ? "connecting" : call.muted && phase === "open" ? "muted" : phase === "open" ? "listening" : phase
+  const stated = !(live && phase === "open" && !call.muted)
   const shownJobs = [...waiting, ...running].slice(0, 3)
 
   // The record: lines and work items in the order they began.
@@ -156,10 +159,11 @@ export function LiveCallPage() {
             {/* The stage: the voice, what it is doing, the latest words, and what it is working on. */}
             <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-5">
               <div className={cn("relative flex size-36 shrink-0 items-center justify-center",
-                live && phase === "listening" && !call.muted && "motion-safe:animate-lens-listening", live && phase === "speaking" && "motion-safe:animate-lens-speaking")}>
+                live && !stated && "motion-safe:animate-lens-listening")}>
                 <VoiceLens label={label} state={lens} />
               </div>
-              <span aria-hidden="true" className="inline-flex h-6 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs font-medium text-muted-foreground">
+              {/* Kept in place and empty while the call is simply open, so nothing moves when a state comes. */}
+              <span aria-hidden="true" className={cn("inline-flex h-6 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs font-medium text-muted-foreground", !stated && "invisible")}>
                 {lens === "connecting" || lens === "thinking" ? <Spinner className="size-3" /> : <span className={cn("size-1.5 rounded-full", DOT[lens])} />}{label}
               </span>
               <div className={cn("flex w-full max-w-[34rem] shrink-0 flex-col items-center gap-2", inCall && "min-h-[6.5rem]")}>

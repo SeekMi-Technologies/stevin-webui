@@ -27,7 +27,6 @@ export type CallError = "unavailable" | "refused" | "mic" | "dropped"
 
 const RATE = 24000
 const HIGHPASS_HZ = 150
-const SPEAKING_HOLD_MS = 900
 const CAPTION_PAUSE_MS = 1200
 
 function iceGathered(pc: RTCPeerConnection): Promise<void> {
@@ -46,17 +45,15 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   const [jobs, setJobs] = React.useState<Job[]>([])
   const [muted, setMutedState] = React.useState(false)
   const [startedAt, setStartedAt] = React.useState<number | null>(null)
-  const [speaking, setSpeaking] = React.useState(false)
   // One record per call. Every async step and every socket handler checks it is still the
   // current call: a call cancelled mid-startup (the page left while the admission, the
   // microphone prompt or ICE was pending) releases what it got and goes no further, and an
   // old socket can never tear down a newer call.
-  type Call = { ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; meter?: AnalyserNode; level?: number; ending?: boolean }
+  type Call = { ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; ending?: boolean }
   const r = React.useRef<Call>({})
   const alive = React.useRef(true)
 
   const release = React.useCallback((c: Call) => {
-    if (c.level) clearInterval(c.level)
     if (c.ws) {
       c.ws.onopen = c.ws.onmessage = c.ws.onerror = c.ws.onclose = null
       if (c.ws.readyState === WebSocket.CONNECTING || c.ws.readyState === WebSocket.OPEN) {
@@ -75,7 +72,6 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     if (r.current !== c) return
     r.current = {}
     if (!alive.current) return
-    setSpeaking(false)
     setMutedState(false)
     setStartedAt(null)
   }, [release])
@@ -186,7 +182,6 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       const dest = c.ctx.createMediaStreamDestination()
       lower.connect(dest)
       c.out = dest.stream
-      c.meter = c.ctx.createAnalyser(); c.meter.fftSize = 512
     } catch { return fail("mic", c) }
     if (gone()) return release(c)
     try {
@@ -200,7 +195,6 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       pc.ontrack = (e) => {
         if (gone()) return
         c.audio!.srcObject = e.streams[0]
-        try { c.ctx!.createMediaStreamSource(e.streams[0]).connect(c.meter!) } catch { /* no level */ }
         void c.audio!.play().catch(() => {})
       }
       pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") fail("dropped", c) }
@@ -208,20 +202,6 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       await iceGathered(pc)
     } catch { return fail("dropped", c) }
     if (gone()) return release(c)
-    // Who is talking, for the voice's motion: Stevin's level from the remote track.
-    // Speech pauses between words: the voice stays "speaking" through a short silence, so the
-    // state does not flicker with every breath.
-    const buf = new Uint8Array(512)
-    let loudAt = -Infinity
-    c.level = window.setInterval(() => {
-      if (!c.meter || gone()) return
-      c.meter.getByteTimeDomainData(buf)
-      let peak = 0
-      for (const v of buf) peak = Math.max(peak, Math.abs(v - 128))
-      const now = performance.now()
-      if (peak > 6) loudAt = now
-      setSpeaking(now - loudAt < SPEAKING_HOLD_MS)
-    }, 120)
     const url = new URL("/api/live/control", window.location.href)
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
     const ws = new WebSocket(url.href)
@@ -285,5 +265,5 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     return () => { window.removeEventListener("pagehide", leave); alive.current = false; teardown(r.current) }
   }, [release, teardown])
 
-  return { state, error, lines, jobs, muted, setMuted, start, stop, decide, startedAt, speaking }
+  return { state, error, lines, jobs, muted, setMuted, start, stop, decide, startedAt }
 }
