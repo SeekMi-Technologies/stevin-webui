@@ -23,7 +23,7 @@ import { HeadStep, Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, ListActions, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
-import { TaskBadge, TaskStatusIcon } from "@/components/status"
+import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
 import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
@@ -473,7 +473,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {taskOpen.approval && (
                     <div className={cn("overflow-hidden rounded-xl border", taskOpen.destructive ? "border-destructive/30" : "border-warning/25")}>
                       <div className={cn("flex h-10 items-center gap-2 px-4 text-sm", taskOpen.destructive ? "bg-destructive/10 text-destructive" : "bg-warning-soft text-warning")}>
-                        <Hand className="size-3.5 shrink-0" aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}
+                        <Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}
                       </div>
                       <div className="flex flex-col gap-1.5 px-4 py-3.5 text-sm">
                         {taskOpen.approvalNote && <p className="whitespace-pre-wrap">{taskOpen.approvalNote}</p>}
@@ -502,7 +502,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {live && detail.data && (taskOpen.status === "running" || taskOpen.status === "queued") && (
                     <div role="status" className="overflow-hidden rounded-xl border">
                       <div className="flex h-10 items-center gap-2 bg-muted/50 px-4 text-sm">
-                        {taskOpen.status === "running" ? <Spinner aria-hidden="true" className="size-3.5 shrink-0 text-info-border" /> : <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                        {taskOpen.status === "running" ? <Spinner aria-hidden="true" className={cn(BESIDE_TEXT, "text-info-border")} /> : <Clock className={cn(BESIDE_TEXT, "text-muted-foreground")} aria-hidden="true" />}
                         {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，轮到后自动开始")}
                       </div>
                       <p className="border-t px-4 py-3.5 text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
@@ -516,7 +516,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   )}
                   {taskOpen.error && (
                     <div className="overflow-hidden rounded-xl border border-destructive/30">
-                      <div className="flex h-10 items-center gap-2 bg-destructive/10 px-4 text-sm text-destructive"><CircleX className="size-3.5 shrink-0" aria-hidden="true" />{tr("没有完成")}</div>
+                      <div className="flex h-10 items-center gap-2 bg-destructive/10 px-4 text-sm text-destructive"><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("没有完成")}</div>
                       {taskOpen.errorNote && <p className="border-t px-4 py-3.5 text-sm">{taskOpen.errorNote}</p>}
                       <pre className={cn("px-4 text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote ? "pb-3.5 text-muted-foreground" : "border-t py-3.5")}>{taskOpen.error}</pre>
                     </div>
