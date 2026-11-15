@@ -242,10 +242,11 @@
 .auth-size-a [data-slot="input"], .auth-size-a [data-slot="card"] [data-slot="button"] { height: 40px; font-size: 15px; line-height: 22px; }
 .auth-size-a [data-slot="card"] [data-variant="ghost"] { font-size: 14px; line-height: 20px; }
 
-/* Chinese glyphs sit half a pixel above the centre of their line (Latin capitals sit on it), so an
-   icon centred beside Chinese text reads as low. Beside text, the icon goes up to meet the ink.
+/* Text's ink sits above the centre of its line: by half a pixel where the line starts on a whole
+   pixel, by nothing where it starts on a fraction (rows are 19.6 high, and glyphs snap to the pixel
+   grid while icons do not). An icon beside text goes up a quarter, the middle of the two.
    (A chevron-down's own ink already sits there, so select and collapsible triggers stay.) */
-:lang(zh) :is(
+:is(
   [data-slot="button"]:not([data-size^="icon"]),
   [data-slot="badge"],
   [data-slot="sidebar-menu-button"],
@@ -254,4 +255,4 @@
   [data-slot="dropdown-menu-item"],
   [data-slot="tabs-trigger"],
   [data-slot="table-cell"] a
-) svg { translate: 0 -0.5px; }
+) svg { translate: 0 -0.25px; }

@@ -21,9 +21,9 @@ const ICON: Record<Tone, { icon: typeof CircleCheck; className: string }> = {
   running: { icon: Spinner as unknown as typeof CircleCheck, className: "text-info-border" },
 }
 
-// An icon beside a line of text: 14 beside 14, centred on the line box. Chinese glyphs sit half
-// a pixel above that centre (Latin capitals sit on it), so there the icon goes up to meet them.
-export const BESIDE_TEXT = "size-3.5! shrink-0 [:lang(zh)_&]:-translate-y-[0.5px]"
+// An icon beside a line of text: 14 beside 14, and up a quarter pixel to where the text's ink is
+// (see index.css).
+export const BESIDE_TEXT = "size-3.5! shrink-0 -translate-y-[0.25px]"
 
 export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeof CircleCheck; className?: string }) {
   const { icon: I, className: c } = ICON[tone]
@@ -33,7 +33,7 @@ export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeo
 
 export function StatusBadge({ tone, icon, children }: { tone: Tone; icon?: typeof CircleCheck; children: React.ReactNode }) {
   return (
-    <Badge variant="ghost" className="h-auto gap-1.5 rounded-none border-0 bg-transparent px-0 text-sm font-normal text-foreground hover:bg-transparent [&>svg]:size-3.5!">
+    <Badge variant="ghost" className="flex h-auto gap-1.5 rounded-none border-0 bg-transparent px-0 text-sm font-normal text-foreground hover:bg-transparent [&>svg]:size-3.5!">
       <StatusIcon tone={tone} icon={icon} className={BESIDE_TEXT} />
       {children}
     </Badge>

@@ -378,8 +378,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("任务")}</TableHead>
-              <TableHead className="hidden w-24 md:table-cell">{tr("来源")}</TableHead>
-              <TableHead className="hidden w-32 sm:table-cell">{tr("状态")}</TableHead>
+              <TableHead className="hidden w-28 md:table-cell">{tr("来源")}</TableHead>
+              <TableHead className="hidden w-36 sm:table-cell">{tr("状态")}</TableHead>
               <TableHead className="hidden w-24 sm:table-cell">{tr("时间")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
