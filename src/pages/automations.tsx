@@ -3,7 +3,7 @@ import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { ArrowUpRight, Calendar, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, TriangleAlert, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
@@ -436,11 +436,6 @@ export function AutomationsPage({ sub }: { sub?: string }) {
 function DemoAutomationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(() => [...seed])
   const [deleting, setDeleting] = useState<Automation | null>(null)
-  useEffect(() => {
-    const on = () => { navigate("automations/new") }
-    window.addEventListener("hl:new-automation", on)
-    return () => window.removeEventListener("hl:new-automation", on)
-  }, [])
   const toggle = (id: number, on: boolean) => { const source = seed.find((a) => a.id === id); if (source) source.enabled = on; setItems((all) => all.map((a) => (a.id === id ? { ...a, enabled: on } : a))) }
   const remove = (id: number) => {
     const index = seed.findIndex((a) => a.id === id)

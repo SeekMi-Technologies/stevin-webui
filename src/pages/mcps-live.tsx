@@ -54,11 +54,6 @@ function LiveMcpList() {
   const [view, setView] = useUrlState("view", "yours")
   const [custom, setCustom] = React.useState(false)
   const [q, setQ] = React.useState("")
-  React.useEffect(() => {
-    const on = () => setCustom(true)
-    window.addEventListener("hl:new-mcp", on)
-    return () => window.removeEventListener("hl:new-mcp", on)
-  }, [])
   const installed = useQuery({ queryKey: ["mcps", "installed"], queryFn: () => api<{ resources: InstalledMcp[] }>("/api/resources") })
   // The directory searches server-side; installed rows take their summary and logo from it.
   const catalog = useQuery({ queryKey: ["mcps", "catalog", q], queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`), placeholderData: keepPreviousData })
