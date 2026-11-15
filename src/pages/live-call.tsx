@@ -4,7 +4,7 @@
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { AudioLines, BookOpen, Check, Circle, Headphones, Mic, MicOff, Phone, PhoneOff, TriangleAlert, X } from "lucide-react"
+import { ArrowDown, AudioLines, BookOpen, Check, Circle, Headphones, Mic, MicOff, Phone, PhoneOff, TriangleAlert, X } from "lucide-react"
 
 import { HeadMore } from "@/components/detail"
 import { VoiceLens } from "@/components/voice-lens"
@@ -124,18 +124,29 @@ export function LiveCallPage() {
   const record = [...call.lines.map((l) => ({ at: l.at, line: l, job: undefined })), ...call.jobs.map((j) => ({ at: j.at, job: j, line: undefined }))].sort((a, b) => a.at - b.at)
   const scroller = React.useRef<HTMLDivElement>(null)
   // The record follows the newest line while you are at its end; scrolled up to read, it stays
-  // where you put it until you come back down.
+  // where you put it, with 回到最新 to come back down.
   const stick = React.useRef(true)
-  React.useEffect(() => {
-    const v = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
-    if (!v) return
+  const [away, setAway] = React.useState(false)
+  const viewport = () => scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]") ?? null
+  const toLatest = () => {
+    const v = viewport()
+    if (v) v.scrollTo({ top: v.scrollHeight, behavior: "smooth" })
     stick.current = true
-    const on = () => { stick.current = v.scrollHeight - v.scrollTop - v.clientHeight < 24 }
+    setAway(false)
+  }
+  React.useEffect(() => {
+    const v = viewport()
+    stick.current = true
+    if (!v) return
+    const on = () => {
+      stick.current = v.scrollHeight - v.scrollTop - v.clientHeight < 24
+      setAway(!stick.current)
+    }
     v.addEventListener("scroll", on, { passive: true })
     return () => v.removeEventListener("scroll", on)
   }, [view, inCall])
   React.useEffect(() => {
-    const v = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
+    const v = viewport()
     if (v && stick.current) v.scrollTop = v.scrollHeight
   }, [call.lines, call.jobs, view])
 
@@ -167,7 +178,7 @@ export function LiveCallPage() {
   return (
     <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3">
       <div className="flex shrink-0 items-center gap-2">
-        <Tabs value={view} onValueChange={setView}>
+        <Tabs value={view} onValueChange={(v) => { setView(v); setAway(false) }}>
           <TabsList>
             <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><AudioLines />{tr("语音")}</TabsTrigger>
             <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen />{tr("文字记录")}</TabsTrigger>
@@ -225,7 +236,8 @@ export function LiveCallPage() {
         ) : (
           <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
             {errorNote}
-            <ScrollArea ref={scroller} className="min-h-0 w-full flex-1 mask-t-from-92%">
+            <div className="relative flex min-h-0 w-full flex-1 flex-col">
+            <ScrollArea ref={scroller} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
               <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                 {!record.length && <p className="text-center text-sm text-muted-foreground">{tr("开始对话后，说过的话会出现在这里。")}</p>}
                 {record.map((r) => r.job ? <WorkItem key={`j-${r.job.id}`} job={r.job} onDecide={call.decide} /> : r.line ? (
@@ -240,6 +252,18 @@ export function LiveCallPage() {
                 ) : null)}
               </ItemGroup>
             </ScrollArea>
+            {away && (
+              // It floats over the record, so it is the solid default button (opaque on hover).
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button size="icon" className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full shadow-sm duration-200 animate-in fade-in" aria-label={tr("回到最新")} onClick={toLatest}>
+                    <ArrowDown />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{tr("回到最新")}</TooltipContent>
+              </Tooltip>
+            )}
+            </div>
             <div className="flex w-full shrink-0 justify-center px-1 pb-1">{controls}</div>
           </div>
         )}
