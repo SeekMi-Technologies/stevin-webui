@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
@@ -16,9 +16,6 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
-import { useQuery } from "@tanstack/react-query"
-import { api } from "@/lib/api"
-import type { TaskPage } from "@/lib/tasks"
 import { useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
@@ -179,24 +176,9 @@ export async function signOut() {
   try { await logout() } finally { window.location.assign("/login") }
 }
 
-// Tasks waiting for approval, shown beside 活动. Core has no count of its own, so this reads one
-// row of the 待审批 list for the counts it carries, every 30 s; approving or rejecting in the
-// console refreshes it at once (both invalidate ["tasks"]).
-function usePendingApprovals(enabled: boolean) {
-  const { data } = useQuery({
-    queryKey: ["tasks", "pending-count"],
-    queryFn: () => api<TaskPage>("/api/tasks/page?filter=review&limit=1"),
-    enabled: enabled && isLiveAuth,
-    refetchInterval: 30_000,
-  })
-  if (!enabled) return 0
-  return isLiveAuth ? data?.counts.review ?? 0 : tasks.filter((t) => t.status === "review").length
-}
-
 function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
   const sidebar = useSidebar_()
-  const pending = usePendingApprovals(sidebar.some((i) => i.id === "activity"))
   const { me } = useSession()
   const displayName = me.user.name || me.user.email || tr("账户")
   // The organisation is core's (/api/me); without a name, the workspace's own address.
@@ -255,7 +237,6 @@ function AppSidebar({ route }: { route: string }) {
                   <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
                     <a href={`/${i.href ?? i.id}`}><i.icon /><span>{i.label}</span></a>
                   </SidebarMenuButton>
-                  {i.id === "activity" && pending > 0 && <SidebarMenuBadge className="right-2 text-text-secondary" aria-label={tr("{0} 项待审批", [pending])}>{pending > 99 ? "99+" : pending}</SidebarMenuBadge>}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>

@@ -1628,5 +1628,4 @@ export const en: Record<string, string> = {
   "修改了设置": "Changed a setting",
   "已关联到你的飞书账号，在飞书里可以直接找 Stevin。": "Linked to your Feishu account: message Stevin there directly.",
   "连续 {0} 次运行": "{0} runs in a row",
-  "{0} 项待审批": "{0} pending approval||{0} pending approvals",
 }
