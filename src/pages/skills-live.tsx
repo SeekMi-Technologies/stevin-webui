@@ -276,7 +276,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
             <div className="flex flex-col gap-3">
               {s.ref_files.map((f) => <Collapsible key={f.name}>
                 <CollapsibleTrigger className="flex w-full items-center gap-2 font-mono text-xs hover:underline">{f.name}{f.name.endsWith(".py") && <Badge variant="secondary" className="font-sans font-normal">{tr("沙箱脚本")}</Badge>}</CollapsibleTrigger>
-                <CollapsibleContent><ScrollBox className="mt-2 max-h-80 rounded-lg bg-sidebar"><pre className="p-3 font-mono text-xs [overflow-wrap:anywhere] whitespace-pre-wrap">{f.text}</pre></ScrollBox></CollapsibleContent>
+                <CollapsibleContent><ScrollBox className="mt-2 max-h-80 rounded-lg bg-sidebar"><pre className="p-3 pr-4 font-mono text-xs [overflow-wrap:anywhere] whitespace-pre-wrap">{f.text}</pre></ScrollBox></CollapsibleContent>
               </Collapsible>)}
             </div>
           </FoldCard>}
