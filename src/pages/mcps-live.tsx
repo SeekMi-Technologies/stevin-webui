@@ -29,6 +29,7 @@ import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { ACCESS, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate } from "@/lib/router"
+import { useNavigationGuard } from "@/components/draft-guard"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
 import { ListSkeleton } from "@/components/page-table"
@@ -204,7 +205,10 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const idBad = !!i && !IDENT.test(i)
   const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
+  // Closing with something written asks first, as leaving an automation's editor does.
+  const guard = useNavigationGuard()
   const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  const close = () => { guard.setDirty(!!(i || u || desc.trim())); guard.request(() => reset(false)) }
   const register = useMutation({
     mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
     onSuccess: (r) => { reset(false); toast(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); navigate(`mcps/${r.resource_id}`) },
@@ -212,7 +216,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
   return (
-    <Dialog open={open} onOpenChange={reset}>
+    <Dialog open={open} onOpenChange={(v) => v ? reset(v) : close()}>
       <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
@@ -247,7 +251,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
         </FieldGroup>
         <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
         <DialogFooter>
-          <Button variant="outline" onClick={() => reset(false)}>{tr("取消")}</Button>
+          <Button variant="outline" onClick={close}>{tr("取消")}</Button>
           <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
         </DialogFooter>
       </DialogContent>

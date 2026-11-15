@@ -28,6 +28,7 @@ import { MenuSelect } from "@/components/menu-select"
 import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
+import { useNavigationGuard } from "@/components/draft-guard"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError } from "@/lib/api"
@@ -152,6 +153,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [showAllAffected, setShowAllAffected] = useState(false)
   const [showGoal, setShowGoal] = useState(false)
   const [creating, setCreating] = useState(false)
+  // Closing 新建任务 with something written asks first, as leaving an automation's editor does.
+  const guard = useNavigationGuard()
+  const closeCreate = () => {
+    const form = document.getElementById("create") as HTMLFormElement | null
+    const written = !!form && ["title", "goal"].some((k) => String(new FormData(form).get(k) ?? "").trim())
+    guard.setDirty(written)
+    guard.request(() => setCreating(false))
+  }
   const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
   const [moreOpen, setMoreOpen] = useState(false)
   const [model, setModel] = useState("default")
@@ -561,7 +570,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       </Dialog>
 
       {/* 新建任务 in the same dialog, narrower and without the column. */}
-      <Dialog open={creating} onOpenChange={setCreating}>
+      <Dialog open={creating} onOpenChange={(o) => o ? setCreating(true) : closeCreate()}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
@@ -644,7 +653,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </FieldGroup>
           </form>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
-            <Button variant="outline" onClick={() => setCreating(false)}>{tr("取消")}</Button>
+            <Button variant="outline" onClick={closeCreate}>{tr("取消")}</Button>
             <Button type="submit" form="create" disabled={creation.isPending}>{tr("运行")}</Button>
           </div>
         </DialogContent>
