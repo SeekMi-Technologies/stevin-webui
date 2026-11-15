@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sparkles, Sun, TriangleAlert, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -20,7 +20,6 @@ import { useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
-import { marketingUrl } from "@/lib/marketing"
 import { ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { useDemo } from "@/demo"
 import { SessionGate, useSession } from "@/session"
@@ -40,8 +39,6 @@ import { SkillsPage } from "@/pages/skills"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
 import { useNavigationGuard } from "@/components/draft-guard"
-
-const SHOW_DEMOS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMOS === "true"
 
 const NAV = [
   {
@@ -87,19 +84,12 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
   skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
 }
 
-// The status pages (404, no network, failed) and how the demo reaches them.
+// The status pages (404, no network, failed).
 const STATUS = {
   notfound: { label: tr("找不到页面"), page: NotFoundPage },
   offline: { label: tr("网络已断开"), page: OfflinePage },
   error: { label: tr("出错了"), page: ErrorPage },
 }
-const DEMO_PAGES = [
-  { href: "/login", label: tr("登录页"), icon: LogIn },
-  { href: marketingUrl("/get-started"), label: tr("创建新工作区"), icon: UserPlus },
-  { href: "/nowhere", label: tr("404 页面"), icon: FileQuestion },
-  { href: "/offline", label: tr("断网"), icon: WifiOff },
-  { href: "/error", label: tr("加载出错"), icon: TriangleAlert },
-]
 
 // Whether the browser has a network; the shell shows the offline page while it has none.
 function useOnline() {
@@ -192,7 +182,7 @@ function AppSidebar({ route }: { route: string }) {
   const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
   const { open, toggleSidebar } = useSidebar()
-  const { fresh, setFresh } = useDemo()
+  const { fresh } = useDemo()
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
   const { live } = useSession()
@@ -302,14 +292,6 @@ function AppSidebar({ route }: { route: string }) {
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
-                {SHOW_DEMOS && <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Sparkles />{tr("演示")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); navigate("activity") }}>{tr("首次登录（空工作区）")}</DropdownMenuCheckboxItem>
-                    <DropdownMenuSeparator />
-                    {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.href} asChild><a href={d.href}><d.icon />{d.label}</a></DropdownMenuItem>)}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => void signOut()}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
