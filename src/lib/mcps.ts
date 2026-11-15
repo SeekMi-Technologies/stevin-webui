@@ -53,6 +53,20 @@ export function mcpState(status: McpStatus, connected: boolean): { tone: Tone; l
   }
 }
 
+// Core's status detail in a sentence, for the ones this page knows: the tools moved under an
+// approved review, so core refuses them until someone reviews again.
+export function mcpNote(detail: string | null | undefined): { title: string; text: string } | undefined {
+  const drift = detail?.match(/^reviewed tools no longer match the server \(missing: (.*?); changed: (.*?)\)$/)
+  if (!drift) return undefined
+  const names = (v: string) => v === "none" ? [] : v.split(", ")
+  const missing = names(drift[1]), changed = names(drift[2])
+  const parts = [
+    changed.length ? tr("{0} 个工具的参数有变化（{1}）", [changed.length, changed.join("、")]) : "",
+    missing.length ? tr("{0} 个工具已不存在（{1}）", [missing.length, missing.join("、")]) : "",
+  ].filter(Boolean)
+  return { title: tr("工具有变化，需要重新审核"), text: tr("上次审核之后，服务方更新了工具：{0}。在重新审核之前，Stevin 不会使用这个 MCP。", [parts.join(tr("；"))]) }
+}
+
 // Core's access groups, in its order, as the review groups them.
 export const ACCESS: Record<string, { label: string; hint: string }> = {
   "data:read": { label: tr("只读"), hint: tr("只读不写，Stevin 直接调用。") },

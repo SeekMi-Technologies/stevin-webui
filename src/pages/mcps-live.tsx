@@ -4,13 +4,13 @@
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
 import * as React from "react"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CircleAlert, ExternalLink, Eye, Info, Plug, PlugZap, Plus, RefreshCw, RotateCw, Server, Trash2, TriangleAlert } from "lucide-react"
+import { ChevronDown, ExternalLink, Eye, Info, Plug, PlugZap, Plus, RefreshCw, Server, Trash2, TriangleAlert } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -20,25 +20,25 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { tr } from "@/i18n"
-import { api, ApiError } from "@/lib/api"
-import { ACCESS, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
+import { api, ApiError, errorText } from "@/lib/api"
+import { ACCESS, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate } from "@/lib/router"
+import { useNavigationGuard } from "@/components/draft-guard"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
-const errorText = (e: unknown) => e instanceof ApiError ? (typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")) : tr("请求失败，请重试")
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
 
-function Logo({ src, size }: { src?: string; size?: "default" | "lg" }) {
-  return <LogoTile size={size}>{src ? <img src={src} alt="" className="size-full object-contain p-1.5" /> : <Server />}</LogoTile>
+function Logo({ src, title, size }: { src?: string; title: string; size?: "default" | "lg" }) {
+  return <LogoTile size={size}><LogoImg src={src} fallback={title.trim().slice(0, 1).toUpperCase() || <Server />} /></LogoTile>
 }
 
 export function LiveMcpsPage({ sub }: { sub?: string }) {
@@ -91,16 +91,11 @@ function LiveMcpList() {
   })
 
   if (installed.error && !installed.data) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{tr("MCP 加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(installed.error)}</AlertDescription>
-      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void installed.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-    </Alert>
+    <LoadError title={tr("MCP 加载失败")} error={installed.error} retry={() => void installed.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
+      <ListToolbar loading={!installed.data} lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: mine.length },
         { value: "discover", label: tr("可接入"), count: offered.length },
       ]}>
@@ -129,7 +124,7 @@ function LiveMcpList() {
               const s = mcpState(r.status, r.connected)
               return (
                 <OpenableTableRow key={r.id} onOpen={() => openDetail("mcps", r.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<Logo src={r.logo} />} title={r.title} sub={[r.installed ? SOURCE_LABEL[r.source] ?? r.source : "", r.summary].filter(Boolean).join(" · ")} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<Logo src={r.logo} title={r.title} />} title={r.title} sub={[r.installed ? SOURCE_LABEL[r.source] ?? r.source : "", r.summary].filter(Boolean).join(" · ")} /></TableCell>
                   <TableCell onClick={(e) => r.installed || e.stopPropagation()}>
                     {r.installed || !write ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" disabled={install.isPending} onClick={() => install.mutate(r)}>{tr("安装")}</Button>}
                   </TableCell>
@@ -204,7 +199,10 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const idBad = !!i && !IDENT.test(i)
   const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
+  // Closing with something written asks first, as leaving an automation's editor does.
+  const guard = useNavigationGuard()
   const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  const close = () => { guard.setDirty(!!(i || u || desc.trim())); guard.request(() => reset(false)) }
   const register = useMutation({
     mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
     onSuccess: (r) => { reset(false); toast(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); navigate(`mcps/${r.resource_id}`) },
@@ -212,7 +210,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
   return (
-    <Dialog open={open} onOpenChange={reset}>
+    <Dialog open={open} onOpenChange={(v) => v ? reset(v) : close()}>
       <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
@@ -247,7 +245,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
         </FieldGroup>
         <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
         <DialogFooter>
-          <Button variant="outline" onClick={() => reset(false)}>{tr("取消")}</Button>
+          <Button variant="outline" onClick={close}>{tr("取消")}</Button>
           <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
         </DialogFooter>
       </DialogContent>
@@ -303,11 +301,7 @@ function LiveMcp({ id }: { id: string }) {
 
   const m = detail.data
   if (detail.error && !m) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个 MCP") : tr("MCP 加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(detail.error)}</AlertDescription>
-    </Alert>
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个 MCP") : tr("MCP 加载失败")} error={detail.error} />
   )
   if (!m) return <DetailSkeleton />
   const s = mcpState(m.status, m.connected)
@@ -315,7 +309,7 @@ function LiveMcp({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={m.logo ? <img src={m.logo} alt="" className="size-full object-contain p-2" /> : <Server />}
+        media={<LogoImg src={m.logo} className="p-2" fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
         title={m.title}
         meta={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge>{m.installed && <span>{tr("{0} 个工具", [m.tools.length])}</span>}</>}
         toggle={m.installed && write ? { checked: enabled, onCheckedChange: (on) => act.mutate({ verb: on ? "enable" : "disable", done: on ? tr("已启用 {0}", [m.title]) : tr("已停用 {0}", [m.title]) }), label: enabled ? tr("停用 {0}", [m.title]) : tr("启用 {0}", [m.title]) } : undefined}
@@ -331,7 +325,7 @@ function LiveMcp({ id }: { id: string }) {
           {m.summary && <Prop label={tr("简介")}><span>{m.summary}</span></Prop>}
           <Prop label={tr("来源")}><span>{SOURCE_LABEL[m.source] ?? m.source}</span></Prop>
           {m.homepage && <Prop label={tr("主页")}><a href={m.homepage} target="_blank" rel="noopener" className="w-fit underline-offset-4 hover:underline [overflow-wrap:anywhere]">{m.homepage.replace(/^https?:\/\//, "")}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>}
-          {m.detail && <Prop label={tr("状态说明")}><span className="text-xs text-muted-foreground">{m.detail}</span></Prop>}
+          {m.detail && m.status !== "failed" && m.status !== "invalid" && <Prop label={tr("状态说明")}><span className="text-xs text-muted-foreground">{m.detail}</span></Prop>}
         </SidePanel>
       }>
         {!m.installed ? (
@@ -340,7 +334,7 @@ function LiveMcp({ id }: { id: string }) {
             {write && <><Button disabled={act.isPending} onClick={() => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })}><Plus data-icon="inline-start" />{tr("安装")} {m.title}</Button></>}</CardContent>
           </Block>
         ) : <>
-          {(m.status === "failed" || m.status === "invalid") && m.detail && <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle><AlertDescription>{m.detail}</AlertDescription></Alert>}
+          {(m.status === "failed" || m.status === "invalid") && m.detail && <Alert variant="destructive"><TriangleAlert /><AlertTitle>{mcpNote(m.detail)?.title ?? tr("连接失败")}</AlertTitle><AlertDescription>{mcpNote(m.detail)?.text ?? m.detail}</AlertDescription></Alert>}
           <ConnectSessionNote session={session} />
           {write && (!m.connected || m.status === "pending_auth" || switching) && <ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching }); setSwitching(false) }} />}
           <ToolReview m={m} editable={policy} onSaved={refresh} />
@@ -370,11 +364,12 @@ function ConnectSessionNote({ session }: { session: McpSession | null }) {
 function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onConnect: (fields: Record<string, string>) => void }) {
   const fields = (m.auth?.fields ?? []).filter((f) => f.stage !== "header")
   const [values, setValues] = React.useState<Record<string, string>>({})
+  const [missing, setMissing] = React.useState(false)
   const stages = [["account", null], ["config", tr("应用身份（本部署在对方那里注册的应用，所有人共用，选填）")]] as const
   return (
     <Block title={tr("连接账号")} hint={fields.length ? tr("填好后连接；密钥只存在服务器上，不会回传到浏览器。") : tr("会打开对方的授权页面，授权后回到这里。")}>
       <CardContent className="border-t px-5 py-4">
-        <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onConnect(Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()))) }}>
+        <form noValidate className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (fields.some((f) => f.required && !(values[f.name] ?? "").trim())) { setMissing(true); return } onConnect(Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()))) }}>
           {m.dcr === "failed" && <p className="text-sm text-destructive">{tr("上次没能读到对方的授权信息，不确定是否需要应用身份。点连接会再试一次。")}</p>}
           {stages.map(([stage, title]) => {
             const group = fields.filter((f) => f.stage === stage)
@@ -383,7 +378,8 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
               {title && <p className="text-xs text-muted-foreground">{title}</p>}
               {group.map((f) => <Field key={f.name}>
                 <FieldLabel htmlFor={`auth-${f.name}`}>{f.name === "token" ? tr("令牌") : f.label}{!f.required && <span className="font-normal text-muted-foreground">{tr("（选填）")}</span>}</FieldLabel>
-                <Input id={`auth-${f.name}`} type={f.secret ? "password" : "text"} autoComplete="off" required={f.required} placeholder={f.description} value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+                <Input id={`auth-${f.name}`} type={f.secret ? "password" : "text"} autoComplete="off" aria-invalid={(missing && f.required && !(values[f.name] ?? "").trim()) || undefined} placeholder={f.description} value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+                {missing && f.required && !(values[f.name] ?? "").trim() && <FieldError>{tr("这一项必填")}</FieldError>}
               </Field>)}
             </FieldGroup>
           })}

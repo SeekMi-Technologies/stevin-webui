@@ -1,7 +1,6 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { MenuSelect } from "@/components/menu-select"
 import { ButtonGroup } from "@/components/ui/button-group"
-import { useDemo } from "@/demo"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { ArrowUpRight, Calendar, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, TriangleAlert, Webhook, Zap } from "lucide-react"
@@ -434,8 +433,7 @@ export function AutomationsPage({ sub }: { sub?: string }) {
 }
 
 function DemoAutomationsPage({ sub }: { sub?: string }) {
-  const { fresh } = useDemo()
-  const [items, setItems] = useState(() => (fresh ? [] : [...seed]))
+  const [items, setItems] = useState(() => [...seed])
   const [deleting, setDeleting] = useState<Automation | null>(null)
   useEffect(() => {
     const on = () => { navigate("automations/new") }

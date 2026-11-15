@@ -25,7 +25,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
-import { useDemo } from "@/demo"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { LiveSkillsPage } from "@/pages/skills-live"
@@ -38,8 +37,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
 }
 
 function DemoSkillsPage({ sub }: { sub?: string }) {
-  const { fresh } = useDemo()
-  const [items, setItems] = useState<Skill[]>(() => (fresh ? [] : [...seed]))
+  const [items, setItems] = useState<Skill[]>(() => [...seed])
   // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).
   const [view, setView] = useState("yours")
   const toggle = (id: string, on: boolean) => { const source = seed.find((s) => s.id === id); if (source) source.on = on; setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s))) }

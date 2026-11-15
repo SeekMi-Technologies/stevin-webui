@@ -4,7 +4,7 @@
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronRight, CircleAlert, CirclePause, CirclePlay, ExternalLink, Eye, FilePlus, History, Lightbulb, Plus, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload, X } from "lucide-react"
+import { ChevronRight, CirclePause, CirclePlay, ExternalLink, Eye, FilePlus, History, Lightbulb, Plus, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
@@ -19,6 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { Card, CardContent } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -29,16 +30,15 @@ import { Switch } from "@/components/ui/switch"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { lang, tr } from "@/i18n"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { navigate } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow, type SkillsView } from "@/lib/skills"
 import { stamp } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const ownerParam = () => new URLSearchParams(window.location.search).get("owner") ?? ""
 
 // A write core answers with 428 needs the person to confirm what it ships (.py helpers that run
@@ -107,16 +107,11 @@ function LiveSkillList() {
   const mayWrite = (s: SkillRow) => admin || (me.scopes["skills:write"] === "own" && s.publisher === "person" && view === "mine")
 
   if (list.error && !data) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{tr("技能加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(list.error)}</AlertDescription>
-      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void list.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-    </Alert>
+    <LoadError title={tr("技能加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
+      <ListToolbar loading={!list.data} lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
         { value: "team", label: tr("团队技能"), count: data?.team.length ?? 0 },
         { value: "mine", label: tr("我的技能"), count: data?.mine.length ?? 0 },
         ...(data?.others ? [{ value: "others", label: tr("成员的技能"), count: data.others.length }] : []),
@@ -127,7 +122,7 @@ function LiveSkillList() {
           {admin && (
             <IconTip label={tr("同步仓库")}>
               <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} disabled={sync.isPending} onClick={() => sync.mutate()}>
-                <RefreshCw className={sync.isPending ? "motion-safe:animate-spin" : undefined} />
+                {sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}
               </Button>
             </IconTip>
           )}
@@ -210,11 +205,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   })
 
   if (detail.error && !s) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个技能") : tr("技能加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(detail.error)}</AlertDescription>
-    </Alert>
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个技能") : tr("技能加载失败")} error={detail.error} />
   )
   if (!s) return <DetailSkeleton />
   const personal = s.publisher === "person"

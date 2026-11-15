@@ -4,12 +4,12 @@
 // (console/locales), carried over.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CircleAlert, Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
+import { Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -25,11 +25,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { brand } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { stateOf, type Provider } from "@/lib/integrations"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
 const POLL = 2500
@@ -38,12 +38,12 @@ const POLL = 2500
 const ABOUT: Record<string, [string, string]> = {
   feishu: ["飞书", "聊天渠道：Stevin 以机器人的身份加入你的飞书工作区（中国）。"],
   lark: ["Lark", "聊天渠道：Stevin 以机器人的身份加入你的 Lark 工作区（国际版）。同一时间只能连接一个工作区，连接 Lark 会替换飞书。"],
+  whatsapp: ["WhatsApp", "聊天渠道：用你们自己的 WhatsApp 号码，扫码即可接入。任何人私聊这个号码都能和 Stevin 对话；不支持群聊。"],
   github: ["GitHub", "处理 issue、PR，查阅仓库内容。"],
   code_exec: ["代码执行", "让 Stevin 编写并运行一小段 Python 程序，对已有的数据做计算。"],
   code_packages: ["安装软件包", "程序需要某个库时，让 Stevin 在代码沙箱里安装 Python 软件包。"],
 }
 const localized = (p: Provider): Provider => lang === "zh" && ABOUT[p.id] ? { ...p, title: ABOUT[p.id][0], description: ABOUT[p.id][1] } : { ...p, title: brand(p.title), description: brand(p.description) }
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const label = (zh: string) => tr(zh)
 const yours = (p: Provider) => p.connected || (!!p.session && p.session.state !== "error" && p.session.state !== "done")
 
@@ -61,7 +61,7 @@ const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.include
 const INFO_LABEL: Record<string, string> = { app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
 
 function Logo({ p, size }: { p: Provider; size?: "default" | "lg" }) {
-  return <LogoTile size={size}>{p.logo ? <img src={p.logo} alt="" className="size-full object-contain p-1.5" /> : p.title.slice(0, 1)}</LogoTile>
+  return <LogoTile size={size}><LogoImg src={p.logo} fallback={p.title.slice(0, 1)} /></LogoTile>
 }
 
 function useConnect(id: string) {
@@ -91,16 +91,11 @@ function LiveIntegrationList() {
   const write = can("integrations:write")
 
   if (list.error && !list.data) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{tr("集成加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(list.error)}</AlertDescription>
-      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void list.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-    </Alert>
+    <LoadError title={tr("集成加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
+      <ListToolbar loading={!list.data} lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
         { value: "discover", label: tr("可接入"), count: items.filter((p) => !yours(p)).length },
       ]}>
@@ -169,11 +164,7 @@ function LiveIntegration({ id }: { id: string }) {
   })
 
   if (query.error && !p) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个集成") : tr("集成加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(query.error)}</AlertDescription>
-    </Alert>
+    <LoadError title={query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个集成") : tr("集成加载失败")} error={query.error} />
   )
   if (!p) return <DetailSkeleton />
   const s = stateOf(p, label)
@@ -182,7 +173,7 @@ function LiveIntegration({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={p.logo ? <img src={p.logo} alt="" className="size-full object-contain p-2" /> : p.title.slice(0, 1)}
+        media={<LogoImg src={p.logo} className="p-2" fallback={p.title.slice(0, 1)} />}
         title={p.title}
         meta={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
         actions={write && p.connectable && p.connected ? <HeadMore>
@@ -361,6 +352,19 @@ function SsoBanner({ p, write, busy, onSetup }: { p: Provider; write: boolean; b
   )
 }
 
+// Core names a channel's capabilities in English only; its own Chinese for the ones it ships.
+const CAPABILITY: Record<string, [string, string]> = {
+  roster_sync: ["识别团队成员", "说出名字就知道是谁：“这个交给小王”不用输 ID，“这个群里都有谁”也能直接问。"],
+  message_read: ["回顾未读消息", "问一句你离开期间群里聊了什么，直接拿到速览，不用自己往上翻。"],
+  slash_panel: ["命令菜单", "在对话里输入 /，直接选一个对话命令（/new、/compact、/context、/undo），不用记。"],
+  calendar_read: ["管理日程", "查看日程、创建会议、寻找共同空闲时间、预订会议室。"],
+  tasks: ["创建并跟进任务", "创建待办、指派给谁、催办、标记完成，全部以 Stevin 自己的身份执行，不需要任何人再授权。"],
+  docs_create: ["创建和查找文档", "写文档、按关键词找文档，写完立刻分享给你。"],
+  wiki_manage: ["整理知识库", "把文档放进知识库：新建页面、把已有文档移进去、调整目录结构，也能读里面的任何内容。"],
+  base_create: ["管理多维表格", "创建多维表格，并增删改查其中的记录和字段。"],
+  base_automation: ["多维表格自动化", "把多维表格接到 Stevin：新增或修改一条记录就能触发一次运行。"],
+}
+const capability = (f: { key: string; title: string; enables: string }) => (lang === "zh" && CAPABILITY[f.key]) || [f.title, f.enables]
 // A channel's capabilities are the tenant's scopes, granted in its admin console: each row
 // offers a grant link, never a switch. Grant URLs come from core.
 function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; busy: boolean; onRecheck: () => void }) {
@@ -387,8 +391,8 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
         {rows.map((f) => (
           <div key={f.key} className="flex min-h-12 items-center gap-3 border-t px-5 py-2 text-sm first:border-t-0">
             <div className="flex min-w-0 flex-col">
-              <span>{f.title}</span>
-              <span className="text-xs text-muted-foreground">{f.enables}</span>
+              <span>{capability(f)[0]}</span>
+              <span className="text-xs text-muted-foreground">{capability(f)[1]}</span>
             </div>
             <span className="ml-auto shrink-0">{f.state === "granted" ? <StatusBadge tone="ok">{tr("已授权")}</StatusBadge> : f.grant_url
               ? <Button size="sm" variant="outline" asChild title={(f.missing.length ? f.missing : f.scopes).join(", ")}><a href={f.grant_url} target="_blank" rel="noopener">{tr("去授权")}<ExternalLink data-icon="inline-end" /></a></Button>

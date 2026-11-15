@@ -9,9 +9,10 @@ import { MenuSelect } from "@/components/menu-select"
 //   page's TableHead classes), the name takes the rest, so paging never moves a column.
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
+import { TopBar } from "@/components/top-bar"
 import * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ArrowUpDown, Ellipsis, Inbox, ListFilter, Search, X } from "lucide-react"
+import { ArrowUpDown, Ellipsis, FileQuestion, Inbox, ListFilter, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -24,6 +25,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
+import { ApiError, errorText } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
@@ -73,6 +75,14 @@ export function LogoTile({ children, className, size = "default" }: { children: 
   return (
     <Avatar className={cn("rounded-lg after:rounded-[inherit]", size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] font-medium text-foreground", size === "sm" ? "text-xs [&_svg]:size-3.5" : size === "lg" ? "bg-background text-base [&_svg]:size-5" : "text-sm [&_svg]:size-4")}>{children}</AvatarFallback></Avatar>
   )
+}
+
+// A remote logo that may not load (an MCP's logo is its vendor's favicon): the fallback takes its
+// place instead of the browser's broken-image mark.
+export function LogoImg({ src, fallback, className }: { src?: string | null; fallback: React.ReactNode; className?: string }) {
+  const [failed, setFailed] = React.useState<string>()
+  if (!src || failed === src) return <>{fallback}</>
+  return <img src={src} alt="" className={cn("size-full object-contain p-1.5", className)} onError={() => setFailed(src)} />
 }
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
@@ -136,11 +146,24 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
   )
 }
 
+// A list's own buttons (search, filter, sort, 新建…): at the right end of the segments' line; on a
+// phone or a tablet, where they would wrap to a line of their own, in the top bar instead
+// (on a phone an open search takes the page's own buttons' room until it closes).
+const NARROW = "(max-width: 1023px)"
+const onNarrow = (on: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener("change", on); return () => m.removeEventListener("change", on) }
+export function ListActions({ children }: { children: React.ReactNode }) {
+  const narrow = React.useSyncExternalStore(onNarrow, () => window.matchMedia(NARROW).matches, () => false)
+  if (narrow) return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
+  return <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
+}
+
 // The bar over a list page: the segmented filter with a count on each segment at the left; at
 // the right, as Claude's lists have them, icon buttons (ListSearch, ListFilterMenu, ListSort),
 // then the page's own buttons.
-export function ListToolbar({ tabs, value, onValueChange, children, lead }: {
+export function ListToolbar({ tabs, value, onValueChange, children, lead, loading }: {
   tabs: { value: string; label: string; count: number }[]
+  // While core answers, the counts are left out: a 0 would read as an empty list.
+  loading?: boolean
   value: string
   onValueChange: (v: string) => void
   children?: React.ReactNode
@@ -153,11 +176,11 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead }: {
       <Tabs value={value} onValueChange={onValueChange}>
         <TabsList>
           {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}<span className="text-muted-foreground tabular-nums">{t.count}</span></TabsTrigger>
+            <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}{!loading && <span className="text-muted-foreground tabular-nums">{t.count}</span>}</TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
-      {children && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>}
+      {children && <ListActions>{children}</ListActions>}
     </div>
   )
 }
@@ -203,7 +226,7 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
     </IconTip>
   )
   return (
-    <InputGroup className="w-56 max-sm:w-40">
+    <InputGroup className="w-56 max-sm:w-36">
       <InputGroupAddon><Search /></InputGroupAddon>
       <InputGroupInput ref={ref} autoFocus value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label}
         onKeyDown={(e) => { if (e.key === "Escape") close() }} onBlur={() => { if (!value) setOpen(false) }} />
@@ -215,7 +238,7 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
 // The icon buttons sit together, as Claude's (no gap between their hover boxes); the page's
 // own buttons follow after the toolbar's usual gap.
 export function ListIcons({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center gap-0.5">{children}</div>
+  return <div className="flex min-w-0 items-center gap-0.5">{children}</div>
 }
 
 // A menu of choices behind an icon (the filter funnel, the sort arrows); a dot on the filter
@@ -300,15 +323,27 @@ export function PageEmpty({ icon, title, description, children, compact }: { ico
   )
 }
 
+// A list or a detail page that could not be read: the empty state's shape, saying what went wrong
+// in plain words, with the way to try again.
+export function LoadError({ title, error, retry }: { title: string; error: unknown; retry?: () => void }) {
+  const status = error instanceof ApiError ? error.status : 0
+  return (
+    <PageEmpty icon={!status ? <WifiOff /> : status === 404 ? <FileQuestion /> : <TriangleAlert />} title={title} description={errorText(error)}>
+      {retry && <Button variant="secondary" onClick={retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>}
+    </PageEmpty>
+  )
+}
+
 // Compact empty states inside cards share one spacing and border treatment.
 export function InlineEmpty({ children, className }: { children: React.ReactNode; className?: string }) {
   return <Empty className={cn("flex-none rounded-lg border py-5", className)}><EmptyDescription>{children}</EmptyDescription></Empty>
 }
 
 // What a list shows when a segment or a filter leaves nothing in it.
+// With nothing to clear, the segment itself is empty: no search or filter to blame.
 export function NoMatch({ onClear }: { onClear?: () => void }) {
   return (
-    <PageEmpty compact icon={<Inbox />} title={tr("没有匹配结果")} description={tr("换个关键词，或调整筛选条件。")}>
+    <PageEmpty compact icon={<Inbox />} title={onClear ? tr("没有匹配结果") : tr("这个分类下还没有内容")} description={onClear ? tr("换个关键词，或调整筛选条件。") : tr("换一个分类看看。")}>
       {onClear && <Button variant="secondary" onClick={onClear}>{tr("清除筛选")}</Button>}
     </PageEmpty>
   )
@@ -345,8 +380,9 @@ export function FillerRows({ paged, cols }: { paged: Paged; cols: number }) {
 // The one pager every list draws: where you are on the left; previous, the pages that can be
 // reached (a list too long for all of them keeps the ends and the current one's neighbours),
 // next on the right.
-export function PagerBar({ from, to, total, pages, previous, next }: {
-  from: number; to: number; total: number
+export function PagerBar({ label, pages, previous, next }: {
+  // Where you are: the page and the total (a range of rows would not hold where rows fold).
+  label: string
   pages: ({ n: number; active?: boolean; go?: () => void } | "gap")[]
   previous?: () => void; next?: () => void
 }) {
@@ -354,7 +390,7 @@ export function PagerBar({ from, to, total, pages, previous, next }: {
   const on = (f?: () => void) => (e: React.MouseEvent) => { e.preventDefault(); f?.() }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground tabular-nums">{tr("第 {0}–{1} 条，共 {2} 条", [from, to, total])}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{label}</span>
       <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
         <PaginationContent>
           <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={on(previous)} /></PaginationItem>
@@ -378,7 +414,7 @@ export function TablePager({ paged }: { paged: Paged }) {
   if (paged.pages < 2) return null
   const { page, pages } = paged
   const items = pageItems(page, pages, paged.setPage)
-  return <PagerBar from={paged.start + 1} to={paged.start + paged.rows.length} total={paged.total} pages={items}
+  return <PagerBar label={tr("第 {0} 页，共 {1} 条", [page, paged.total])} pages={items}
     previous={page > 1 ? () => paged.setPage(page - 1) : undefined} next={page < pages ? () => paged.setPage(page + 1) : undefined} />
 }
 

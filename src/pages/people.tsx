@@ -1,8 +1,9 @@
+import { useDraftGuard } from "@/components/draft-guard"
 import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CircleAlert, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, RotateCw, Unlink, UserCheck, UserPlus, UserX, X } from "lucide-react"
+import { ChevronDown, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessagesSquare, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -10,6 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
@@ -21,21 +23,22 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
-import { api, ApiError } from "@/lib/api"
+import { api, errorText } from "@/lib/api"
 import type { CorePerson, Invited, PeopleView } from "@/lib/people"
 import { useSession } from "@/session"
-import { useDemo } from "@/demo"
 import { tr } from "@/i18n"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 
 // A live row also carries core's id (what every write addresses) and whether it is you.
 type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string; wa?: string[] }
 const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), github: tr("GitHub"), telegram: tr("Telegram"), whatsapp: tr("WhatsApp"), slack: "Slack", phone: tr("电话") }
 const WhatsAppIcon = ({ className }: { className?: string }) => <BrandIcon icon={BRAND_ICONS.whatsapp} className={className} />
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 
 // Core's row as the page draws it (core has no separate "invited": an account is active from the
 // moment it is opened; `verified` tells whether anyone has signed in with its address yet).
+// A Feishu sign-in without a mailbox is filed under `<open_id>@feishu.local`: an address nobody
+// can write to, so the page shows none.
+const PLACEHOLDER = /@feishu\.local$/i
 function toPerson(p: CorePerson, ownId: string | null): Person {
   const account = p.account ?? "none"
   const linked = [
@@ -44,7 +47,7 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
   ]
   // A bound WhatsApp number shows beside the other channels, so the menu's 解绑 has a visible subject.
   const channels = [...linked, ...(linked.some((c) => c.id === "whatsapp") ? [] : (p.wa ?? []).map((n) => ({ id: "whatsapp", account: n })))]
-  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
+  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: PLACEHOLDER.test(p.email ?? "") ? "" : p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
 // The account state as a dot on the avatar (the column it had now says when they joined).
@@ -79,6 +82,8 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     setErrors((e) => { const rest = { ...e }; delete rest[key]; return rest })
   }
   const filled = rows.filter((r) => r.email.trim())
+  // Addresses typed and not sent yet: leaving the page asks first.
+  useDraftGuard(filled.length > 0)
   const invite = () => {
     if (!filled.length) { toast.warning(tr("至少填写一个邮箱地址。")); return }
     const seen = new Set<string>()
@@ -165,12 +170,11 @@ function ChannelIdentities({ person }: { person: Person }) {
 
 export function PeoplePage() {
   // A first login: the workspace has only you, its owner.
-  const { fresh } = useDemo()
   const { live } = useSession()
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
   const [inviting, setInviting] = useState(false)
-  const [demoItems, setItems] = useState<Person[]>(() => (fresh ? seed.filter((p) => p.role === "owner") : seed).map((p, i) => ({ ...p, created: demoCreated(i) })))
+  const [demoItems, setItems] = useState<Person[]>(() => seed.map((p, i) => ({ ...p, created: demoCreated(i) })))
   const items: Person[] = live ? (view.data?.people.map((p) => toPerson(p, view.data!.own_id)) ?? []) : demoItems
   // What this viewer may do: everything in the demo; live, what core says.
   const canEdit = !live || !!view.data?.can_edit
@@ -201,9 +205,11 @@ export function PeoplePage() {
   const [revoking, setRevoking] = useState<Person | null>(null)
   // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.
   const confirmCols = useIsMobile() ? 3 : 5
-  // Invited but never signed in (live: an active account whose address no one has verified;
-  // demo: 已邀请). They lead the list, in whatever order, and count like everyone else.
-  const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
+  // Invited but never signed in. Core has no such state, and `verified` alone is not it: a Feishu
+  // or password sign-in never verifies the address. So live it is an account that has a mailbox,
+  // unverified, and no channel bound: someone the workspace knows only by the address it wrote to.
+  // (demo: 已邀请.) They lead the list, in whatever order, and count like everyone else.
+  const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self && !!p.email && !p.openId && p.ids === 0 : p.account === "invited"
   const rows = items.filter(
     (p) =>
       (role === "all" || p.role === role) &&
@@ -264,7 +270,7 @@ export function PeoplePage() {
         </ListIcons>
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
         {live && view.data?.can_sync && <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}><RefreshCw className={sync.isPending ? "motion-safe:animate-spin" : undefined} /></Button></TooltipTrigger>
+          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}</Button></TooltipTrigger>
           <TooltipContent>{tr("同步通讯录")}</TooltipContent>
         </Tooltip>}
         {canEdit && <Button aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
@@ -283,18 +289,13 @@ export function PeoplePage() {
         </Alert>
       )}
       {live && view.error && !view.data ? (
-        <Alert variant="destructive">
-          <CircleAlert />
-          <AlertTitle>{tr("成员列表加载失败")}</AlertTitle>
-          <AlertDescription>{errorText(view.error)}</AlertDescription>
-          <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-        </Alert>
+        <LoadError title={tr("成员列表加载失败")} error={view.error} retry={() => void view.refetch()} />
       ) : live && !view.data ? <ListSkeleton /> : tools.rows.length ? (
           <ListTable>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{tr("成员")}</TableHead>
-                <TableHead className="w-24">{tr("加入时间")}</TableHead>
+                <TableHead className="w-24 max-sm:hidden">{tr("加入时间")}</TableHead>
                 <TableHead className="hidden w-24 text-center sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 text-center md:table-cell">{tr("已绑定渠道")}</TableHead>
                 <TableHead className="w-12" />
@@ -326,9 +327,9 @@ export function PeoplePage() {
             <TableRow key={`invite-${p.id ?? p.email}`} className="group/row">
               <TableCell className="max-w-0">
                   <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
-                    title={emailSub(p.email)} subTitle={p.email} sub={tr("已邀请，尚未登录")} wrapSub />
+                    title={emailSub(p.email)} subTitle={p.email} sub={<>{tr("已邀请，尚未登录")}{p.created && <span className="sm:hidden"> · {since(p.created)}</span>}</>} wrapSub />
               </TableCell>
-              <TableCell className="whitespace-nowrap text-muted-foreground">{p.created ? since(p.created) : "—"}</TableCell>
+              <TableCell className="whitespace-nowrap text-muted-foreground max-sm:hidden">{p.created ? since(p.created) : "—"}</TableCell>
               <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
               <TableCell className="hidden md:table-cell" />
               <TableCell>
@@ -372,9 +373,9 @@ export function PeoplePage() {
                       </span>
                     } title={p.name}
                       badge={<>{p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
-                      sub={p.email ? emailSub(p.email) : undefined} subTitle={p.email || undefined} wrapSub />
+                      sub={p.email || (withAccounts && p.created) ? <>{p.email && emailSub(p.email)}{withAccounts && p.created && <span className="block sm:hidden">{since(p.created)}</span>}</> : undefined} subTitle={p.email || undefined} wrapSub />
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground max-sm:hidden">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
                   <TableCell className="hidden text-center sm:table-cell">
                     <MenuSelect className="relative mx-auto justify-center px-2.5 border-transparent bg-transparent shadow-none hover:bg-transparent focus-visible:bg-transparent dark:bg-transparent dark:hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0 data-[state=open]:border-transparent data-[state=open]:ring-0 aria-expanded:border-transparent focus-visible:underline data-[state=open]:underline underline-offset-4 decoration-muted-foreground [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:-right-3.5 [&>svg]:-translate-y-1/2 [&_svg]:opacity-0 group-hover/row:[&_svg]:opacity-100 focus-visible:[&_svg]:opacity-100 data-[state=open]:[&_svg]:opacity-100 pointer-coarse:[&_svg]:opacity-100 [&_svg]:transition-opacity" size="sm" value={p.role} disabled={p.role === "owner" || !canEdit || p.self || (live && p.account === "none")} label={tr("{0} 的角色", [p.name])}
                       onValueChange={(v) => setRoleOf(p, v as Role)}

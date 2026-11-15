@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, FileQuestion, Languages, LayoutGrid, Library, Lightbulb, Lock, LogIn, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sparkles, Sun, TriangleAlert, UserPlus, Users, WifiOff, Wrench, Zap } from "lucide-react"
+import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -20,9 +20,7 @@ import { useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
-import { marketingUrl } from "@/lib/marketing"
-import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
-import { useDemo } from "@/demo"
+import { ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession } from "@/session"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
@@ -40,8 +38,6 @@ import { SkillsPage } from "@/pages/skills"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
 import { useNavigationGuard } from "@/components/draft-guard"
-
-const SHOW_DEMOS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMOS === "true"
 
 const NAV = [
   {
@@ -87,19 +83,12 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
   skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
 }
 
-// The status pages (404, no network, failed) and how the demo reaches them.
+// The status pages (404, no network, failed).
 const STATUS = {
   notfound: { label: tr("找不到页面"), page: NotFoundPage },
   offline: { label: tr("网络已断开"), page: OfflinePage },
   error: { label: tr("出错了"), page: ErrorPage },
 }
-const DEMO_PAGES = [
-  { href: "/login", label: tr("登录页"), icon: LogIn },
-  { href: marketingUrl("/get-started"), label: tr("创建新工作区"), icon: UserPlus },
-  { href: "/nowhere", label: tr("404 页面"), icon: FileQuestion },
-  { href: "/offline", label: tr("断网"), icon: WifiOff },
-  { href: "/error", label: tr("加载出错"), icon: TriangleAlert },
-]
 
 // Whether the browser has a network; the shell shows the offline page while it has none.
 function useOnline() {
@@ -192,11 +181,10 @@ function AppSidebar({ route }: { route: string }) {
   const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
   const { open, toggleSidebar } = useSidebar()
-  const { fresh, setFresh } = useDemo()
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
   const { live } = useSession()
-  const used = fresh ? 0 : byModel.reduce((n, model) => n + model.credits, 0)
+  const used = byModel.reduce((n, model) => n + model.credits, 0)
   const quotaPercent = live ? Math.round(usage.data?.percent ?? 0) : Math.round((used / 10000) * 10) * 10
   const [now] = useState(() => Date.now())
   const daysRemaining = live
@@ -302,14 +290,6 @@ function AppSidebar({ route }: { route: string }) {
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
-                {SHOW_DEMOS && <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Sparkles />{tr("演示")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuCheckboxItem checked={fresh} onCheckedChange={(v) => { setFresh(!!v); navigate("activity") }}>{tr("首次登录（空工作区）")}</DropdownMenuCheckboxItem>
-                    <DropdownMenuSeparator />
-                    {DEMO_PAGES.map((d) => <DropdownMenuItem key={d.href} asChild><a href={d.href}><d.icon />{d.label}</a></DropdownMenuItem>)}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => void signOut()}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
@@ -356,7 +336,6 @@ export default function App() {
   useShortcuts()
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
-  const { fresh } = useDemo()
   const online = useOnline()
   const [, redraw] = useState(0)
   useEffect(() => {
@@ -371,7 +350,7 @@ export default function App() {
     let label: string
     if (base === "login") label = tr("登录")
     else if (base === "account" || base === "settings" || base === "usage") label = tr("活动")
-    else if (!online || base === "offline") label = STATUS.offline.label
+    else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
     else {
       const page = ALL.find((item) => item.id === base)
@@ -384,7 +363,7 @@ export default function App() {
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)
-  const status = !online || base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
+  const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   // The demo knows its records' names; live, a page reads its own record (and says when it is
@@ -420,10 +399,10 @@ export default function App() {
                     <h1 className="sr-only">{detail}</h1>
                   </>
                 ) : (
-                  <h1 className="text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
+                  <h1 className="shrink-0 text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
                 )}
                 <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
                   <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
                 </div>
               </div>
@@ -431,7 +410,8 @@ export default function App() {
             {/* 3 below the bar's line: the first row of every page (its segments, the head's tile, a card)
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
-              {status ? <status.page /> : <PageGate id={cur.id}><Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} /></PageGate>}
+              {!online && !status && <OfflineBanner />}
+              {status ? <status.page /> : <PageGate id={cur.id}><Page key={cur.id} sub={detail ? sub : undefined} /></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>

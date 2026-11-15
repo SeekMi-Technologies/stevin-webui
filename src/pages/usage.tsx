@@ -11,12 +11,12 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Progress } from "@/components/ui/progress"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { byModel, daily } from "@/data"
-import { useDemo } from "@/demo"
 import { lang, tr } from "@/i18n"
 import { toast } from "sonner"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { api, ApiError } from "@/lib/api"
+import { api, errorText } from "@/lib/api"
 import { useUsage, type Plans } from "@/lib/billing"
+import type { Account } from "@/lib/account"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -46,7 +46,6 @@ export function UsagePage() {
 }
 
 const day = (iso: string, year = false) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) })
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const PLAN_LABEL: Record<string, string> = { free: tr("免费"), starter: "Starter", pro: "Pro", team: "Team", business: "Business", enterprise: "Enterprise" }
 const planLabel = (name: string) => PLAN_LABEL[name] ?? name
 
@@ -62,6 +61,10 @@ function LiveUsage() {
     onSuccess: (r) => window.location.assign(r.url),
     onError: (e) => toast.error(errorText(e)),
   })
+  // Core bills by model id; the names people know are in the account's model list (shared with
+  // the settings sections, and empty below models:write, where the id is all there is).
+  const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account") })
+  const named = (id: string) => account.data?.models.choices.find((c) => c.id === id)?.display_name ?? id
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
   if (usage.error) return <p className="text-sm text-destructive">{errorText(usage.error)}</p>
   const u = usage.data
@@ -121,14 +124,14 @@ function LiveUsage() {
             </AreaChart>
           </ChartContainer>
         </Fold>
-        {u.by_model.length > 0 && <Fold title={tr("按模型分解")} note={top ? `${top.model} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
+        {u.by_model.length > 0 && <Fold title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
           {u.by_model.map((m) => (
             <div key={m.model} className="flex flex-col gap-1.5">
               <div className="flex justify-between text-sm">
-                <span className="font-mono text-xs">{m.model}</span>
+                <span>{named(m.model)}</span>
                 <span className="text-muted-foreground tabular-nums">{m.credits.toLocaleString()} · {Math.round(m.share)}%</span>
               </div>
-              <Progress aria-label={tr("模型 {0} 用量占比", [m.model])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
+              <Progress aria-label={tr("模型 {0} 用量占比", [named(m.model)])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
             </div>
           ))}
         </Fold>}
@@ -139,9 +142,8 @@ function LiveUsage() {
 
 function DemoUsage() {
   // A first login: nothing used yet this period, every day and every model at 0.
-  const { fresh } = useDemo()
-  const days = fresh ? daily.map((d) => ({ ...d, credits: 0 })) : daily
-  const models = fresh ? byModel.map((m) => ({ ...m, credits: 0 })) : byModel
+  const days = daily
+  const models = byModel
   const used = models.reduce((n, m) => n + m.credits, 0)
   const pct = Math.round((used / included) * 100)
   const topModel = models.reduce((top, model) => model.credits > top.credits ? model : top, models[0])

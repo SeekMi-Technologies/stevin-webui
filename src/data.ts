@@ -24,6 +24,7 @@ export type Task = {
   goal: string
   steps: string[]
   approval?: string
+  approvalNote?: string
   affected?: string[]
   approveLabel?: string
   destructive?: boolean
@@ -32,6 +33,7 @@ export type Task = {
   automation?: number | string
   // Live only: why it failed, and what this viewer may decide (core's can_approve/can_reject).
   error?: string
+  errorNote?: string
   canApprove?: boolean
   canReject?: boolean
   rememberLabel?: string

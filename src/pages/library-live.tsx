@@ -4,12 +4,11 @@
 // text), a file downloads (GET /api/artifacts/{id}/download), each version its own row.
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { CircleAlert, Download, Eye, FileAudio, FileText, Library, Link2, RotateCw } from "lucide-react"
+import { Download, Eye, FileAudio, FileText, Library, Link2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CardContent } from "@/components/ui/card"
@@ -19,7 +18,7 @@ import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { stamp } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
 type Listed = {
@@ -35,7 +34,6 @@ type Artifact = Omit<Listed, "person_name" | "filename" | "version" | "size_byte
   download?: string
 }
 
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const isFile = (a: { kind: string }) => a.kind === "file"
 const clock = (s: number) => { const t = Math.round(s); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}` }
 const minutes = (s: number) => s >= 60 ? tr("{0} 分钟", [Math.round(s / 60)]) : tr("{0} 秒", [Math.round(s)])
@@ -74,16 +72,11 @@ function LiveLibraryList() {
   const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
   useListed("library", tools.rows.map((a) => `/library/${a.id}`))
   if (list.error && !list.data) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{tr("资料加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(list.error)}</AlertDescription>
-      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void list.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-    </Alert>
+    <LoadError title={tr("资料加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={kind} onValueChange={setKind} tabs={[
+      <ListToolbar loading={!list.data} value={kind} onValueChange={setKind} tabs={[
         { value: "all", label: tr("全部"), count: all.length },
         { value: "transcript", label: tr("逐字稿"), count: all.filter((a) => !isFile(a)).length },
         { value: "file", label: tr("文件"), count: all.filter(isFile).length },
@@ -103,16 +96,18 @@ function LiveLibraryList() {
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
               <TableHead className="hidden w-28 sm:table-cell">{tr("时长 / 大小")}</TableHead>
-              <TableHead className="w-36">{tr("创建时间")}</TableHead>
+              <TableHead className="w-36 max-sm:hidden">{tr("创建时间")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {paged.rows.map((a) => (
               <OpenableTableRow key={a.id} onOpen={() => openDetail("library", a.id)}>
-                <TableCell className="max-w-0"><NameCell media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>} title={nameOf(a)} sub={[typeOf(a), a.person_name].filter(Boolean).join(" · ")} /></TableCell>
+                <TableCell className="max-w-0"><NameCell media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>} title={nameOf(a)} subTitle={[typeOf(a), a.person_name].filter(Boolean).join(" · ")}
+                  // On a phone the time goes under the name, which then has the row's width.
+                  sub={<>{[typeOf(a), a.person_name].filter(Boolean).join(" · ")}<span className="tabular-nums sm:hidden"> · {when(a.created)}</span></>} /></TableCell>
                 <TableCell className="hidden tabular-nums sm:table-cell">{sizeOf(a)}</TableCell>
-                <TableCell className="text-muted-foreground! tabular-nums">{when(a.created)}</TableCell>
+                <TableCell className="text-muted-foreground! tabular-nums max-sm:hidden">{when(a.created)}</TableCell>
                 <TableCell>
                   <RowMenu items={[
                     { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", a.id) },
@@ -136,11 +131,7 @@ function LiveArtifact({ id }: { id: string }) {
   const refs = React.useRef<Record<string, HTMLDivElement | null>>({})
   const a = one.data
   if (one.error && !a) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{one.error instanceof ApiError && one.error.status === 404 ? tr("找不到这份资料") : tr("资料加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(one.error)}</AlertDescription>
-    </Alert>
+    <LoadError title={one.error instanceof ApiError && one.error.status === 404 ? tr("找不到这份资料") : tr("资料加载失败")} error={one.error} />
   )
   if (!a) return <DetailSkeleton />
   const file = isFile(a)

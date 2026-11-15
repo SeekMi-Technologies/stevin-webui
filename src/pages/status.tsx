@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Check, Copy, FileQuestion, RotateCw, Search, TriangleAlert, WifiOff } from "lucide-react"
 import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Spinner } from "@/components/ui/spinner"
@@ -73,5 +74,16 @@ export function ErrorPage() {
     </>}>
       {tr("可以重试一次。如果还是不行，把错误编号")} <code className="font-mono text-foreground">{id}</code> {tr("发给管理员。")}
     </StatusPage>
+  )
+}
+
+// Over the page while the browser has no network: what was read stays, and so does a draft.
+export function OfflineBanner() {
+  return (
+    <Alert className="mb-4 border-transparent bg-warning-soft text-warning *:data-[slot=alert-description]:text-warning/90">
+      <WifiOff />
+      <AlertTitle>{tr("网络已断开")}</AlertTitle>
+      <AlertDescription>{tr("下面是断开前的内容，可能不是最新的；现在的修改保存不了。联网后自动恢复，后台任务不受影响。")}</AlertDescription>
+    </Alert>
   )
 }

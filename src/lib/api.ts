@@ -1,6 +1,8 @@
 // The console's one door to core. Same origin (Traefik sends /api and /auth to core), the
 // session is core's httpOnly cookie, and errors come back FastAPI-style as {detail}.
 
+import { tr } from "@/i18n"
+
 export class ApiError extends Error {
   status: number
   detail: unknown
@@ -61,4 +63,14 @@ export type Me = {
 export type LoginOptions = {
   sso_providers: { key: "feishu" | "google" | "slack"; brand: "feishu" | "lark" | "google" | "slack"; url: string }[]
   error_codes: string[]
+}
+
+// What a failed request says on the page: core's own sentence where it wrote one for the reader
+// (a 4xx), ours where the answer is a server fault or never came.
+export function errorText(e: unknown): string {
+  if (!(e instanceof ApiError)) return tr("连不上服务器。检查网络后重试。")
+  if (e.status >= 500) return tr("服务器出了点问题（错误 {0}）。稍后重试。", [e.status])
+  if (e.status === 404) return tr("找不到这项内容，可能已被删除，或地址不对。")
+  if (e.status === 403) return tr("你没有权限查看这里。")
+  return typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 }

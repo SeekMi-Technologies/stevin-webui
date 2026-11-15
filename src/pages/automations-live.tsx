@@ -34,16 +34,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
 import { lang, tr } from "@/i18n"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { stamp } from "@/lib/tasks"
 import { useSession } from "@/session"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const path = (id: string) => `/api/automations/${encodeURIComponent(id)}`
 const when = (iso: string | null | undefined) => stamp(iso || null)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? "—"
 const KIND_ICON: Record<string, typeof Zap> = { schedule: CalendarClock, github: GitBranch, custom: Webhook, feishu_base: Table2 }
@@ -105,16 +104,11 @@ function LiveAutomationList() {
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
   if (list.error && !list.data) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{tr("自动化加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(list.error)}</AlertDescription>
-      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void list.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-    </Alert>
+    <LoadError title={tr("自动化加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={kind} onValueChange={setKind} tabs={[
+      <ListToolbar loading={!list.data} value={kind} onValueChange={setKind} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         { value: "schedule", label: tr("按时间"), count: items.filter(hasSchedule).length },
         { value: "event", label: tr("按事件"), count: items.filter(eventDriven).length },
@@ -240,7 +234,7 @@ const runsConfig = {
   skipped: { label: tr("跳过|结果"), color: "var(--chart-3)" },
 } satisfies ChartConfig
 // A run's summary on one line: Markdown's marks off, a link down to its words.
-const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim()
+const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/^\s*(#{1,6}|[-*>])\s+/gm, "").replace(/\s+/g, " ").trim()
 
 function LiveAutomation({ id }: { id: string }) {
   const queries = useQueryClient()
@@ -260,11 +254,7 @@ function LiveAutomation({ id }: { id: string }) {
   })
   const a = detail.data
   if (detail.error && !a) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个自动化") : tr("自动化加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(detail.error)}</AlertDescription>
-    </Alert>
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个自动化") : tr("自动化加载失败")} error={detail.error} />
   )
   if (!a) return <DetailSkeleton />
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
@@ -370,7 +360,7 @@ function LiveAutomation({ id }: { id: string }) {
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-24">{tr("结果")}</TableHead>
                     <TableHead>{tr("摘要")}</TableHead>
-                    <TableHead className="w-32">{tr("时间")}</TableHead>
+                    <TableHead className="w-32 max-sm:hidden">{tr("时间")}</TableHead>
                     <TableHead className="w-8 sm:w-24"><span className="sr-only">{tr("对话")}</span></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -381,8 +371,9 @@ function LiveAutomation({ id }: { id: string }) {
                     return (
                       <TableRow key={`${r.at}-${paged.start + i}`}>
                         <TableCell><StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge></TableCell>
-                        <TableCell className="max-w-0 truncate text-muted-foreground!" title={what}>{what || "—"}</TableCell>
-                        <TableCell className="truncate text-muted-foreground! tabular-nums" title={r.seconds !== null ? tr("用时 {0}", [`${r.seconds}s`]) : undefined}>{when(r.at)}</TableCell>
+                        {/* On a phone the time goes under the summary, which then has the row's width. */}
+                        <TableCell className="max-w-0 text-muted-foreground!" title={what}><span className="block truncate">{what || "—"}</span><span className="block truncate text-xs tabular-nums sm:hidden">{when(r.at)}</span></TableCell>
+                        <TableCell className="truncate text-muted-foreground! tabular-nums max-sm:hidden" title={r.seconds !== null ? tr("用时 {0}", [`${r.seconds}s`]) : undefined}>{when(r.at)}</TableCell>
                         <TableCell className="text-right">
                           {r.retryable && a.can_write ? <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") })}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
                             : r.task_id ? <Button variant="link" size="sm" className="h-auto px-0 max-sm:size-6" asChild><a href={`/activity/${r.task_id}`} aria-label={tr("查看对话")}><span className="max-sm:hidden">{tr("查看对话")}</span><ArrowUpRight className="sm:hidden" /></a></Button>
@@ -419,7 +410,7 @@ function LiveAutomation({ id }: { id: string }) {
 
 function EditAutomation({ id }: { id: string }) {
   const detail = useQuery({ queryKey: ["automations", "one", id], queryFn: () => api<AutomationDetail>(path(id)) })
-  if (detail.error) return <Alert variant="destructive"><CircleAlert /><AlertTitle>{tr("自动化加载失败")}</AlertTitle><AlertDescription>{errorText(detail.error)}</AlertDescription></Alert>
+  if (detail.error) return <LoadError title={tr("自动化加载失败")} error={detail.error} />
   if (!detail.data) return <DetailSkeleton />
   return <AutomationForm initial={detail.data} />
 }

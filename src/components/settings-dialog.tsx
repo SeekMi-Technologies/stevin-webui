@@ -33,20 +33,25 @@ import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 import { UsagePage } from "@/pages/usage"
 import { logout } from "@/lib/auth-api"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
 type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice"
-const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
-  [{ id: "account", label: tr("账户"), icon: User }, { id: "workspace", label: tr("工作区"), icon: Building2 }, { id: "billing", label: tr("套餐与用量"), icon: CreditCard }],
+// `find` is what a section holds, so the search reaches a setting by its own name.
+const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
   [
-    { id: "appearance", label: tr("外观"), icon: Palette },
-    { id: "models", label: tr("默认模型"), icon: Sparkles },
-    { id: "identities", label: tr("聊天身份"), icon: MessageSquare },
-    { id: "voice", label: tr("语音"), icon: Mic },
+    { id: "account", label: tr("账户"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
+    { id: "workspace", label: tr("工作区"), icon: Building2, find: [tr("组织名称"), tr("工作区地址")] },
+    { id: "billing", label: tr("套餐与用量"), icon: CreditCard, find: [] },
+  ],
+  [
+    { id: "appearance", label: tr("外观"), icon: Palette, find: [tr("主题"), tr("语言")] },
+    { id: "models", label: tr("默认模型"), icon: Sparkles, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
+    { id: "identities", label: tr("聊天身份"), icon: MessageSquare, find: [tr("飞书"), "WhatsApp", tr("电话")] },
+    { id: "voice", label: tr("语音"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限"), tr("你开口时压低 Stevin 的声音")] },
   ],
 ]
 
@@ -88,6 +93,8 @@ export function SettingsDialog() {
   const dirtyRef = React.useRef(false)
   const setDirty = React.useCallback((next: boolean) => { dirtyRef.current = next; setDirtyState(next) }, [])
   const [pending, setPending] = React.useState<(() => void) | null>(null)
+  // What had the focus when the dialog opened; it gets the focus back on close.
+  const opener = React.useRef<HTMLElement | null>(null)
   const request = React.useCallback((action: () => void) => {
     if (dirty) { setPending(() => action); return }
     setActive(null); setDirty(false); action()
@@ -99,7 +106,7 @@ export function SettingsDialog() {
     return () => window.removeEventListener("beforeunload", warn)
   }, [dirty])
   React.useEffect(() => {
-    const on = (e: Event) => request(() => { setSection(((e as CustomEvent).detail as SectionId) ?? "account"); setQ(""); setOpen(true) })
+    const on = (e: Event) => request(() => { opener.current = document.activeElement as HTMLElement | null; setSection(((e as CustomEvent).detail as SectionId) ?? "account"); setQ(""); setOpen(true) })
     const off = () => request(() => setOpen(false))
     window.addEventListener("hl:settings", on)
     window.addEventListener("hl:settings-close", off)
@@ -112,34 +119,37 @@ export function SettingsDialog() {
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
   const shown = (s: { id: SectionId }) => !live || s.id !== "models" || !!account.data?.models.choices.length
-  const groups = GROUPS.map((g) => g.filter((s) => shown(s) && s.label.toLowerCase().includes(q.trim().toLowerCase()))).filter((g) => g.length)
+  const groups = GROUPS.map((g) => g.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase())))).filter((g) => g.length)
   const current = GROUPS.flat().find((s) => s.id === section)!
 
   return (
     <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => setOpen(false) }}>
     <Dialog open={open} onOpenChange={(next) => next ? setOpen(true) : request(() => setOpen(false))}>
       <DialogContent showCloseButton={false}
-        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+        // Esc leaves a field being edited first; the dialog closes on the next one.
+        onEscapeKeyDown={(e) => { if (active) { e.preventDefault(); request(() => {}) } }}
+        onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
+        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
           <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账户、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
-          {/* The sections: a column at the left; on a phone a row that scrolls sideways. */}
+          {/* The sections: a column at the left; on a phone all of them laid out, wrapping. */}
           <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-3 border-r p-4 md:w-64 max-md:border-r-0 max-md:border-b max-md:p-2">
             <InputGroup className="max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
             </InputGroup>
-            <div className="flex flex-col gap-3 max-md:flex-row max-md:gap-1 max-md:overflow-x-auto max-md:[scrollbar-width:none]">
+            <div className="flex flex-col gap-3 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
                 <React.Fragment key={i}>
                   {i > 0 && <Separator className="mx-3 w-auto! max-md:hidden" />}
-                  <div className="flex flex-col gap-0.5 max-md:flex-row">
+                  <div className="flex flex-col gap-0.5 max-md:contents">
                     {g.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => request(() => setSection(s.id))}
-                        className={cn("h-9 justify-start gap-3 px-3 font-normal max-md:shrink-0", section === s.id && "bg-accent")}>
+                        className={cn("h-9 justify-start gap-3 px-3 font-normal max-md:h-8 max-md:gap-1.5 max-md:px-2.5", section === s.id && "bg-accent")}>
                         <s.icon data-icon="inline-start" />{s.label}
                       </Button>
                     ))}
@@ -323,7 +333,6 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   return null
 }
 
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const LIVE_SECTIONS: SectionId[] = ["account", "workspace", "models", "identities"]
 const MODEL_KINDS: { kind: ModelKind; label: string; desc: string }[] = [
   { kind: "chat", label: MODEL_ROLES[0].label, desc: MODEL_ROLES[0].desc },

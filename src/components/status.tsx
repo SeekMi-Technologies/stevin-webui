@@ -1,6 +1,7 @@
-import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Hand, LoaderCircle } from "lucide-react"
+import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Hand } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { STATUS_LABEL, type TaskStatus } from "@/data"
 
@@ -17,8 +18,12 @@ const ICON: Record<Tone, { icon: typeof CircleCheck; className: string }> = {
   warn: { icon: CircleAlert, className: "text-warning" },
   bad: { icon: CircleX, className: "text-destructive" },
   idle: { icon: CircleDashed, className: "text-muted-foreground" },
-  running: { icon: LoaderCircle, className: "text-info-border motion-safe:animate-spin" },
+  running: { icon: Spinner as unknown as typeof CircleCheck, className: "text-info-border" },
 }
+
+// An icon beside a line of text: 14 beside 14, and up a quarter pixel to where the text's ink is
+// (see index.css).
+export const BESIDE_TEXT = "size-3.5! shrink-0 -translate-y-[0.25px]"
 
 export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeof CircleCheck; className?: string }) {
   const { icon: I, className: c } = ICON[tone]
@@ -28,8 +33,8 @@ export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeo
 
 export function StatusBadge({ tone, icon, children }: { tone: Tone; icon?: typeof CircleCheck; children: React.ReactNode }) {
   return (
-    <Badge variant="ghost" className="h-auto gap-1.5 rounded-none border-0 bg-transparent px-0 text-sm font-normal text-foreground hover:bg-transparent">
-      <StatusIcon tone={tone} icon={icon} className="size-4" />
+    <Badge variant="ghost" className="flex h-auto gap-1.5 rounded-none border-0 bg-transparent px-0 text-sm font-normal text-foreground hover:bg-transparent [&>svg]:size-3.5!">
+      <StatusIcon tone={tone} icon={icon} className={BESIDE_TEXT} />
       {children}
     </Badge>
   )
