@@ -437,6 +437,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
           the grey panel goes under the main column. */}
       <Dialog open={!!openKey} onOpenChange={(o) => { if (!o) closeTask() }}>
         <DialogContent showCloseButton={false}
+          // The dialog itself takes the focus on open: on 上一条, its tooltip would cover the title.
+          onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
           className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {!taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">

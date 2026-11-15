@@ -142,7 +142,7 @@ export function SettingsDialog() {
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
             </InputGroup>
-            <div className="flex flex-col gap-3 max-md:flex-row max-md:gap-1 max-md:overflow-x-auto max-md:[scrollbar-width:none]">
+            <div className="flex flex-col gap-3 max-md:flex-row max-md:gap-1 max-md:overflow-x-auto max-md:pr-8 max-md:[scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]">
               {groups.map((g, i) => (
                 <React.Fragment key={i}>
                   {i > 0 && <Separator className="mx-3 w-auto! max-md:hidden" />}

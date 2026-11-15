@@ -240,7 +240,7 @@ const runsConfig = {
   skipped: { label: tr("跳过|结果"), color: "var(--chart-3)" },
 } satisfies ChartConfig
 // A run's summary on one line: Markdown's marks off, a link down to its words.
-const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim()
+const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/^\s*(#{1,6}|[-*>])\s+/gm, "").replace(/\s+/g, " ").trim()
 
 function LiveAutomation({ id }: { id: string }) {
   const queries = useQueryClient()
@@ -370,7 +370,7 @@ function LiveAutomation({ id }: { id: string }) {
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-24">{tr("结果")}</TableHead>
                     <TableHead>{tr("摘要")}</TableHead>
-                    <TableHead className="w-32">{tr("时间")}</TableHead>
+                    <TableHead className="w-32 max-sm:hidden">{tr("时间")}</TableHead>
                     <TableHead className="w-8 sm:w-24"><span className="sr-only">{tr("对话")}</span></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -381,8 +381,9 @@ function LiveAutomation({ id }: { id: string }) {
                     return (
                       <TableRow key={`${r.at}-${paged.start + i}`}>
                         <TableCell><StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge></TableCell>
-                        <TableCell className="max-w-0 truncate text-muted-foreground!" title={what}>{what || "—"}</TableCell>
-                        <TableCell className="truncate text-muted-foreground! tabular-nums" title={r.seconds !== null ? tr("用时 {0}", [`${r.seconds}s`]) : undefined}>{when(r.at)}</TableCell>
+                        {/* On a phone the time goes under the summary, which then has the row's width. */}
+                        <TableCell className="max-w-0 text-muted-foreground!" title={what}><span className="block truncate">{what || "—"}</span><span className="block truncate text-xs tabular-nums sm:hidden">{when(r.at)}</span></TableCell>
+                        <TableCell className="truncate text-muted-foreground! tabular-nums max-sm:hidden" title={r.seconds !== null ? tr("用时 {0}", [`${r.seconds}s`]) : undefined}>{when(r.at)}</TableCell>
                         <TableCell className="text-right">
                           {r.retryable && a.can_write ? <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") })}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
                             : r.task_id ? <Button variant="link" size="sm" className="h-auto px-0 max-sm:size-6" asChild><a href={`/activity/${r.task_id}`} aria-label={tr("查看对话")}><span className="max-sm:hidden">{tr("查看对话")}</span><ArrowUpRight className="sm:hidden" /></a></Button>
