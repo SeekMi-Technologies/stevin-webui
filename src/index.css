@@ -241,3 +241,17 @@
 .auth-size-a [data-slot="card"] p.text-xs { font-size: 13px; line-height: 20px; }
 .auth-size-a [data-slot="input"], .auth-size-a [data-slot="card"] [data-slot="button"] { height: 40px; font-size: 15px; line-height: 22px; }
 .auth-size-a [data-slot="card"] [data-variant="ghost"] { font-size: 14px; line-height: 20px; }
+
+/* Chinese glyphs sit half a pixel above the centre of their line (Latin capitals sit on it), so an
+   icon centred beside Chinese text reads as low. Beside text, the icon goes up to meet the ink.
+   (A chevron-down's own ink already sits there, so select and collapsible triggers stay.) */
+:lang(zh) :is(
+  [data-slot="button"]:not([data-size^="icon"]),
+  [data-slot="badge"],
+  [data-slot="sidebar-menu-button"],
+  [data-slot="pagination-link"],
+  [data-slot="tooltip-trigger"]:not([data-size^="icon"]),
+  [data-slot="dropdown-menu-item"],
+  [data-slot="tabs-trigger"],
+  [data-slot="table-cell"] a
+) svg { translate: 0 -0.5px; }
