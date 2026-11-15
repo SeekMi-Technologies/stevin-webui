@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
 import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
@@ -26,18 +26,22 @@ import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE_IDS } from "@/components/customize"
-import { ActivityPage } from "@/pages/activity"
-import { AutomationsPage } from "@/pages/automations"
-import { IntegrationsPage } from "@/pages/integrations"
-import { LibraryPage } from "@/pages/library"
-import { LivePage } from "@/pages/live"
-import { McpsPage } from "@/pages/mcps"
-import { PeoplePage } from "@/pages/people"
-import { PermissionsPage } from "@/pages/permissions"
-import { SkillsPage } from "@/pages/skills"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
 import { useNavigationGuard } from "@/components/draft-guard"
+import { lazyPage } from "@/lib/lazy-page"
+import { ListSkeleton } from "@/components/page-table"
+
+// Each page is a chunk of its own: the shell and the page in front are all a first load reads.
+const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
+const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
+const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) => m.IntegrationsPage))
+const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
+const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
+const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
+const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
+const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
+const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
 
 const NAV = [
   {
@@ -411,7 +415,7 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id}><Page key={cur.id} sub={detail ? sub : undefined} /></PageGate>}
+              {status ? <status.page /> : <PageGate id={cur.id}><Suspense fallback={<ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>

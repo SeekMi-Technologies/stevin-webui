@@ -31,7 +31,7 @@ import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
-import { UsagePage } from "@/pages/usage"
+import { lazyPage } from "@/lib/lazy-page"
 import { logout } from "@/lib/auth-api"
 import { api, ApiError, errorText } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
@@ -78,6 +78,9 @@ const ValueText = ({ children }: { children: React.ReactNode }) => <span classNa
 // (a /usage or /account address) waits here for the dialog to pick up.
 let listening = false
 let queued: SectionId | null = null
+// 套餐与用量 draws charts: the chart library is read when that section is first opened.
+const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
+
 export const openSettings = (section: SectionId = "account") => {
   if (listening) window.dispatchEvent(new CustomEvent("hl:settings", { detail: section }))
   else queued = section
@@ -304,7 +307,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <TextSetting id="s-org" label={tr("组织名称")} value={data.org} onSave={(org) => setData((d) => ({ ...d, org }))} validate={(v) => !v.trim() ? tr("请输入组织名称。") : undefined} />
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
   </Block>
-  if (id === "billing") return <UsagePage />
+  if (id === "billing") return <React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense>
   if (id === "appearance") return <Block title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
     <ConfirmSetting immediate label={tr("主题")} value={theme} display={(v) => ({ light: tr("浅色"), dark: tr("深色"), system: tr("跟随系统") })[v]} onSave={setTheme}>
       {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as typeof theme)} label={tr("主题")} className={SETTING_CONTROL} options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />}
