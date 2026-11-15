@@ -455,7 +455,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     <Alert variant="default" className={taskOpen.destructive ? "border-destructive/40" : undefined}>
                       <Hand className={taskOpen.destructive ? "text-destructive!" : undefined} />
                       <AlertTitle className={taskOpen.destructive ? "text-destructive" : undefined}>{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</AlertTitle>
-                      <AlertDescription className={live ? "font-mono text-xs whitespace-pre-wrap" : undefined}>{taskOpen.approval}</AlertDescription>
+                      <AlertDescription>
+                        {taskOpen.approvalNote && <p className="whitespace-pre-wrap text-foreground">{taskOpen.approvalNote}</p>}
+                        <p className={live ? "font-mono text-xs whitespace-pre-wrap" : undefined}>{taskOpen.approval}</p>
+                      </AlertDescription>
                       {taskOpen.affected && (
                         <div className="col-start-2">
                           <ul className="divide-y text-sm tabular-nums">
@@ -485,7 +488,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {taskOpen.error && (
                     <div className="overflow-hidden rounded-xl border border-destructive/40">
                       <div className="flex h-10 items-center bg-muted/50 px-4 text-sm text-destructive">{tr("错误")}</div>
-                      <pre className="border-t px-4 py-3.5 text-xs leading-relaxed whitespace-pre-wrap">{taskOpen.error}</pre>
+                      {taskOpen.errorNote && <p className="border-t px-4 py-3.5 text-sm">{taskOpen.errorNote}</p>}
+                      <pre className={cn("px-4 text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote ? "pb-3.5 text-muted-foreground" : "border-t py-3.5")}>{taskOpen.error}</pre>
                     </div>
                   )}
                   {taskOpen.goal && (

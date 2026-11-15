@@ -27,7 +27,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
-import { ACCESS, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
+import { ACCESS, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
@@ -331,7 +331,7 @@ function LiveMcp({ id }: { id: string }) {
           {m.summary && <Prop label={tr("简介")}><span>{m.summary}</span></Prop>}
           <Prop label={tr("来源")}><span>{SOURCE_LABEL[m.source] ?? m.source}</span></Prop>
           {m.homepage && <Prop label={tr("主页")}><a href={m.homepage} target="_blank" rel="noopener" className="w-fit underline-offset-4 hover:underline [overflow-wrap:anywhere]">{m.homepage.replace(/^https?:\/\//, "")}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>}
-          {m.detail && <Prop label={tr("状态说明")}><span className="text-xs text-muted-foreground">{m.detail}</span></Prop>}
+          {m.detail && m.status !== "failed" && m.status !== "invalid" && <Prop label={tr("状态说明")}><span className="text-xs text-muted-foreground">{m.detail}</span></Prop>}
         </SidePanel>
       }>
         {!m.installed ? (
@@ -340,7 +340,7 @@ function LiveMcp({ id }: { id: string }) {
             {write && <><Button disabled={act.isPending} onClick={() => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })}><Plus data-icon="inline-start" />{tr("安装")} {m.title}</Button></>}</CardContent>
           </Block>
         ) : <>
-          {(m.status === "failed" || m.status === "invalid") && m.detail && <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle><AlertDescription>{m.detail}</AlertDescription></Alert>}
+          {(m.status === "failed" || m.status === "invalid") && m.detail && <Alert variant="destructive"><TriangleAlert /><AlertTitle>{mcpNote(m.detail)?.title ?? tr("连接失败")}</AlertTitle><AlertDescription>{mcpNote(m.detail)?.text ?? m.detail}</AlertDescription></Alert>}
           <ConnectSessionNote session={session} />
           {write && (!m.connected || m.status === "pending_auth" || switching) && <ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching }); setSwitching(false) }} />}
           <ToolReview m={m} editable={policy} onSaved={refresh} />

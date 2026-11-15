@@ -109,6 +109,25 @@ function took(started: string | null | undefined, finished: string | null | unde
   return `${(s / 3600).toFixed(1)}h`
 }
 
+// The same in a sentence, for the calls this page knows how to name; the exact text stays under it.
+const MCP_TARGET = /^mcp:[^:]+:(.+)$/
+export function pendingNote(calls: PendingCall[] = []): string | undefined {
+  const notes = calls.map((call) => {
+    const name = call.target?.match(MCP_TARGET)?.[1]
+    if (call.tool === "connect_mcp" && name) return tr("Stevin 想连接 MCP「{0}」并使用它的工具。", [name])
+    if (call.tool === "install_mcp" && name) return tr("Stevin 想安装 MCP「{0}」。", [name])
+    return ""
+  })
+  return notes.length && notes.every(Boolean) ? notes.join("\n") : undefined
+}
+
+// Why a run failed, in a sentence, for the errors this page knows; core's own text stays under it.
+export function errorNote(error: string | null | undefined): string | undefined {
+  const turns = error?.match(/^MaxTurnsExceeded\b.*?\((\d+)\)/)
+  if (turns) return tr("任务用完了 {0} 步的上限还没有做完。把目标拆小一些，再重新发起。", [turns[1]])
+  return undefined
+}
+
 // What an approval would let run, as the chat card says it: core's own description when it has
 // one (an install names its exact versions), else the tool and its arguments.
 export function pendingText(calls: PendingCall[] = []): string {
@@ -141,8 +160,10 @@ export function toTask(row: CoreTaskRow | CoreTaskDetail): Task {
     goal: detail?.goal ?? "",
     steps: [],
     approval: status === "review" && calls.length ? pendingText(calls) : undefined,
+    approvalNote: status === "review" ? pendingNote(calls) : undefined,
     result: detail?.result?.reply || undefined,
     error: detail?.error || undefined,
+    errorNote: errorNote(detail?.error),
     automation: row.automation_id || undefined,
     canApprove: detail?.can_approve,
     canReject: detail?.can_reject,
