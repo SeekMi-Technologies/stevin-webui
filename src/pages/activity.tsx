@@ -456,7 +456,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
         <DialogContent showCloseButton={false}
           // The dialog itself takes the focus on open: on 上一条, its tooltip would cover the title.
           onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
-          className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+          // One size for every task, so 上一条 / 下一条 and ✕ stay under the pointer while stepping.
+          className="flex h-[min(90vh,48rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {!taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
               <DialogTitle className="text-base font-medium">{tr("任务")}</DialogTitle>
@@ -481,7 +482,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
                 the grey panel at the right with what the task is. */}
-            <div className="min-h-0 overflow-y-auto max-h-[calc(90vh-8rem)] max-sm:max-h-[calc(100svh-8rem)]">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {taskOpen.approval && (
