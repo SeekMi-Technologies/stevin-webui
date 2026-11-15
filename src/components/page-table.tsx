@@ -9,6 +9,7 @@ import { MenuSelect } from "@/components/menu-select"
 //   page's TableHead classes), the name takes the rest, so paging never moves a column.
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
+import { TopBar } from "@/components/top-bar"
 import * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ArrowUpDown, Ellipsis, FileQuestion, Inbox, ListFilter, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
@@ -145,6 +146,17 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
   )
 }
 
+// A list's own buttons (search, filter, sort, 新建…): at the right end of the segments' line; on a
+// phone or a tablet, where they would wrap to a line of their own, in the top bar instead
+// (on a phone an open search takes the page's own buttons' room until it closes).
+const NARROW = "(max-width: 1023px)"
+const onNarrow = (on: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener("change", on); return () => m.removeEventListener("change", on) }
+export function ListActions({ children }: { children: React.ReactNode }) {
+  const narrow = React.useSyncExternalStore(onNarrow, () => window.matchMedia(NARROW).matches, () => false)
+  if (narrow) return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
+  return <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
+}
+
 // The bar over a list page: the segmented filter with a count on each segment at the left; at
 // the right, as Claude's lists have them, icon buttons (ListSearch, ListFilterMenu, ListSort),
 // then the page's own buttons.
@@ -168,7 +180,7 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead, loadin
           ))}
         </TabsList>
       </Tabs>
-      {children && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>}
+      {children && <ListActions>{children}</ListActions>}
     </div>
   )
 }
@@ -214,7 +226,7 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
     </IconTip>
   )
   return (
-    <InputGroup className="w-56 max-sm:w-40">
+    <InputGroup className="w-56 max-sm:w-36">
       <InputGroupAddon><Search /></InputGroupAddon>
       <InputGroupInput ref={ref} autoFocus value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label}
         onKeyDown={(e) => { if (e.key === "Escape") close() }} onBlur={() => { if (!value) setOpen(false) }} />
@@ -226,7 +238,7 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
 // The icon buttons sit together, as Claude's (no gap between their hover boxes); the page's
 // own buttons follow after the toolbar's usual gap.
 export function ListIcons({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center gap-0.5">{children}</div>
+  return <div className="flex min-w-0 items-center gap-0.5">{children}</div>
 }
 
 // A menu of choices behind an icon (the filter funnel, the sort arrows); a dot on the filter

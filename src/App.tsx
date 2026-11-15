@@ -420,10 +420,10 @@ export default function App() {
                     <h1 className="sr-only">{detail}</h1>
                   </>
                 ) : (
-                  <h1 className="text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
+                  <h1 className="shrink-0 text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
                 )}
                 <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
                   <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
                 </div>
               </div>

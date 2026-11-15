@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { HeadStep, Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
+import { byName, ListActions, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -329,7 +329,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       <div className="flex flex-col gap-3">
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
-        {/* On a phone the segments take the whole first line, the icons and 新建任务 the next. */}
+        {/* On a phone or a tablet the icons and 新建任务 go up into the top bar. */}
         <div className="flex flex-wrap items-center gap-2">
         <Tabs value={filter} onValueChange={(v) => setFilter(v as TaskFilter)} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -340,7 +340,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             ))}
           </TabsList>
         </Tabs>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ListActions>
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
             <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((t: Task) => t.title)} />
@@ -351,7 +351,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
           </Tooltip>}
-          </div>
+          </ListActions>
         </div>
 
         {/* No task yet (a first login): the segments stay, all at 0, as on every other list;
@@ -473,7 +473,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {taskOpen.approval && (
                     <div className={cn("overflow-hidden rounded-xl border", taskOpen.destructive ? "border-destructive/30" : "border-warning/25")}>
                       <div className={cn("flex h-10 items-center gap-2 px-4 text-sm", taskOpen.destructive ? "bg-destructive/10 text-destructive" : "bg-warning-soft text-warning")}>
-                        <Hand className="size-4 shrink-0" aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}
+                        <Hand className="size-3.5 shrink-0" aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}
                       </div>
                       <div className="flex flex-col gap-1.5 px-4 py-3.5 text-sm">
                         {taskOpen.approvalNote && <p className="whitespace-pre-wrap">{taskOpen.approvalNote}</p>}
@@ -502,7 +502,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {live && detail.data && (taskOpen.status === "running" || taskOpen.status === "queued") && (
                     <div role="status" className="overflow-hidden rounded-xl border">
                       <div className="flex h-10 items-center gap-2 bg-muted/50 px-4 text-sm">
-                        {taskOpen.status === "running" ? <Spinner aria-hidden="true" className="shrink-0 text-info-border" /> : <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                        {taskOpen.status === "running" ? <Spinner aria-hidden="true" className="size-3.5 shrink-0 text-info-border" /> : <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                         {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，轮到后自动开始")}
                       </div>
                       <p className="border-t px-4 py-3.5 text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
@@ -515,8 +515,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     </div>
                   )}
                   {taskOpen.error && (
-                    <div className="overflow-hidden rounded-xl border">
-                      <div className="flex h-10 items-center gap-2 bg-muted/50 px-4 text-sm"><CircleX className="size-4 shrink-0 text-destructive" aria-hidden="true" />{tr("没有完成")}</div>
+                    <div className="overflow-hidden rounded-xl border border-destructive/30">
+                      <div className="flex h-10 items-center gap-2 bg-destructive/10 px-4 text-sm text-destructive"><CircleX className="size-3.5 shrink-0" aria-hidden="true" />{tr("没有完成")}</div>
                       {taskOpen.errorNote && <p className="border-t px-4 py-3.5 text-sm">{taskOpen.errorNote}</p>}
                       <pre className={cn("px-4 text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote ? "pb-3.5 text-muted-foreground" : "border-t py-3.5")}>{taskOpen.error}</pre>
                     </div>
