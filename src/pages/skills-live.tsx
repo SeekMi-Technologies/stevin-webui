@@ -116,7 +116,7 @@ function LiveSkillList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
+      <ListToolbar loading={!list.data} lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
         { value: "team", label: tr("团队技能"), count: data?.team.length ?? 0 },
         { value: "mine", label: tr("我的技能"), count: data?.mine.length ?? 0 },
         ...(data?.others ? [{ value: "others", label: tr("成员的技能"), count: data.others.length }] : []),

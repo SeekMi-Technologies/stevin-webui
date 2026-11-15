@@ -101,7 +101,7 @@ function LiveMcpList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
+      <ListToolbar loading={!installed.data} lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: mine.length },
         { value: "discover", label: tr("可接入"), count: offered.length },
       ]}>

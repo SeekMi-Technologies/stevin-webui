@@ -147,8 +147,10 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
 // The bar over a list page: the segmented filter with a count on each segment at the left; at
 // the right, as Claude's lists have them, icon buttons (ListSearch, ListFilterMenu, ListSort),
 // then the page's own buttons.
-export function ListToolbar({ tabs, value, onValueChange, children, lead }: {
+export function ListToolbar({ tabs, value, onValueChange, children, lead, loading }: {
   tabs: { value: string; label: string; count: number }[]
+  // While core answers, the counts are left out: a 0 would read as an empty list.
+  loading?: boolean
   value: string
   onValueChange: (v: string) => void
   children?: React.ReactNode
@@ -161,7 +163,7 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead }: {
       <Tabs value={value} onValueChange={onValueChange}>
         <TabsList>
           {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}<span className="text-muted-foreground tabular-nums">{t.count}</span></TabsTrigger>
+            <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}{!loading && <span className="text-muted-foreground tabular-nums">{t.count}</span>}</TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
@@ -314,9 +316,10 @@ export function InlineEmpty({ children, className }: { children: React.ReactNode
 }
 
 // What a list shows when a segment or a filter leaves nothing in it.
+// With nothing to clear, the segment itself is empty: no search or filter to blame.
 export function NoMatch({ onClear }: { onClear?: () => void }) {
   return (
-    <PageEmpty compact icon={<Inbox />} title={tr("没有匹配结果")} description={tr("换个关键词，或调整筛选条件。")}>
+    <PageEmpty compact icon={<Inbox />} title={onClear ? tr("没有匹配结果") : tr("这个分类下还没有内容")} description={onClear ? tr("换个关键词，或调整筛选条件。") : tr("换一个分类看看。")}>
       {onClear && <Button variant="secondary" onClick={onClear}>{tr("清除筛选")}</Button>}
     </PageEmpty>
   )

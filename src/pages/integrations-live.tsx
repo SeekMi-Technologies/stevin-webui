@@ -100,7 +100,7 @@ function LiveIntegrationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
+      <ListToolbar loading={!list.data} lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
         { value: "discover", label: tr("可接入"), count: items.filter((p) => !yours(p)).length },
       ]}>

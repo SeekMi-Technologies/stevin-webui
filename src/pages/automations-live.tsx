@@ -114,7 +114,7 @@ function LiveAutomationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={kind} onValueChange={setKind} tabs={[
+      <ListToolbar loading={!list.data} value={kind} onValueChange={setKind} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         { value: "schedule", label: tr("按时间"), count: items.filter(hasSchedule).length },
         { value: "event", label: tr("按事件"), count: items.filter(eventDriven).length },

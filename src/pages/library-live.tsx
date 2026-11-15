@@ -83,7 +83,7 @@ function LiveLibraryList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={kind} onValueChange={setKind} tabs={[
+      <ListToolbar loading={!list.data} value={kind} onValueChange={setKind} tabs={[
         { value: "all", label: tr("全部"), count: all.length },
         { value: "transcript", label: tr("逐字稿"), count: all.filter((a) => !isFile(a)).length },
         { value: "file", label: tr("文件"), count: all.filter(isFile).length },
