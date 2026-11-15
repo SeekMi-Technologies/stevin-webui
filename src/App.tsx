@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
+import { ErrorBoundary } from "@/components/error-boundary"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
@@ -415,7 +416,7 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id}><Suspense fallback={<ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></PageGate>}
+              {status ? <status.page /> : <PageGate id={cur.id}><ErrorBoundary at={route}><Suspense fallback={<ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>
