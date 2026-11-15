@@ -21,6 +21,7 @@ import { stamp } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
+import { ScrollBox } from "@/components/scroll-box"
 
 type Listed = {
   id: string; kind: string; created: string | null; chars: number; person_id: string; person_name: string
@@ -176,7 +177,7 @@ function LiveArtifact({ id }: { id: string }) {
           a.body
             ? <Block title={tr("内容")} action={<Aside>{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</Aside>}>
               <CardContent className="border-t px-5 py-4">
-                <pre className="max-h-[60vh] overflow-auto rounded-lg bg-sidebar p-4 font-mono text-xs whitespace-pre-wrap">{a.body}</pre>
+                <ScrollBox className="max-h-[60vh] rounded-lg bg-sidebar"><pre className="p-4 font-mono text-xs [overflow-wrap:anywhere] whitespace-pre-wrap">{a.body}</pre></ScrollBox>
               </CardContent>
             </Block>
             // A file is read where it opens best: one row to take it from, no empty preview.
@@ -192,7 +193,8 @@ function LiveArtifact({ id }: { id: string }) {
             </Block>
         ) : (
           <Block title={tr("逐字稿")} action={<Aside>{[a.duration_s ? minutes(a.duration_s) : "", turns ? tr("{0} 段", [turns.length]) : a.sections.length ? tr("{0} 段", [a.sections.length]) : "", tr("{0} 字", [a.chars])].filter(Boolean).join(" · ")}</Aside>}>
-            <CardContent className="max-h-[70vh] overflow-auto border-t px-5 py-4">
+            <ScrollBox className="max-h-[70vh] border-t">
+            <CardContent className="px-5 py-4">
               {a.sections.length ? <div className="flex flex-col gap-3">
                 {a.sections.map((s) => (
                   <div key={s.id} ref={(el) => { refs.current[s.id] = el }} className={cn("flex gap-3 rounded-md transition-colors duration-500", active === s.id && "bg-muted")}>
@@ -209,6 +211,7 @@ function LiveArtifact({ id }: { id: string }) {
                 ))}
               </div> : <p className="text-sm leading-6 whitespace-pre-wrap">{a.body || tr("这份逐字稿没有内容。")}</p>}
             </CardContent>
+            </ScrollBox>
           </Block>
         )}
       </DetailGrid>
