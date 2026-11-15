@@ -560,10 +560,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 </SidePanel>
               </div>
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
+            {/* On a phone the actions share the width, and wrap to a second row rather than run off the side. */}
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
-                <Button variant="ghost" className="mr-auto" asChild>
+                <Button variant="ghost" className="mr-auto max-sm:w-full max-sm:justify-start" asChild>
                   <a href={`/automations/${taskOpen.automation}`} onClick={() => { setOpenId(null); setShowAllAffected(false) }}><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
