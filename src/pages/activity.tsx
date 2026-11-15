@@ -22,7 +22,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { HeadStep, Prop, SidePanel } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, ListActions, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
+import { byName, LIST_BAR, LIST_COUNT, ListActions, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -345,12 +345,13 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
         {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
         {/* On a phone or a tablet the icons and 新建任务 go up into the top bar; a phone shows the count of the chosen segment only (five with counts do not fit). */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="@container">
+        <div className={LIST_BAR}>
         <Tabs value={filter} onValueChange={(v) => setFilter(v as TaskFilter)} className="min-w-0 max-sm:w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => (
               <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs">
-                {f.label}{(!live || feed.data) && <span className="text-muted-foreground tabular-nums max-sm:[[data-state=inactive]_&]:hidden">{count(f.id)}</span>}
+                {f.label}{(!live || feed.data) && <span className={cn(LIST_COUNT, "max-sm:[[data-state=inactive]_&]:hidden")}>{count(f.id)}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -367,6 +368,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
           </Tooltip>}
           </ListActions>
+        </div>
         </div>
 
         {/* No task yet (a first login): the segments stay, all at 0, as on every other list;
