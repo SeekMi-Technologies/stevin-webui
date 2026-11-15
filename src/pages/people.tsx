@@ -1,3 +1,4 @@
+import { useDraftGuard } from "@/components/draft-guard"
 import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
@@ -79,6 +80,8 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     setErrors((e) => { const rest = { ...e }; delete rest[key]; return rest })
   }
   const filled = rows.filter((r) => r.email.trim())
+  // Addresses typed and not sent yet: leaving the page asks first.
+  useDraftGuard(filled.length > 0)
   const invite = () => {
     if (!filled.length) { toast.warning(tr("至少填写一个邮箱地址。")); return }
     const seen = new Set<string>()

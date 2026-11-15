@@ -40,13 +40,18 @@ import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
 type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice"
-const GROUPS: { id: SectionId; label: string; icon: typeof User }[][] = [
-  [{ id: "account", label: tr("账户"), icon: User }, { id: "workspace", label: tr("工作区"), icon: Building2 }, { id: "billing", label: tr("套餐与用量"), icon: CreditCard }],
+// `find` is what a section holds, so the search reaches a setting by its own name.
+const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
   [
-    { id: "appearance", label: tr("外观"), icon: Palette },
-    { id: "models", label: tr("默认模型"), icon: Sparkles },
-    { id: "identities", label: tr("聊天身份"), icon: MessageSquare },
-    { id: "voice", label: tr("语音"), icon: Mic },
+    { id: "account", label: tr("账户"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
+    { id: "workspace", label: tr("工作区"), icon: Building2, find: [tr("组织名称"), tr("工作区地址")] },
+    { id: "billing", label: tr("套餐与用量"), icon: CreditCard, find: [] },
+  ],
+  [
+    { id: "appearance", label: tr("外观"), icon: Palette, find: [tr("主题"), tr("语言")] },
+    { id: "models", label: tr("默认模型"), icon: Sparkles, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
+    { id: "identities", label: tr("聊天身份"), icon: MessageSquare, find: [tr("飞书"), "WhatsApp", tr("电话")] },
+    { id: "voice", label: tr("语音"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限"), tr("你开口时压低 Stevin 的声音")] },
   ],
 ]
 
@@ -88,6 +93,8 @@ export function SettingsDialog() {
   const dirtyRef = React.useRef(false)
   const setDirty = React.useCallback((next: boolean) => { dirtyRef.current = next; setDirtyState(next) }, [])
   const [pending, setPending] = React.useState<(() => void) | null>(null)
+  // What had the focus when the dialog opened; it gets the focus back on close.
+  const opener = React.useRef<HTMLElement | null>(null)
   const request = React.useCallback((action: () => void) => {
     if (dirty) { setPending(() => action); return }
     setActive(null); setDirty(false); action()
@@ -99,7 +106,7 @@ export function SettingsDialog() {
     return () => window.removeEventListener("beforeunload", warn)
   }, [dirty])
   React.useEffect(() => {
-    const on = (e: Event) => request(() => { setSection(((e as CustomEvent).detail as SectionId) ?? "account"); setQ(""); setOpen(true) })
+    const on = (e: Event) => request(() => { opener.current = document.activeElement as HTMLElement | null; setSection(((e as CustomEvent).detail as SectionId) ?? "account"); setQ(""); setOpen(true) })
     const off = () => request(() => setOpen(false))
     window.addEventListener("hl:settings", on)
     window.addEventListener("hl:settings-close", off)
@@ -112,13 +119,16 @@ export function SettingsDialog() {
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
   const shown = (s: { id: SectionId }) => !live || s.id !== "models" || !!account.data?.models.choices.length
-  const groups = GROUPS.map((g) => g.filter((s) => shown(s) && s.label.toLowerCase().includes(q.trim().toLowerCase()))).filter((g) => g.length)
+  const groups = GROUPS.map((g) => g.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase())))).filter((g) => g.length)
   const current = GROUPS.flat().find((s) => s.id === section)!
 
   return (
     <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => setOpen(false) }}>
     <Dialog open={open} onOpenChange={(next) => next ? setOpen(true) : request(() => setOpen(false))}>
       <DialogContent showCloseButton={false}
+        // Esc leaves a field being edited first; the dialog closes on the next one.
+        onEscapeKeyDown={(e) => { if (active) { e.preventDefault(); request(() => {}) } }}
+        onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
         className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
           <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
