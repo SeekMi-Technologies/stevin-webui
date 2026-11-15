@@ -55,6 +55,16 @@ type LoginMethod = "password" | "code"
 const PROVIDER_ART = { feishu: feishuLogo, lark: feishuLogo, google: googleLogo, slack: slackLogo }
 const PROVIDER_NAMES = { feishu: "Feishu", lark: "Lark", google: "Google", slack: "Slack" }
 
+// Changing the language reloads the page; the address already typed crosses the reload.
+const KEPT_EMAIL = "hl-login-email"
+function keepEmail() {
+  const typed = document.querySelector<HTMLInputElement>("input#email")?.value
+  try { if (typed) sessionStorage.setItem(KEPT_EMAIL, typed) } catch { /* private window */ }
+}
+function keptEmail() {
+  try { const kept = sessionStorage.getItem(KEPT_EMAIL); sessionStorage.removeItem(KEPT_EMAIL); return kept ?? "" } catch { return "" }
+}
+
 function AuthShell({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useTheme()
   const segmentClass = "h-6 min-w-0 rounded-full text-xs leading-5 font-semibold text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground"
@@ -67,7 +77,7 @@ function AuthShell({ children }: { children: ReactNode }) {
         {children}
         <footer className="flex flex-col gap-4">
           <div className="flex items-center justify-center gap-3">
-            <ToggleGroup type="single" value={lang} onValueChange={(value) => { if (value === "zh" || value === "en") setLang(value) }} aria-label={tr("语言")} size="sm" spacing={0.5} className="rounded-full bg-muted/50 p-0.5">
+            <ToggleGroup type="single" value={lang} onValueChange={(value) => { if (value === "zh" || value === "en") { keepEmail(); setLang(value) } }} aria-label={tr("语言")} size="sm" spacing={0.5} className="rounded-full bg-muted/50 p-0.5">
               {(["zh", "en"] as const).map((value) => (
                 <ToggleGroupItem key={value} value={value} className={segmentClass + " px-3"}>
                   {value === "zh" ? "中文" : "EN"}
@@ -82,7 +92,7 @@ function AuthShell({ children }: { children: ReactNode }) {
               ))}
             </ToggleGroup>
           </div>
-          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:whitespace-nowrap [&_a]:underline-offset-2 [&_a:hover]:underline">
+          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:relative [&_a]:whitespace-nowrap [&_a]:underline-offset-2 [&_a]:after:absolute [&_a]:after:-inset-x-1 [&_a]:after:-inset-y-2 [&_a:hover]:underline">
             <a href={marketingUrl("/signin")}>{tr("换个工作区")}</a>
             <span aria-hidden="true">·</span>
             <a href={marketingUrl("/get-started")}>{tr("创建工作区")}</a>
@@ -126,7 +136,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
   const next = sanitizeNext(params.get("next"))
   const errorCode = params.get("error") || ""
   const ssoError = Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : undefined
-  const [email, setEmail] = useState(params.get("email") || "")
+  const [email, setEmail] = useState(() => params.get("email") || keptEmail())
   const [step, setStep] = useState<LoginStep>(params.get("email") ? "password" : "email")
   const [method, setMethod] = useState<LoginMethod>("password")
   const [password, setPassword] = useState("")

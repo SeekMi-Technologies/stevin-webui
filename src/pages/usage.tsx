@@ -17,6 +17,7 @@ import { toast } from "sonner"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, errorText } from "@/lib/api"
 import { useUsage, type Plans } from "@/lib/billing"
+import type { Account } from "@/lib/account"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -61,6 +62,10 @@ function LiveUsage() {
     onSuccess: (r) => window.location.assign(r.url),
     onError: (e) => toast.error(errorText(e)),
   })
+  // Core bills by model id; the names people know are in the account's model list (shared with
+  // the settings sections, and empty below models:write, where the id is all there is).
+  const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account") })
+  const named = (id: string) => account.data?.models.choices.find((c) => c.id === id)?.display_name ?? id
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
   if (usage.error) return <p className="text-sm text-destructive">{errorText(usage.error)}</p>
   const u = usage.data
@@ -120,14 +125,14 @@ function LiveUsage() {
             </AreaChart>
           </ChartContainer>
         </Fold>
-        {u.by_model.length > 0 && <Fold title={tr("按模型分解")} note={top ? `${top.model} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
+        {u.by_model.length > 0 && <Fold title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
           {u.by_model.map((m) => (
             <div key={m.model} className="flex flex-col gap-1.5">
               <div className="flex justify-between text-sm">
-                <span className="font-mono text-xs">{m.model}</span>
+                <span>{named(m.model)}</span>
                 <span className="text-muted-foreground tabular-nums">{m.credits.toLocaleString()} · {Math.round(m.share)}%</span>
               </div>
-              <Progress aria-label={tr("模型 {0} 用量占比", [m.model])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
+              <Progress aria-label={tr("模型 {0} 用量占比", [named(m.model)])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
             </div>
           ))}
         </Fold>}

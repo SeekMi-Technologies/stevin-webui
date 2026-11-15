@@ -37,6 +37,9 @@ const WhatsAppIcon = ({ className }: { className?: string }) => <BrandIcon icon=
 
 // Core's row as the page draws it (core has no separate "invited": an account is active from the
 // moment it is opened; `verified` tells whether anyone has signed in with its address yet).
+// A Feishu sign-in without a mailbox is filed under `<open_id>@feishu.local`: an address nobody
+// can write to, so the page shows none.
+const PLACEHOLDER = /@feishu\.local$/i
 function toPerson(p: CorePerson, ownId: string | null): Person {
   const account = p.account ?? "none"
   const linked = [
@@ -45,7 +48,7 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
   ]
   // A bound WhatsApp number shows beside the other channels, so the menu's 解绑 has a visible subject.
   const channels = [...linked, ...(linked.some((c) => c.id === "whatsapp") ? [] : (p.wa ?? []).map((n) => ({ id: "whatsapp", account: n })))]
-  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
+  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: PLACEHOLDER.test(p.email ?? "") ? "" : p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
 // The account state as a dot on the avatar (the column it had now says when they joined).
@@ -204,9 +207,11 @@ export function PeoplePage() {
   const [revoking, setRevoking] = useState<Person | null>(null)
   // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.
   const confirmCols = useIsMobile() ? 3 : 5
-  // Invited but never signed in (live: an active account whose address no one has verified;
-  // demo: 已邀请). They lead the list, in whatever order, and count like everyone else.
-  const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self : p.account === "invited"
+  // Invited but never signed in. Core has no such state, and `verified` alone is not it: a Feishu
+  // or password sign-in never verifies the address. So live it is an account that has a mailbox,
+  // unverified, and no channel bound: someone the workspace knows only by the address it wrote to.
+  // (demo: 已邀请.) They lead the list, in whatever order, and count like everyone else.
+  const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self && !!p.email && !p.openId && p.ids === 0 : p.account === "invited"
   const rows = items.filter(
     (p) =>
       (role === "all" || p.role === role) &&
