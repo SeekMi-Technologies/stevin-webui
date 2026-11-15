@@ -586,8 +586,6 @@ export const en: Record<string, string> = {
   "在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。": "Receive requests and send results in your Lark workspace. Only one chat workspace can be on at a time; connecting Lark replaces Feishu.",
   "读取仓库，并处理 issue 和 pull request。": "Read repositories and work on issues and pull requests.",
   "查看 Stevin 的运行记录并写入评估分数。": "See Stevin's run records and write evaluation scores.",
-  "网页搜索": "Web search",
-  "搜索公开网络上的最新信息。无需账号或 API key；默认关闭，启用后才会使用。": "Search the public web for the latest information. No account or API key needed; off by default and only used once turned on.",
   "代码执行": "Code execution",
   "让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。": "Let the assistant write a short Python program to compute over data it already has: totals, joins, sorting, making files. Runs without network.",
   "安装 Python 包": "Install Python packages",

@@ -39,7 +39,6 @@ const ABOUT: Record<string, [string, string]> = {
   feishu: ["飞书", "聊天渠道：Stevin 以机器人的身份加入你的飞书工作区（中国）。"],
   lark: ["Lark", "聊天渠道：Stevin 以机器人的身份加入你的 Lark 工作区（国际版）。同一时间只能连接一个工作区，连接 Lark 会替换飞书。"],
   github: ["GitHub", "处理 issue、PR，查阅仓库内容。"],
-  web_search: ["网页搜索", "让 Stevin 在公开网页上查资料：新闻、价格、外部公司、文档。无需账号或密钥，开启后才会使用。"],
   code_exec: ["代码执行", "让 Stevin 编写并运行一小段 Python 程序，对已有的数据做计算。"],
   code_packages: ["安装软件包", "程序需要某个库时，让 Stevin 在代码沙箱里安装 Python 软件包。"],
 }
