@@ -15,7 +15,7 @@ import { useDemo } from "@/demo"
 import { lang, tr } from "@/i18n"
 import { toast } from "sonner"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { api, ApiError } from "@/lib/api"
+import { api, errorText } from "@/lib/api"
 import { useUsage, type Plans } from "@/lib/billing"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -46,7 +46,6 @@ export function UsagePage() {
 }
 
 const day = (iso: string, year = false) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) })
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const PLAN_LABEL: Record<string, string> = { free: tr("免费"), starter: "Starter", pro: "Pro", team: "Team", business: "Business", enterprise: "Enterprise" }
 const planLabel = (name: string) => PLAN_LABEL[name] ?? name
 

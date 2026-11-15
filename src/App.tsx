@@ -21,7 +21,7 @@ import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInst
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
 import { marketingUrl } from "@/lib/marketing"
-import { ErrorPage, NotFoundPage, OfflinePage } from "@/pages/status"
+import { ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { useDemo } from "@/demo"
 import { SessionGate, useSession } from "@/session"
 import { logout } from "@/lib/auth-api"
@@ -371,7 +371,7 @@ export default function App() {
     let label: string
     if (base === "login") label = tr("登录")
     else if (base === "account" || base === "settings" || base === "usage") label = tr("活动")
-    else if (!online || base === "offline") label = STATUS.offline.label
+    else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
     else {
       const page = ALL.find((item) => item.id === base)
@@ -384,7 +384,7 @@ export default function App() {
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)
-  const status = !online || base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
+  const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   // The demo knows its records' names; live, a page reads its own record (and says when it is
@@ -431,6 +431,7 @@ export default function App() {
             {/* 3 below the bar's line: the first row of every page (its segments, the head's tile, a card)
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
+              {!online && !status && <OfflineBanner />}
               {status ? <status.page /> : <PageGate id={cur.id}><Page key={`${cur.id}:${fresh}`} sub={detail ? sub : undefined} /></PageGate>}
             </div>
           </ScrollArea>

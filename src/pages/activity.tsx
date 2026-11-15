@@ -4,10 +4,10 @@ import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Fragment, useEffect, useMemo, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Kbd } from "@/components/ui/kbd"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -27,16 +27,17 @@ import { TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
 import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { useDemo } from "@/demo"
+import { Spinner } from "@/components/ui/spinner"
 import { tr } from "@/i18n"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession } from "@/session"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 
 const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
   { id: "all", label: tr("全部"), match: () => true },
@@ -61,7 +62,6 @@ const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
   else out.push([t])
   return out
 }, [])
-const message = (error: unknown) => error instanceof ApiError && typeof error.detail === "string" ? error.detail : tr("请求失败，请重试")
 
 // Core's ledger, read in chunks and shown a page of rows at a time: a folded run takes one row, so
 // a page reads on until it has its rows (or the ledger ends). The first chunk follows the newest
@@ -81,7 +81,8 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
     initialPageParam: null as { anchor: string; cursor: string } | null,
     getNextPageParam: (last, all) => last.next_cursor && all[0].anchor ? { anchor: all[0].anchor, cursor: last.next_cursor } : undefined,
     enabled: live,
-    refetchInterval: 3000,
+    // A first read that failed waits for 重试: polling on would wipe the error every 3 s.
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : 3000,
     placeholderData: keepPreviousData,
   })
   const chunks = query.data?.pages
@@ -125,7 +126,7 @@ function TaskSkeleton() {
   )
 }
 
-function ServerPager({ index, pages, unread, go, before, shown, total, matched, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total: number; matched?: number; previous?: () => void; next?: () => void }) {
+function ServerPager({ index, pages, unread, go, total, matched, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total: number; matched?: number; previous?: () => void; next?: () => void }) {
   if (!previous && !next) return null
   // The same numbers as any list; pages core has not been asked for yet stand as one ellipsis
   // (the last page read is not the list's last, so it does not stand after a gap of its own).
@@ -133,7 +134,7 @@ function ServerPager({ index, pages, unread, go, before, shown, total, matched, 
   const gap = unread ? items.findIndex((p, i) => p === "gap" && i > items.findIndex((x) => x !== "gap" && x.active)) : -1
   // A page's rows fold runs and a search reaches this page only, so neither is a range of the total.
   const label = matched !== undefined ? tr("这一页有 {0} 条匹配", [matched]) : tr("第 {0} 页，共 {1} 条", [index + 1, total])
-  return <PagerBar from={before + 1} to={before + shown} total={total} label={label} previous={previous} next={next}
+  return <PagerBar label={label} previous={previous} next={next}
     pages={[...(gap < 0 ? items : items.slice(0, gap)), ...(unread ? ["gap" as const] : [])]} />
 }
 
@@ -153,6 +154,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [showAllAffected, setShowAllAffected] = useState(false)
   const [showGoal, setShowGoal] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [goalMissing, setGoalMissing] = useState(false)
   // Closing 新建任务 with something written asks first, as leaving an automation's editor does.
   const guard = useNavigationGuard()
   const closeCreate = () => {
@@ -245,7 +247,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
       if (result.warning) toast.warning(result.warning)
     },
-    onError: (error) => toast.error(message(error)),
+    onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
   })
   const decide = (task: Task, ok: boolean, remember = false) => {
@@ -257,7 +259,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
     onSuccess: (_, body) => { setCreating(false); setFilter("all"); toast(tr("任务已启动"), { description: body.title }) },
-    onError: (error) => toast.error(message(error)),
+    onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
   })
   const mayCreate = can("tasks:write")
@@ -354,13 +356,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
 
         {/* No task yet (a first login): the segments stay, all at 0, as on every other list;
             under them what a task is and where one comes from. */}
+        {live && feed.error && feed.data && (
+          <div role="status" className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-1.5 text-sm text-warning">
+            <CircleAlert className="size-4 shrink-0" />{tr("刷新失败，下面是之前的内容。恢复后会自动更新。")}
+            <Button variant="ghost" size="sm" className="ml-auto" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+          </div>
+        )}
         {live && feed.error && !feed.data ? (
-          <Alert variant="destructive">
-            <CircleAlert />
-            <AlertTitle>{tr("任务列表加载失败")}</AlertTitle>
-            <AlertDescription>{message(feed.error)}</AlertDescription>
-            <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-          </Alert>
+          <LoadError title={tr("任务列表加载失败")} error={feed.error} retry={feed.retry} />
         ) : live && !feed.data ? (
           <ListSkeleton />
         ) : total === 0 ? (
@@ -447,7 +450,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
             <div className="p-6">
-              {detail.error ? <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
+              {detail.error ? <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} />
                 : <TaskSkeleton />}
             </div>
           </>}
@@ -468,15 +471,16 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {taskOpen.approval && (
-                    <Alert variant="default" className={taskOpen.destructive ? "border-destructive/40" : undefined}>
-                      <Hand className={taskOpen.destructive ? "text-destructive!" : undefined} />
-                      <AlertTitle className={taskOpen.destructive ? "text-destructive" : undefined}>{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</AlertTitle>
-                      <AlertDescription>
-                        {taskOpen.approvalNote && <p className="whitespace-pre-wrap text-foreground">{taskOpen.approvalNote}</p>}
-                        <p className={live ? "font-mono text-xs whitespace-pre-wrap" : undefined}>{taskOpen.approval}</p>
-                      </AlertDescription>
+                    <div className={cn("overflow-hidden rounded-xl border", taskOpen.destructive ? "border-destructive/30" : "border-warning/25")}>
+                      <div className={cn("flex h-10 items-center gap-2 px-4 text-sm", taskOpen.destructive ? "bg-destructive/10 text-destructive" : "bg-warning-soft text-warning")}>
+                        <Hand className="size-4 shrink-0" aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}
+                      </div>
+                      <div className="flex flex-col gap-1.5 px-4 py-3.5 text-sm">
+                        {taskOpen.approvalNote && <p className="whitespace-pre-wrap">{taskOpen.approvalNote}</p>}
+                        <p className={cn("whitespace-pre-wrap", live ? "font-mono text-xs leading-relaxed text-muted-foreground" : !!taskOpen.approvalNote && "text-muted-foreground")}>{taskOpen.approval}</p>
+                      </div>
                       {taskOpen.affected && (
-                        <div className="col-start-2">
+                        <div className="border-t px-4 py-2">
                           <ul className="divide-y text-sm tabular-nums">
                             {(showAllAffected ? taskOpen.affected : taskOpen.affected.slice(0, 5)).map((item) => <li key={item} className="py-1.5">{item}</li>)}
                           </ul>
@@ -487,7 +491,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                           )}
                         </div>
                       )}
-                    </Alert>
+                    </div>
                   )}
                   {live && openKey && detail.error && !detail.data && (
                     <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
@@ -495,6 +499,15 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {/* What came of it reads first; the goal, often an automation's whole instructions, folds to a few lines. */}
                   {/* The list row is all there is until the task's own answer arrives. */}
                   {live && detail.isPending && <TaskSkeleton />}
+                  {live && detail.data && (taskOpen.status === "running" || taskOpen.status === "queued") && (
+                    <div role="status" className="overflow-hidden rounded-xl border">
+                      <div className="flex h-10 items-center gap-2 bg-muted/50 px-4 text-sm">
+                        {taskOpen.status === "running" ? <Spinner aria-hidden="true" className="shrink-0 text-info-border" /> : <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                        {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，轮到后自动开始")}
+                      </div>
+                      <p className="border-t px-4 py-3.5 text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
+                    </div>
+                  )}
                   {taskOpen.result && (
                     <div className="overflow-hidden rounded-xl border">
                       <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
@@ -502,8 +515,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     </div>
                   )}
                   {taskOpen.error && (
-                    <div className="overflow-hidden rounded-xl border border-destructive/40">
-                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm text-destructive">{tr("错误")}</div>
+                    <div className="overflow-hidden rounded-xl border">
+                      <div className="flex h-10 items-center gap-2 bg-muted/50 px-4 text-sm"><CircleX className="size-4 shrink-0 text-destructive" aria-hidden="true" />{tr("没有完成")}</div>
                       {taskOpen.errorNote && <p className="border-t px-4 py-3.5 text-sm">{taskOpen.errorNote}</p>}
                       <pre className={cn("px-4 text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote ? "pb-3.5 text-muted-foreground" : "border-t py-3.5")}>{taskOpen.error}</pre>
                     </div>
@@ -583,12 +596,13 @@ export function ActivityPage({ sub }: { sub?: string }) {
           <form
             id="create"
             className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6 max-sm:px-4"
+            noValidate
             onSubmit={(e) => {
               e.preventDefault()
               const form = new FormData(e.currentTarget)
               const title = String(form.get("title") ?? "").trim()
               const goal = String(form.get("goal") ?? "").trim()
-              if (!goal) { toast.error(tr("请输入任务目标。")); return }
+              if (!goal) { setGoalMissing(true); return }
               const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
               if (live) { creation.mutate({ title: taskTitle, goal }); return }
               const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
@@ -600,7 +614,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} required />
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
+                {goalMissing && <FieldError>{tr("请输入任务目标。")}</FieldError>}
                 <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
               </Field>
               {/* Core runs a console task on the org's task model as the signed-in person, with no

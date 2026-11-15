@@ -11,7 +11,7 @@ import { MenuSelect } from "@/components/menu-select"
 //   row, every cell in the primary ink.
 import * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ArrowUpDown, Ellipsis, Inbox, ListFilter, Search, X } from "lucide-react"
+import { ArrowUpDown, Ellipsis, FileQuestion, Inbox, ListFilter, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -24,6 +24,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
+import { ApiError, errorText } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
@@ -310,6 +311,17 @@ export function PageEmpty({ icon, title, description, children, compact }: { ico
   )
 }
 
+// A list or a detail page that could not be read: the empty state's shape, saying what went wrong
+// in plain words, with the way to try again.
+export function LoadError({ title, error, retry }: { title: string; error: unknown; retry?: () => void }) {
+  const status = error instanceof ApiError ? error.status : 0
+  return (
+    <PageEmpty icon={!status ? <WifiOff /> : status === 404 ? <FileQuestion /> : <TriangleAlert />} title={title} description={errorText(error)}>
+      {retry && <Button variant="secondary" onClick={retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>}
+    </PageEmpty>
+  )
+}
+
 // Compact empty states inside cards share one spacing and border treatment.
 export function InlineEmpty({ children, className }: { children: React.ReactNode; className?: string }) {
   return <Empty className={cn("flex-none rounded-lg border py-5", className)}><EmptyDescription>{children}</EmptyDescription></Empty>
@@ -356,10 +368,9 @@ export function FillerRows({ paged, cols }: { paged: Paged; cols: number }) {
 // The one pager every list draws: where you are on the left; previous, the pages that can be
 // reached (a list too long for all of them keeps the ends and the current one's neighbours),
 // next on the right.
-export function PagerBar({ from, to, total, label, pages, previous, next }: {
-  from: number; to: number; total: number
-  // Said instead of the range, where the rows shown are not a plain slice of the total.
-  label?: string
+export function PagerBar({ label, pages, previous, next }: {
+  // Where you are: the page and the total (a range of rows would not hold where rows fold).
+  label: string
   pages: ({ n: number; active?: boolean; go?: () => void } | "gap")[]
   previous?: () => void; next?: () => void
 }) {
@@ -367,7 +378,7 @@ export function PagerBar({ from, to, total, label, pages, previous, next }: {
   const on = (f?: () => void) => (e: React.MouseEvent) => { e.preventDefault(); f?.() }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground tabular-nums">{label ?? tr("第 {0}–{1} 条，共 {2} 条", [from, to, total])}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{label}</span>
       <Pagination aria-label={tr("分页")} className="mx-0 w-auto">
         <PaginationContent>
           <PaginationItem><PaginationPrevious text={tr("上一页")} href="#" aria-label={tr("上一页")} tabIndex={previous ? undefined : -1} aria-disabled={!previous} className={previous ? "" : off} onClick={on(previous)} /></PaginationItem>
@@ -391,7 +402,7 @@ export function TablePager({ paged }: { paged: Paged }) {
   if (paged.pages < 2) return null
   const { page, pages } = paged
   const items = pageItems(page, pages, paged.setPage)
-  return <PagerBar from={paged.start + 1} to={paged.start + paged.rows.length} total={paged.total} pages={items}
+  return <PagerBar label={tr("第 {0} 页，共 {1} 条", [page, paged.total])} pages={items}
     previous={page > 1 ? () => paged.setPage(page - 1) : undefined} next={page < pages ? () => paged.setPage(page + 1) : undefined} />
 }
 

@@ -4,7 +4,7 @@
 // (console/locales), carried over.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CircleAlert, Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
+import { Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
@@ -25,11 +25,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { brand } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { stateOf, type Provider } from "@/lib/integrations"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
 const POLL = 2500
@@ -43,7 +43,6 @@ const ABOUT: Record<string, [string, string]> = {
   code_packages: ["安装软件包", "程序需要某个库时，让 Stevin 在代码沙箱里安装 Python 软件包。"],
 }
 const localized = (p: Provider): Provider => lang === "zh" && ABOUT[p.id] ? { ...p, title: ABOUT[p.id][0], description: ABOUT[p.id][1] } : { ...p, title: brand(p.title), description: brand(p.description) }
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const label = (zh: string) => tr(zh)
 const yours = (p: Provider) => p.connected || (!!p.session && p.session.state !== "error" && p.session.state !== "done")
 
@@ -91,12 +90,7 @@ function LiveIntegrationList() {
   const write = can("integrations:write")
 
   if (list.error && !list.data) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{tr("集成加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(list.error)}</AlertDescription>
-      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void list.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-    </Alert>
+    <LoadError title={tr("集成加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
@@ -169,11 +163,7 @@ function LiveIntegration({ id }: { id: string }) {
   })
 
   if (query.error && !p) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个集成") : tr("集成加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(query.error)}</AlertDescription>
-    </Alert>
+    <LoadError title={query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个集成") : tr("集成加载失败")} error={query.error} />
   )
   if (!p) return <DetailSkeleton />
   const s = stateOf(p, label)

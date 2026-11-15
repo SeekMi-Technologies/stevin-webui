@@ -227,11 +227,12 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
         <CardContent className="flex flex-col gap-5 px-[26px]">
           {step === "email" && <>
             <LoginHeading />
-            <form onSubmit={(event) => { event.preventDefault(); go("password") }}>
+            <form noValidate onSubmit={(event) => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(email.trim() ? tr("邮箱格式不对") : tr("请输入邮箱")); return } go("password") }}>
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="email">{tr("邮箱")}</FieldLabel>
-                  <Input className="h-9 text-sm" id="email" type="email" autoComplete="username" placeholder="name@example.com" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} required />
+                  <Input className="h-9 text-sm" id="email" type="email" autoComplete="username" placeholder="name@example.com" autoFocus value={email} onChange={(event) => { setEmail(event.target.value); setError("") }} aria-invalid={!!error || undefined} aria-describedby={error ? "email-error" : undefined} />
+                  {error && <FieldError id="email-error">{error}</FieldError>}
                 </Field>
                 <Button type="submit" className="h-9 w-full">{tr("继续|登录")}</Button>
               </FieldGroup>
@@ -279,13 +280,13 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                 </FieldGroup>
               </form>
             ) : (
-            <form key="password" onSubmit={(event) => { event.preventDefault(); void loginWithPassword() }}>
+            <form key="password" noValidate onSubmit={(event) => { event.preventDefault(); if (!password) { setError(tr("请输入密码")); return } void loginWithPassword() }}>
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
                   {/* The same Input as 邮箱 (so the two boxes match), the eye laid over its right end. */}
                   <div className="relative">
-                    <Input className="h-9 pr-10 text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" autoFocus value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
+                    <Input className="h-9 pr-10 text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" autoFocus value={password} onChange={(event) => { setPassword(event.target.value); setError("") }} disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
                     <Button type="button" variant="ghost" size="icon-xs" className="absolute top-1/2 right-1.5 size-7 h-7! -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground aria-pressed:text-foreground" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
                   </div>
                   {error && <FieldError id="password-error">{error}</FieldError>}

@@ -1,6 +1,7 @@
-import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Hand, LoaderCircle } from "lucide-react"
+import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Hand } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { STATUS_LABEL, type TaskStatus } from "@/data"
 
@@ -17,7 +18,7 @@ const ICON: Record<Tone, { icon: typeof CircleCheck; className: string }> = {
   warn: { icon: CircleAlert, className: "text-warning" },
   bad: { icon: CircleX, className: "text-destructive" },
   idle: { icon: CircleDashed, className: "text-muted-foreground" },
-  running: { icon: LoaderCircle, className: "text-info-border motion-safe:animate-spin" },
+  running: { icon: Spinner as unknown as typeof CircleCheck, className: "text-info-border" },
 }
 
 export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeof CircleCheck; className?: string }) {

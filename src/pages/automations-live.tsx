@@ -34,16 +34,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
 import { lang, tr } from "@/i18n"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { stamp } from "@/lib/tasks"
 import { useSession } from "@/session"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const path = (id: string) => `/api/automations/${encodeURIComponent(id)}`
 const when = (iso: string | null | undefined) => stamp(iso || null)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? "—"
 const KIND_ICON: Record<string, typeof Zap> = { schedule: CalendarClock, github: GitBranch, custom: Webhook, feishu_base: Table2 }
@@ -105,12 +104,7 @@ function LiveAutomationList() {
     return () => window.removeEventListener("hl:new-automation", on)
   }, [])
   if (list.error && !list.data) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{tr("自动化加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(list.error)}</AlertDescription>
-      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void list.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-    </Alert>
+    <LoadError title={tr("自动化加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
@@ -260,11 +254,7 @@ function LiveAutomation({ id }: { id: string }) {
   })
   const a = detail.data
   if (detail.error && !a) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个自动化") : tr("自动化加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(detail.error)}</AlertDescription>
-    </Alert>
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个自动化") : tr("自动化加载失败")} error={detail.error} />
   )
   if (!a) return <DetailSkeleton />
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
@@ -420,7 +410,7 @@ function LiveAutomation({ id }: { id: string }) {
 
 function EditAutomation({ id }: { id: string }) {
   const detail = useQuery({ queryKey: ["automations", "one", id], queryFn: () => api<AutomationDetail>(path(id)) })
-  if (detail.error) return <Alert variant="destructive"><CircleAlert /><AlertTitle>{tr("自动化加载失败")}</AlertTitle><AlertDescription>{errorText(detail.error)}</AlertDescription></Alert>
+  if (detail.error) return <LoadError title={tr("自动化加载失败")} error={detail.error} />
   if (!detail.data) return <DetailSkeleton />
   return <AutomationForm initial={detail.data} />
 }

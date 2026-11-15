@@ -33,7 +33,7 @@ import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 import { UsagePage } from "@/pages/usage"
 import { logout } from "@/lib/auth-api"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
@@ -129,27 +129,27 @@ export function SettingsDialog() {
         // Esc leaves a field being edited first; the dialog closes on the next one.
         onEscapeKeyDown={(e) => { if (active) { e.preventDefault(); request(() => {}) } }}
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
-        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
           <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账户、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
-          {/* The sections: a column at the left; on a phone a row that scrolls sideways. */}
+          {/* The sections: a column at the left; on a phone all of them laid out, wrapping. */}
           <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-3 border-r p-4 md:w-64 max-md:border-r-0 max-md:border-b max-md:p-2">
             <InputGroup className="max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
             </InputGroup>
-            <div className="flex flex-col gap-3 max-md:flex-row max-md:gap-1 max-md:overflow-x-auto max-md:pr-8 max-md:[scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]">
+            <div className="flex flex-col gap-3 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
                 <React.Fragment key={i}>
                   {i > 0 && <Separator className="mx-3 w-auto! max-md:hidden" />}
-                  <div className="flex flex-col gap-0.5 max-md:flex-row">
+                  <div className="flex flex-col gap-0.5 max-md:contents">
                     {g.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => request(() => setSection(s.id))}
-                        className={cn("h-9 justify-start gap-3 px-3 font-normal max-md:shrink-0", section === s.id && "bg-accent")}>
+                        className={cn("h-9 justify-start gap-3 px-3 font-normal max-md:h-8 max-md:gap-1.5 max-md:px-2.5", section === s.id && "bg-accent")}>
                         <s.icon data-icon="inline-start" />{s.label}
                       </Button>
                     ))}
@@ -333,7 +333,6 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   return null
 }
 
-const errorText = (e: unknown) => e instanceof ApiError && typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
 const LIVE_SECTIONS: SectionId[] = ["account", "workspace", "models", "identities"]
 const MODEL_KINDS: { kind: ModelKind; label: string; desc: string }[] = [
   { kind: "chat", label: MODEL_ROLES[0].label, desc: MODEL_ROLES[0].desc },

@@ -4,7 +4,7 @@
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
 import * as React from "react"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CircleAlert, ExternalLink, Eye, Info, Plug, PlugZap, Plus, RefreshCw, RotateCw, Server, Trash2, TriangleAlert } from "lucide-react"
+import { ChevronDown, ExternalLink, Eye, Info, Plug, PlugZap, Plus, RefreshCw, Server, Trash2, TriangleAlert } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
@@ -20,22 +20,21 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { tr } from "@/i18n"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { ACCESS, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
-import { ListSkeleton } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
-const errorText = (e: unknown) => e instanceof ApiError ? (typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")) : tr("请求失败，请重试")
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
 
 function Logo({ src, title, size }: { src?: string; title: string; size?: "default" | "lg" }) {
@@ -92,12 +91,7 @@ function LiveMcpList() {
   })
 
   if (installed.error && !installed.data) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{tr("MCP 加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(installed.error)}</AlertDescription>
-      <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void installed.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-    </Alert>
+    <LoadError title={tr("MCP 加载失败")} error={installed.error} retry={() => void installed.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
@@ -307,11 +301,7 @@ function LiveMcp({ id }: { id: string }) {
 
   const m = detail.data
   if (detail.error && !m) return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个 MCP") : tr("MCP 加载失败")}</AlertTitle>
-      <AlertDescription>{errorText(detail.error)}</AlertDescription>
-    </Alert>
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个 MCP") : tr("MCP 加载失败")} error={detail.error} />
   )
   if (!m) return <DetailSkeleton />
   const s = mcpState(m.status, m.connected)
@@ -374,11 +364,12 @@ function ConnectSessionNote({ session }: { session: McpSession | null }) {
 function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onConnect: (fields: Record<string, string>) => void }) {
   const fields = (m.auth?.fields ?? []).filter((f) => f.stage !== "header")
   const [values, setValues] = React.useState<Record<string, string>>({})
+  const [missing, setMissing] = React.useState(false)
   const stages = [["account", null], ["config", tr("应用身份（本部署在对方那里注册的应用，所有人共用，选填）")]] as const
   return (
     <Block title={tr("连接账号")} hint={fields.length ? tr("填好后连接；密钥只存在服务器上，不会回传到浏览器。") : tr("会打开对方的授权页面，授权后回到这里。")}>
       <CardContent className="border-t px-5 py-4">
-        <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onConnect(Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()))) }}>
+        <form noValidate className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (fields.some((f) => f.required && !(values[f.name] ?? "").trim())) { setMissing(true); return } onConnect(Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()))) }}>
           {m.dcr === "failed" && <p className="text-sm text-destructive">{tr("上次没能读到对方的授权信息，不确定是否需要应用身份。点连接会再试一次。")}</p>}
           {stages.map(([stage, title]) => {
             const group = fields.filter((f) => f.stage === stage)
@@ -387,7 +378,8 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
               {title && <p className="text-xs text-muted-foreground">{title}</p>}
               {group.map((f) => <Field key={f.name}>
                 <FieldLabel htmlFor={`auth-${f.name}`}>{f.name === "token" ? tr("令牌") : f.label}{!f.required && <span className="font-normal text-muted-foreground">{tr("（选填）")}</span>}</FieldLabel>
-                <Input id={`auth-${f.name}`} type={f.secret ? "password" : "text"} autoComplete="off" required={f.required} placeholder={f.description} value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+                <Input id={`auth-${f.name}`} type={f.secret ? "password" : "text"} autoComplete="off" aria-invalid={(missing && f.required && !(values[f.name] ?? "").trim()) || undefined} placeholder={f.description} value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+                {missing && f.required && !(values[f.name] ?? "").trim() && <FieldError>{tr("这一项必填")}</FieldError>}
               </Field>)}
             </FieldGroup>
           })}
