@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Check, Copy, FileQuestion, RotateCw, Search, TriangleAlert, WifiOff } from "lucide-react"
+import { FileQuestion, RotateCw, TriangleAlert, WifiOff } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -37,7 +37,6 @@ export function NotFoundPage() {
   return (
     <StatusPage icon={<FileQuestion />} code="404" title={tr("这个页面不存在")} actions={<>
       <Button asChild><a href="/">{tr("回到活动")}</a></Button>
-      <Button variant="outline" onClick={() => window.dispatchEvent(new CustomEvent("hl:search"))}><Search data-icon="inline-start" />{tr("搜索")}</Button>
     </>}>
       {tr("请检查地址，或返回活动页。")}
     </StatusPage>
@@ -61,18 +60,15 @@ export function OfflinePage() {
   )
 }
 
-// A page that failed to load: the error's id to hand an admin, retry first.
-export function ErrorPage() {
-  const id = "ERR-7F3A21"
-  const [copied, setCopied] = useState(false)
+// A page that failed to load, or one that broke while drawing: retry first. The code is the
+// status core answered with; an error that has none (a page that threw) shows no code.
+export function ErrorPage({ error }: { error?: unknown }) {
+  const status = (error as { status?: unknown } | undefined)?.status
   return (
-    <StatusPage icon={<TriangleAlert />} code="500" title={tr("这一页没能加载")} actions={<>
+    <StatusPage icon={<TriangleAlert />} code={typeof status === "number" && status >= 400 ? String(status) : undefined} title={tr("这一页没能加载")} actions={
       <Button onClick={() => location.reload()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-      <Button variant="outline" onClick={() => { navigator.clipboard?.writeText(id).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
-        {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{tr("复制错误编号")}
-      </Button>
-    </>}>
-      {tr("可以重试一次。如果还是不行，把错误编号")} <code className="font-mono text-foreground">{id}</code> {tr("发给管理员。")}
+    }>
+      {tr("可以重试一次。如果还是不行，请联系管理员。")}
     </StatusPage>
   )
 }

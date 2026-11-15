@@ -49,7 +49,7 @@ function LiveSession({ children }: { children: React.ReactNode }) {
   // A seeded password must be changed before anything else (core's own pages force /account).
   const mustChange = !!data?.user.must_change_password
   React.useEffect(() => { if (mustChange) openSettings("account") }, [mustChange])
-  if (error && (error as { status?: number }).status !== 401) return <div className="mx-auto max-w-[970px] px-6"><ErrorPage /></div>
+  if (error && (error as { status?: number }).status !== 401) return <div className="mx-auto max-w-[970px] px-6"><ErrorPage error={error} /></div>
   if (!data) return <div aria-busy="true" className="h-svh" />
   return <Context.Provider value={sessionFor(data, true)}>{children}</Context.Provider>
 }
