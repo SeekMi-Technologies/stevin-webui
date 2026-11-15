@@ -178,7 +178,8 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead, loadin
   lead?: React.ReactNode
 }) {
   // A segment from a stale or hand-edited address that this list does not have: open the first.
-  const known = tabs.some((t) => t.value === value)
+  // Not while core answers: the segments it decides are not known yet, and the address must hold.
+  const known = loading || tabs.some((t) => t.value === value)
   React.useEffect(() => { if (!known && tabs[0]) onValueChange(tabs[0].value) })
   return (
     <div className="@container">

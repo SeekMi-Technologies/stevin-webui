@@ -256,7 +256,7 @@ export function PeoplePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={acct} onValueChange={setAcct} tabs={[
+      <ListToolbar loading={live && !view.data} value={acct} onValueChange={setAcct} tabs={[
         { value: "all", label: tr("全部"), count: items.length },
         // Below people:accounts core sends no account state, so there is nothing to split by.
         ...(withAccounts ? [
