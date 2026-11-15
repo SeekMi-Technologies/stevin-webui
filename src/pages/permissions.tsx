@@ -1,4 +1,5 @@
 import { useDraftGuard } from "@/components/draft-guard"
+import { useUrlState } from "@/lib/url-state"
 import { ListToolbar, PageEmpty } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock, ShieldCheck } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
@@ -284,7 +285,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   // 权限已保存 stays a moment, then the bar goes.
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(false), 2200); return () => clearTimeout(t) }, [saved])
   // As every list page: segments over the table, 全部 and 已修改 (only what differs from the default).
-  const [view, setView] = useState("all")
+  const [view, setView] = useUrlState("view", "all")
   const onlyCustom = view === "custom"
 
   const total = GROUPS.reduce((n, g) => n + perms[g.id].length, 0)

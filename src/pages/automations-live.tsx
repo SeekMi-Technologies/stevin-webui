@@ -4,6 +4,7 @@
 // form whose fields are the agent tool's own (title, instructions, triggers, model, MCP scope,
 // webhook filter, max runs per hour). Run now, retry a run, rotate the webhook key and cancel are
 // buttons on the page. Core has no pause: an automation runs until it is cancelled.
+import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, CalendarClock, CircleAlert, Copy, Eye, GitBranch, KeyRound, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
@@ -88,7 +89,7 @@ function LiveAutomationList() {
   const { can } = useSession()
   const list = useQuery({ queryKey: ["automations", "list"], queryFn: () => api<{ automations: CoreAutomation[] } & ModelAccess>("/api/automations"), refetchInterval: 15_000 })
   const items = list.data?.automations ?? []
-  const [kind, setKind] = React.useState("all")
+  const [kind, setKind] = useUrlState("kind", "all")
   // An automation with both a schedule and an event trigger belongs under both tabs.
   const hasSchedule = (a: CoreAutomation) => a.triggers.some((t) => t.type === "schedule")
   const rows = items.filter((a) => kind === "all" || (kind === "schedule" ? hasSchedule(a) : eventDriven(a)))

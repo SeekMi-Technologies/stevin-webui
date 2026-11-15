@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
 import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
@@ -26,18 +26,22 @@ import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE_IDS } from "@/components/customize"
-import { ActivityPage } from "@/pages/activity"
-import { AutomationsPage } from "@/pages/automations"
-import { IntegrationsPage } from "@/pages/integrations"
-import { LibraryPage } from "@/pages/library"
-import { LivePage } from "@/pages/live"
-import { McpsPage } from "@/pages/mcps"
-import { PeoplePage } from "@/pages/people"
-import { PermissionsPage } from "@/pages/permissions"
-import { SkillsPage } from "@/pages/skills"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
 import { useNavigationGuard } from "@/components/draft-guard"
+import { lazyPage } from "@/lib/lazy-page"
+import { ListSkeleton } from "@/components/page-table"
+
+// Each page is a chunk of its own: the shell and the page in front are all a first load reads.
+const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
+const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
+const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) => m.IntegrationsPage))
+const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
+const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
+const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
+const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
+const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
+const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
 
 const NAV = [
   {
@@ -60,7 +64,7 @@ const NAV = [
     ],
   },
   {
-    id: "org", label: tr("组织"), icon: Building2,
+    id: "org", label: tr("工作区"), icon: Building2,
     items: [
       { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
       { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
@@ -176,7 +180,7 @@ function AppSidebar({ route }: { route: string }) {
   const { theme, setTheme } = useTheme()
   const sidebar = useSidebar_()
   const { me } = useSession()
-  const displayName = me.user.name || me.user.email || tr("账户")
+  const displayName = me.user.name || me.user.email || tr("账号")
   // The organisation is core's (/api/me); without a name, the workspace's own address.
   const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
@@ -247,11 +251,11 @@ function AppSidebar({ route }: { route: string }) {
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" tooltip={tr("账户")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
+                <SidebarMenuButton size="lg" tooltip={tr("账号")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-7"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
                   <span className="min-w-0 truncate text-sm group-data-[collapsible=icon]:hidden"><span className="font-medium">{displayName}</span>{me.plan_name && <><span className="mx-1.5 text-muted-foreground/60">/</span><span className="text-muted-foreground">{me.plan_name}</span></>}</span>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-                  <span className="sr-only">{tr("账户")}</span>
+                  <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="min-w-60">
@@ -411,7 +415,7 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id}><Page key={cur.id} sub={detail ? sub : undefined} /></PageGate>}
+              {status ? <status.page /> : <PageGate id={cur.id}><Suspense fallback={<ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>

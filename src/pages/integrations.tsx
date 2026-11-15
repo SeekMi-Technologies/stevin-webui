@@ -1,4 +1,5 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useUrlState } from "@/lib/url-state"
 import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
@@ -44,7 +45,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(() => seed)
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const [disconnecting, setDisconnecting] = useState<Integration | null>(null)
-  const [view, setView] = useState("yours")
+  const [view, setView] = useUrlState("view", "yours")
   const set = (id: string, status: Integration["status"]) => setItems((all) => all.map((i) => (i.id === id ? { ...i, status } : i)))
   const shown = sub ? items.find((i) => i.id === sub) : undefined
 

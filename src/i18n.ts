@@ -10,7 +10,8 @@ import { en } from "@/en"
 export type Lang = "zh" | "en"
 const KEY = "hl-lang"
 
-export const lang: Lang = (() => { try { return localStorage.getItem(KEY) === "en" ? "en" : "zh" } catch { return "zh" } })()
+// English unless this browser chose Chinese.
+export const lang: Lang = (() => { try { return localStorage.getItem(KEY) === "zh" ? "zh" : "en" } catch { return "en" } })()
 document.documentElement.lang = lang === "en" ? "en" : "zh-CN"
 
 export function setLang(next: Lang) {

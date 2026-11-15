@@ -1,4 +1,5 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useUrlState } from "@/lib/url-state"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useState } from "react"
 import { ChevronDown, Eye, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
@@ -36,7 +37,7 @@ export function McpsPage({ sub }: { sub?: string }) {
 
 function DemoMcpsPage({ sub }: { sub?: string }) {
   const [installed, setInstalled] = useState(() => [...mcpInstalled])
-  const [view, setView] = useState("yours")
+  const [view, setView] = useUrlState("view", "yours")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
   useEffect(() => {

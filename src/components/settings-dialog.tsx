@@ -31,7 +31,7 @@ import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
-import { UsagePage } from "@/pages/usage"
+import { lazyPage } from "@/lib/lazy-page"
 import { logout } from "@/lib/auth-api"
 import { api, ApiError, errorText } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
@@ -43,8 +43,8 @@ type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" |
 // `find` is what a section holds, so the search reaches a setting by its own name.
 const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
   [
-    { id: "account", label: tr("账户"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
-    { id: "workspace", label: tr("工作区"), icon: Building2, find: [tr("组织名称"), tr("工作区地址")] },
+    { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
+    { id: "workspace", label: tr("工作区"), icon: Building2, find: [tr("工作区名称"), tr("工作区地址")] },
     { id: "billing", label: tr("套餐与用量"), icon: CreditCard, find: [] },
   ],
   [
@@ -78,6 +78,9 @@ const ValueText = ({ children }: { children: React.ReactNode }) => <span classNa
 // (a /usage or /account address) waits here for the dialog to pick up.
 let listening = false
 let queued: SectionId | null = null
+// 套餐与用量 draws charts: the chart library is read when that section is first opened.
+const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
+
 export const openSettings = (section: SectionId = "account") => {
   if (listening) window.dispatchEvent(new CustomEvent("hl:settings", { detail: section }))
   else queued = section
@@ -132,7 +135,7 @@ export function SettingsDialog() {
         className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
           <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
-          <DialogDescription className="sr-only">{tr("你的账户、外观、模型和语音")}</DialogDescription>
+          <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
@@ -301,10 +304,10 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     </Block>
   </>
   if (id === "workspace") return <Block title={tr("工作区")} description={tr("名称和地址的修改对整个工作区生效。")}>
-    <TextSetting id="s-org" label={tr("组织名称")} value={data.org} onSave={(org) => setData((d) => ({ ...d, org }))} validate={(v) => !v.trim() ? tr("请输入组织名称。") : undefined} />
+    <TextSetting id="s-org" label={tr("工作区名称")} value={data.org} onSave={(org) => setData((d) => ({ ...d, org }))} validate={(v) => !v.trim() ? tr("请输入工作区名称。") : undefined} />
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
   </Block>
-  if (id === "billing") return <UsagePage />
+  if (id === "billing") return <React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense>
   if (id === "appearance") return <Block title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
     <ConfirmSetting immediate label={tr("主题")} value={theme} display={(v) => ({ light: tr("浅色"), dark: tr("深色"), system: tr("跟随系统") })[v]} onSave={setTheme}>
       {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as typeof theme)} label={tr("主题")} className={SETTING_CONTROL} options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />}
@@ -381,7 +384,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     </Block>
   </>
   if (id === "workspace") return <Block title={tr("工作区")}>
-    <SettingRow inline label={tr("组织名称")}><ValueText>{me.org_name || "—"}</ValueText></SettingRow>
+    <SettingRow inline label={tr("工作区名称")}><ValueText>{me.org_name || "—"}</ValueText></SettingRow>
     <SettingRow inline label={tr("工作区地址")}><ValueText>{window.location.host}</ValueText></SettingRow>
   </Block>
   if (id === "models") {

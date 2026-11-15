@@ -1,4 +1,5 @@
 import { useDraftGuard } from "@/components/draft-guard"
+import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
@@ -91,7 +92,7 @@ function InviteCard({ open, members, onInvite }: { open: boolean; members: Perso
     for (const r of filled) {
       const e = r.email.trim().toLowerCase()
       if (!EMAIL.test(e)) errs[r.key] = tr("请输入有效的邮箱地址。")
-      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("此用户已是工作区成员。")
+      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("此人已是工作区成员。")
       else if (seen.has(e)) errs[r.key] = tr("此邮箱已在邀请列表中。")
       seen.add(e)
     }
@@ -199,8 +200,8 @@ export function PeoplePage() {
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
   })
-  const [role, setRole] = useState("all")
-  const [acct, setAcct] = useState("all")
+  const [role, setRole] = useUrlState<string>("role", "all", ["all", ...ROLES])
+  const [acct, setAcct] = useUrlState("acct", "all")
   const [disabling, setDisabling] = useState<Person | null>(null)
   const [revoking, setRevoking] = useState<Person | null>(null)
   // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.

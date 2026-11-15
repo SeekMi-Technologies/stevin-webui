@@ -2,6 +2,7 @@
 // summaries from the directory) and what can be (GET /api/resources/catalog); a server's own
 // page reads GET /api/resources/{id} and drives install, connect (OAuth link or typed key),
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
+import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ExternalLink, Eye, Info, Plug, PlugZap, Plus, RefreshCw, Server, Trash2, TriangleAlert } from "lucide-react"
@@ -50,7 +51,7 @@ function LiveMcpList() {
   const { can } = useSession()
   const write = can("resources:write")
   const queries = useQueryClient()
-  const [view, setView] = React.useState("yours")
+  const [view, setView] = useUrlState("view", "yours")
   const [custom, setCustom] = React.useState(false)
   const [q, setQ] = React.useState("")
   React.useEffect(() => {
