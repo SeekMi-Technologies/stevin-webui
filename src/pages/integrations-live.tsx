@@ -32,10 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
-// Read every 2.5 s while a connection is being set up (its link and state change under the page),
-// every 30 s otherwise.
-const connecting = (p?: Provider) => p?.session?.state === "starting" || p?.session?.state === "pending"
-const poll = (busy: boolean) => (busy ? 2500 : 30_000)
+const POLL = 2500
 // Core's catalog describes its integrations in English only; the ones it ships are said here in
 // the page's language, anything else as core wrote it.
 const ABOUT: Record<string, [string, string]> = {
@@ -84,7 +81,7 @@ export function LiveIntegrationsPage({ sub }: { sub?: string }) {
 
 function LiveIntegrationList() {
   const { can } = useSession()
-  const list = useQuery({ queryKey: ["integrations", "list"], queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"), refetchInterval: (q) => poll(!!q.state.data?.integrations.some(connecting)) })
+  const list = useQuery({ queryKey: ["integrations", "list"], queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"), refetchInterval: POLL })
   const [view, setView] = React.useState("yours")
   const items = (list.data?.integrations ?? []).map(localized)
   const rows = items.filter((p) => (view === "yours") === yours(p))
@@ -147,7 +144,7 @@ function LiveIntegration({ id }: { id: string }) {
   const { can } = useSession()
   const queries = useQueryClient()
   const write = can("integrations:write")
-  const query = useQuery({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`), refetchInterval: (q) => poll(connecting(q.state.data)) })
+  const query = useQuery({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`), refetchInterval: POLL })
   const connect = useConnect(id)
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
   const post = useMutation({

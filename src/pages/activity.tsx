@@ -64,7 +64,7 @@ const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
 
 // Core's ledger, read in chunks and shown a page of rows at a time: a folded run takes one row, so
 // a page reads on until it has its rows (or the ledger ends). The first chunk follows the newest
-// rows (polled: fast while one of them is moving, slowly otherwise); later chunks hold its anchor so rows don't
+// rows (polled, as core's own board does every 3 s); later chunks hold its anchor so rows don't
 // slide under them.
 const CHUNK = 50
 function useTaskFeed(filter: TaskFilter, live: boolean) {
@@ -81,8 +81,7 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
     getNextPageParam: (last, all) => last.next_cursor && all[0].anchor ? { anchor: all[0].anchor, cursor: last.next_cursor } : undefined,
     enabled: live,
     // A first read that failed waits for 重试: polling on would wipe the error every 3 s.
-    // Every 3 s while a task in the newest chunk is queued or running, every 15 s once all are at rest.
-    refetchInterval: (q) => q.state.error && !q.state.data ? false : q.state.data?.pages[0]?.tasks.some((t) => t.status === "queued" || t.status === "in_progress") ? 3000 : 15_000,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : 3000,
     placeholderData: keepPreviousData,
   })
   const chunks = query.data?.pages

@@ -239,7 +239,7 @@ const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").repla
 function LiveAutomation({ id }: { id: string }) {
   const queries = useQueryClient()
   const detail = useQuery({ queryKey: ["automations", "one", id], queryFn: () => api<AutomationDetail>(path(id)) })
-  const events = useQuery({ queryKey: ["automations", "events", id], queryFn: () => api<Events>(`${path(id)}/events`), refetchInterval: (q) => q.state.data?.rows.some((r) => r.outcome === "running") ? 5000 : 30_000 })
+  const events = useQuery({ queryKey: ["automations", "events", id], queryFn: () => api<Events>(`${path(id)}/events`), refetchInterval: 10_000 })
   const [running, setRunning] = React.useState(false)
   const [cancelling, setCancelling] = React.useState(false)
   const [rotating, setRotating] = React.useState(false)
