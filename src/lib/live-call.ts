@@ -1,5 +1,5 @@
 // A live voice session with core, the protocol of console/static/live.js:
-//   1. POST /api/live/session  → admission {call_sid, stream_sid, token}
+//   1. Obtain microphone permission, then POST /api/live/session  → admission {call_sid, stream_sid, token}
 //   2. the microphone (telephone band: a 150 Hz high-pass, so hum never holds a turn open),
 //      into an RTCPeerConnection with an "oai-events" data channel, ICE gathered in full
 //   3. WS /api/live/control (same origin, NO query string — core refuses one), first message
@@ -23,7 +23,7 @@ export type Job = {
   at: number
   deciding?: "yes" | "no" | ""; error?: string
 }
-export type CallError = "unavailable" | "refused" | "mic" | "dropped"
+export type CallError = "unavailable" | "refused" | "mic" | "network" | "dropped"
 
 const RATE = 24000
 const HIGHPASS_HZ = 150
@@ -49,11 +49,13 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   // current call: a call cancelled mid-startup (the page left while the admission, the
   // microphone prompt or ICE was pending) releases what it got and goes no further, and an
   // old socket can never tear down a newer call.
-  type Call = { ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; ending?: boolean }
+  type Call = { ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; ending?: boolean; connectTimeout?: ReturnType<typeof setTimeout> }
   const r = React.useRef<Call>({})
   const alive = React.useRef(true)
 
   const release = React.useCallback((c: Call) => {
+    clearTimeout(c.connectTimeout)
+    if (c.pc) c.pc.onconnectionstatechange = null
     if (c.ws) {
       c.ws.onopen = c.ws.onmessage = c.ws.onerror = c.ws.onclose = null
       if (c.ws.readyState === WebSocket.CONNECTING || c.ws.readyState === WebSocket.OPEN) {
@@ -160,15 +162,6 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     setLines([])
     setJobs([])
     setState("connecting")
-    let admission: { call_sid: string; stream_sid: string; token: string }
-    try {
-      const res = await fetch("/api/live/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
-      if (gone()) return release(c)
-      if (res.status === 401) { window.location.assign("/login?next=/live"); return }
-      if (!res.ok) return fail(res.status === 503 ? "unavailable" : "refused", c)
-      admission = await res.json()
-    } catch { return fail("refused", c) }
-    if (gone()) return release(c)
     try {
       const plain = !hifi
       c.mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: plain, autoGainControl: plain, echoCancellation: plain } })
@@ -183,6 +176,14 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       lower.connect(dest)
       c.out = dest.stream
     } catch { return fail("mic", c) }
+    let admission: { call_sid: string; stream_sid: string; token: string }
+    try {
+      const res = await fetch("/api/live/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
+      if (gone()) return release(c)
+      if (res.status === 401) { teardown(c); setState("idle"); window.location.assign("/login?next=/live"); return }
+      if (!res.ok) return fail(res.status === 503 ? "unavailable" : "refused", c)
+      admission = await res.json()
+    } catch { return fail("network", c) }
     if (gone()) return release(c)
     try {
       const pc = new RTCPeerConnection()
@@ -197,20 +198,28 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
         c.audio!.srcObject = e.streams[0]
         void c.audio!.play().catch(() => {})
       }
-      pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") fail("dropped", c) }
+      pc.onconnectionstatechange = () => {
+        if (gone() || c.ending) return
+        if (pc.connectionState === "connected") {
+          clearTimeout(c.connectTimeout)
+          setStartedAt((at) => at ?? Date.now())
+          setState("live")
+        } else if (pc.connectionState === "failed") fail("dropped", c)
+      }
       await pc.setLocalDescription(await pc.createOffer())
       await iceGathered(pc)
     } catch { return fail("dropped", c) }
     if (gone()) return release(c)
     const url = new URL("/api/live/control", window.location.href)
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
-    const ws = new WebSocket(url.href)
+    let ws: WebSocket
+    try { ws = new WebSocket(url.href) } catch { return fail("network", c) }
     c.ws = ws
+    c.connectTimeout = setTimeout(() => { if (!gone()) fail("dropped", c) }, 30000)
     ws.onopen = () => {
       if (gone()) return
       ws.send(JSON.stringify({ event: "start", call_sid: admission.call_sid, stream_sid: admission.stream_sid, token: admission.token, sdp: c.pc?.localDescription?.sdp ?? "" }))
-      setStartedAt(Date.now())
-      setState("live")
+      // A control socket is not a connected audio channel.
     }
     ws.onmessage = (e) => {
       if (gone()) return
