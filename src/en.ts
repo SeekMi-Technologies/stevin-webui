@@ -1641,4 +1641,5 @@ export const en: Record<string, string> = {
   "Safari：打开当前网站的设置，将「麦克风」改为「允许」，再点击重试。": "Safari: open the settings for this website, set Microphone to Allow, then try again.",
   "点击地址栏左侧的网站控制图标 → 网站设置 → 麦克风 → 允许，再点击重试。": "Select the site controls icon to the left of the address bar → Site settings → Microphone → Allow, then try again.",
   "没能打开麦克风。": "Could not open your microphone.",
+  "没能接通": "Could not connect",
 }

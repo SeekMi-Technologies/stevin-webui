@@ -4,14 +4,13 @@
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowDown, ArrowUpRight, CalendarDays, ListChecks, History, AudioLines, BookOpen, Check, Circle, Headphones, Mic, MicOff, Phone, PhoneOff, TriangleAlert, X } from "lucide-react"
+import { ArrowDown, ArrowUpRight, CalendarDays, CircleX, RotateCw, ListChecks, History, AudioLines, BookOpen, Check, Circle, Headphones, Mic, MicOff, Phone, PhoneOff, X } from "lucide-react"
 
 import { useDraftGuard } from "@/components/draft-guard"
 import { HeadMore } from "@/components/detail"
 import { VoiceLens } from "@/components/voice-lens"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
@@ -181,32 +180,33 @@ export function LiveCallPage() {
     <Alert><AudioLines /><AlertTitle>{tr("实时对话还没准备好")}</AlertTitle><AlertDescription>{tr("这个工作区的语音服务还没配置好。请联系管理员。")}</AlertDescription></Alert>
   )
   const controls = live || call.state === "ending" ? (
-    <div role="group" aria-label={tr("通话")} className="flex items-center gap-3">
-      <ButtonGroup>
+    <div role="group" aria-label={tr("通话")} className="flex items-center gap-4 duration-200 animate-in fade-in zoom-in-95">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Toggle variant="outline" size="lg" pressed={call.muted} onPressedChange={call.setMuted} aria-label={call.muted ? tr("取消静音") : tr("静音")} className="bg-popover max-sm:size-12 max-sm:min-h-12 max-sm:min-w-12">{call.muted ? <MicOff /> : <Mic />}</Toggle>
+          <Toggle variant="outline" size="lg" pressed={call.muted} onPressedChange={call.setMuted} aria-label={call.muted ? tr("取消静音") : tr("静音")} className="size-12 min-h-12 min-w-12 rounded-full bg-popover">{call.muted ? <MicOff /> : <Mic />}</Toggle>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="flex items-center gap-2">{call.muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <ButtonGroupText role="timer" className="w-16 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{mmss(secs)}</ButtonGroupText>
-      </ButtonGroup>
-      <Button variant="destructive" size="icon-lg" className="max-sm:size-12 max-sm:min-h-12 max-sm:min-w-12 max-sm:bg-destructive max-sm:text-white max-sm:hover:bg-destructive/90 dark:max-sm:bg-destructive" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
+      <span role="timer" className="w-14 text-center font-normal text-muted-foreground tabular-nums">{mmss(secs)}</span>
+      <Button variant="destructive" size="icon-lg" className="size-12 min-h-12 min-w-12 rounded-full bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive dark:hover:bg-destructive/90" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
     </div>
   ) : (
-    <Button ref={startButton} size="lg" className="px-4 max-sm:min-h-12" disabled={call.state === "connecting"} onClick={begin}>
+    <Button ref={startButton} size="lg" className="min-h-12 px-4" disabled={call.state === "connecting"} onClick={begin}>
       {call.state === "connecting" ? <Spinner /> : <Mic />}{call.state === "connecting" ? tr("正在接通…") : tr("开始对话")}
     </Button>
   )
   const errorNote = call.error && (
-    <Alert role="alert" variant="destructive" className="bg-transparent">
-      <TriangleAlert />
-      <AlertTitle>{call.error === "mic" ? tr("没能打开麦克风。") : ERROR_TEXT[call.error]}</AlertTitle>
-      <AlertDescription>
-        {call.error === "mic" && <p className="text-muted-foreground">{microphoneHelp()}</p>}
-        <Button variant="outline" size="sm" className="mt-2 text-foreground max-sm:min-h-10" onClick={begin}>{tr("重试")}</Button>
-      </AlertDescription>
-    </Alert>
+    <div role="alert" className="w-full overflow-hidden rounded-xl border border-destructive/30 text-left">
+      <div className="flex min-h-10 items-center gap-2 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+        <CircleX className="size-4 shrink-0" aria-hidden="true" />
+        {tr("没能接通")}
+      </div>
+      <div className="flex flex-col items-start gap-3 border-t px-4 py-3.5">
+        <p className="text-sm leading-6">{call.error === "mic" ? tr("没能打开麦克风。") : ERROR_TEXT[call.error]}</p>
+        {call.error === "mic" && <p className="text-xs leading-5 text-muted-foreground">{microphoneHelp()}</p>}
+        <Button variant="secondary" size="sm" className="max-sm:min-h-10" onClick={begin}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+      </div>
+    </div>
   )
   return (
     <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3">
