@@ -1635,9 +1635,10 @@ export const en: Record<string, string> = {
   "上周哪些自动化失败了？": "Which automations failed last week?",
   "帮我查看待审批的任务。": "Show me the tasks awaiting approval.",
   "已接通，可以开始说话了。": "Connected. You can start speaking now.",
-  "不知道从哪里开始？试着这样说：": "Not sure where to start? Try saying:",
+  "可以试着问": "Try asking",
   "点击「开始对话」，接通后说「{0}」。": "Select “Start conversation”, then say “{0}” once connected.",
   "Firefox：点击地址栏左侧的权限图标，清除麦克风的阻止状态，再点击重试。": "Firefox: select the permissions icon to the left of the address bar, clear the microphone block, then try again.",
   "Safari：打开当前网站的设置，将「麦克风」改为「允许」，再点击重试。": "Safari: open the settings for this website, set Microphone to Allow, then try again.",
   "点击地址栏左侧的网站控制图标 → 网站设置 → 麦克风 → 允许，再点击重试。": "Select the site controls icon to the left of the address bar → Site settings → Microphone → Allow, then try again.",
+  "没能打开麦克风。": "Could not open your microphone.",
 }
