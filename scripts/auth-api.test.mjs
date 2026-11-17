@@ -120,3 +120,71 @@ test("completion goes home in demo, or to the sanitized live next and forced-pas
     globalThis.window = original
   }
 })
+
+let fresh = 0
+async function freshLive() {
+  const { outputText } = ts.transpileModule(source.replace("import.meta.env.VITE_AUTH_MODE", JSON.stringify("live")) + `\n// ${++fresh}`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
+  })
+  return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
+}
+
+async function withBrowser({ locks = true, routes }, run) {
+  const saved = { fetch: globalThis.fetch, navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"), localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage") }
+  const calls = []
+  const store = new Map()
+  let held = Promise.resolve()
+  const lockManager = { request: (name, options, work) => { const run = held.then(() => work()); held = run.catch(() => {}); return run } }
+  Object.defineProperty(globalThis, "navigator", { value: locks ? { locks: lockManager } : {}, configurable: true })
+  Object.defineProperty(globalThis, "localStorage", { value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, configurable: true })
+  globalThis.fetch = async (path, options) => {
+    calls.push(`${options.method} ${path}`)
+    return new Response(JSON.stringify({}), { status: routes[path] ?? 500 })
+  }
+  try {
+    await run(calls, store)
+  } finally {
+    globalThis.fetch = saved.fetch
+    for (const key of ["navigator", "localStorage"]) {
+      if (saved[key]) Object.defineProperty(globalThis, key, saved[key])
+      else delete globalThis[key]
+    }
+  }
+}
+
+test("restoreSession rotates once for concurrent 401s, under the shared lock", async () => {
+  const auth = await freshLive()
+  await withBrowser({ routes: { "/auth/me": 401, "/auth/refresh": 200 } }, async (calls) => {
+    assert.deepEqual(await Promise.all([auth.restoreSession(), auth.restoreSession()]), [true, true])
+    assert.deepEqual(calls, ["GET /auth/me", "POST /auth/refresh"])
+  })
+})
+
+test("restoreSession skips rotation when another tab already did, and reports a lapsed session", async () => {
+  const auth = await freshLive()
+  await withBrowser({ routes: { "/auth/me": 200 } }, async (calls) => {
+    assert.equal(await auth.restoreSession(), true)
+    assert.deepEqual(calls, ["GET /auth/me"])
+  })
+  await withBrowser({ routes: { "/auth/me": 401, "/auth/refresh": 401 } }, async () => {
+    assert.equal(await auth.restoreSession(), false)
+  })
+  await withBrowser({ routes: { "/auth/me": 503 } }, async () => {
+    await assert.rejects(auth.restoreSession(), (error) => error instanceof auth.AuthApiError && error.status === 503)
+  })
+})
+
+test("restoreSession never rotates without Web Locks, after logout, or in demo", async () => {
+  const auth = await freshLive()
+  await withBrowser({ locks: false, routes: {} }, async (calls) => {
+    assert.equal(await auth.restoreSession(), false)
+    assert.deepEqual(calls, [])
+  })
+  await withBrowser({ routes: { "/auth/logout": 200, "/auth/me": 401, "/auth/refresh": 200 } }, async (calls, store) => {
+    await auth.logout()
+    assert.equal(await auth.restoreSession(), false)
+    assert.deepEqual(calls, ["POST /auth/logout"])
+    assert.ok(store.get("hl-logout-generation"))
+  })
+  assert.equal(await demo.restoreSession(), false)
+})
