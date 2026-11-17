@@ -21,6 +21,10 @@ export default defineConfig({
     },
   },
   server: {
+    // A cloudflared quick tunnel reaches the dev server under a random *.trycloudflare.com
+    // host — the way to show a local core to someone else's browser (web Live needs the
+    // public HTTPS origin).
+    allowedHosts: [".trycloudflare.com"],
     proxy: {
       "^/(api|auth|webhook|static|docs)(/|$)": toCore,
       "^/(openapi\\.json|healthz|readyz|version)$": toCore,
