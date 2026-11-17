@@ -7,7 +7,7 @@
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, Copy, CreditCard, Check, LogOut, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { Building2, Copy, CreditCard, Check, LogOut, AudioLines, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 
@@ -40,7 +40,7 @@ import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
-type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice"
+type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice" | "voice-prompts"
 // `find` is what a section holds, so the search reaches a setting by its own name.
 const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
   [
@@ -52,7 +52,10 @@ const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] 
     { id: "appearance", label: tr("外观"), icon: Palette, find: [tr("主题"), tr("语言")] },
     { id: "models", label: tr("默认模型"), icon: Sparkles, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
     { id: "identities", label: tr("聊天身份"), icon: MessageSquare, find: [tr("飞书"), "WhatsApp", tr("电话")] },
-    { id: "voice", label: tr("语音"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限"), tr("语音提示词"), tr("人设"), tr("转交规则")] },
+  ],
+  [
+    { id: "voice", label: tr("通话设置"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
+    { id: "voice-prompts", label: tr("语音提示词"), icon: AudioLines, find: [tr("人设"), tr("转交规则")] },
   ],
 ]
 
@@ -118,11 +121,11 @@ export function SettingsDialog() {
     if (queued) { const section = queued; queued = null; openSettings(section) }
     return () => { listening = false; window.removeEventListener("hl:settings", on); window.removeEventListener("hl:settings-close", off) }
   }, [request])
-  const { live } = useSession()
+  const { live, can } = useSession()
   // Live, the dialog reads the signed-in account from core while it is open.
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
-  const shown = (s: { id: SectionId }) => !live || s.id !== "models" || !!account.data?.models.choices.length
+  const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? live && can("models:write") : !live || s.id !== "models" || !!account.data?.models.choices.length
   const groups = GROUPS.map((g) => g.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase())))).filter((g) => g.length)
   const current = GROUPS.flat().find((s) => s.id === section)!
 
@@ -324,14 +327,14 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   </Block>
   if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <><StatusBadge tone="idle">{tr("未关联")}</StatusBadge><Button variant="outline" onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button></>}</SettingRow>)}</Block>
   if (id === "voice") return <>
-    <Block title={tr("语音")} description={tr("只保存在这台设备的浏览器里。")}>
+    <Block title={tr("通话设置")} description={tr("只保存在这台设备的浏览器里。")}>
       <ConfirmSetting label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。")} value={data.mic} display={() => tr("系统默认")} onSave={(mic) => setData((d) => ({ ...d, mic }))}>
         {(value, select) => <MenuSelect value={value} onValueChange={select} label={tr("麦克风")} className={SETTING_CONTROL} options={[{ value: "default", label: tr("系统默认") }]} />}
       </ConfirmSetting>
       <MicPermission />
     </Block>
-    <VoicePrompts />
   </>
+  if (id === "voice-prompts") return <VoicePrompts />
   return null
 }
 
