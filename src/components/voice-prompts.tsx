@@ -134,7 +134,10 @@ function PromptForm({ audience, view, reload }: { audience: Audience; view: Prom
   const [resetting, setResetting] = React.useState(false)
   const dirty = JSON.stringify(toSpec(draft)) !== JSON.stringify(toSpec(draftOf(view)))
   const setDirty = session?.setDirty
-  React.useEffect(() => { if (dirty) setDirty?.(true) }, [dirty, setDirty])
+  React.useEffect(() => {
+    setDirty?.(dirty)
+    return () => setDirty?.(false)
+  }, [dirty, setDirty])
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }))
 
