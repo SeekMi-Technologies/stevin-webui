@@ -2,6 +2,7 @@
 // session is core's httpOnly cookie, and errors come back FastAPI-style as {detail}.
 
 import { tr } from "@/i18n"
+import { restoreSession } from "@/lib/auth-api"
 
 export class ApiError extends Error {
   status: number
@@ -24,14 +25,19 @@ export function loginUrl(): string {
 }
 
 export async function api<T>(path: string, { method = "GET", body, redirectOn401 = true }: { method?: Method; body?: unknown; redirectOn401?: boolean } = {}): Promise<T> {
-  const response = await fetch(path, {
+  const send = () => fetch(path, {
     method,
     credentials: "include",
     cache: "no-store",
     headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
-  if (response.status === 401 && redirectOn401) window.location.assign(loginUrl())
+  let response = await send()
+  // The access cookie is short-lived: rotate it once with the refresh cookie and retry.
+  if (response.status === 401 && redirectOn401) {
+    if (await restoreSession()) response = await send()
+    if (response.status === 401) window.location.assign(loginUrl())
+  }
   const text = await response.text()
   let data: unknown = null
   if (text) {
