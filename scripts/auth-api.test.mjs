@@ -188,3 +188,12 @@ test("restoreSession never rotates without Web Locks, after logout, or in demo",
   })
   assert.equal(await demo.restoreSession(), false)
 })
+
+test("a failed logout is not treated as done: it rejects and rotation works again", async () => {
+  const auth = await freshLive()
+  await withBrowser({ routes: { "/auth/logout": 503, "/auth/me": 401, "/auth/refresh": 200 } }, async (calls) => {
+    await assert.rejects(auth.logout(), (error) => error instanceof auth.AuthApiError && error.status === 503)
+    assert.equal(await auth.restoreSession(), true)
+    assert.deepEqual(calls, ["POST /auth/logout", "GET /auth/me", "POST /auth/refresh"])
+  })
+})

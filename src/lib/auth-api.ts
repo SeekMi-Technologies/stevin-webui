@@ -107,9 +107,11 @@ function logoutGeneration(): string {
   try { return localStorage.getItem(LOGOUT_GENERATION) ?? "" } catch { return "" }
 }
 
-async function withAuthLock<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+// A deadline only for silent rotation; logout waits as long as it takes, because giving up
+// would leave the cookies valid.
+async function withAuthLock<T>(work: (signal: AbortSignal) => Promise<T>, deadlineMs?: number): Promise<T> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 8000)
+  const timer = deadlineMs === undefined ? undefined : setTimeout(() => controller.abort(), deadlineMs)
   try {
     if (globalThis.navigator?.locks) return await navigator.locks.request(AUTH_LOCK, { signal: controller.signal }, () => work(controller.signal))
     return await work(controller.signal)
@@ -136,7 +138,7 @@ export function restoreSession(): Promise<boolean> {
     if (!current() || refreshed.status === 401) return false
     if (!refreshed.ok) throw new AuthApiError("Session restoration unavailable", refreshed.status)
     return true
-  }).finally(() => { restoring = null })
+  }, 8000).finally(() => { restoring = null })
   return restoring
 }
 
@@ -144,7 +146,12 @@ export async function logout(): Promise<{ status: string }> {
   if (!isLiveAuth) return { status: "logged out" }
   signingOut = true
   try { localStorage.setItem(LOGOUT_GENERATION, crypto.randomUUID()) } catch { /* server-side revocation still applies */ }
-  return withAuthLock((signal) => request(AUTH_ENDPOINTS.logout, "POST", undefined, signal))
+  try {
+    return await withAuthLock((signal) => request(AUTH_ENDPOINTS.logout, "POST", undefined, signal))
+  } catch (error) {
+    signingOut = false
+    throw error
+  }
 }
 
 export function sanitizeNext(raw: string | null): string {
