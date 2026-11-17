@@ -1654,6 +1654,8 @@ export const en: Record<string, string> = {
   "已关联到你的飞书账号，在飞书里可以直接找 Stevin。": "Linked to your Feishu account: message Stevin there directly.",
   "连续 {0} 次运行": "{0} runs in a row",
   "语音提示词": "Voice prompts",
+  "保存后对新通话生效。": "Saving applies to new calls.",
+  "查看全文": "View full text",
   "对内(网页通话)和对外(电话)两套,保存后对新通话生效。": "Separate prompts for internal (web calls) and external (phone). Saving applies to new calls.",
   "对内": "Internal",
   "对外": "External",
