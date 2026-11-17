@@ -28,7 +28,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
@@ -52,7 +51,7 @@ const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] 
     { id: "appearance", label: tr("外观"), icon: Palette, find: [tr("主题"), tr("语言")] },
     { id: "models", label: tr("默认模型"), icon: Sparkles, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
     { id: "identities", label: tr("聊天身份"), icon: MessageSquare, find: [tr("飞书"), "WhatsApp", tr("电话")] },
-    { id: "voice", label: tr("语音"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限"), tr("你开口时压低 Stevin 的声音")] },
+    { id: "voice", label: tr("语音"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
   ],
 ]
 
@@ -69,7 +68,7 @@ const IDENTITIES = [
 ]
 type SettingsData = {
   name: string; email: string; org: string; addr: string
-  models: Record<string, string>; mic: string; duck: boolean
+  models: Record<string, string>; mic: string
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 const EditContext = React.createContext<EditSession | null>(null)
@@ -91,7 +90,7 @@ export function SettingsDialog() {
   const [open, setOpen] = React.useState(false)
   const [section, setSection] = React.useState<SectionId>("account")
   const [q, setQ] = React.useState("")
-  const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default", duck: true }))
+  const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
   const dirtyRef = React.useRef(false)
@@ -327,9 +326,6 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <Block title={tr("语音")} description={tr("只保存在这台设备的浏览器里。")}>
       <ConfirmSetting label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。")} value={data.mic} display={() => tr("系统默认")} onSave={(mic) => setData((d) => ({ ...d, mic }))}>
         {(value, select) => <MenuSelect value={value} onValueChange={select} label={tr("麦克风")} className={SETTING_CONTROL} options={[{ value: "default", label: tr("系统默认") }]} />}
-      </ConfirmSetting>
-      <ConfirmSetting label={tr("你开口时压低 Stevin 的声音")} description={tr("在本机立刻降低音量，不等服务器判断你是否在打断。")} value={data.duck} display={(v) => v ? tr("已启用") : tr("已停用")} onSave={(duck) => setData((d) => ({ ...d, duck }))}>
-        {(value, select) => <Switch checked={value} onCheckedChange={select} aria-label={tr("你开口时压低 Stevin 的声音")} />}
       </ConfirmSetting>
       <MicPermission />
     </Block>

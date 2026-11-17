@@ -784,8 +784,6 @@ export const en: Record<string, string> = {
   "开始对话时浏览器会询问，也可以现在先允许。": "The browser asks when you start a conversation; you can also allow it now.",
   "还没允许": "Not allowed yet",
   "允许": "Allow",
-  "你开口时压低 Stevin 的声音": "Lower Stevin’s voice when you speak",
-  "在本机立刻降低音量，不等服务器判断你是否在打断。": "Turns the volume down on this device right away, without waiting for the server to decide whether you’re interrupting.",
   "只影响这台设备上的浏览器。": "Only affects the browser on this device.",
   "主题": "Theme",
   "已批准 — 正在执行": "Approved, running",
