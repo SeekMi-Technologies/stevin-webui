@@ -14,6 +14,7 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
 import { MenuSelect } from "@/components/menu-select"
+import { VoicePrompts } from "@/components/voice-prompts"
 import { BAR_INSET } from "@/components/scroll-box"
 import { SETTING_CONTROL, SETTING_ROWS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
@@ -51,7 +52,7 @@ const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] 
     { id: "appearance", label: tr("外观"), icon: Palette, find: [tr("主题"), tr("语言")] },
     { id: "models", label: tr("默认模型"), icon: Sparkles, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
     { id: "identities", label: tr("聊天身份"), icon: MessageSquare, find: [tr("飞书"), "WhatsApp", tr("电话")] },
-    { id: "voice", label: tr("语音"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
+    { id: "voice", label: tr("语音"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限"), tr("语音提示词"), tr("人设"), tr("转交规则")] },
   ],
 ]
 
@@ -71,7 +72,7 @@ type SettingsData = {
   models: Record<string, string>; mic: string
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
-const EditContext = React.createContext<EditSession | null>(null)
+export const EditContext = React.createContext<EditSession | null>(null)
 const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-foreground [overflow-wrap:anywhere]">{children}</span>
 
 // Live, the dialog mounts only once the session has loaded: an open asked for before that
@@ -185,7 +186,7 @@ export function SettingsDialog() {
 }
 
 // A block of rows under a heading (Profile, Where you're logged in…), an action at its right.
-function Block({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
+export function Block({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-4">
@@ -329,6 +330,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       </ConfirmSetting>
       <MicPermission />
     </Block>
+    <VoicePrompts />
   </>
   return null
 }
