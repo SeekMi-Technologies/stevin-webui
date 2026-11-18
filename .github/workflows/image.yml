@@ -1,6 +1,9 @@
 # Checks every PR; on main also builds the sidecar image ghcr.io/<owner>/stevin-webui:main-<sha7>
 # (same tag scheme as core's fleet image). hl-ops pins the tag: base.toml [fleet].webui_image,
-# overridable per org with [deploy].webui_image.
+# overridable per org with [deploy].webui_image. After the push, main dispatches `webui-release`
+# to hl-ops, which pins the tag fleet-wide and rolls every org (hl-ops
+# .github/workflows/webui-release.yml). Needs repo secret HLOPS_DISPATCH_TOKEN (contents:write on
+# SeekMi-Technologies/hl-ops); without it the image is built but nothing rolls.
 name: image
 
 on:
@@ -29,6 +32,9 @@ jobs:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Job-level so the dispatch step's `if` can see it (a step's own env is not in scope there).
+    env:
+      HLOPS_TOKEN: ${{ secrets.HLOPS_DISPATCH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - id: meta
@@ -48,3 +54,11 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tag }}
           build-args: BUILD_SHA=${{ steps.meta.outputs.sha }}
+      - name: Roll out via hl-ops
+        if: env.HLOPS_TOKEN != ''
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.HLOPS_DISPATCH_TOKEN }}
+          repository: SeekMi-Technologies/hl-ops
+          event-type: webui-release
+          client-payload: '{"image": "${{ steps.meta.outputs.tag }}"}'
