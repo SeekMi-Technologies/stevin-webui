@@ -75,6 +75,7 @@ export type Me = {
 export type LoginOptions = {
   sso_providers: { key: "feishu" | "google" | "slack"; brand: "feishu" | "lark" | "google" | "slack"; url: string }[]
   error_codes: string[]
+  slack_email_flow?: string
 }
 
 // What a failed request says on the page: core's own sentence where it wrote one for the reader
