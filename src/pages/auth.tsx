@@ -148,6 +148,29 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
   const [resendUntil, setResendUntil] = useState(0)
   const [resendSeconds, setResendSeconds] = useState(0)
   const requestPending = useRef(false)
+  const hasVerificationEntry = useRef(false)
+  const navigationRevision = useRef(0)
+
+  useEffect(() => {
+    const loginPath = location.pathname
+    function onPopState() {
+      navigationRevision.current++
+      if (location.pathname !== loginPath) return
+      const invited = new URLSearchParams(location.search).get("email")
+      const verifying = invited || (hasVerificationEntry.current && history.state?.stevinLoginVerify)
+      setStep(verifying ? "password" : "email")
+      setMethod("password")
+      setPassword("")
+      setShowPassword(false)
+      setCode("")
+      setError("")
+    }
+    window.addEventListener("popstate", onPopState)
+    return () => {
+      navigationRevision.current++
+      window.removeEventListener("popstate", onPopState)
+    }
+  }, [])
 
   useEffect(() => {
     if (!resendUntil) return
@@ -159,20 +182,43 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
     return () => window.clearInterval(timer)
   }, [resendUntil])
 
-  function go(to: LoginStep) {
-    setStep(to)
+  function continueWithEmail() {
+    // Both password and code belong to this entry. Back returns to the editable email.
+    // Store only the step marker in history, never the email, password or code.
+    history.pushState({ stevinLoginVerify: true }, "")
+    hasVerificationEntry.current = true
+    setStep("password")
     setError("")
-    if (to === "email") { setMethod("password"); setPassword(""); setCode(""); setResendUntil(0); setResendSeconds(0) }
+  }
+
+  function editEmail() {
+    if (hasVerificationEntry.current && history.state?.stevinLoginVerify) {
+      history.back()
+      return
+    }
+    // An invitation opens directly at verification and has no email entry to go back to.
+    const url = new URL(location.href)
+    url.searchParams.delete("email")
+    history.replaceState(history.state, "", url)
+    setStep("email")
+    setMethod("password")
+    setPassword("")
+    setShowPassword(false)
+    setCode("")
+    setError("")
   }
 
   async function loginWithPassword() {
     if (requestPending.current) return
     requestPending.current = true
+    const revision = navigationRevision.current
     setError("")
     setBusy("login")
     try {
-      completeSignIn(await passwordLogin({ email: email.trim(), password }), next)
+      const response = await passwordLogin({ email: email.trim(), password })
+      if (revision === navigationRevision.current) completeSignIn(response, next)
     } catch (err) {
+      if (revision !== navigationRevision.current) return
       setError(tr(err instanceof AuthApiError && err.status === 401 ? "邮箱或密码不正确。" : err instanceof AuthApiError && err.status === 429 ? "尝试次数过多，请稍后再试。" : "网络错误，请重试。"))
     } finally {
       requestPending.current = false
@@ -183,18 +229,20 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
   async function sendCode(resend = false) {
     if (requestPending.current || (resend && resendSeconds > 0)) return
     requestPending.current = true
+    const revision = navigationRevision.current
     const address = (resend ? sentEmail : email).trim()
     setError("")
     setBusy("send")
     try {
       await sendEmailCode({ email: address })
+      if (revision !== navigationRevision.current) return
       setSentEmail(address)
       setCode("")
       setStep("code")
       setResendSeconds(60)
       setResendUntil(Date.now() + 60_000)
     } catch {
-      setError(tr("网络错误，请重试。"))
+      if (revision === navigationRevision.current) setError(tr("网络错误，请重试。"))
     } finally {
       requestPending.current = false
       setBusy(null)
@@ -209,10 +257,13 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
       return
     }
     requestPending.current = true
+    const revision = navigationRevision.current
     setBusy("verify")
     try {
-      completeSignIn(await verifyEmailCode({ email: sentEmail, code: value }), next)
+      const response = await verifyEmailCode({ email: sentEmail, code: value })
+      if (revision === navigationRevision.current) completeSignIn(response, next)
     } catch (err) {
+      if (revision !== navigationRevision.current) return
       setError(tr(err instanceof AuthApiError && err.status === 401 ? "验证码无效或已过期。" : "网络错误，请重试。"))
     } finally {
       requestPending.current = false
@@ -227,7 +278,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
     <div className="flex h-12 items-center gap-3 rounded-xl border px-3 text-sm">
       <Avatar className="size-8 shrink-0"><AvatarFallback className="bg-muted text-xs font-medium uppercase">{address.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
       <span className="min-w-0 flex-1 truncate" title={address}>{address}</span>
-      <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={() => go("email")}>{tr("更改")}</Button>
+      <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={editEmail}>{tr("更改")}</Button>
     </div>
   )
   const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
@@ -237,7 +288,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
         <CardContent className="flex flex-col gap-5 px-[26px]">
           {step === "email" && <>
             <LoginHeading />
-            <form noValidate onSubmit={(event) => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(email.trim() ? tr("邮箱格式不对") : tr("请输入邮箱")); return } go("password") }}>
+            <form noValidate onSubmit={(event) => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(email.trim() ? tr("邮箱格式不对") : tr("请输入邮箱")); return } continueWithEmail() }}>
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="email">{tr("邮箱")}</FieldLabel>
@@ -332,7 +383,7 @@ export function LoginPage({ providers: given }: { providers?: readonly SsoProvid
                   {resendSeconds > 0
                     ? <span className="px-3 text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">{tr("{0} 后可重新发送", [mmss(resendSeconds)])}</span>
                     : <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => void sendCode(true)}>{busy === "send" ? tr("发送中…") : tr("重新发送")}</Button>}
-                  <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => go("password")}>{tr("改用密码登录")}</Button>
+                  <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => { setStep("password"); setMethod("password"); setCode(""); setError("") }}>{tr("改用密码登录")}</Button>
                 </div>
               </FieldGroup>
             </form>
