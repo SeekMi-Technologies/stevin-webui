@@ -17,11 +17,12 @@ import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf } from "@/lib/router"
+import { canonicalUrl, interceptLinks, pathOf, routeOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
 import { useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
-import { openSettings, SettingsDialog } from "@/components/settings-dialog"
+import { SettingsDialog } from "@/components/settings-dialog"
+import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
 import { LoginPage } from "@/pages/auth"
 import { ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession } from "@/session"
@@ -123,7 +124,14 @@ function useShortcuts() {
 }
 
 function usePathRoute() {
-  const read = () => routeOf(location.pathname, location.hash)
+  const read = () => {
+    const route = routeOf(location.pathname, location.hash)
+    const section = settingsSection(route)
+    if (!section) return route
+    const canonical = settingsRoute(section)
+    if (route !== canonical) history.replaceState(history.state, "", pathOf(canonical) + location.search)
+    return canonical
+  }
   const [route, setRoute] = useState(() => {
     // An old hash address (#people, /automations#/41) is rewritten to its path once.
     const canonical = canonicalUrl(location.pathname, location.search, location.hash)
@@ -320,13 +328,9 @@ function PageGate({ id, children }: { id: string; children: React.ReactNode }) {
 }
 
 export default function App() {
-  const route = usePathRoute()
-  // 设置 is a dialog, not a page: an old #account (or #settings) link opens it over 活动.
-  useEffect(() => {
-    // 设置 is a dialog, and 用量 lives in it (套餐与用量): an old #account, #settings or #usage
-    // link opens it over 活动.
-    if (route === "account" || route === "settings" || route === "usage") { navigate("activity", { replace: true }); openSettings(route === "usage" ? "billing" : "account") }
-  }, [route])
+  const pathRoute = usePathRoute()
+  const section = settingsSection(pathRoute)
+  const route = section ? settingsBackground() : pathRoute
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
   const scroller = useRef<HTMLDivElement>(null)
@@ -357,8 +361,8 @@ export default function App() {
   const sub = rest.join("/") || undefined
   useEffect(() => {
     let label: string
-    if (base === "login") label = tr("登录")
-    else if (base === "account" || base === "settings" || base === "usage") label = tr("活动")
+    if (section) label = tr("设置")
+    else if (base === "login") label = tr("登录")
     else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
     else {
@@ -366,7 +370,7 @@ export default function App() {
       label = !page ? STATUS.notfound.label : !sub && CUSTOMIZE_IDS.includes(base) ? tr("自定义|页面") : page.label
     }
     document.title = `${label} - Stevin`
-  }, [base, sub, online])
+  }, [base, sub, online, section])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
   // An address that is no page, no network, a page that failed (#offline, #error show the
@@ -425,7 +429,7 @@ export default function App() {
           </ScrollArea>
         </SidebarInset>
       </SidebarProvider>
-      <SettingsDialog />
+      <SettingsDialog section={section} />
       <Toaster position="bottom-right" />
     </TooltipProvider>
     </SessionGate>

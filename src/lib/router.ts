@@ -38,10 +38,10 @@ export function canonicalUrl(pathname: string, search: string, hash: string): st
 // Go to a route without a page load. The shell listens for the event and runs the same
 // navigation guard Back and Forward go through.
 // `search` carries a query string along (a list's filters, kept while one of its records is open).
-export function navigate(route: string, { replace = false, search = "" }: { replace?: boolean; search?: string } = {}) {
+export function navigate(route: string, { replace = false, search = "", state = null }: { replace?: boolean; search?: string; state?: Record<string, unknown> | null } = {}) {
   const url = pathOf(route) + search
   if (replace) history.replaceState(history.state, "", url)
-  else history.pushState(null, "", url)
+  else history.pushState(state, "", url)
   window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }))
 }
 

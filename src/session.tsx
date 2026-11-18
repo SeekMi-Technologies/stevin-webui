@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 
-import { openSettings } from "@/components/settings-dialog"
+import { openSettings } from "@/lib/settings-route"
 import { api, type Me } from "@/lib/api"
 import { ErrorPage } from "@/pages/status"
 import { isLiveAuth } from "@/lib/auth-api"
