@@ -13,6 +13,8 @@ import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
+import { useNavigationGuard } from "@/components/draft-guard"
+import { closeSettings, openSettings, type SectionId } from "@/lib/settings-route"
 import { MenuSelect } from "@/components/menu-select"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { BAR_INSET } from "@/components/scroll-box"
@@ -40,7 +42,6 @@ import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
-type SectionId = "account" | "workspace" | "billing" | "appearance" | "models" | "identities" | "voice" | "voice-prompts"
 // `find` is what a section holds, so the search reaches a setting by its own name.
 const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
   [
@@ -78,49 +79,41 @@ type EditSession = { active: string | null; dirty: boolean; setActive: (id: stri
 export const EditContext = React.createContext<EditSession | null>(null)
 const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-foreground [overflow-wrap:anywhere]">{children}</span>
 
-// Live, the dialog mounts only once the session has loaded: an open asked for before that
-// (a /usage or /account address) waits here for the dialog to pick up.
-let listening = false
-let queued: SectionId | null = null
 // 套餐与用量 draws charts: the chart library is read when that section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
 
-export const openSettings = (section: SectionId = "account") => {
-  if (listening) window.dispatchEvent(new CustomEvent("hl:settings", { detail: section }))
-  else queued = section
-}
-
-export function SettingsDialog() {
-  const [open, setOpen] = React.useState(false)
-  const [section, setSection] = React.useState<SectionId>("account")
+export function SettingsDialog({ section: routeSection }: { section: SectionId | null }) {
+  const open = routeSection !== null
+  const section = routeSection ?? "account"
   const [q, setQ] = React.useState("")
   const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
-  const dirtyRef = React.useRef(false)
-  const setDirty = React.useCallback((next: boolean) => { dirtyRef.current = next; setDirtyState(next) }, [])
+  const { setDirty: setNavigationDirty } = useNavigationGuard()
+  const setDirty = (next: boolean) => {
+    if (dirty || next) setNavigationDirty(next)
+    setDirtyState(next)
+  }
   const [pending, setPending] = React.useState<(() => void) | null>(null)
-  // What had the focus when the dialog opened; it gets the focus back on close.
-  const opener = React.useRef<HTMLElement | null>(null)
-  const request = React.useCallback((action: () => void) => {
-    if (dirty) { setPending(() => action); return }
-    setActive(null); setDirty(false); action()
-  }, [dirty])
+  const [previousSection, setPreviousSection] = React.useState(routeSection)
+  if (routeSection !== previousSection) {
+    setPreviousSection(routeSection)
+    setActive(null)
+    setDirtyState(false)
+    setPending(null)
+    if (!previousSection || !routeSection) setQ("")
+  }
   React.useEffect(() => {
     if (!dirty) return
-    const warn = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = "" } }
-    window.addEventListener("beforeunload", warn)
-    return () => window.removeEventListener("beforeunload", warn)
-  }, [dirty])
-  React.useEffect(() => {
-    const on = (e: Event) => request(() => { opener.current = document.activeElement as HTMLElement | null; setSection(((e as CustomEvent).detail as SectionId) ?? "account"); setQ(""); setOpen(true) })
-    const off = () => request(() => setOpen(false))
-    window.addEventListener("hl:settings", on)
-    window.addEventListener("hl:settings-close", off)
-    listening = true
-    if (queued) { const section = queued; queued = null; openSettings(section) }
-    return () => { listening = false; window.removeEventListener("hl:settings", on); window.removeEventListener("hl:settings-close", off) }
-  }, [request])
+    return () => setNavigationDirty(false)
+  }, [dirty, setNavigationDirty])
+
+  const opener = React.useRef<HTMLElement | null>(null)
+  const request = (action: () => void) => {
+    if (dirty) { setPending(() => action); return }
+    setActive(null)
+    action()
+  }
   const { live, can } = useSession()
   // Live, the dialog reads the signed-in account from core while it is open.
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
@@ -128,13 +121,16 @@ export function SettingsDialog() {
   const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? live && can("models:write") : !live || s.id !== "models" || !!account.data?.models.choices.length
   const groups = GROUPS.map((g) => g.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase())))).filter((g) => g.length)
   const current = GROUPS.flat().find((s) => s.id === section)!
+  const canShowSection = shown(current)
+  const loadingSection = live && section === "models" && account.isPending
 
   return (
-    <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => setOpen(false) }}>
-    <Dialog open={open} onOpenChange={(next) => next ? setOpen(true) : request(() => setOpen(false))}>
+    <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => { setDirty(false); closeSettings() } }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) request(closeSettings) }}>
       <DialogContent showCloseButton={false}
         // Esc leaves a field being edited first; the dialog closes on the next one.
         onEscapeKeyDown={(e) => { if (active) { e.preventDefault(); request(() => {}) } }}
+        onOpenAutoFocus={() => { opener.current = document.activeElement as HTMLElement | null }}
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
         className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
@@ -155,7 +151,7 @@ export function SettingsDialog() {
                   {i > 0 && <Separator className="mx-3 w-auto! max-md:hidden" />}
                   <div className="flex flex-col gap-0.5 max-md:contents">
                     {g.map((s) => (
-                      <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => request(() => setSection(s.id))}
+                      <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
                         className={cn("h-9 justify-start gap-3 px-3 font-normal max-md:h-8 max-md:gap-1.5 max-md:px-2.5", section === s.id && "bg-accent")}>
                         <s.icon data-icon="inline-start" />{s.label}
                       </Button>
@@ -169,7 +165,9 @@ export function SettingsDialog() {
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>
             <div className="flex flex-col gap-10 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
-              {live && LIVE_SECTIONS.includes(section)
+              {loadingSection ? <SettingsSkeleton /> : !canShowSection
+                ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限查看这里。")}</p>
+                : live && LIVE_SECTIONS.includes(section)
                 ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
                 : <SectionBody key={section} id={section} data={data} setData={setData} />}
               {live && section === "voice" && typeof account.data?.voice.live_url === "string" && <LiveQr url={account.data.voice.live_url} />}
