@@ -9,6 +9,8 @@
 // The socket's Origin must equal core's web_live_origin, which is this page's own origin.
 import * as React from "react"
 
+import { restoreSession } from "@/lib/auth-api"
+
 export type CallState = "idle" | "connecting" | "live" | "ending"
 // at: when the line began (its place in the record); seen: when it last changed (the one being said now).
 export type Line = {
@@ -162,7 +164,9 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     setState("connecting")
     let admission: { call_sid: string; stream_sid: string; token: string }
     try {
-      const res = await fetch("/api/live/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
+      const admit = () => fetch("/api/live/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
+      let res = await admit()
+      if (res.status === 401 && await restoreSession()) res = await admit()
       if (gone()) return release(c)
       if (res.status === 401) { window.location.assign("/login?next=/live"); return }
       if (!res.ok) return fail(res.status === 503 ? "unavailable" : "refused", c)

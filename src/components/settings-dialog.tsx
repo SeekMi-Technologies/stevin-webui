@@ -304,7 +304,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={() => {}} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
     </Block>
     <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
-      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="outline" onClick={() => session.request(() => { session.close(); void logout().finally(() => window.location.assign("/login")) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
+      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="outline" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
     </Block>
   </>
   if (id === "workspace") return <Block title={tr("工作区")} description={tr("名称和地址的修改对整个工作区生效。")}>
@@ -382,7 +382,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" || account.must_change_password ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={(password) => credentials.mutateAsync({ password })} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
     </Block>
     <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
-      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="outline" onClick={() => session.request(() => { session.close(); void logout().finally(() => window.location.assign("/login")) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
+      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="outline" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
     </Block>
   </>
   if (id === "workspace") return <Block title={tr("工作区")}>

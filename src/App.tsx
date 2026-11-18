@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
+import { toast } from "sonner"
+
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorBoundary } from "@/components/error-boundary"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -172,9 +174,11 @@ function useSidebar_() {
   return SIDEBAR.flatMap((i) => i.id === "customize" ? (firstCustomize ? [{ ...i, href: firstCustomize }] : []) : visible(i.id) ? [i] : [])
 }
 
-// Sign out of this device: core ends the session and clears its cookie, then sign-in.
+// Sign out of this device: core ends the session and clears its cookie, then sign-in. If core
+// never confirmed, the cookies are still valid, so stay put rather than pretend.
 export async function signOut() {
-  try { await logout() } finally { window.location.assign("/login") }
+  try { await logout() } catch { toast.error(tr("网络错误，请重试。")); return }
+  window.location.assign("/login")
 }
 
 function AppSidebar({ route }: { route: string }) {
