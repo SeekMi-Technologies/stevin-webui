@@ -77,7 +77,7 @@ function liveModel(view: PermissionsView): Model {
   for (const row of view.permissions) if (!order.includes(row.group)) order.push(row.group)
   const rowOf = (row: PermissionsView["permissions"][number], values: Record<Role, Record<string, string>>): Row => ({
     id: row.id,
-    label: labels?.permissions[row.id] ?? snapshot.get(row.id)?.label ?? row.id,
+    label: row.id === "integrations:read" ? tr("查看插件") : labels?.permissions[row.id] ?? snapshot.get(row.id)?.label ?? row.id,
     description: snapshot.get(row.id)?.description ?? "",
     scopeHint: snapshot.get(row.id)?.scopeHint,
     scoped: row.select,
@@ -86,7 +86,7 @@ function liveModel(view: PermissionsView): Model {
     prefix: row.prefix,
   })
   const group = (values: Record<Role, Record<string, string>>) => order.map((id) => ({
-    id, title: labels?.groups[id] ?? id, rows: view.permissions.filter((row) => row.group === id).map((row) => rowOf(row, values)),
+    id, title: id === "integrations" ? tr("插件") : labels?.groups[id] ?? id, rows: view.permissions.filter((row) => row.group === id).map((row) => rowOf(row, values)),
   }))
   return {
     groups: group(view.matrix),

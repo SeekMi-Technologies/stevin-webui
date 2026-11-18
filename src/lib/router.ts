@@ -12,27 +12,28 @@ export function isCorePath(pathname: string): boolean {
 
 // The route a URL shows. A legacy hash address (#people, /automations#/41) still opens its page.
 export function routeOf(pathname: string, hash = ""): string {
-  const path = pathname.replace(/^\/+|\/+$/g, "")
+  const path = pathname.replace(/^\/+|\/+$/g, "").replace(/^plugins(?=\/|$)/, "integrations")
   const legacy = hash.replace(/^#\/?/, "")
-  if (legacy && !path) return legacy
+  if (legacy && !path) return legacy.replace(/^plugins(?=\/|$)/, "integrations")
   // Core's own pages address a record as /<page>#/<id> (the agent still links that way).
   if (/^#\//.test(hash) && legacy && !path.includes("/")) return `${path}/${legacy}`
   return path || "activity"
 }
 
 export function pathOf(route: string): string {
-  const clean = route.replace(/^[#/]+/, "")
+  const clean = route.replace(/^[#/]+/, "").replace(/^integrations(?=\/|$)/, "plugins")
   return clean === "activity" || clean === "" ? "/" : `/${clean}`
 }
 
-// The address a legacy hash URL should be rewritten to, or null when it is already a path.
+// Rewrite old page paths and legacy hash addresses, keeping ordinary in-page anchors.
 export function canonicalUrl(pathname: string, search: string, hash: string): string | null {
   const legacy = hash.replace(/^#\/?/, "")
-  if (!legacy) return null
   const path = pathname.replace(/^\/+|\/+$/g, "")
-  // #section on a page is an in-page anchor; only #/<id> (core's record form) is an address.
-  if (path && (!/^#\//.test(hash) || path.includes("/"))) return null
-  return pathOf(routeOf(pathname, hash)) + search
+  if (legacy && (!path || (/^#\//.test(hash) && !path.includes("/")))) {
+    return pathOf(routeOf(pathname, hash)) + search
+  }
+  const canonicalPath = pathname.replace(/^\/integrations(?=\/|$)/, "/plugins")
+  return canonicalPath !== pathname ? canonicalPath + search + hash : null
 }
 
 // Go to a route without a page load. The shell listens for the event and runs the same
@@ -57,7 +58,7 @@ export function interceptLinks(root: Document = document): () => void {
     const url = new URL(raw, location.origin)
     if (url.origin !== location.origin || isCorePath(url.pathname)) return
     e.preventDefault()
-    if (url.search) {
+    if (url.search || url.hash) {
       history.pushState(null, "", url.pathname + url.search + url.hash)
       window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }))
     } else navigate(routeOf(url.pathname))

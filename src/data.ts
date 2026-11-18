@@ -334,7 +334,7 @@ export const byModel = [
 ]
 
 export const plans = [
-  { name: "Free", credits: "1,000", tag: tr("用真实工作试用助手"), state: "downgrade", bullets: [tr("完整助手，全部集成"), tr("后台任务与例行程序"), tr("团队记忆")] },
+  { name: "Free", credits: "1,000", tag: tr("用真实工作试用助手"), state: "downgrade", bullets: [tr("完整助手，全部插件"), tr("后台任务与例行程序"), tr("团队记忆")] },
   { name: "Pro", credits: "10,000", tag: tr("适合认真干活的团队"), state: "current", bullets: [tr("包含 Free 全部功能"), tr("10 倍月度额度"), tr("优先支持")] },
   { name: "Max", credits: "100,000", tag: tr("适合重度依赖它的团队"), state: "upgrade", bullets: [tr("包含 Pro 全部功能"), tr("Pro 的 10 倍额度"), tr("优先支持")] },
 ] as const

@@ -176,7 +176,7 @@ export function ListToolbar({ tabs, value, onValueChange, children, lead, loadin
   value: string
   onValueChange: (v: string) => void
   children?: React.ReactNode
-  // Something before the segments, set off by a short line (自定义's 技能 / 集成 / MCP).
+  // Something before the segments, set off by a short line (自定义's 技能 / 插件 / MCP).
   lead?: React.ReactNode
 }) {
   // A segment from a stale or hand-edited address that this list does not have: open the first.

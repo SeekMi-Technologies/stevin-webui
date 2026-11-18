@@ -111,13 +111,13 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
         { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
       ]}>
         <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
         </ListIcons>
       </ListToolbar>
       {view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
-          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
+          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的插件")}</Button>
         </PageEmpty>
       ) : tools.rows.length ? (
         <ListTable>
@@ -167,7 +167,7 @@ const CAPS: Record<string, [string, string][]> = {
 }
 const capsOf = (i: Integration): [string, string][] => (CAPS[i.id] ?? [[i.name, i.desc]]).slice(0, i.caps)
 
-// An integration's own page (#integrations/feishu), as the console's: its tile, name and state,
+// An integration's own page (/plugins/feishu), as the console's: its tile, name and state,
 // what it is; not connected, the page is where you connect it; connected, what it lets
 // Stevin do (each capability granted or waiting for a grant), and Disconnect behind ⋯.
 function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Integration; onConnect: () => void; onConnected: () => void; onDisconnect: () => void }) {
@@ -230,7 +230,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
           </Card>
         </PageBlock>
       ) : <>
-        {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个集成已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
+        {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个插件已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
         {i.status === "error" && (
           <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-3 dark:bg-destructive/10">
             <TriangleAlert />

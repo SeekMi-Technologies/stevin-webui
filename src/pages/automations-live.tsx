@@ -279,7 +279,7 @@ function LiveAutomation({ id }: { id: string }) {
         </> : undefined}
       />
       {a.missed_at && <Alert><CircleAlert /><AlertTitle>{tr("错过了一次运行")}</AlertTitle><AlertDescription>{tr("{0} 本该运行，但当时服务没有在线。错过的不会补跑；需要的话可以立即运行一次。", [when(a.missed_at)])}</AlertDescription></Alert>}
-      {a.stalled && <Alert><CircleAlert /><AlertTitle>{tr("已停止触发")}</AlertTitle><AlertDescription>{tr("它的触发源已经不再送达事件。检查一下集成或 Webhook 的配置。")}</AlertDescription></Alert>}
+      {a.stalled && <Alert><CircleAlert /><AlertTitle>{tr("已停止触发")}</AlertTitle><AlertDescription>{tr("它的触发源已经不再送达事件。检查一下插件或 Webhook 的配置。")}</AlertDescription></Alert>}
       <DetailGrid aside={
         <SidePanel>
           <Prop label={tr("触发条件")}>
