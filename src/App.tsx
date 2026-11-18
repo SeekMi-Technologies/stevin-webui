@@ -23,7 +23,7 @@ import { useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { openSettings, SettingsDialog } from "@/components/settings-dialog"
 import { LoginPage } from "@/pages/auth"
-import { ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
+import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession } from "@/session"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
@@ -312,11 +312,10 @@ function AppSidebar({ route }: { route: string }) {
   )
 }
 
-// A page core's nav does not offer this person is no page for them (core's own route would
-// 403 it): the same 404 an unknown address gets, rather than a page whose reads all fail.
-function PageGate({ id, children }: { id: string; children: React.ReactNode }) {
-  const { visible } = useSession()
-  return visible(id) ? children : <NotFoundPage />
+// Keep the server-provided navigation gate in place before mounting a protected page.
+function PageGate({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  const { visible, can } = useSession()
+  return visible(id) ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
 
 export default function App() {
@@ -420,7 +419,7 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id}><ErrorBoundary at={route}><Suspense fallback={<ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
+              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>
