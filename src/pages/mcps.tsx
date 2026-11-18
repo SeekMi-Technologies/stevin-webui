@@ -1,6 +1,7 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useUrlState } from "@/lib/url-state"
-import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
 import { ChevronDown, Eye, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -80,10 +81,10 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
         {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
         <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
       </ListToolbar>
-      {view === "yours" && installed.length === 0 ? (
-        <PageEmpty icon={<Server />} title={tr("添加 MCP 工具")} description={tr("连接更多服务，审核后启用需要的工具。")}>
-          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
-        </PageEmpty>
+      {rows.length === 0 ? (
+        <McpListEmpty discover={view === "discover"}
+          onDiscover={view === "yours" && catalog.length > 0 ? () => { tools.setQ(""); setView("discover") } : undefined}
+          onAdd={() => setCustom(true)} />
       ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>

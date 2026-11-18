@@ -1,3 +1,4 @@
+import { PageEmpty } from "@/components/page-table"
 import { VoiceLens } from "@/components/voice-lens"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
@@ -303,7 +304,7 @@ function DemoLivePage() {
     // waits on your approval shows in the conversation's flow. The page never scrolls: it is exactly the space under the top
     // bar (the shell's 56 bar and its 1px line, 3 above, 16 below), and when that is short the voice's
     // area gives way first (128 down to 64, the bars' tallest), then the transcript view's record.
-    <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3">
+    <div className={cn("-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3", view === "transcript" && "gap-4")}>
       {/* As every other page: the view switch at the left of the first row (level with the
           sidebar's 搜索), ⋯ at its right; the call's state shows in the voice itself. */}
       <div className="flex shrink-0 items-center gap-2">
@@ -385,26 +386,28 @@ function DemoLivePage() {
             <ScrollArea ref={record} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
               {/* Each line a shadcn Item: who and when, then what was said (yours in a grey
                   bubble at the right, Stevin's as plain text at the left). */}
-              <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
-                {lines.map((l, i) =>
-                  l.who === "work" ? (
-                    <WorkStep key={i} text={l.text} step={l.step ?? "done"} />
-                  ) : (
-                    <Item key={i} size="sm" className="p-0">
-                      <ItemContent className={cn("gap-1", l.who === "you" && "items-end")}>
-                        <ItemDescription className="text-xs">{l.who === "you" ? tr("你") : "Stevin"} · {l.at}</ItemDescription>
-                        {l.who === "you"
-                          ? (
-                            <Item variant="muted" size="sm" className="ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2">
-                              <ItemContent><ItemTitle className="line-clamp-none font-normal leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</ItemTitle></ItemContent>
-                            </Item>
-                          )
-                          : <p className="max-w-[92%] text-sm leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</p>}
-                      </ItemContent>
-                    </Item>
-                  ),
-                )}
-              </ItemGroup>
+              {!lines.length ? <PageEmpty icon={<BookOpen />} description={tr("开始对话后，说过的话会出现在这里。")} /> : (
+                <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
+                  {lines.map((l, i) =>
+                    l.who === "work" ? (
+                      <WorkStep key={i} text={l.text} step={l.step ?? "done"} />
+                    ) : (
+                      <Item key={i} size="sm" className="p-0">
+                        <ItemContent className={cn("gap-1", l.who === "you" && "items-end")}>
+                          <ItemDescription className="text-xs">{l.who === "you" ? tr("你") : "Stevin"} · {l.at}</ItemDescription>
+                          {l.who === "you"
+                            ? (
+                              <Item variant="muted" size="sm" className="ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2">
+                                <ItemContent><ItemTitle className="line-clamp-none font-normal leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</ItemTitle></ItemContent>
+                              </Item>
+                            )
+                            : <p className="max-w-[92%] text-sm leading-6">{l.parts ? <Words parts={l.parts} n={l.n ?? 0} /> : l.text}</p>}
+                        </ItemContent>
+                      </Item>
+                    ),
+                  )}
+                </ItemGroup>
+              )}
             </ScrollArea>
             {away && (
               // It floats over the record, so it is the solid default button (opaque on hover).

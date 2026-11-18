@@ -117,8 +117,10 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
       </ListToolbar>
       {view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
-          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
+          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("discover") }}>{tr("查看可接入的集成")}</Button>}
         </PageEmpty>
+      ) : view === "discover" && rows.length === 0 && !tools.searching ? (
+        <PageEmpty icon={<Plug />} title={tr("暂无可接入的集成")} description={tr("此工作区目前没有其他可接入的集成。")} />
       ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>

@@ -1,3 +1,4 @@
+import { PageEmpty } from "@/components/page-table"
 // Live (实时对话) on core: a real voice session (lib/live-call.ts) in the demo page's shape —
 // the voice in the middle with the latest line under it and the call pill below, or the whole
 // record; what Stevin started shows as work items, and one waiting on you can be answered here
@@ -176,7 +177,7 @@ export function LiveCallPage() {
     </Alert>
   )
   return (
-    <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3">
+    <div className={cn("-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3", view === "transcript" && "gap-4")}>
       <div className="flex shrink-0 items-center gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v); setAway(false) }}>
           <TabsList>
@@ -238,19 +239,20 @@ export function LiveCallPage() {
             {errorNote}
             <div className="relative flex min-h-0 w-full flex-1 flex-col">
             <ScrollArea ref={scroller} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
-              <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
-                {!record.length && <p className="text-center text-sm text-muted-foreground">{tr("开始对话后，说过的话会出现在这里。")}</p>}
-                {record.map((r) => r.job ? <WorkItem key={`j-${r.job.id}`} job={r.job} onDecide={call.decide} /> : r.line ? (
-                  <Item key={r.line.key} size="sm" className="p-0">
-                    <ItemContent className={cn("gap-1", r.line.who === "you" && "items-end")}>
-                      <ItemDescription className="text-xs">{r.line.who === "you" ? tr("你") : r.line.who === "stevin" ? name : tr("系统")}</ItemDescription>
-                      {r.line.who === "you"
-                        ? <Item variant="muted" size="sm" className="ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2"><ItemContent><ItemTitle className="line-clamp-none font-normal leading-6">{r.line.text}</ItemTitle></ItemContent></Item>
-                        : <p className={cn("max-w-[92%] text-sm leading-6", r.line.who === "note" && "text-muted-foreground")}>{r.line.text}</p>}
-                    </ItemContent>
-                  </Item>
-                ) : null)}
-              </ItemGroup>
+              {!record.length ? <PageEmpty icon={<BookOpen />} description={tr("开始对话后，说过的话会出现在这里。")} /> : (
+                <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
+                  {record.map((r) => r.job ? <WorkItem key={`j-${r.job.id}`} job={r.job} onDecide={call.decide} /> : r.line ? (
+                    <Item key={r.line.key} size="sm" className="p-0">
+                      <ItemContent className={cn("gap-1", r.line.who === "you" && "items-end")}>
+                        <ItemDescription className="text-xs">{r.line.who === "you" ? tr("你") : r.line.who === "stevin" ? name : tr("系统")}</ItemDescription>
+                        {r.line.who === "you"
+                          ? <Item variant="muted" size="sm" className="ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2"><ItemContent><ItemTitle className="line-clamp-none font-normal leading-6">{r.line.text}</ItemTitle></ItemContent></Item>
+                          : <p className={cn("max-w-[92%] text-sm leading-6", r.line.who === "note" && "text-muted-foreground")}>{r.line.text}</p>}
+                      </ItemContent>
+                    </Item>
+                  ) : null)}
+                </ItemGroup>
+              )}
             </ScrollArea>
             {away && (
               // It floats over the record, so it is the solid default button (opaque on hover).

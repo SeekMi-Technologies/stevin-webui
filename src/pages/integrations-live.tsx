@@ -10,7 +10,7 @@ import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
-import { byName, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -108,8 +108,10 @@ function LiveIntegrationList() {
       </ListToolbar>
       {!list.data ? <ListSkeleton /> : view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
-          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的集成")}</Button>
+          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("discover") }}>{tr("查看可接入的集成")}</Button>}
         </PageEmpty>
+      ) : view === "discover" && rows.length === 0 && !tools.searching ? (
+        <PageEmpty icon={<Plug />} title={tr("暂无可接入的集成")} description={tr("此工作区目前没有其他可接入的集成。")} />
       ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
@@ -539,7 +541,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
                   <Switch checked={on.has(t.slug)} disabled={!write || save.isPending} onCheckedChange={() => toggle(t.slug)} aria-label={t.slug} />
                 </label>
               ))}
-              {shown.length === 0 && <span className="px-5 py-8 text-center text-sm text-muted-foreground">{needle ? tr("没有匹配的工具") : filter === "on" ? tr("还没有启用任何工具") : tr("没有匹配的工具")}</span>}
+              {shown.length === 0 && <InlineEmpty embedded>{needle ? tr("没有匹配的工具") : filter === "on" ? tr("还没有启用任何工具") : tr("暂无工具")}</InlineEmpty>}
               {shown.length > TOOLS_SHOWN && <span className="px-5 py-3 text-xs text-muted-foreground">{tr("还有 {0} 个，搜索以缩小范围", [shown.length - TOOLS_SHOWN])}</span>}
             </div>
             </ScrollBox>

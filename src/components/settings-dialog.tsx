@@ -1,3 +1,4 @@
+import { NoMatch } from "@/components/page-table"
 // 设置, as Claude's Settings: a dialog over the page, not a page of its own. Its title and ✕ in a
 // bar across the top; on the left a search and the sections in groups (a hairline between
 // groups), on the right the chosen section, scrolling on its own. A section is a heading and
@@ -86,6 +87,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const open = routeSection !== null
   const section = routeSection ?? "account"
   const [q, setQ] = React.useState("")
+  const searchInput = React.useRef<HTMLInputElement>(null)
   const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
@@ -143,7 +145,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
           <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-3 border-r p-4 md:w-64 max-md:border-r-0 max-md:border-b max-md:p-2">
             <InputGroup className="max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
-              <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
+              <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
             </InputGroup>
             <div className="flex flex-col gap-3 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
@@ -159,7 +161,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                   </div>
                 </React.Fragment>
               ))}
-              {!groups.length && <p className="px-3 text-muted-foreground">{tr("未找到与「{0}」匹配的设置。", [q.trim()])}</p>}
+              {!groups.length && <NoMatch inCard searchOnly className="pt-[clamp(3rem,10svh,6rem)]" onClear={() => { setQ(""); searchInput.current?.focus() }} />}
             </div>
           </nav>
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>
