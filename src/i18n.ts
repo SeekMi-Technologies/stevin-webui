@@ -10,14 +10,27 @@ import { en } from "@/en"
 export type Lang = "zh" | "en"
 const KEY = "hl-lang"
 
-// English unless this browser chose Chinese.
-export const lang: Lang = (() => { try { return localStorage.getItem(KEY) === "zh" ? "zh" : "en" } catch { return "en" } })()
+function initialLanguage(): Lang {
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved === "zh" || saved === "en") return saved
+  } catch {
+    // Browser language still works when storage is unavailable.
+  }
+
+  for (const locale of [...(navigator.languages ?? []), navigator.language]) {
+    const primary = locale?.toLowerCase().split("-")[0]
+    if (primary === "zh" || primary === "en") return primary
+  }
+  return "en"
+}
+
+export const lang: Lang = initialLanguage()
 document.documentElement.lang = lang === "en" ? "en" : "zh-CN"
 
 export function setLang(next: Lang) {
-  if (next === lang) return
   try { localStorage.setItem(KEY, next) } catch { /* private window */ }
-  location.reload()
+  if (next !== lang) location.reload()
 }
 
 const missing = new Set<string>()
