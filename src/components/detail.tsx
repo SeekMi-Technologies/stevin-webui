@@ -20,6 +20,7 @@ import { TopBar } from "@/components/top-bar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
@@ -73,7 +74,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   // The entity's tile.
   media?: React.ReactNode
   title: React.ReactNode
-  editTitle?: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean; placeholder?: string }
+  editTitle?: { value: string; onChange: (v: string) => void; label: string; showLabel?: boolean; invalid?: boolean; placeholder?: string }
   badge?: React.ReactNode
   // On or off as a switch at the head's far right, after its other controls (⋯), as the
   // console's skill and plugin pages have it; the page then needs no state badge. `text`
@@ -85,13 +86,15 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
 }) {
   // Not while the page is its own form: leaving would drop the draft.
   const step = editTitle ? null : stepOf()
+  const titleId = React.useId()
   return (
     <header className="flex flex-wrap items-start gap-4">
       {media && <LogoTile size="lg">{media}</LogoTile>}
       <div className={cn("flex min-w-40 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
+        {editTitle?.showLabel && <FieldLabel htmlFor={titleId}>{editTitle.label}</FieldLabel>}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
-            <Input value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.label} aria-invalid={editTitle.invalid || undefined}
+            <Input id={titleId} value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.showLabel ? undefined : editTitle.label} aria-invalid={editTitle.invalid || undefined}
               placeholder={editTitle.placeholder} autoFocus
               // Light, so the head doesn't jump: the title's own size and line, a field's outline
               // only on hover and focus.
