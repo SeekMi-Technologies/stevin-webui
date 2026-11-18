@@ -88,7 +88,7 @@ export function LogoImg({ src, fallback, className }: { src?: string | null; fal
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
 // line) and a line under it (13, secondary).
-export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub }: {
+export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub, mobileMeta }: {
   media?: React.ReactNode
   icon?: React.ReactNode
   title: React.ReactNode
@@ -96,6 +96,7 @@ export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub }: 
   subTitle?: string
   badge?: React.ReactNode
   wrapSub?: boolean
+  mobileMeta?: React.ReactNode
 }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -103,10 +104,11 @@ export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub }: 
       {icon && <span className="text-foreground [&_svg]:size-4">{icon}</span>}
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span title={typeof title === "string" ? title : undefined} className="truncate text-sm font-medium text-foreground">{title}</span>
+          <span title={typeof title === "string" ? title : undefined} className="min-w-0 truncate text-sm font-medium text-foreground">{title}</span>
           {badge}
         </div>
-        {sub && <div title={subTitle ?? (typeof sub === "string" ? sub : undefined)} className={cn("truncate text-xs text-muted-foreground", wrapSub && "max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]")}>{sub}</div>}
+        {sub && <div title={subTitle ?? (typeof sub === "string" ? sub : undefined)} className={cn("truncate text-xs text-muted-foreground", wrapSub && "max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]", mobileMeta != null && "max-sm:hidden")}>{sub}</div>}
+        {mobileMeta != null && <div className="truncate text-xs text-muted-foreground sm:hidden">{mobileMeta}</div>}
       </div>
     </div>
   )

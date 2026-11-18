@@ -105,9 +105,11 @@ function LiveLibraryList() {
           <TableBody>
             {paged.rows.map((a) => (
               <OpenableTableRow key={a.id} onOpen={() => openDetail("library", a.id)}>
-                <TableCell className="max-w-0"><NameCell media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>} title={nameOf(a)} subTitle={[typeOf(a), a.person_name].filter(Boolean).join(" · ")}
-                  // On a phone the time goes under the name, which then has the row's width.
-                  sub={<>{[typeOf(a), a.person_name].filter(Boolean).join(" · ")}<span className="tabular-nums sm:hidden"> · {when(a.created)}</span></>} /></TableCell>
+                <TableCell className="max-w-0"><NameCell
+                  media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>}
+                  title={nameOf(a)}
+                  sub={[typeOf(a), a.person_name].filter(Boolean).join(" · ")}
+                  mobileMeta={<span className="tabular-nums">{typeOf(a)} · {when(a.created)}</span>} /></TableCell>
                 <TableCell className="hidden tabular-nums sm:table-cell">{sizeOf(a)}</TableCell>
                 <TableCell className="text-muted-foreground! tabular-nums max-sm:hidden">{when(a.created)}</TableCell>
                 <TableCell>

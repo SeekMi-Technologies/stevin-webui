@@ -125,18 +125,20 @@ function LiveAutomationList() {
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
               <TableHead className="hidden w-36 md:table-cell">{tr("近 30 天")}</TableHead>
-              <TableHead className="w-36">{tr("上次触发")}</TableHead>
+              <TableHead className="w-36 max-sm:hidden">{tr("上次触发")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {paged.rows.map((a) => {
               const Icon = KIND_ICON[kindOf(a)] ?? Zap
+              const mobileMeta = a.stalled ? tr("已停止触发") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : a.last_run_at ? when(a.last_run_at) : tr("还没运行过")
+              const rowMeta = a.stalled ? <StatusBadge tone="warn">{tr("已停止触发")}</StatusBadge> : a.missed_at ? <StatusBadge tone="warn">{tr("错过 {0}", [when(a.missed_at)])}</StatusBadge> : <span className="text-muted-foreground tabular-nums">{a.last_run_at ? when(a.last_run_at) : tr("还没运行过")}</span>
               return (
                 <OpenableTableRow key={a.id} onOpen={() => openDetail("automations", a.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.title} sub={a.triggers.length ? `${triggerBrief(a.triggers[0], a.describe[0])}${a.triggers.length > 1 ? tr(" 等 {0} 个触发条件", [a.triggers.length]) : ""}` : undefined} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<LogoTile><Icon /></LogoTile>} title={a.title} sub={a.triggers.length ? `${triggerBrief(a.triggers[0], a.describe[0])}${a.triggers.length > 1 ? tr(" 等 {0} 个触发条件", [a.triggers.length]) : ""}` : undefined} /></TableCell>
                   <TableCell className="hidden md:table-cell"><RunStrip days={a.spark} /></TableCell>
-                  <TableCell>{a.stalled ? <StatusBadge tone="warn">{tr("已停止触发")}</StatusBadge> : a.missed_at ? <StatusBadge tone="warn">{tr("错过 {0}", [when(a.missed_at)])}</StatusBadge> : <span className="text-muted-foreground tabular-nums">{a.last_run_at ? when(a.last_run_at) : tr("还没运行过")}</span>}</TableCell>
+                  <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
                   <TableCell>
                     <RowMenu items={[
                       { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("automations", a.id) },

@@ -111,19 +111,19 @@ function LiveMcpList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-32">{tr("状态")}</TableHead>
+              <TableHead className="w-32 max-sm:hidden">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {paged.rows.map((r) => {
               const s = mcpState(r.status, r.connected)
+              const mobileMeta = s.label
+              const rowMeta = r.installed || !write ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" disabled={install.isPending} onClick={(e) => { e.stopPropagation(); install.mutate(r) }}>{tr("安装")}</Button>
               return (
                 <OpenableTableRow key={r.id} onOpen={() => openDetail("mcps", r.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<Logo src={r.logo} title={r.title} />} title={r.title} sub={[r.installed ? SOURCE_LABEL[r.source] ?? r.source : "", r.summary].filter(Boolean).join(" · ")} /></TableCell>
-                  <TableCell onClick={(e) => r.installed || e.stopPropagation()}>
-                    {r.installed || !write ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" disabled={install.isPending} onClick={() => install.mutate(r)}>{tr("安装")}</Button>}
-                  </TableCell>
+                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<Logo src={r.logo} title={r.title} />} title={r.title} sub={[r.installed ? SOURCE_LABEL[r.source] ?? r.source : "", r.summary].filter(Boolean).join(" · ")} /></TableCell>
+                  <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
                   <TableCell>
                     <RowMenu items={[
                       { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
