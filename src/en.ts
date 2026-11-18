@@ -2,6 +2,10 @@
 // as in English. Generated once from the source, then kept by hand; a string missing here shows
 // in Chinese and is logged to the console ([i18n] no English for …).
 export const en: Record<string, string> = {
+  "团队成员 · 网页通话": "Team members · Web calls",
+  "外部用户 · 电话来电": "External callers · Phone calls",
+  "内容节选": "Excerpt",
+  "查看规则": "View rules",
   "只读预览，关闭后返回原位置。": "Read-only preview. Close to return to your place.",
   "长文本": "Long text",
   "{0} 条自定义规则": "{0} custom rules",
@@ -1687,8 +1691,8 @@ export const en: Record<string, string> = {
   "平台锁定,不可编辑。组装完整提示词时按固定顺序拼入。": "Locked by the platform. Composed into the full prompt in a fixed order.",
   "预览完整提示词": "Preview the full prompt",
   "(当前已保存的版本)": "(the saved version)",
-  "恢复默认?": "Reset to defaults?",
-  "这一套提示词将恢复为平台默认,立即对新通话生效。": "This prompt returns to the platform defaults, effective on new calls.",
+  "将「{0}」的全部语音提示词恢复为平台默认？": "Reset all voice prompts for {0} to platform defaults?",
+  "恢复后对新通话生效。「{0}」不受影响。": "This applies to new calls. {0} won’t be affected.",
   "已保存,对新通话生效": "Saved — applies to new calls",
   "已恢复默认": "Reset to defaults",
   "提示词刚被其他人修改,已加载最新版本。": "Someone else saved meanwhile — reloaded the latest version.",
