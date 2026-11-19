@@ -206,7 +206,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const count = (f: TaskFilter) => live ? feed.data?.counts[f] ?? 0 : items.filter(FILTERS.find((x) => x.id === f)!.match).length
   const total = live ? feed.data?.counts.all ?? 0 : items.length
   const tools = useListTools(all, (t) => t.title, byName((t: Task) => t.title))
-  const clientPaged = usePaged(tools.rows, `${filter}|${tools.key}`)
+  // Live pages come from the task feed, not from the address: `page` is left alone there.
+  const clientPaged = usePaged(live ? [] : tools.rows, `${filter}|${tools.key}`)
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
 
   const ids = tools.rows.map((t) => String(t.id))
