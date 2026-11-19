@@ -24,7 +24,8 @@ import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { announceSaved, DetailGrid, Prop, SidePanel, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
-import { FilterSelect } from "@/components/page-table"
+import { FilterSelect, PAGE_SIZE } from "@/components/page-table"
+import { pageSpan } from "@/lib/paging"
 import { TopBar } from "@/components/top-bar"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -414,7 +415,6 @@ const runsConfig = {
   skipped: { label: tr("跳过|结果"), color: "var(--chart-3)" },
 } satisfies ChartConfig
 const usageConfig = { credits: { label: tr("积分"), color: "var(--chart-1)" } } satisfies ChartConfig
-const PAGE = 8
 
 // A person, a group chat or a trigger in the side panel: a small tile, then the name.
 function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNode; note?: string }) {
@@ -619,7 +619,8 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const [range, setRange] = useState("30")
   const [result, setResult] = useState("all")
   const runLog = useRef<HTMLDivElement>(null)
-  const [shownCount, setShownCount] = useState(PAGE)
+  // 运行记录 grows a page at a time, by the lists' own rule: 10 rows, a tail of 5 or fewer with them.
+  const [shownPages, setShownPages] = useState(1)
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
   const st = settingsOf(a)
@@ -630,6 +631,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const credits = days.reduce((x, d) => x + d.credits, 0)
   const failureCount = runs.filter((r) => r.result === "failed").length
   const listed = runs.filter((r) => result === "all" || r.result === result)
+  const shown = pageSpan(shownPages, listed.length, PAGE_SIZE)[1]
   const rangeLabel = label(RANGES, range)
   return (
     <div className="flex flex-col gap-8">
@@ -710,7 +712,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                 <TabsTrigger value="usage" aria-controls={undefined} className="px-3">{tr("用量")}</TabsTrigger>
               </TabsList>
             </Tabs>
-            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownCount(PAGE) }} options={RANGES} label={tr("时间范围")} align="end" className="ml-auto" />
+            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" className="ml-auto" />
           </div>
           <Card>
             <CardHeader>
@@ -720,7 +722,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   : tr("{0} 积分 · 平均每次 {1}", [credits.toLocaleString(), total ? Math.round(credits / total) : 0])}
               </CardTitle>
               <CardDescription>{rangeLabel}</CardDescription>
-              {tab === "runs" && failureCount > 0 && <CardAction><Button variant="outline" size="sm" onClick={() => { setResult("failed"); setShownCount(PAGE); requestAnimationFrame(() => { runLog.current?.scrollIntoView({ behavior: "smooth", block: "start" }); runLog.current?.focus({ preventScroll: true }) }) }}>{tr("查看失败记录 {0}", [failureCount])}</Button></CardAction>}
+              {tab === "runs" && failureCount > 0 && <CardAction><Button variant="outline" size="sm" onClick={() => { setResult("failed"); setShownPages(1); requestAnimationFrame(() => { runLog.current?.scrollIntoView({ behavior: "smooth", block: "start" }); runLog.current?.focus({ preventScroll: true }) }) }}>{tr("查看失败记录 {0}", [failureCount])}</Button></CardAction>}
             </CardHeader>
             <CardContent>
               {tab === "runs" ? (
@@ -757,7 +759,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
             <CardTitle>{tr("运行记录")}</CardTitle>
             <CardDescription>{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("尚无运行记录")}</CardDescription>
             <CardAction className="flex items-center gap-2">
-              {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownCount(PAGE) }} all={tr("全部结果")} label={tr("结果")}
+              {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
                 options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
               <Button variant="outline" onClick={run} aria-label={tr("立即运行")} className="max-sm:size-8 max-sm:p-0"><Play className="sm:hidden" /><Play data-icon="inline-start" className="max-sm:hidden" /><span className="max-sm:hidden">{tr("立即运行")}</span></Button>
             </CardAction>
@@ -777,7 +779,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {listed.slice(0, shownCount).map((r) => {
+                  {listed.slice(0, shown).map((r) => {
                     const t = ts[r.t]
                     const I = TRIGGER_ICON[t.trigger]
                     const badge = <StatusBadge tone={RESULT_TONE[r.result]}>{RESULT_LABEL[r.result]}</StatusBadge>
@@ -811,9 +813,9 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   })}
                 </TableBody>
               </Table>
-              {listed.length > shownCount && (
-                <Button variant="ghost" className="mx-5 mt-2 w-[calc(100%-2.5rem)] text-muted-foreground" onClick={() => setShownCount((n) => n + PAGE)}>
-                  {tr("再显示 {0} 条", [Math.min(PAGE, listed.length - shownCount)])}
+              {listed.length > shown && (
+                <Button variant="ghost" className="mx-5 mt-2 w-[calc(100%-2.5rem)] text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
+                  {tr("再显示 {0} 条", [pageSpan(shownPages + 1, listed.length, PAGE_SIZE)[1] - shown])}
                 </Button>
               )}
             </>}
