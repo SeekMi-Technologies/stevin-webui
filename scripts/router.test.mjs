@@ -19,7 +19,7 @@ test("legacy hash addresses still open their page", () => {
   assert.equal(router.routeOf("/", "#people"), "people")
   assert.equal(router.routeOf("/", "#automations/41"), "automations/41")
   assert.equal(router.routeOf("/automations", "#/41"), "automations/41")
-  assert.equal(router.canonicalUrl("/", "", "#integrations/github"), "/integrations/github")
+  assert.equal(router.canonicalUrl("/", "", "#integrations/github"), "/plugins/github")
   assert.equal(router.canonicalUrl("/automations", "?x=1", "#/41"), "/automations/41?x=1")
   assert.equal(router.routeOf("/automations", "#/a1b2-c3/edit"), "automations/a1b2-c3/edit")
   assert.equal(router.canonicalUrl("/automations", "", "#/a1b2-c3"), "/automations/a1b2-c3")
@@ -32,6 +32,18 @@ test("routes map back to paths", () => {
   assert.equal(router.pathOf("activity"), "/")
   assert.equal(router.pathOf("#people"), "/people")
   assert.equal(router.pathOf("automations/new"), "/automations/new")
+})
+
+test("plugin URLs keep the existing route identity and canonicalize old links", () => {
+  assert.equal(router.routeOf("/plugins"), "integrations")
+  assert.equal(router.routeOf("/plugins/github"), "integrations/github")
+  assert.equal(router.pathOf("integrations"), "/plugins")
+  assert.equal(router.pathOf("integrations/github"), "/plugins/github")
+  assert.equal(router.canonicalUrl("/integrations", "", ""), "/plugins")
+  assert.equal(router.canonicalUrl("/integrations/github", "?x=1", "#tools"), "/plugins/github?x=1#tools")
+  assert.equal(router.canonicalUrl("/integrations", "?x=1", "#/github"), "/plugins/github?x=1")
+  assert.equal(router.canonicalUrl("/plugins/github", "?x=1", "#tools"), null)
+  assert.equal(router.canonicalUrl("/api/integrations/github", "", ""), null)
 })
 
 test("core paths are left to the browser", () => {

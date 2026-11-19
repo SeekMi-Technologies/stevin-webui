@@ -103,11 +103,11 @@ function LiveIntegrationList() {
   const rows = items.filter((p) => (view === "yours") === yours(p))
   const tools = useListTools(rows, (p) => `${p.title} ${p.description}`, byName((p: Provider) => p.title))
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
-  useListed("integrations", tools.rows.map((p) => `/integrations/${p.id}`))
+  useListed("plugins", tools.rows.map((p) => `/plugins/${p.id}`))
   const write = can("integrations:write")
 
   if (list.error && !list.data) return (
-    <LoadError title={tr("集成加载失败")} error={list.error} retry={() => void list.refetch()} />
+    <LoadError title={tr("插件加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
@@ -116,16 +116,16 @@ function LiveIntegrationList() {
         { value: "discover", label: tr("可接入"), count: items.filter((p) => !yours(p)).length },
       ]}>
         <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索集成")} />
+          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
         </ListIcons>
       </ListToolbar>
       {!list.data ? <ListSkeleton /> : view === "yours" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
-          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("discover") }}>{tr("查看可接入的集成")}</Button>}
+          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("discover") }}>{tr("查看可接入的插件")}</Button>}
         </PageEmpty>
       ) : view === "discover" && rows.length === 0 && !tools.searching ? (
-        <PageEmpty icon={<Plug />} title={tr("暂无可接入的集成")} description={tr("此工作区目前没有其他可接入的集成。")} />
+        <PageEmpty icon={<Plug />} title={tr("暂无可接入的插件")} description={tr("此工作区目前没有其他可接入的插件。")} />
       ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
@@ -183,7 +183,7 @@ function LiveIntegration({ id }: { id: string }) {
   })
 
   if (query.error && !p) return (
-    <LoadError title={query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个集成") : tr("集成加载失败")} error={query.error} />
+    <LoadError title={query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个插件") : tr("插件加载失败")} error={query.error} />
   )
   if (!p) return <DetailSkeleton />
   const s = stateOf(p, label)
@@ -319,7 +319,7 @@ function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; 
         <CardContent className="flex flex-col gap-4 border-t px-5 py-4">
           {p.blocked_by ? <p className="text-sm">{tr("这个工作区已经连了{0}。飞书和 Lark 是同一个位置的两个版本，只能留一个 —— 要换的话请先断开{0}。", [p.blocked_by])}</p>
             : <p className="text-sm text-muted-foreground">{p.description}</p>}
-          {!write && !p.blocked_by && <p className="text-sm text-muted-foreground">{tr("只有有集成管理权限的人才能连接。")}</p>}
+          {!write && !p.blocked_by && <p className="text-sm text-muted-foreground">{tr("只有有插件管理权限的人才能连接。")}</p>}
           {canConnect && (p.link_mode === "copy" ? <>
             {/* Lark: one-step creation whose link is copied or scanned; the paste form folds
                 underneath for an app that already exists. */}
@@ -546,7 +546,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const prefix = `${p.id.toUpperCase()}_`
   const nameOf = (slug: string) => { const words = (slug.startsWith(prefix) ? slug.slice(prefix.length) : slug).replace(/_/g, " ").toLowerCase(); return words.charAt(0).toUpperCase() + words.slice(1) }
   return (
-    <Block title={tr("工具")} hint={tr("Stevin 可以调用这个集成的哪些工具。")}
+    <Block title={tr("工具")} hint={tr("Stevin 可以调用这个插件的哪些工具。")}
       action={write && query.data?.source === "custom" && !draft ? <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}><RotateCw />{tr("恢复默认")}</Button> : undefined}>
       {query.isLoading ? <div role="status" aria-busy="true" aria-label={tr("正在加载工具…")} className="flex flex-col gap-4 border-t px-5 py-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-44" /><Skeleton className="h-3 w-80 max-w-full" /></div><Skeleton className="h-5 w-9 rounded-full" /></div>)}</div>
         : query.isError ? <span className="border-t px-5 py-4 text-sm text-muted-foreground">{errorText(query.error)}</span>

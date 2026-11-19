@@ -48,7 +48,7 @@ const label = (opts: { value: string; label: string }[], v: string) => opts.find
 
 // What an automation may use: the connected integrations, then the connected MCP servers.
 const TOOLS = [
-  ...integrations.filter((i) => i.status === "connected").map((i) => ({ id: i.id, name: i.name, kind: tr("集成|类型") })),
+  ...integrations.filter((i) => i.status === "connected").map((i) => ({ id: i.id, name: i.name, kind: tr("插件|类型") })),
   ...mcpInstalled.filter((m) => m.connected).map((m) => ({ id: `mcp:${m.id}`, name: m.name, kind: "MCP" })),
 ]
 // Who can hear when a run finishes: the members with an account, and the group chats.
@@ -264,14 +264,14 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
       <Card>
         <CardHeader>
           <CardTitle>{tr("可用工具")}</CardTitle>
-          <CardDescription>{tr("选择此自动化可使用的集成和 MCP 工具。未选择的工具不会被调用。")}</CardDescription>
+          <CardDescription>{tr("选择此自动化可使用的插件和 MCP 工具。未选择的工具不会被调用。")}</CardDescription>
           <CardAction className="flex h-5.5 items-center"><span className="text-xs text-muted-foreground tabular-nums">{tr("已选 {0} 个", [d.tools.length])}</span></CardAction>
         </CardHeader>
         <CardContent>
           <div className="overflow-hidden rounded-lg border">
             <InputGroup className="rounded-none border-0 border-b shadow-none has-[[data-slot=input-group-control]:focus-visible]:ring-0">
               <InputGroupAddon><Search /></InputGroupAddon>
-              <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索集成和 MCP…")} aria-label={tr("搜索集成和 MCP")} />
+              <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索插件和 MCP…")} aria-label={tr("搜索插件和 MCP")} />
             </InputGroup>
             {tools.length ? tools.map((t) => (
               <FieldLabel key={t.id} className="w-full! cursor-pointer gap-0 rounded-none! border-0! font-normal has-data-checked:bg-transparent hover:bg-accent/50 [&+&]:border-t!">
@@ -281,7 +281,7 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
                 <Badge variant="secondary" className="font-normal">{t.kind}</Badge>
                 </Field>
               </FieldLabel>
-            )) : <p className="px-3 py-4 text-center text-muted-foreground">{tr("未找到与「{0}」匹配的集成或 MCP。", [q.trim()])}</p>}
+            )) : <p className="px-3 py-4 text-center text-muted-foreground">{tr("未找到与「{0}」匹配的插件或 MCP。", [q.trim()])}</p>}
           </div>
         </CardContent>
       </Card>

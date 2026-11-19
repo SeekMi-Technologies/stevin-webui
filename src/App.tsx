@@ -58,11 +58,11 @@ const NAV = [
     ],
   },
   {
-    // 技能, 集成 and MCP are one sidebar entry, 自定义 (as Claude's Customize): each keeps its
-    // own address (#skills, #integrations, #mcps), and the page switches between them.
+    // 技能, 插件 and MCP are one sidebar entry, 自定义 (as Claude's Customize): each keeps its
+    // own address (/skills, /plugins, /mcps), and the page switches between them.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
-      { id: "integrations", label: tr("集成"), icon: Plug, page: IntegrationsPage },
+      { id: "integrations", label: tr("插件"), icon: Plug, page: IntegrationsPage },
       { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
       { id: "mcps", label: tr("MCP|列表"), icon: Wrench, page: McpsPage },
     ],
@@ -76,7 +76,7 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
-// The sidebar: every page, but 集成 / 技能 / MCP as the one 自定义 entry (opening 集成).
+// The sidebar: every page, but 插件 / 技能 / MCP as the one 自定义 entry (opening 插件).
 type SidebarItem = { id: string; label: string; icon: typeof Plug; href?: string }
 const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
   .flatMap((i): SidebarItem[] => (i.id === "integrations" ? [{ id: "customize", label: tr("自定义|页面"), icon: SlidersHorizontal, href: "integrations" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
@@ -125,6 +125,8 @@ function useShortcuts() {
 
 function usePathRoute() {
   const read = () => {
+    const url = canonicalUrl(location.pathname, location.search, location.hash)
+    if (url) history.replaceState(history.state, "", url)
     const route = routeOf(location.pathname, location.hash)
     const section = settingsSection(route)
     if (!section) return route
@@ -132,12 +134,7 @@ function usePathRoute() {
     if (route !== canonical) history.replaceState(history.state, "", pathOf(canonical) + location.search)
     return canonical
   }
-  const [route, setRoute] = useState(() => {
-    // An old hash address (#people, /automations#/41) is rewritten to its path once.
-    const canonical = canonicalUrl(location.pathname, location.search, location.hash)
-    if (canonical) history.replaceState(history.state, "", canonical)
-    return read()
-  })
+  const [route, setRoute] = useState(read)
   const current = useRef(route)
   const guard = useNavigationGuard()
   useEffect(() => interceptLinks(), [])
@@ -175,7 +172,7 @@ function usePathRoute() {
 }
 
 // The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
-// 自定义 opens the first of 集成 / 技能 / MCP they can reach, and hides when they reach none.
+// 自定义 opens the first of 插件 / 技能 / MCP they can reach, and hides when they reach none.
 function useSidebar_() {
   const { visible } = useSession()
   const firstCustomize = CUSTOMIZE_IDS.find(visible)
@@ -248,7 +245,7 @@ function AppSidebar({ route }: { route: string }) {
               {sidebar.map((i) => (
                 <SidebarMenuItem key={i.id}>
                   <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
-                    <a href={`/${i.href ?? i.id}`}><i.icon /><span>{i.label}</span></a>
+                    <a href={pathOf(i.href ?? i.id)}><i.icon /><span>{i.label}</span></a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -404,7 +401,7 @@ export default function App() {
                   // A second-level page: no breadcrumb (its name is in the page's own head right
                   // under it); as Claude's plugin and connector pages, ← and the list it belongs to.
                   <>
-                    <a href={`/${cur.id}`} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                    <a href={pathOf(cur.id)} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
                       <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
                       <span className="truncate">{cur.label}</span>
                     </a>
