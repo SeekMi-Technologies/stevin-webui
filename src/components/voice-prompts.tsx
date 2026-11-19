@@ -129,14 +129,20 @@ function PromptEditor({ audience, head }: { audience: Audience; head: Head }) {
 // along the bottom. On a phone it fills the screen. It opens over the settings dialog
 // (min(85vh, 720px) tall) and stays inside it.
 function PromptDialogContent({ title, description, children, actions, fillBody = false, pending = false }: { title: string; description?: string; children: React.ReactNode; actions?: React.ReactNode; fillBody?: boolean; pending?: boolean }) {
-  return <DialogContent showCloseButton={false} className="flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+  return <DialogContent showCloseButton={false}
+    // The field being edited takes the focus on open, else the text itself (not ✕, which would show its ring).
+    onOpenAutoFocus={(e) => { e.preventDefault(); const box = e.currentTarget as HTMLElement; (box.querySelector<HTMLElement>("textarea, input") ?? box.querySelector<HTMLElement>("[data-prompt-body]") ?? box).focus() }}
+    className="flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
     <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
       <DialogTitle className="shrink-0 text-base font-medium">{title}</DialogTitle>
       <DialogDescription className="min-w-0 truncate text-xs text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
       <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto shrink-0" disabled={pending} aria-label={tr("关闭")}><X /></Button></DialogClose>
     </div>
     {fillBody ? <div className="flex min-h-0 flex-1 flex-col p-6 text-sm leading-6 max-sm:p-4">{children}</div>
-      : <ScrollBox className="min-h-0 flex-1"><div className="p-6 text-sm leading-6 max-sm:p-4">{children}</div></ScrollBox>}
+      : <ScrollBox className="min-h-0 flex-1">
+        {/* Focusable, so the keyboard scrolls text that has nothing else to focus. */}
+        <div tabIndex={0} aria-label={title} data-prompt-body className="p-6 text-sm leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:p-4">{children}</div>
+      </ScrollBox>}
     <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
       {actions ?? <DialogClose asChild><Button variant="outline">{tr("关闭")}</Button></DialogClose>}
     </div>
