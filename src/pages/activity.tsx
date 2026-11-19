@@ -1,4 +1,4 @@
-import { openSettings } from "@/components/settings-dialog"
+import { openSettings } from "@/lib/settings-route"
 import { useUrlState } from "@/lib/url-state"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"

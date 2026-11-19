@@ -1,5 +1,6 @@
+import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
-import { FileQuestion, RotateCw, TriangleAlert, WifiOff } from "lucide-react"
+import { FileQuestion, Lock, RotateCw, TriangleAlert, WifiOff } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -7,26 +8,33 @@ import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Spinner } from "@/components/ui/spinner"
 import { tr } from "@/i18n"
+import { api } from "@/lib/api"
+import { cn } from "cn"
+import type { PeopleView } from "@/lib/people"
 
-// The pages a person lands on when something is off: a page that does not exist, no network,
-// a page that failed to load. All three are one shadcn Empty, unboxed, in the middle of the page
+const statusTile = "rounded-xl bg-muted"
+
+// The pages a person lands on when something is off: a page that does not exist, insufficient access,
+// no network, or a page that failed to load. They share one shadcn Empty, unboxed, in the middle of the page
 // column under the usual top bar (the sidebar stays, so the way out is always on screen): a
 // 48 icon tile, a 20 semibold title, two lines at most of what happened and what to do, then
 // the way forward first (default button) and the alternative after it (outline).
-function StatusPage({ icon, code, title, children, actions }: {
+function StatusPage({ icon, code, title, children, actions, details }: {
   icon: React.ReactNode
   code?: string
   title: string
   children: React.ReactNode
   actions: React.ReactNode
+  details?: React.ReactNode
 }) {
   return (
     <Empty className="min-h-[60svh]">
       <EmptyHeader className="max-w-md">
-        <EmptyMedia variant="icon" className="size-12 rounded-xl [&_svg]:size-6">{icon}</EmptyMedia>
+        <EmptyMedia variant="icon" className={cn(statusTile, "size-12 [&_svg]:size-6")}>{icon}</EmptyMedia>
         {code && <span className="font-mono text-xs text-muted-foreground tabular-nums">{code}</span>}
         <EmptyTitle className="text-xl font-semibold">{title}</EmptyTitle>
         <EmptyDescription>{children}</EmptyDescription>
+        {details}
       </EmptyHeader>
       <EmptyContent className="flex-row justify-center gap-2">{actions}</EmptyContent>
     </Empty>
@@ -39,6 +47,33 @@ export function NotFoundPage() {
       <Button asChild><a href="/">{tr("回到活动")}</a></Button>
     </>}>
       {tr("请检查地址，或返回活动页。")}
+    </StatusPage>
+  )
+}
+
+export function AccessDeniedPage({ page, canReadPeople }: { page: string; canReadPeople: boolean }) {
+  const { data } = useQuery({
+    queryKey: ["access-denied-owners"],
+    queryFn: () => api<PeopleView>("/api/people", { redirectOn401: false }),
+    enabled: canReadPeople,
+    retry: false,
+    select: (view) => view.people.filter((person) => person.owner || person.role === "owner"),
+  })
+  const owners = canReadPeople ? data?.filter((person) => person.name.trim() && person.name !== "—" && person.name !== person.open_id) : undefined
+  return (
+    <StatusPage
+      icon={<Lock />}
+      code="403"
+      title={tr("你没有权限查看此页面")}
+      actions={<Button asChild><a href="/">{tr("回到活动")}</a></Button>}
+      details={owners?.length ? (
+        <div className={cn(statusTile, "mt-2 px-4 py-2 text-sm")}>
+          <p className="font-medium">{tr("工作区所有者")}</p>
+          <ul className="text-muted-foreground">{owners.map((owner) => <li key={owner.id} className="wrap-anywhere">{owner.name}</li>)}</ul>
+        </div>
+      ) : undefined}
+    >
+      {tr("你没有查看「{0}」的权限。请联系工作区所有者开通权限。", [page])}
     </StatusPage>
   )
 }

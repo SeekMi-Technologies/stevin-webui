@@ -140,23 +140,27 @@ function LiveSkillList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-24">{tr("状态")}</TableHead>
+              <TableHead className="w-24 max-sm:hidden">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.rows.map((s) => (
-              <OpenableTableRow key={`${s.resource_id}`} onOpen={() => open(s)}>
-                <TableCell className="max-w-0"><NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.blurb} /></TableCell>
-                <TableCell>{s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
-                <TableCell>
-                  <RowMenu items={[
-                    { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
-                    ...(mayWrite(s) && view !== "others" ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
-                  ]} />
-                </TableCell>
-              </OpenableTableRow>
-            ))}
+            {paged.rows.map((s) => {
+              const mobileMeta = s.enabled ? tr("已启用") : tr("已停用")
+              const rowMeta = s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>
+              return (
+                <OpenableTableRow key={`${s.resource_id}`} onOpen={() => open(s)}>
+                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.blurb} /></TableCell>
+                  <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
+                  <TableCell>
+                    <RowMenu items={[
+                      { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
+                      ...(mayWrite(s) && view !== "others" ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
+                    ]} />
+                  </TableCell>
+                </OpenableTableRow>
+              )
+            })}
             <FillerRows paged={paged} cols={4} />
           </TableBody>
         </ListTable>

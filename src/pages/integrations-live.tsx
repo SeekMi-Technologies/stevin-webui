@@ -129,20 +129,20 @@ function LiveIntegrationList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-40">{tr("状态")}</TableHead>
+              <TableHead className="w-40 max-sm:hidden">{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {paged.rows.map((p) => {
               const s = stateOf(p, label)
+              const mobileMeta = s.label
+              const rowMeta = yours(p) || !write || !p.connectable || p.blocked_by || (p.id === "slack" && me.user.role !== "owner") ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
+                      : <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openDetail("integrations", p.id) }}>{tr("连接")}</Button>
               return (
                 <OpenableTableRow key={p.id} onOpen={() => openDetail("integrations", p.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<Logo p={p} />} title={p.title} sub={p.session?.state === "error" ? p.session.detail ?? undefined : p.description} /></TableCell>
-                  <TableCell>
-                    {yours(p) || !write || !p.connectable || p.blocked_by || (p.id === "slack" && me.user.role !== "owner") ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
-                      : <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openDetail("integrations", p.id) }}>{tr("连接")}</Button>}
-                  </TableCell>
+                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<Logo p={p} />} title={p.title} sub={p.session?.state === "error" ? p.session.detail ?? undefined : p.description} /></TableCell>
+                  <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
                   <TableCell><RowMenu items={[{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} /></TableCell>
                 </OpenableTableRow>
               )
