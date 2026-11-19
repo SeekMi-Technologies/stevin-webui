@@ -29,9 +29,7 @@ import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
 import { useSession } from "@/session"
-import { openSettings } from "@/components/settings-dialog"
 import slackLogo from "@/assets/providers/slack.png"
-import type { Account } from "@/lib/account"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -164,11 +162,6 @@ function LiveIntegration({ id }: { id: string }) {
   const write = can("integrations:write") && (id !== "slack" || me.user.role === "owner")
   const [slackResult, setSlackResult] = useUrlState("slack_install", "")
   const query = useQuery({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`), refetchInterval: POLL })
-  const account = useQuery({
-    queryKey: ["account"],
-    queryFn: () => api<Account>("/api/account"),
-    enabled: id === "slack" && !!query.data?.connected,
-  })
   const connect = useConnect(id)
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
   const post = useMutation({
@@ -216,6 +209,9 @@ function LiveIntegration({ id }: { id: string }) {
         {id === "slack" && slackResult === "expired" && !p.connected && (
           <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("Slack 授权链接已失效，请重新开始。")}</AlertTitle></Alert>
         )}
+        {id === "slack" && slackResult === "taken" && !p.connected && (
+          <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("这个 Slack 工作区已连接到另一个 Stevin 组织。")}</AlertTitle></Alert>
+        )}
         {id === "slack" && slackResult === "cancelled" && !p.connected && (
           <Alert><Info /><AlertTitle>{tr("已取消 Slack 授权，可以重新连接。")}</AlertTitle></Alert>
         )}
@@ -231,14 +227,7 @@ function LiveIntegration({ id }: { id: string }) {
           <Alert>
             <CircleCheck />
             <AlertTitle>{tr("Slack 工作区已连接")}</AlertTitle>
-            {account.data?.identities.slack_linked && <AlertDescription>{tr("你的账号已关联，可以在 Slack 私聊 Stevin 或在频道中提及它。")}</AlertDescription>}
-            {account.data?.identities.slack_available && !account.data.identities.slack_linked && <>
-              <AlertDescription>{tr("关联你的 Slack 账号后，就可以私聊 Stevin 或在频道中提及它。")}</AlertDescription>
-              <div className="col-start-2 mt-2">
-              <Button size="sm" variant="outline" onClick={() => openSettings("identities")}>{tr("前往绑定 Slack")}</Button>
-              </div>
-            </>}
-            {account.isError && <AlertDescription>{tr("无法读取 Slack 账号关联状态。")}</AlertDescription>}
+            <AlertDescription>{tr("Stevin 已在 Slack 私信你。可以直接私聊它，或在频道中提及它。")}</AlertDescription>
           </Alert>
         )}
         {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
