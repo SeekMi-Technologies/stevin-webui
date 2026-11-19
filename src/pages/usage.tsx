@@ -15,7 +15,7 @@ import { lang, tr } from "@/i18n"
 import { toast } from "sonner"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, errorText } from "@/lib/api"
-import { useUsage, type Plans } from "@/lib/billing"
+import { useUsage, type Plans, planLabel } from "@/lib/billing"
 import type { Account } from "@/lib/account"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -46,8 +46,6 @@ export function UsagePage() {
 }
 
 const day = (iso: string, year = false) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) })
-const PLAN_LABEL: Record<string, string> = { free: tr("免费"), starter: "Starter", pro: "Pro", team: "Team", business: "Business", enterprise: "Enterprise" }
-const planLabel = (name: string) => PLAN_LABEL[name] ?? name
 
 // Core's period: the plan, what is used of what is included, each day, each model. Changing
 // plan leaves for Stripe (Checkout from free, the Customer Portal for every other change) and
