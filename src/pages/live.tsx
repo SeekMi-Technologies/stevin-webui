@@ -8,6 +8,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
+import { useDraftGuard } from "@/components/draft-guard"
+import { CALL_LEAVE, EXAMPLES } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
@@ -104,6 +106,7 @@ export function LivePage() {
 function DemoLivePage() {
   // The page opens at rest (准备好, 开始对话): a call starts only when you start it.
   const [state, setState] = useState<State>("idle")
+  useDraftGuard(state !== "idle", CALL_LEAVE)
   const [view, setView] = useState("voice")
   const [muted, setMuted] = useState(false)
   const [hifi, setHifi] = useState(false)
@@ -274,28 +277,31 @@ function DemoLivePage() {
   // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
   // end. The two faces crossfade with a small scale.
   const controls = state === "live" ? (
-    <ButtonGroup key="live" aria-label={tr("通话")} className="duration-200 animate-in fade-in zoom-in-95">
+    <div key="live" role="group" aria-label={tr("通话")} className="flex items-center gap-3 duration-200 animate-in fade-in zoom-in-95">
+    <ButtonGroup>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="bg-popover">
+          <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="bg-popover max-sm:size-12">
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <ButtonGroupText role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{clock}</ButtonGroupText>
+      <ButtonGroupText role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums max-sm:h-12">{clock}</ButtonGroupText>
+    </ButtonGroup>
+      {/* 结束 stands apart from 静音, so a thumb aiming at one does not land on the other. */}
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="outline" size="icon-lg" className="bg-popover text-destructive hover:text-destructive" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
+          <Button variant="destructive" size="icon-lg" className="max-sm:size-12" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">{tr("结束对话")}</TooltipContent>
       </Tooltip>
-    </ButtonGroup>
+    </div>
   ) : (
-    <Button key="rest" ref={startRef} size="lg" className=" px-4 duration-200 animate-in fade-in zoom-in-95" disabled={state === "connecting"} onClick={start}>
+    <Button key="rest" ref={startRef} size="lg" className="px-4 duration-200 animate-in fade-in zoom-in-95 max-sm:h-12" disabled={state === "connecting"} onClick={start}>
       {/* Without data-icon, whose shorter padding on the icon's side pushes it off centre. */}
       {state === "connecting" ? <Spinner /> : <Mic />}
-      {state === "connecting" ? tr("连接中") : tr("开始对话")}
+      {state === "connecting" ? tr("正在接通…") : tr("开始对话")}
     </Button>
   )
 
@@ -309,7 +315,7 @@ function DemoLivePage() {
           sidebar's 搜索), ⋯ at its right; the call's state shows in the voice itself. */}
       <div className="flex shrink-0 items-center gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
-          <TabsList>
+          <TabsList className="max-sm:group-data-horizontal/tabs:h-10">
             {/* On a phone the two views are their icons (the bar holds the title and state too). */}
             <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><AudioLines /><span className="hidden sm:inline">{tr("语音")}</span></TabsTrigger>
             <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen /><span className="hidden sm:inline">{tr("文字记录")}</span></TabsTrigger>
@@ -371,6 +377,10 @@ function DemoLivePage() {
             <div className="mt-3 shrink-0">{controls}</div>
             {/* Small print under 开始对话 only; while live the pill is the last thing in the card. */}
             <p className={cn("mt-3 shrink-0 text-xs text-muted-foreground", live && "hidden")}>{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>
+            {state === "idle" && <div className="mt-4 flex shrink-0 flex-col items-center gap-2">
+              <span className="text-xs text-muted-foreground">{tr("可以试着说")}</span>
+              <div className="flex flex-wrap justify-center gap-2">{EXAMPLES.map((say) => <Button key={say} variant="outline" size="sm" className="font-normal" onClick={start}>{tr(say)}</Button>)}</div>
+            </div>}
           </div>
         ) : (
           // The record, following the call: what has been said so far, the line being spoken
