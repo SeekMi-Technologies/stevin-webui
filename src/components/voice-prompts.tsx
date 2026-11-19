@@ -126,9 +126,10 @@ function PromptEditor({ audience, head }: { audience: Audience; head: Head }) {
 
 // A dialog drawn as Activity's task card and 新建任务 are: a 56 px head with the title (its hint
 // beside it) and ✕, a body that scrolls under ScrollBox's floating bar, and the actions in a bar
-// along the bottom. On a phone it fills the screen.
+// along the bottom. On a phone it fills the screen. It opens over the settings dialog
+// (min(85vh, 720px) tall) and stays inside it.
 function PromptDialogContent({ title, description, children, actions, fillBody = false, pending = false }: { title: string; description?: string; children: React.ReactNode; actions?: React.ReactNode; fillBody?: boolean; pending?: boolean }) {
-  return <DialogContent showCloseButton={false} className="flex max-h-[min(90vh,48rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+  return <DialogContent showCloseButton={false} className="flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
     <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
       <DialogTitle className="shrink-0 text-base font-medium">{title}</DialogTitle>
       <DialogDescription className="min-w-0 truncate text-xs text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
