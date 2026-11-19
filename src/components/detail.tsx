@@ -95,14 +95,20 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   // Not while the page is its own form: leaving would drop the draft.
   const step = editTitle ? null : stepOf()
   const titleId = React.useId()
-  React.useEffect(() => { countHead(1); return () => countHead(-1) }, [])
+  // A new record has no name yet: the shell's own heading (新建自动化) stands until it has one.
+  const named = !editTitle || !!(editTitle.value || title)
+  React.useEffect(() => {
+    if (!named) return
+    countHead(1)
+    return () => countHead(-1)
+  }, [named])
   return (
     <header className="flex flex-wrap items-start gap-4">
       {media && <LogoTile size="lg">{media}</LogoTile>}
       <div className={cn("flex min-w-40 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
         {editTitle?.showLabel && <FieldLabel htmlFor={titleId}>{editTitle.label}</FieldLabel>}
         {/* While the name is a field, the heading is still there for a screen reader. */}
-        {editTitle && <h1 className="sr-only">{editTitle.value || title}</h1>}
+        {editTitle && named && <h1 className="sr-only">{editTitle.value || title}</h1>}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
             <Input id={titleId} value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.showLabel ? undefined : editTitle.label} aria-invalid={editTitle.invalid || undefined}
