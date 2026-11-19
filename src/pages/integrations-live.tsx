@@ -99,9 +99,9 @@ export function LiveIntegrationsPage({ sub }: { sub?: string }) {
 function LiveIntegrationList() {
   const { can, me } = useSession()
   const list = useQuery({ queryKey: ["integrations", "list"], queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"), refetchInterval: POLL })
-  const [view, setView] = useUrlState("view", "yours")
+  const [view, setView] = useUrlState("view", "connected")
   const items = (list.data?.integrations ?? []).map(localized)
-  const rows = items.filter((p) => (view === "yours") === yours(p))
+  const rows = items.filter((p) => (view === "connected") === yours(p))
   const tools = useListTools(rows, (p) => `${p.title} ${p.description}`, byName((p: Provider) => p.title))
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   useListed("integrations", tools.rows.map((p) => urlOf(`integrations/${p.id}`)))
@@ -113,19 +113,19 @@ function LiveIntegrationList() {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar loading={!list.data} lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
-        { value: "discover", label: tr("可接入"), count: items.filter((p) => !yours(p)).length },
+        { value: "connected", label: tr("已接入"), count: items.filter(yours).length },
+        { value: "available", label: tr("可接入"), count: items.filter((p) => !yours(p)).length },
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
         </ListIcons>
       </ListToolbar>
-      {!list.data ? <ListSkeleton /> : view === "yours" && rows.length === 0 ? (
+      {!list.data ? <ListSkeleton /> : view === "connected" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
-          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("discover") }}>{tr("查看可接入的插件")}</Button>}
+          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("available") }}>{tr("查看可接入的插件")}</Button>}
         </PageEmpty>
-      ) : view === "discover" && rows.length === 0 && !tools.searching ? (
+      ) : view === "available" && rows.length === 0 && !tools.searching ? (
         <PageEmpty icon={<Plug />} title={tr("暂无可接入的插件")} description={tr("此工作区目前没有其他可接入的插件。")} />
       ) : tools.rows.length ? (
         <ListTable>

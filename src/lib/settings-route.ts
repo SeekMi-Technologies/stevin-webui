@@ -7,7 +7,7 @@ const SECTION_SLUGS = {
   appearance: "appearance",
   models: "models",
   identities: "identities",
-  voice: "voice",
+  voice: "call",
   "voice-prompts": "voice-prompts",
 } as const
 
@@ -20,6 +20,7 @@ export function settingsRoute(section: SectionId): string {
 export function settingsSection(route: string): SectionId | null {
   if (route === "usage") return "billing"
   if (route === "account" || route === "settings") return "account"
+  if (route === "settings/voice") return "voice"
   return (Object.keys(SECTION_SLUGS) as SectionId[]).find((id) => settingsRoute(id) === route) ?? null
 }
 

@@ -40,11 +40,11 @@ export function SkillsPage({ sub }: { sub?: string }) {
 function DemoSkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState<Skill[]>(() => [...seed])
   // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).
-  const [view, setView] = useUrlState("view", "yours")
+  const [view, setView] = useUrlState("view", "added")
   const toggle = (id: string, on: boolean) => { const source = seed.find((s) => s.id === id); if (source) source.on = on; setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s))) }
   const shown = sub ? items.find((s) => s.id === sub) : undefined
   const catalog = skillCatalog.filter((k) => !items.some((i) => i.id === k.id))
-  const rows: Skill[] = view === "yours" ? items : catalog.map((k) => ({ ...k, on: false }))
+  const rows: Skill[] = view === "added" ? items : catalog.map((k) => ({ ...k, on: false }))
   const add = (k: (typeof skillCatalog)[number]) => {
     const s = { ...k, on: true } as Skill
     seed.unshift(s as (typeof seed)[number])
@@ -72,8 +72,8 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: tr("已添加|技能"), count: items.length },
-        { value: "discover", label: tr("可添加|技能"), count: catalog.length },
+        { value: "added", label: tr("已添加|技能"), count: items.length },
+        { value: "available", label: tr("可添加|技能"), count: catalog.length },
       ]}>
         {/* The page's two actions on the segments' line, at its right end: pull the team's skills
             from their repository, and write a new one. */}
@@ -89,9 +89,9 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
         <Button onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </ListToolbar>
       {/* A first login has no skills yet: say what they are and where to get the first. */}
-      {view === "yours" && !items.length ? (
+      {view === "added" && !items.length ? (
         <PageEmpty icon={<Lightbulb />} title={tr("添加第一个技能")} description={tr("从团队技能库添加，或新建技能，告诉 Stevin 怎么做。")}>
-          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的技能")}</Button>
+          <Button variant="secondary" onClick={() => setView("available")}>{tr("查看可添加的技能")}</Button>
         </PageEmpty>
       ) : tools.rows.length ? (
         <ListTable>
@@ -103,7 +103,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.rows.map((s) => view === "discover" ? (
+            {paged.rows.map((s) => view === "available" ? (
               <TableRow key={s.id}>
                 <TableCell className="max-w-0">
                   <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />

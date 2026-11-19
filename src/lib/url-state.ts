@@ -1,4 +1,4 @@
-// A list's segment, filters, search, order and page live in the address (?view=discover&q=crm&page=2),
+// A list's segment, filters, search, order and page live in the address (?view=available&q=crm&page=2),
 // so a reload, Back from a record, or a shared link opens the list as it was left. The address is
 // replaced in place: changing a filter adds no history step. A value at its default is left out.
 import * as React from "react"

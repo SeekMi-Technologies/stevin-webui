@@ -98,9 +98,34 @@ export function normalizedRouteUrl(url: string): string {
   return route + (search ? `?${search}` : "")
 }
 
-// Rewrite old page paths and legacy hash addresses, keeping ordinary in-page anchors.
+// A list's filters under the names they had before they matched the page's own words:
+// ?view=discover is ?view=available (?view=yours was the default, and is now left out), and
+// 成员's ?acct=account|roster is ?account=yes|no.
+function currentSearch(search: string): string {
+  const params = searchParams(search)
+  const view = params.get("view")
+  const acct = params.get("acct")
+  if (view !== "discover" && view !== "yours" && acct === null) return search
+  if (view === "discover") params.set("view", "available")
+  else if (view === "yours") params.delete("view")
+  if (acct !== null) {
+    params.delete("acct")
+    if (acct === "account") params.set("account", "yes")
+    else if (acct === "roster") params.set("account", "no")
+  }
+  const next = params.toString().replace(/%2F/gi, "/")
+  return next ? `?${next}` : ""
+}
+
+// Rewrite old page paths, legacy hash addresses and old filter names, keeping ordinary in-page
+// anchors. null: the address is already the one to show.
 export function canonicalUrl(pathname: string, search: string, hash: string): string | null {
   if (isCorePath(pathname)) return null
+  const now = currentSearch(search)
+  return canonicalPage(pathname, now, hash) ?? (now !== search ? pathname + now + hash : null)
+}
+
+function canonicalPage(pathname: string, search: string, hash: string): string | null {
   const path = pathname.replace(/^\/+|\/+$/g, "")
   if (path === "customize") return null
 

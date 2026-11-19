@@ -444,11 +444,11 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     toast(tr("已删除这条自动化"))
   }
   // As skills and MCP: 已添加 (yours) and 可添加 (templates the workspace can add).
-  const [view, setView] = useUrlState("view", "yours")
+  const [view, setView] = useUrlState("view", "added")
   const [added, setAdded] = useState<string[]>([])
   const catalog = automationCatalog.filter((t) => !added.includes(t.key))
   type Row = Automation | (typeof automationCatalog)[number]
-  const tools = useListTools<Row>(view === "yours" ? items : catalog, (r) => `${r.name} ${r.goal}`, byName((r: Row) => r.name))
+  const tools = useListTools<Row>(view === "added" ? items : catalog, (r) => `${r.name} ${r.goal}`, byName((r: Row) => r.name))
   const paged = usePaged<Row>(tools.rows, `${view}|${tools.key}`)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
@@ -482,15 +482,15 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
 
   const empty = (
     <PageEmpty icon={<Zap />} title={tr("创建第一个自动化")} description={tr("选择模板，设置时间或触发条件，再启用自动化。")}>
-      <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的自动化")}</Button>
+      <Button variant="secondary" onClick={() => setView("available")}>{tr("查看可添加的自动化")}</Button>
     </PageEmpty>
   )
 
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: tr("已添加|自动化"), count: items.length },
-        { value: "discover", label: tr("可添加|自动化"), count: catalog.length },
+        { value: "added", label: tr("已添加|自动化"), count: items.length },
+        { value: "available", label: tr("可添加|自动化"), count: catalog.length },
       ]}>
         {/* 🔍 and ⇅ (as Claude's lists), then 新建自动化, on the segments' line at its right end. */}
         <ListIcons>
@@ -499,18 +499,18 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
         </ListIcons>
         <Button onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
       </ListToolbar>
-      {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
+      {view === "added" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
       <ListTable>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>{tr("名称")}</TableHead>
-            {view === "yours" ? (<>
+            {view === "added" ? (<>
               <TableHead className="hidden w-36 md:table-cell">{tr("近 30 天")}</TableHead>
               <TableHead className="hidden w-36 sm:table-cell">{tr("上次触发")}</TableHead>
             </>) : (
               <TableHead className="hidden w-56 md:table-cell">{tr("触发条件")}</TableHead>
             )}
-            {view === "discover" && <TableHead className="w-24" />}
+            {view === "available" && <TableHead className="w-24" />}
             <TableHead className="w-12" />
           </TableRow>
         </TableHeader>
