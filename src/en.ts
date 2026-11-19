@@ -155,6 +155,7 @@ export const en: Record<string, string> = {
   "待审批|分类": "Approvals",
   "已完成": "Done",
   "失败": "Failed",
+  "面包屑": "Breadcrumb",
   "排队中": "Queued",
   "已取消": "Cancelled",
   "整理本周销售线索并同步到多维表格": "Sort this week’s sales leads and sync them to Base",

@@ -70,6 +70,14 @@ export function HeadStep({ previous, next }: { previous?: () => void; next?: () 
   )
 }
 
+// A record's head is the page's h1. The shell asks whether one is on the page, and draws its
+// own hidden h1 only when none is (a list has its visible one; a record still loading has none).
+let heads = 0
+const headListeners = new Set<() => void>()
+const subscribeHeads = (on: () => void) => { headListeners.add(on); return () => { headListeners.delete(on) } }
+const countHead = (by: number) => { heads += by; headListeners.forEach((on) => on()) }
+export const useHasDetailHead = () => React.useSyncExternalStore(subscribeHeads, () => heads > 0, () => false)
+
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
   // The entity's tile.
   media?: React.ReactNode
@@ -87,11 +95,14 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   // Not while the page is its own form: leaving would drop the draft.
   const step = editTitle ? null : stepOf()
   const titleId = React.useId()
+  React.useEffect(() => { countHead(1); return () => countHead(-1) }, [])
   return (
     <header className="flex flex-wrap items-start gap-4">
       {media && <LogoTile size="lg">{media}</LogoTile>}
       <div className={cn("flex min-w-40 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
         {editTitle?.showLabel && <FieldLabel htmlFor={titleId}>{editTitle.label}</FieldLabel>}
+        {/* While the name is a field, the heading is still there for a screen reader. */}
+        {editTitle && <h1 className="sr-only">{editTitle.value || title}</h1>}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
             <Input id={titleId} value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.showLabel ? undefined : editTitle.label} aria-invalid={editTitle.invalid || undefined}
@@ -100,7 +111,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
               // only on hover and focus.
               className="-ml-2 h-7 max-w-2xl border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
           ) : (
-            <h2 className="truncate text-xl font-semibold">{title}</h2>
+            <h1 className="truncate text-xl font-semibold">{title}</h1>
           )}
           {badge}
         </div>

@@ -13,10 +13,11 @@ const el = <T extends keyof React.JSX.IntrinsicElements>(Tag: T, className: stri
     return React.createElement(Tag, { className, ...props })
   }
 const parts: Components = {
-  h1: el("h1", "text-base font-medium"),
-  h2: el("h2", "text-base font-medium"),
-  h3: el("h3", "text-sm font-medium"),
-  h4: el("h4", "text-sm font-medium"),
+  // A document's own headings sit under the page's h1 and its block's h3, never beside them.
+  h1: el("h3", "text-base font-medium"),
+  h2: el("h4", "text-base font-medium"),
+  h3: el("h5", "text-sm font-medium"),
+  h4: el("h6", "text-sm font-medium"),
   a: ({ href, children }) => <a className={link} href={href} target="_blank" rel="noreferrer noopener">{children}</a>,
   img: ({ src, alt }) => <a className={link} href={typeof src === "string" ? src : undefined} target="_blank" rel="noreferrer noopener">{alt || src}</a>,
   ul: el("ul", "flex list-disc flex-col gap-1 pl-5"),
