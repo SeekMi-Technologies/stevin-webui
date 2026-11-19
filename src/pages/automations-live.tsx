@@ -475,7 +475,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead media={React.createElement(KIND_ICON[triggers[0]?.type ?? ""] ?? Zap, { className: "text-muted-foreground" })} title={title || tr("新建自动化")}
-        editTitle={{ value: title, onChange: setTitle, label: tr("名称"), placeholder: tr("自动化名称"), invalid: tried && !title.trim() }} />
+        editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim() }} />
       <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
       <DetailGrid aside={
         <SidePanel className="[&_[data-slot=field-label]]:text-xs [&_[data-slot=field-label]]:font-normal [&_[data-slot=field-label]]:text-muted-foreground">
@@ -541,8 +541,13 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
       </div>
       {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
         : <Field>
-          <FieldDescription className="text-xs">{tr("这条规则用上面的选项说不出来，按原文编辑。")}</FieldDescription>
-          <Textarea value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" aria-label="RRULE" />
+          <FieldLabel htmlFor={`schedule-rule-${t.key}`}>{tr("自定义重复规则")}</FieldLabel>
+          <Textarea id={`schedule-rule-${t.key}`} value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })}
+            aria-describedby={`schedule-example-${t.key}`} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" />
+          <div id={`schedule-example-${t.key}`} className="grid gap-1.5">
+            <FieldDescription className="text-xs">{tr("示例：每天上午 9:00（{0}）运行。", [t.tz])}</FieldDescription>
+            <pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">{buildRule({ freq: "daily", days: [], date: 1, time: "09:00" }, t.tz)}</pre>
+          </div>
           <RuleCheck rrule={t.rrule} />
         </Field>)}
       {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
@@ -610,7 +615,7 @@ function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; o
       {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
       </div>}
-      <Button type="button" variant="link" size="sm" className="w-fit px-0 text-xs text-muted-foreground" onClick={onRaw}>{tr("改用 RRULE 原文")}</Button>
+      <Button type="button" variant="link" size="sm" className="w-fit px-0 text-xs text-muted-foreground" onClick={onRaw}>{tr("高级：自定义重复规则")}</Button>
     </div>
   )
 }
