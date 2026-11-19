@@ -1,5 +1,5 @@
 // Path routing for the console. The webui runs as a sidecar on the org's host, so its
-// addresses are the same paths core's own pages use (/people, /login?next=…): a redirect core
+// addresses are the same paths core's own pages use (/automations, /login?next=…): a redirect core
 // sends (401 → /login, Stripe → /usage, MCP OAuth → /mcps/{id}) lands on the right page here.
 // A route is the path without its leading slash; "/" is the activity page.
 //
@@ -17,8 +17,12 @@ export function isCorePath(pathname: string): boolean {
   return CORE_PATH.test(pathname)
 }
 
+// A page whose address is not its route: core names the page (its nav id, its own links) one
+// way, the console shows it under another. 成员 is Members at /members; core says people.
+const PAGE_PATHS: Record<string, string> = { people: "members" }
+
 function cleanRoute(route: string): string {
-  return route.replace(/^[#/]+/, "").replace(/^plugins(?=\/|$)/, "integrations")
+  return route.replace(/^[#/]+/, "").replace(/^plugins(?=\/|$)/, "integrations").replace(/^members(?=\/|$)/, "people")
 }
 
 function searchParams(search: string): URLSearchParams {
@@ -31,7 +35,9 @@ function withSearch(path: string, search: string): string {
 }
 
 function plainPath(route: string): string {
-  return route === "activity" || route === "" ? "/" : `/${route}`
+  if (route === "activity" || route === "") return "/"
+  const [page, ...rest] = route.split("/")
+  return `/${[PAGE_PATHS[page] ?? page, ...rest].join("/")}`
 }
 
 // The route a URL shows. A legacy hash address (#people, /automations#/41) still opens its page.
@@ -108,6 +114,8 @@ export function canonicalUrl(pathname: string, search: string, hash: string): st
     return urlOf(route, search) + (legacyHash ? "" : hash)
   }
   if (legacyHash) return urlOf(route, search)
+  // An old path of a renamed page (/people → /members).
+  if (Object.hasOwn(PAGE_PATHS, path.split("/")[0])) return urlOf(route, search) + hash
   return null
 }
 

@@ -10,6 +10,7 @@ const router = await import("data:text/javascript;base64," + Buffer.from(outputT
 test("paths map to routes, / is activity", () => {
   assert.equal(router.routeOf("/"), "activity")
   assert.equal(router.routeOf("/activity"), "activity")
+  assert.equal(router.routeOf("/members"), "people")
   assert.equal(router.routeOf("/people"), "people")
   assert.equal(router.routeOf("/integrations"), "integrations")
   assert.equal(router.routeOf("/skills"), "skills")
@@ -33,13 +34,13 @@ test("legacy hash addresses still open their page", () => {
   assert.equal(router.canonicalUrl("/automations", "", "#/a1b2-c3"), "/automations/a1b2-c3")
   assert.equal(router.canonicalUrl("/integrations", "?x=1", "#/github"), "/customize?tab=plugins&details=github&x=1")
   assert.equal(router.routeOf("/people", "#members"), "people")
-  assert.equal(router.canonicalUrl("/people", "", "#members"), null)
-  assert.equal(router.canonicalUrl("/people", "", ""), null)
+  assert.equal(router.canonicalUrl("/library", "", "#files"), null)
+  assert.equal(router.canonicalUrl("/library", "", ""), null)
 })
 
 test("routes map back to paths", () => {
   assert.equal(router.pathOf("activity"), "/")
-  assert.equal(router.pathOf("#people"), "/people")
+  assert.equal(router.pathOf("#people"), "/members")
   assert.equal(router.pathOf("automations/new"), "/automations/new")
 })
 
@@ -50,7 +51,7 @@ test("plugin URLs keep the existing route identity and canonicalize old links", 
   assert.equal(router.pathOf("integrations/github"), "/customize?tab=plugins&details=github")
   assert.equal(router.urlOf("integrations"), "/customize?tab=plugins")
   assert.equal(router.urlOf("integrations/github", "?view=discover&tab=x"), "/customize?tab=plugins&details=github&view=discover")
-  assert.equal(router.urlOf("people", "x=1%20two"), "/people?x=1%20two")
+  assert.equal(router.urlOf("people", "x=1%20two"), "/members?x=1%20two")
   assert.equal(router.canonicalUrl("/integrations", "", ""), "/customize?tab=plugins")
   assert.equal(router.canonicalUrl("/integrations/github", "?x=1", "#tools"), "/customize?tab=plugins&details=github&x=1#tools")
   assert.equal(router.canonicalUrl("/plugins/github", "?x=1", "#tools"), "/customize?tab=plugins&details=github&x=1#tools")
@@ -62,7 +63,7 @@ test("plugin URLs keep the existing route identity and canonicalize old links", 
 
 test("Customize paths round-trip routes and normalize listed URLs", () => {
   assert.equal(router.pathOf("skills/acme/notes"), "/customize?tab=skills&details=acme/notes")
-  assert.equal(router.pathOf("people"), "/people")
+  assert.equal(router.pathOf("people"), "/members")
   for (const route of ["integrations", "integrations/github", "mcps/41", "skills/new", "skills/acme/notes/edit", "skills/acme/a space/雪"]) {
     const url = new URL(router.urlOf(route), "http://example.test")
     assert.equal(router.routeOf(url.pathname, url.hash, url.search), route)
@@ -80,4 +81,15 @@ test("core paths are left to the browser", () => {
   for (const p of ["/", "/people", "/mcps", "/mcps/41", "/live", "/apis", "/authors", "/login", "/account", "/usage"]) {
     assert.ok(!router.isCorePath(p), p)
   }
+})
+
+test("Members lives at /members; core's /people links rewrite to it", () => {
+  assert.equal(router.routeOf("/members"), "people")
+  assert.equal(router.pathOf("people"), "/members")
+  assert.equal(router.urlOf("people", "?role=admin"), "/members?role=admin")
+  assert.equal(router.canonicalUrl("/people", "", ""), "/members")
+  assert.equal(router.canonicalUrl("/people", "?role=admin", "#members"), "/members?role=admin#members")
+  assert.equal(router.canonicalUrl("/", "", "#people"), "/members")
+  assert.equal(router.canonicalUrl("/members", "?role=admin", ""), null)
+  assert.equal(router.canonicalUrl("/api/people", "", ""), null)
 })
