@@ -5,7 +5,7 @@
 // someone else's answers 409, and the form reloads the newer text.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, Copy, FileText, LockKeyhole, Pencil, Plus, X } from "lucide-react"
+import { Check, Copy, FileText, LockKeyhole, Monitor, Pencil, Phone, Plus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { EditContext } from "@/components/settings-dialog"
 import { tr } from "@/i18n"
@@ -29,8 +28,8 @@ import { FieldGroup } from "@/components/ui/field"
 type Audience = "internal" | "external"
 
 const AUDIENCES = [
-  { value: "internal", label: "内部通话", description: "团队成员 · 网页通话" },
-  { value: "external", label: "外部来电", description: "外部用户 · 电话来电" },
+  { value: "internal", label: "内部通话", description: "团队成员 · 网页通话", icon: Monitor },
+  { value: "external", label: "外部来电", description: "外部用户 · 电话来电", icon: Phone },
 ] as const
 
 const audienceLabel = (audience: Audience) => tr(AUDIENCES.find(({ value }) => value === audience)!.label)
@@ -83,9 +82,10 @@ export function VoicePrompts() {
   const { live, can } = useSession()
   const session = React.useContext(EditContext)
   const [audience, setAudienceState] = React.useState<Audience>("internal")
+  const groupName = React.useId()
   const setAudience = (a: Audience) => (session ?? { request: (f: () => void) => f() }).request(() => setAudienceState(a))
   if (!live || !can("models:write")) return null
-  // The page's head, as a settings Block draws it; the scenario is a segment, as on the list pages.
+  // The page's head, as a settings Block draws it, with the scenario cards under it.
   const head: Head = (action) => <>
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
@@ -94,14 +94,19 @@ export function VoicePrompts() {
       </div>
       {action}
     </div>
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Tabs value={audience} onValueChange={(value) => setAudience(value as Audience)}>
-        <TabsList aria-label={tr("通话场景")}>
-          {AUDIENCES.map(({ value, label }) => <TabsTrigger key={value} value={value} aria-controls={undefined} className="px-3">{tr(label)}</TabsTrigger>)}
-        </TabsList>
-      </Tabs>
-      <span className="text-xs text-muted-foreground">{tr(AUDIENCES.find(({ value }) => value === audience)!.description)}</span>
-    </div>
+    <fieldset className="mb-2 min-w-0">
+      <legend className="mb-2 text-xs font-medium text-muted-foreground">{tr("通话场景")}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {AUDIENCES.map(({ value, label, description, icon: Icon }) => <label key={value} className="relative min-w-0 cursor-pointer">
+          <input type="radio" name={groupName} value={value} checked={audience === value} onChange={() => setAudience(value)} className="peer sr-only" />
+          <span className="flex h-full items-center gap-3 rounded-md border px-3 py-2.5 hover:bg-muted/50 peer-checked:border-foreground/35 peer-checked:bg-sidebar peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+            <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-sm font-medium">{tr(label)}</span><span className="text-xs text-muted-foreground">{tr(description)}</span></span>
+            <Check aria-hidden="true" className={`size-4 shrink-0 ${audience === value ? "" : "invisible"}`} />
+          </span>
+        </label>)}
+      </div>
+    </fieldset>
   </>
   return <section className="flex flex-col gap-3"><PromptEditor key={audience} audience={audience} head={head} /></section>
 }
@@ -138,7 +143,7 @@ function ReadOnlyContent({ children, label }: { children: React.ReactNode; label
     observer.observe(node)
     return () => observer.disconnect()
   }, [children])
-  return <div className="flex flex-col items-start gap-1">
+  return <div className="flex flex-col items-start gap-1 rounded-md bg-sidebar px-3 py-2.5">
     <div ref={excerpt} className="line-clamp-2 w-full whitespace-pre-wrap text-sm leading-6 text-foreground/80 [overflow-wrap:anywhere]">{children}</div>
     {overflowing && <Dialog>
       <DialogTrigger asChild><Button variant="link" size="sm" className="h-auto p-0 text-xs">{tr("查看全文")}</Button></DialogTrigger>
@@ -189,7 +194,7 @@ function PromptTextSetting({ value, defaultValue, onSave, pending, label = tr("�
   return <EditablePromptSetting label={label} hint={hint} value={effective} pending={pending} fillBody
     onSave={(text) => onSave(text === defaultValue ? "" : text)}
     custom={!isDefault}
-    preview={effective ? <ReadOnlyContent label={label}>{effective}</ReadOnlyContent> : <p className="text-sm leading-6 text-muted-foreground">{tr("尚未添加规则")}</p>}
+    preview={effective ? <ReadOnlyContent label={label}>{effective}</ReadOnlyContent> : <p className="rounded-md bg-sidebar px-3 py-2.5 text-sm leading-6 text-muted-foreground">{tr("尚未添加规则")}</p>}
     renderEditor={(text, setText) => <Textarea autoFocus aria-label={label} value={text} maxLength={8000} disabled={pending} onChange={(event) => setText(event.target.value)} spellCheck={false} rows={8} className="min-h-40 flex-1 resize-none overscroll-contain px-3 py-2.5 text-sm leading-6" />}
     renderNote={(text) => <span className="text-xs tabular-nums text-muted-foreground">{text.length.toLocaleString()} / 8,000</span>}
     renderActions={(text, setText) => hasDefault && <Button variant="outline" size="sm" disabled={pending || text === defaultValue} onClick={() => setText(defaultValue)}>{tr("使用平台默认")}</Button>}
