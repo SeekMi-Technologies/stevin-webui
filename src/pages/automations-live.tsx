@@ -15,7 +15,7 @@ import { Block, DetailGrid, DetailHead, EditActions, HeadMore, openDetail, useLi
 import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -119,6 +119,8 @@ function LiveAutomationList() {
         <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
         </PageEmpty>
+      ) : !rows.length && !tools.searching ? (
+        <PageEmpty icon={<Zap />} title={tr("此分类下没有自动化")} description={tr("切换分类查看其他自动化。")} />
       ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
@@ -352,7 +354,7 @@ function LiveAutomation({ id }: { id: string }) {
           <CardContent className="px-0">
             {events.error && !events.data ? <p className="border-t px-5 py-4 text-sm text-destructive">{errorText(events.error)}</p>
               : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3 border-t px-5 py-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
-              : paged.total === 0 ? <p className="border-t px-5 py-4 text-sm text-muted-foreground">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</p> : (
+              : paged.total === 0 ? <InlineEmpty embedded className="border-t border-solid">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</InlineEmpty> : (
               <Table className="table-fixed [&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -519,7 +521,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
           }>
           <CardContent className="flex flex-col gap-3 border-t px-5 py-4">
             {triggers.map((t) => <TriggerEditor key={t.key} t={t} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
-            {!triggers.length && <p className="text-sm text-muted-foreground">{tr("还没有触发条件。")}</p>}
+            {!triggers.length && <InlineEmpty embedded>{tr("还没有触发条件。")}</InlineEmpty>}
           </CardContent>
         </Block>
         {hasCustom && <Block title={tr("Webhook 过滤")} hint={tr("只处理请求体匹配这个正则的事件；留空则全部处理。")}>

@@ -85,6 +85,9 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
               <FillerRows paged={paged} cols={4} />
             </TableBody>
           </ListTable>
+        ) : !tools.searching && owner === "all" ? (
+          <PageEmpty icon={<Library />} title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
+            description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
         ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}
       <TablePager paged={paged} />
 
@@ -237,7 +240,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Card>
             <CardHeader><CardTitle>{tr("预览")}</CardTitle></CardHeader>
             <CardContent>
-              <PageEmpty compact icon={<FileText />} title={tr("{0} 文件", [ext(l.name)])} description={tr("暂不支持预览，请下载后查看。")}>
+              <PageEmpty compact inCard icon={<FileText />} title={tr("{0} 文件", [ext(l.name)])} description={tr("暂不支持预览，请下载后查看。")}>
                 <Button variant="secondary" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>
               </PageEmpty>
             </CardContent>

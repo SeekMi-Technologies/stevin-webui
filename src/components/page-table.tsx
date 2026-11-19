@@ -314,28 +314,33 @@ export function FilterSelect({ value, onValueChange, all, options, label }: {
 // out, grey, holding the page's icon), the title in grey, a line on what will be here, and the
 // way in as a quiet grey button. `compact` for a filter that leaves nothing, or a preview that
 // can't be shown.
-function EmptyArt({ icon, compact }: { icon: React.ReactNode; compact?: boolean }) {
+function EmptyArt({ icon }: { icon: React.ReactNode }) {
   const tile = "absolute rounded-[4px] border-2 border-foreground"
-  // The drawing is 108 × 104 (the lifted tile and its shadow included); compact draws it at
-  // three quarters inside a box of that size, so the title keeps its distance below.
+  // Keep the artwork the same size in list and filter empty states.
   return (
-    <div aria-hidden="true" className={cn("relative", compact ? "h-[4.875rem] w-[5.0625rem]" : "h-[6.5rem] w-[6.75rem]")}>
-      <div className={cn("absolute top-0 left-0 h-[6.5rem] w-[6.75rem]", compact && "origin-top-left scale-75")}>
-        <span className={cn(tile, "top-0 left-0 size-10 -rotate-2")} />
-        <span className={cn(tile, "top-0 left-[2.375rem] size-10 rotate-1")} />
-        <span className={cn(tile, "top-[2.375rem] left-0 size-10 rotate-1")} />
-        <span className={cn(tile, "top-[3.25rem] left-[3.5rem] grid size-11 -rotate-6 place-items-center bg-muted text-foreground shadow-[3px_3px_0_0_var(--foreground)] [&_svg]:size-5")}>{icon}</span>
-      </div>
+    <div aria-hidden="true" className="relative h-[6.5rem] w-[6.75rem]">
+      <span className={cn(tile, "top-0 left-0 size-10 -rotate-2")} />
+      <span className={cn(tile, "top-0 left-[2.375rem] size-10 rotate-1")} />
+      <span className={cn(tile, "top-[2.375rem] left-0 size-10 rotate-1")} />
+      <span className={cn(tile, "top-[3.25rem] left-[3.5rem] grid size-11 -rotate-6 place-items-center bg-muted text-foreground shadow-[3px_3px_0_0_var(--foreground)] [&_svg]:size-5")}>{icon}</span>
     </div>
   )
 }
 
-export function PageEmpty({ icon, title, description, children, compact }: { icon: React.ReactNode; title: string; description: string; children?: React.ReactNode; compact?: boolean }) {
+export function PageEmpty({ icon, title, description, children, compact, inCard, className }: {
+  icon: React.ReactNode
+  title?: string
+  description: string
+  children?: React.ReactNode
+  compact?: boolean
+  inCard?: boolean
+  className?: string
+}) {
   return (
-    <Empty className={cn("border-0 bg-transparent", compact ? "py-8" : "min-h-[60svh]")}>
+    <Empty className={cn("border-0 bg-transparent", inCard ? "py-8" : "justify-start pt-[clamp(4rem,18svh,11rem)]", className)}>
       <EmptyHeader className="max-w-md gap-3">
-        <EmptyMedia className="mb-4"><EmptyArt icon={icon} compact={compact} /></EmptyMedia>
-        <EmptyTitle className={cn("font-normal text-muted-foreground", compact ? "text-base" : "text-lg")}>{title}</EmptyTitle>
+        <EmptyMedia className="mb-4"><EmptyArt icon={icon} /></EmptyMedia>
+        {title && <EmptyTitle className={cn("font-normal text-muted-foreground", compact ? "text-base" : "text-lg")}>{title}</EmptyTitle>}
         <EmptyDescription className="text-sm">{description}</EmptyDescription>
       </EmptyHeader>
       {children && <EmptyContent className="max-w-md">{children}</EmptyContent>}
@@ -355,16 +360,30 @@ export function LoadError({ title, error, retry }: { title: string; error: unkno
 }
 
 // Compact empty states inside cards share one spacing and border treatment.
-export function InlineEmpty({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <Empty className={cn("flex-none rounded-lg border py-5", className)}><EmptyDescription>{children}</EmptyDescription></Empty>
+export function InlineEmpty({ children, className, embedded = false }: {
+  children: React.ReactNode
+  className?: string
+  embedded?: boolean
+}) {
+  return (
+    <Empty className={cn("flex-none gap-2 px-4 py-5", embedded ? "rounded-none border-0" : "rounded-lg border", className)}>
+      <EmptyDescription>{children}</EmptyDescription>
+    </Empty>
+  )
 }
 
 // What a list shows when a segment or a filter leaves nothing in it.
 // With nothing to clear, the segment itself is empty: no search or filter to blame.
-export function NoMatch({ onClear }: { onClear?: () => void }) {
+export function NoMatch({ onClear, inCard, searchOnly, className }: {
+  onClear?: () => void
+  inCard?: boolean
+  searchOnly?: boolean
+  className?: string
+}) {
+  const description = onClear ? tr(searchOnly ? "换个关键词试试。" : "换个关键词，或调整筛选条件。") : tr("换一个分类看看。")
   return (
-    <PageEmpty compact icon={<Inbox />} title={onClear ? tr("没有匹配结果") : tr("这个分类下还没有内容")} description={onClear ? tr("换个关键词，或调整筛选条件。") : tr("换一个分类看看。")}>
-      {onClear && <Button variant="secondary" onClick={onClear}>{tr("清除筛选")}</Button>}
+    <PageEmpty compact inCard={inCard} className={className} icon={<Inbox />} title={onClear ? tr("没有匹配结果") : tr("这个分类下还没有内容")} description={description}>
+      {onClear && <Button variant="secondary" onClick={onClear}>{tr(searchOnly ? "清除搜索" : "清除筛选")}</Button>}
     </PageEmpty>
   )
 }
