@@ -9,6 +9,7 @@ import { MenuSelect } from "@/components/menu-select"
 //   page's TableHead classes), the name takes the rest, so paging never moves a column.
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
+import { pageCount, pageSpan } from "@/lib/paging"
 import { useUrlState } from "@/lib/url-state"
 import { TopBar } from "@/components/top-bar"
 import * as React from "react"
@@ -389,22 +390,23 @@ export function NoMatch({ onClear, inCard, searchOnly, className }: {
 }
 
 
-// Every list pages at 10 rows. `resetKey` (the segment, a filter) sends it back to page 1.
+// Every list pages at 10 rows; a last page of 5 or fewer joins the one before it (lib/paging).
+// `resetKey` (the segment, a filter) sends it back to page 1.
 export const PAGE_SIZE = 10
 export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {
   const [stored, store] = useUrlState("page", "1")
   // A changed filter starts again at page 1, in the address too.
   const [key, setKey] = React.useState(resetKey)
   if (key !== resetKey) { setKey(resetKey); store("1") }
-  const pages = Math.max(1, Math.ceil(all.length / size))
+  const pages = pageCount(all.length, size)
   // The page asked for holds in the address while the rows are still being read.
   const page = key === resetKey ? Math.min(Math.max(1, Math.floor(Number(stored)) || 1), pages) : 1
-  const start = (page - 1) * size
-  const rows = all.slice(start, start + size)
+  const [start, end] = pageSpan(page, all.length, size)
+  const rows = all.slice(start, end)
   return {
     rows, page, pages, total: all.length, start,
     // A short last page is topped up to a full page's height, so turning to it never shortens the page.
-    filler: pages > 1 ? size - rows.length : 0,
+    filler: pages > 1 ? Math.max(0, size - rows.length) : 0,
     setPage: (p: number) => store(String(p)),
   }
 }
