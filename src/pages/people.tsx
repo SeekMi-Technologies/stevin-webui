@@ -375,7 +375,7 @@ export function PeoplePage() {
                       </span>
                     } title={p.name}
                       badge={<>{p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
-                      sub={p.email || (withAccounts && p.created) ? <>{p.email && emailSub(p.email)}{withAccounts && p.created && <span className="sm:hidden">{p.email && " · "}{since(p.created)}</span>}</> : undefined} subTitle={p.email || undefined} wrapSub />
+                      sub={p.email || (withAccounts && p.created) ? <>{p.email && emailSub(p.email)}{withAccounts && p.created && <span className="sm:hidden">{p.email && " · "}{since(p.created)}</span>}</> : undefined} subTitle={p.email || undefined} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground max-sm:hidden">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
                   <TableCell className="hidden text-center sm:table-cell">
