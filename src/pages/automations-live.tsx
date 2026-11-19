@@ -15,7 +15,7 @@ import { Block, DetailGrid, DetailHead, EditActions, HeadMore, openDetail, useLi
 import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -119,6 +119,8 @@ function LiveAutomationList() {
         <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
         </PageEmpty>
+      ) : !rows.length && !tools.searching ? (
+        <PageEmpty icon={<Zap />} title={tr("此分类下没有自动化")} description={tr("切换分类查看其他自动化。")} />
       ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
@@ -352,7 +354,7 @@ function LiveAutomation({ id }: { id: string }) {
           <CardContent className="px-0">
             {events.error && !events.data ? <p className="border-t px-5 py-4 text-sm text-destructive">{errorText(events.error)}</p>
               : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3 border-t px-5 py-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
-              : paged.total === 0 ? <p className="border-t px-5 py-4 text-sm text-muted-foreground">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</p> : (
+              : paged.total === 0 ? <InlineEmpty embedded className="border-t border-solid">{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</InlineEmpty> : (
               <Table className="table-fixed [&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -475,7 +477,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead media={React.createElement(KIND_ICON[triggers[0]?.type ?? ""] ?? Zap, { className: "text-muted-foreground" })} title={title || tr("新建自动化")}
-        editTitle={{ value: title, onChange: setTitle, label: tr("名称"), placeholder: tr("自动化名称"), invalid: tried && !title.trim() }} />
+        editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim() }} />
       <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
       <DetailGrid aside={
         <SidePanel className="[&_[data-slot=field-label]]:text-xs [&_[data-slot=field-label]]:font-normal [&_[data-slot=field-label]]:text-muted-foreground">
@@ -519,7 +521,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
           }>
           <CardContent className="flex flex-col gap-3 border-t px-5 py-4">
             {triggers.map((t) => <TriggerEditor key={t.key} t={t} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
-            {!triggers.length && <p className="text-sm text-muted-foreground">{tr("还没有触发条件。")}</p>}
+            {!triggers.length && <InlineEmpty embedded>{tr("还没有触发条件。")}</InlineEmpty>}
           </CardContent>
         </Block>
         {hasCustom && <Block title={tr("Webhook 过滤")} hint={tr("只处理请求体匹配这个正则的事件；留空则全部处理。")}>
@@ -541,8 +543,13 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
       </div>
       {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
         : <Field>
-          <FieldDescription className="text-xs">{tr("这条规则用上面的选项说不出来，按原文编辑。")}</FieldDescription>
-          <Textarea value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" aria-label="RRULE" />
+          <FieldLabel htmlFor={`schedule-rule-${t.key}`}>{tr("自定义重复规则")}</FieldLabel>
+          <Textarea id={`schedule-rule-${t.key}`} value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })}
+            aria-describedby={`schedule-example-${t.key}`} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" />
+          <div id={`schedule-example-${t.key}`} className="grid gap-1.5">
+            <FieldDescription className="text-xs">{tr("示例：每天上午 9:00（{0}）运行。", [t.tz])}</FieldDescription>
+            <pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">{buildRule({ freq: "daily", days: [], date: 1, time: "09:00" }, t.tz)}</pre>
+          </div>
           <RuleCheck rrule={t.rrule} />
         </Field>)}
       {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
@@ -610,7 +617,7 @@ function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; o
       {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
       </div>}
-      <Button type="button" variant="link" size="sm" className="w-fit px-0 text-xs text-muted-foreground" onClick={onRaw}>{tr("改用 RRULE 原文")}</Button>
+      <Button type="button" variant="link" size="sm" className="w-fit px-0 text-xs text-muted-foreground" onClick={onRaw}>{tr("高级：自定义重复规则")}</Button>
     </div>
   )
 }

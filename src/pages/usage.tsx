@@ -32,7 +32,7 @@ function Fold({ title, note, className, defaultOpen, children }: { title: string
         <CollapsibleTrigger className="group/fold flex h-12 w-full items-center gap-2 bg-muted/30 px-4 text-left text-sm font-medium hover:bg-muted/60 data-[state=open]:border-b">
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
           {title}
-          {note && <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{note}</span>}
+          {note && <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums dark:text-text-secondary">{note}</span>}
         </CollapsibleTrigger>
         <CollapsibleContent><CardContent className={cn("py-4", className)}>{children}</CardContent></CollapsibleContent>
       </Card>

@@ -1,6 +1,6 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { ListToolbar, PageEmpty } from "@/components/page-table"
+import { InlineEmpty, ListToolbar, PageEmpty } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock, ShieldCheck } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -332,7 +332,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         </Button>
       </ListToolbar>
 
-      <Collapsible open={auditOpen}>
+      <Collapsible open={auditOpen} className="data-[state=closed]:hidden">
         <CollapsibleContent>
           {/* Drawn as the table below it: the same box, a 40-tall grey header row, 40-tall lines. */}
           <div className="overflow-hidden rounded-xl border">
@@ -342,7 +342,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
             </div>
             <ScrollBox className="max-h-[25rem] border-t">
             <ul className="divide-y">
-              {!audit.length && <li className="flex h-10 items-center px-4 text-sm text-muted-foreground">{tr("尚无权限变更记录。")}</li>}
+              {!audit.length && <li><InlineEmpty embedded>{tr("尚无权限变更记录。")}</InlineEmpty></li>}
               {audit.map((a, i) => (
                 <li key={i} className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:flex-nowrap sm:py-0">
                   <span className="max-w-56 shrink-0 truncate text-foreground">{a.who}</span>

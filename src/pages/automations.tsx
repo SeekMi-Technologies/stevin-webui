@@ -580,7 +580,7 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
       <DetailHead
         media={<Icon className={d.triggers.length ? undefined : "text-muted-foreground"} />}
         title={d.name}
-        editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("名称"), placeholder: tr("输入自动化名称"), invalid: tried && !d.name.trim() }}
+        editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !d.name.trim() }}
         toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), text: d.enabled ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
       {/* 取消 and 创建 sit in the sticky top bar, in reach however far the form scrolls. */}

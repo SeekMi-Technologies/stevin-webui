@@ -390,7 +390,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <Button variant="secondary" asChild><a href="/live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
-        ) : !tools.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
+        ) : !tools.rows.length ? (tools.searching ? <NoMatch onClear={() => tools.setQ("")} /> :
+          <PageEmpty icon={<ListTodo />} title={tr("此分类下没有任务")} description={tr("切换分类查看其他任务。")} />
+        ) : (
         <ListTable>
           <TableHeader>
             <TableRow className="hover:bg-transparent">

@@ -23,7 +23,7 @@ import { AuthApiError, completeSignIn, isLiveAuth, passwordLogin, sanitizeNext, 
 import { marketingUrl } from "@/lib/marketing"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { useQuery } from "@tanstack/react-query"
-import { api, type LoginOptions } from "@/lib/api"
+import { api, ApiError, type LoginOptions } from "@/lib/api"
 
 // The buttons' order, whatever order core lists the providers in. Lark is 飞书 abroad: the same
 // provider, so a workspace sees one of the two; the demo lists both.
@@ -129,7 +129,78 @@ function useLiveProviders(): readonly SsoProvider[] | undefined {
   }))
 }
 
-export function LoginPage({ providers: given }: { providers?: readonly SsoProvider[] } = {}) {
+export function LoginPage(props: { providers?: readonly SsoProvider[] } = {}) {
+  if (isLiveAuth && new URLSearchParams(window.location.search).get("slack_email") === "1") {
+    return <SlackEmailVerification />
+  }
+  return <StandardLoginPage {...props} />
+}
+
+function SlackEmailVerification() {
+  const [code, setCode] = useState("")
+  const [message, setMessage] = useState("")
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
+  const options = useQuery({
+    queryKey: ["slack-email-flow"],
+    queryFn: () => api<LoginOptions>("/api/login-options?slack_email=1", { redirectOn401: false }),
+    retry: false,
+  })
+  const flow_id = options.data?.slack_email_flow
+  const submit = async (action: "verify" | "start") => {
+    if (!flow_id || busy) return
+    setBusy(true)
+    setMessage("")
+    setError("")
+    try {
+      const result = await api<{ next?: string }>(`/auth/sso/slack/email/${action}`, {
+        method: "POST", body: action === "verify" ? { flow_id, code } : { flow_id },
+        redirectOn401: false,
+      })
+      if (action === "verify") window.location.assign(sanitizeNext(result.next ?? null))
+      else setMessage(tr("已重新发送验证码"))
+    } catch (err) {
+      setError(tr(err instanceof ApiError && err.status === 409 ? "这个登录链接已过期或已用过，请重新登录。"
+        : err instanceof ApiError && err.status === 401 ? "验证码无效或已过期。"
+          : "网络错误，请重试。"))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <AuthShell>
+      <Card className="bg-background py-[22px]">
+        <CardContent className="flex flex-col gap-5 px-[26px]">
+          <h1 className="text-xl leading-7 font-medium">{tr("验证邮箱并关联 Slack")}</h1>
+          {options.isPending ? <Spinner /> : flow_id ? (
+            <form onSubmit={(event) => { event.preventDefault(); void submit("verify") }}>
+              <FieldGroup className="gap-4">
+                <p className="text-sm text-muted-foreground">{tr("输入我们发送到 Slack 邮箱的 6 位验证码。验证后会自动关联账号。")}</p>
+                <Field>
+                  <FieldLabel htmlFor="slack-email-code">{tr("验证码")}</FieldLabel>
+                  <Input id="slack-email-code" value={code} onChange={(event) => setCode(event.target.value)}
+                    inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6}
+                    pattern="[0-9]{6}" required disabled={busy} />
+                  {error && <FieldError>{error}</FieldError>}
+                  {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+                </Field>
+                <Button type="submit" disabled={busy || !/^[0-9]{6}$/.test(code)}>{tr("验证")}</Button>
+                <Button variant="ghost" type="button" disabled={busy} onClick={() => void submit("start")}>{tr("重新发送验证码")}</Button>
+              </FieldGroup>
+            </form>
+          ) : (
+            <Alert variant="destructive">
+              <AlertDescription>{tr(options.isError ? "网络错误，请重试。" : "这个登录链接已过期或已用过，请重新登录。")}</AlertDescription>
+            </Alert>
+          )}
+          <Button asChild variant="outline"><a href="/login">{tr("返回登录")}</a></Button>
+        </CardContent>
+      </Card>
+    </AuthShell>
+  )
+}
+
+function StandardLoginPage({ providers: given }: { providers?: readonly SsoProvider[] }) {
   const live = useLiveProviders()
   const providers = given ? byOrder(given) : live ?? DEFAULT_PROVIDERS
   const params = new URLSearchParams(window.location.search)

@@ -4,12 +4,13 @@
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ExternalLink, Eye, Info, Plug, PlugZap, Plus, RefreshCw, Server, Trash2, TriangleAlert } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
+import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
 import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
@@ -56,7 +57,12 @@ function LiveMcpList() {
   const [q, setQ] = React.useState("")
   const installed = useQuery({ queryKey: ["mcps", "installed"], queryFn: () => api<{ resources: InstalledMcp[] }>("/api/resources") })
   // The directory searches server-side; installed rows take their summary and logo from it.
-  const catalog = useQuery({ queryKey: ["mcps", "catalog", q], queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`), placeholderData: keepPreviousData })
+  const catalog = useQuery({ queryKey: ["mcps", "catalog", "curated"], queryFn: () => api<CatalogPage>("/api/resources/catalog?source=curated") })
+  const search = useQuery({
+    queryKey: ["mcps", "catalog", "curated", q],
+    queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`),
+    enabled: view === "discover" && !!q,
+  })
   // Custom registrations nobody holds installed (an undone install): offered beside the
   // directory, where they can be installed again or forgotten for good.
   const registered = useQuery({ queryKey: ["mcps", "catalog", "custom"], queryFn: () => api<CatalogPage>("/api/resources/catalog?source=custom") })
@@ -64,12 +70,33 @@ function LiveMcpList() {
   type Row = { id: string; title: string; summary: string; source: string; logo?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
   const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, logo: known.get(r.resource_id)?.logo, status: r.status, connected: r.connected, installed: true }))
   const ids = new Set(mine.map((r) => r.id))
-  const offered: Row[] = [...known.values()].filter((e) => !ids.has(e.resource_id) && e.status === "not_installed").map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, status: e.status, connected: false, installed: false }))
-  const rows = view === "yours" ? mine : offered
+  const available = (entries: Iterable<CatalogEntry>): Row[] => [...entries]
+    .filter((e) => !ids.has(e.resource_id) && e.status === "not_installed")
+    .map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, status: e.status, connected: false, installed: false }))
+  const offered = available(known.values())
+  const matches = q ? available([...(search.data?.entries ?? []), ...(registered.data?.entries ?? [])]) : offered
+  const discover = view === "discover"
+  const rows = discover ? matches : mine
   const tools = useListTools<Row>(rows, (r) => `${r.title} ${r.summary}`, byName((r: Row) => r.title))
-  React.useEffect(() => { if (view === "discover") { const t = setTimeout(() => setQ(tools.q.trim()), 250); return () => clearTimeout(t) } }, [view, tools.q])
+  const keyword = tools.q.trim()
+  React.useEffect(() => {
+    const timer = setTimeout(() => setQ(discover ? keyword : ""), 250)
+    return () => clearTimeout(timer)
+  }, [discover, keyword])
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   useListed("mcps", tools.rows.map((r) => `/mcps/${r.id}`))
+  const currentCatalog = discover && keyword ? search : catalog
+  const catalogLoading = catalog.isPending || registered.isPending
+  const searchLoading = discover && (keyword !== q || (!!keyword && search.isPending))
+  const catalogFailed = !!(currentCatalog.error || registered.error ||
+    currentCatalog.data?.errors.length || registered.data?.errors.length)
+  const retryCatalog = () => {
+    void currentCatalog.refetch()
+    void registered.refetch()
+  }
+  const empty = discover ? offered.length === 0 : mine.length === 0
+  const showCatalogError = discover && !tools.rows.length && catalogFailed
+  const showEmpty = empty && (!discover || !tools.searching)
   const install = useMutation({
     mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
     onSuccess: (_, r) => { toast(tr("已安装 {0}", [r.title]), { description: tr("连接账号并审核工具后才会开放。") }); openDetail("mcps", r.id) },
@@ -91,7 +118,7 @@ function LiveMcpList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!installed.data} lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
+      <ListToolbar loading={!installed.data || catalogLoading} lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
         { value: "yours", label: tr("已接入"), count: mine.length },
         { value: "discover", label: tr("可接入"), count: offered.length },
       ]}>
@@ -101,11 +128,18 @@ function LiveMcpList() {
         </ListIcons>
         {write && <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>}
       </ListToolbar>
-      {catalog.data?.errors.length ? <p className="text-xs text-muted-foreground">{tr("部分目录暂时读不到：{0}", [catalog.data.errors.map((e) => e.source).join("、")])}</p> : null}
-      {!installed.data ? <ListSkeleton /> : view === "yours" && mine.length === 0 ? (
-        <PageEmpty icon={<Server />} title={tr("添加 MCP 工具")} description={tr("连接更多服务，审核后启用需要的工具。")}>
-          <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可接入的 MCP")}</Button>
+      {catalogFailed && !showCatalogError && (
+        <p className="text-xs text-muted-foreground">{tr("部分 MCP 目录暂时无法加载。")}</p>
+      )}
+      {!installed.data || (empty && catalogLoading) || searchLoading ? <ListSkeleton />
+        : showCatalogError ? (
+        <PageEmpty icon={<TriangleAlert />} title={tr("MCP 目录加载失败")} description={tr("请重试加载可接入的 MCP。")}>
+          <Button variant="secondary" onClick={retryCatalog}><RefreshCw data-icon="inline-start" />{tr("重试")}</Button>
         </PageEmpty>
+      ) : showEmpty ? (
+        <McpListEmpty discover={discover}
+          onDiscover={!discover && offered.length > 0 ? () => { tools.setQ(""); setView("discover") } : undefined}
+          onAdd={write ? () => setCustom(true) : undefined} />
       ) : tools.rows.length ? (
         <ListTable>
           <TableHeader>
