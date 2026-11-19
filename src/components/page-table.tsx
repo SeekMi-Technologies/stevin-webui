@@ -403,6 +403,9 @@ export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {
   const page = key === resetKey ? Math.min(Math.max(1, Math.floor(Number(stored)) || 1), pages) : 1
   const [start, end] = pageSpan(page, all.length, size)
   const rows = all.slice(start, end)
+  // Once the rows are in, a page past the last one (a stale or shared link) is corrected in the address too.
+  const stale = all.length > 0 && key === resetKey && stored !== "1" && stored !== String(page)
+  React.useEffect(() => { if (stale) store(String(page)) }, [stale, page, store])
   return {
     rows, page, pages, total: all.length, start,
     // A short last page is topped up to a full page's height, so turning to it never shortens the page.
