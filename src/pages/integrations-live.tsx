@@ -27,8 +27,9 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { brand, cn } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
-import { stateOf, type Provider } from "@/lib/integrations"
+import { stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
 import { useSession } from "@/session"
+import slackLogo from "@/assets/providers/slack.png"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -40,12 +41,18 @@ const POLL = 2500
 const ABOUT: Record<string, [string, string]> = {
   feishu: ["飞书", "聊天渠道：Stevin 以机器人的身份加入你的飞书工作区（中国）。"],
   lark: ["Lark", "聊天渠道：Stevin 以机器人的身份加入你的 Lark 工作区（国际版）。同一时间只能连接一个工作区，连接 Lark 会替换飞书。"],
+  slack: ["Slack", "将 Stevin 托管的应用安装到你的 Slack 工作区。"],
   whatsapp: ["WhatsApp", "聊天渠道：用你们自己的 WhatsApp 号码，扫码即可接入。任何人私聊这个号码都能和 Stevin 对话；不支持群聊。"],
   github: ["GitHub", "处理 issue、PR，查阅仓库内容。"],
   code_exec: ["代码执行", "让 Stevin 编写并运行一小段 Python 程序，对已有的数据做计算。"],
   code_packages: ["安装软件包", "程序需要某个库时，让 Stevin 在代码沙箱里安装 Python 软件包。"],
 }
-const localized = (p: Provider): Provider => lang === "zh" && ABOUT[p.id] ? { ...p, title: ABOUT[p.id][0], description: ABOUT[p.id][1] } : { ...p, title: brand(p.title), description: brand(p.description) }
+const localized = (p: Provider): Provider => {
+  const presentation = p.id === "slack" ? { ...p, logo: slackLogo } : p
+  return lang === "zh" && ABOUT[p.id]
+    ? { ...presentation, title: ABOUT[p.id][0], description: ABOUT[p.id][1] }
+    : { ...presentation, title: brand(p.title), description: brand(p.description) }
+}
 const label = (zh: string) => tr(zh)
 const yours = (p: Provider) => p.connected || (!!p.session && p.session.state !== "error" && p.session.state !== "done")
 
@@ -60,7 +67,7 @@ const FIELD: Record<string, { label: string; placeholder?: string; secret?: bool
   pkg_allow_names: { label: tr("无需审批即可安装的包"), placeholder: tr("pandas、openpyxl、tabulate —— 只写包名；留空则每次安装都需要审批") },
 }
 const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.includes("secret") }
-const INFO_LABEL: Record<string, string> = { app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
+const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
 
 function Logo({ p, size }: { p: Provider; size?: "default" | "lg" }) {
   return <LogoTile size={size}><LogoImg src={p.logo} fallback={p.title.slice(0, 1)} /></LogoTile>
@@ -70,7 +77,14 @@ function useConnect(id: string) {
   const queries = useQueryClient()
   return useMutation({
     mutationFn: ({ body, restart }: { body?: Record<string, string>; restart?: boolean }) =>
-      api(`/api/${id}/connect${restart ? "?restart=1" : ""}`, { method: "POST", body }),
+      api<ConnectSession>(`/api/${id}/connect${restart ? "?restart=1" : ""}`, { method: "POST", body }),
+    onSuccess: (session) => {
+      if (id !== "slack" || session.state !== "pending" || !session.url) return
+      const url = new URL(session.url)
+      if (url.origin === "https://slack.com" && url.pathname === "/oauth/v2/authorize") {
+        window.location.assign(url.href)
+      }
+    },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
   })
@@ -82,7 +96,7 @@ export function LiveIntegrationsPage({ sub }: { sub?: string }) {
 }
 
 function LiveIntegrationList() {
-  const { can } = useSession()
+  const { can, me } = useSession()
   const list = useQuery({ queryKey: ["integrations", "list"], queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"), refetchInterval: POLL })
   const [view, setView] = useUrlState("view", "yours")
   const items = (list.data?.integrations ?? []).map(localized)
@@ -123,7 +137,7 @@ function LiveIntegrationList() {
             {paged.rows.map((p) => {
               const s = stateOf(p, label)
               const mobileMeta = s.label
-              const rowMeta = yours(p) || !write || !p.connectable || p.blocked_by ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
+              const rowMeta = yours(p) || !write || !p.connectable || p.blocked_by || (p.id === "slack" && me.user.role !== "owner") ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
                       : <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openDetail("integrations", p.id) }}>{tr("连接")}</Button>
               return (
                 <OpenableTableRow key={p.id} onOpen={() => openDetail("integrations", p.id)}>
@@ -143,9 +157,10 @@ function LiveIntegrationList() {
 }
 
 function LiveIntegration({ id }: { id: string }) {
-  const { can } = useSession()
+  const { can, me } = useSession()
   const queries = useQueryClient()
-  const write = can("integrations:write")
+  const write = can("integrations:write") && (id !== "slack" || me.user.role === "owner")
+  const [slackResult, setSlackResult] = useUrlState("slack_install", "")
   const query = useQuery({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`), refetchInterval: POLL })
   const connect = useConnect(id)
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
@@ -178,7 +193,7 @@ function LiveIntegration({ id }: { id: string }) {
         media={<LogoImg src={p.logo} className="p-2" fallback={p.title.slice(0, 1)} />}
         title={p.title}
         meta={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
-        actions={write && p.connectable && p.connected ? <HeadMore>
+        actions={write && p.connectable && p.connected && p.disconnectable !== false ? <HeadMore>
           {/* Reconnect re-runs the flow with no arguments, which only a flow that asks for
               nothing can do; a paste-key provider rotates its keys by disconnecting first. */}
           {!p.form && <><DropdownMenuItem onSelect={() => connect.mutate({ restart: true })}><RefreshCw />{tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
@@ -191,8 +206,30 @@ function LiveIntegration({ id }: { id: string }) {
           {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="break-all">{v}</span></Prop>)}
         </SidePanel>
       }>
-        <SessionBanner p={p} onNewLink={write ? () => connect.mutate({ restart: true }) : undefined} />
-        {!p.connected && <ConnectBlock p={p} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => connect.mutate({ body })} />}
+        {id === "slack" && slackResult === "expired" && !p.connected && (
+          <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("Slack 授权链接已失效，请重新开始。")}</AlertTitle></Alert>
+        )}
+        {id === "slack" && slackResult === "taken" && !p.connected && (
+          <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("这个 Slack 工作区已连接到另一个 Stevin 组织。")}</AlertTitle></Alert>
+        )}
+        {id === "slack" && slackResult === "cancelled" && !p.connected && (
+          <Alert><Info /><AlertTitle>{tr("已取消 Slack 授权，可以重新连接。")}</AlertTitle></Alert>
+        )}
+        {!(id === "slack" && slackResult === "cancelled") && <SessionBanner p={p} onNewLink={write ? () => {
+          if (id === "slack") setSlackResult("")
+          connect.mutate({ restart: true })
+        } : undefined} />}
+        {!p.connected && <ConnectBlock p={p} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => {
+          if (id === "slack") setSlackResult("")
+          connect.mutate({ body })
+        }} />}
+        {id === "slack" && p.connected && p.running && (
+          <Alert>
+            <CircleCheck />
+            <AlertTitle>{tr("Slack 工作区已连接")}</AlertTitle>
+            <AlertDescription>{tr("Stevin 已在 Slack 私信你。可以直接私聊它，或在频道中提及它。")}</AlertDescription>
+          </Alert>
+        )}
         {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
         {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
         {p.connected && p.permissions && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
@@ -221,9 +258,10 @@ function LiveIntegration({ id }: { id: string }) {
 function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }) {
   const s = p.session
   if (!s || p.connected) return null
+  if (s.state === "committing") return <Alert><Info /><AlertTitle>{tr("正在验证 Slack 安装…")}</AlertTitle></Alert>
   if (s.state === "starting") return <Alert><Info /><AlertTitle>{tr("正在获取验证链接…")}</AlertTitle></Alert>
   if (s.state === "error") return <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle>{s.detail && <AlertDescription>{s.detail}</AlertDescription>}</Alert>
-  if (s.state !== "pending" || !s.url) return null
+  if (s.state !== "pending" || (!s.url && p.id !== "slack")) return null
   const copy = p.link_mode === "copy"
   return (
     <Alert>
@@ -233,13 +271,17 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
       <div className="col-start-2 mt-2 flex flex-col gap-3">
         {copy ? <>
           <div className="flex flex-wrap items-center gap-2">
-            <Input readOnly value={s.url} onFocus={(e) => e.currentTarget.select()} className="min-w-60 flex-1 font-mono text-xs" aria-label={tr("验证链接")} />
+            <Input readOnly value={s.url ?? ""} onFocus={(e) => e.currentTarget.select()} className="min-w-60 flex-1 font-mono text-xs" aria-label={tr("验证链接")} />
             <Button size="sm" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
             {/* The code is one-shot: a spent link (opened signed out) needs a fresh one. */}
             {onNewLink && <Button size="sm" variant="outline" onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>}
           </div>
-          <img src={`/api/${p.id}/qr?u=${encodeURIComponent(s.url)}`} alt={tr("验证链接二维码")} width={168} height={168} className="rounded-lg border bg-white" />
-        </> : <Button size="sm" className="w-fit" asChild><a href={s.url} target="_blank" rel="noopener"><ExternalLink data-icon="inline-start" />{tr("打开验证链接")}</a></Button>}
+          <img src={`/api/${p.id}/qr?u=${encodeURIComponent(s.url ?? "")}`} alt={tr("验证链接二维码")} width={168} height={168} className="rounded-lg border bg-white" />
+        </> : p.id === "slack" ? onNewLink && (
+          <Button size="sm" variant="outline" className="w-fit" onClick={onNewLink}>
+            <RefreshCw data-icon="inline-start" />{tr("重新开始 Slack 授权")}
+          </Button>
+        ) : <Button size="sm" className="w-fit" asChild><a href={s.url ?? undefined} target="_blank" rel="noopener"><ExternalLink data-icon="inline-start" />{tr("打开验证链接")}</a></Button>}
       </div>
     </Alert>
   )
@@ -248,7 +290,7 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
 function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; canConnect: boolean; write: boolean; busy: boolean; onConnect: (body?: Record<string, string>) => void }) {
   const [values, setValues] = React.useState<Record<string, string>>(() => ({ ...(p.form_defaults ?? {}) }))
   const [missing, setMissing] = React.useState(false)
-  const pending = p.session?.state === "pending" || p.session?.state === "starting"
+  const pending = p.session?.state === "pending" || p.session?.state === "starting" || p.session?.state === "committing"
   const form = p.form?.length ? (
     <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => {
       e.preventDefault()
@@ -294,7 +336,7 @@ function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; 
           </> : form ? <>
             {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="underline" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
             {form}
-          </> : <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}><Plug data-icon="inline-start" />{busy || pending ? tr("连接中…") : p.kind === "toolkit" ? tr("启用") : tr("连接")}</Button>)}
+          </> : <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}><Plug data-icon="inline-start" />{busy || pending ? tr("连接中…") : p.id === "slack" ? tr(p.status === "installed" ? "重试 Slack 连接" : "添加到 Slack") : p.kind === "toolkit" ? tr("启用") : tr("连接")}</Button>)}
         </CardContent>
     </Block>
   )

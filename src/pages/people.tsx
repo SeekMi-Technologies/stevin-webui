@@ -25,7 +25,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
 import { api, errorText } from "@/lib/api"
-import type { CorePerson, Invited, PeopleView } from "@/lib/people"
+import type { CorePerson, Invited, PeopleView, SlackAccessRequest } from "@/lib/people"
 import { useSession } from "@/session"
 import { tr } from "@/i18n"
 import { ListSkeleton, LoadError } from "@/components/page-table"
@@ -280,6 +280,7 @@ export function PeoplePage() {
       </ListToolbar>
       <ActiveFilters items={role === "all" ? [] : [{ label: `${tr("角色")}：${ROLE_LABEL[role as Role]}`, onClear: () => setRole("all") }]} />
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} />
+      {live && view.data?.can_review_slack_access && <SlackAccessRequests />}
 
 
       {live && view.data && view.data.can_claim && (
@@ -467,5 +468,61 @@ export function PeoplePage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  )
+}
+
+function SlackAccessRequests() {
+  const queries = useQueryClient()
+  const requests = useQuery({
+    queryKey: ["slack-access-requests"],
+    queryFn: () => api<{ requests: SlackAccessRequest[] }>("/api/people/slack-access-requests"),
+    refetchInterval: 30_000,
+  })
+  const [selected, select] = useState<SlackAccessRequest | null>(null)
+  const approve = useMutation({
+    mutationFn: (request: SlackAccessRequest) => api<{ email_sent: boolean }>(
+      `/api/people/slack-access-requests/${encodeURIComponent(request.subject)}/approve`, { method: "POST" },
+    ),
+    onSuccess: ({ email_sent }) => {
+      if (email_sent) toast.success(tr("已发送 Slack 成员邀请"))
+      else toast.warning(tr("邀请已保存，但邮件未送达。对方可以用 Slack 登录继续验证。"))
+      select(null)
+      void queries.invalidateQueries({ queryKey: ["people"] })
+    },
+    onError: (error) => toast.error(errorText(error)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["slack-access-requests"] }),
+  })
+  if (requests.error && !requests.data) return <LoadError title={tr("Slack 申请加载失败")} error={requests.error} retry={() => void requests.refetch()} />
+  if (!requests.data?.requests.length) return null
+  return (
+    <section aria-labelledby="slack-access-title" className="rounded-xl border">
+      <h2 id="slack-access-title" className="px-4 pt-4 pb-2 text-sm font-medium">{tr("Slack 访问申请")}</h2>
+      <ul className="divide-y">
+        {requests.data.requests.map((request) => (
+          <li key={request.subject} className="flex items-center justify-between gap-4 px-4 py-3">
+            <div className="min-w-0 text-sm">
+              <p className="truncate font-medium">{request.name}</p>
+              <p className="truncate text-muted-foreground">{request.email}</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => select(request)}>{tr("批准并邀请")}</Button>
+          </li>
+        ))}
+      </ul>
+      <AlertDialog open={selected !== null} onOpenChange={(open) => { if (!open && !approve.isPending) select(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("批准 Slack 成员邀请？")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("将邀请 {0} 成为普通成员。他们验证邮箱后才能在 Slack 使用 Stevin。", [selected?.email])}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={approve.isPending}>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction disabled={approve.isPending} onClick={(event) => {
+              event.preventDefault()
+              if (selected) approve.mutate(selected)
+            }}>{tr("批准并邀请")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
   )
 }
