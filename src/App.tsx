@@ -276,17 +276,21 @@ function AppSidebar({ route }: { route: string }) {
               <DropdownMenuContent side="top" align="start" className="flex w-60 flex-col gap-0.5 p-1.5">
                 {/* Who you are: your name with your plan at the right, then the company and your
                     role in it on one grey line. */}
-                <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5 px-2.5 py-1.5 font-normal">
-                  <span className="flex min-w-0 items-center justify-between gap-2 font-medium text-foreground"><span className="truncate" title={displayName}>{displayName}</span>{me.plan_name && <Badge variant="secondary" className="shrink-0 font-normal">{planLabel(me.plan_name)}</Badge>}</span>
-                  <span className="truncate text-xs text-muted-foreground" title={[me.org_name, role].filter(Boolean).join(" · ")}>{[me.org_name, role].filter(Boolean).join(" · ")}</span>
+                <DropdownMenuLabel className="flex min-w-0 items-center gap-2.5 px-2.5 py-1.5 font-normal">
+                  <Avatar aria-hidden="true" className="size-8 shrink-0"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium text-foreground" title={displayName}>{displayName}</span>
+                    <span className="truncate text-xs text-muted-foreground">{[me.plan_name && planLabel(me.plan_name), role].filter(Boolean).join(" · ")}</span>
+                  </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 px-2.5 py-2">
-                  <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
-                    <span>{tr("剩 {0} 天", [daysRemaining])}</span>
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span>{tr("本月额度")}</span>
+                    <span className="font-medium">{tr("已用 {0}%", [quotaPercent])}</span>
                   </span>
                   <Progress aria-label={tr("本月额度 {0}%", [quotaPercent])} value={Math.min(100, quotaPercent)} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
+                  <span className="text-xs text-muted-foreground">{tr("{0} 天后重置", [daysRemaining])}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator /></>}
                 <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings />{tr("设置")}</DropdownMenuItem>
