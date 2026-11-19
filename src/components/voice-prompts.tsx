@@ -11,9 +11,10 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { ScrollBox } from "@/components/scroll-box"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
@@ -123,11 +124,21 @@ function PromptEditor({ audience, head }: { audience: Audience; head: Head }) {
   return <PromptForm key={view.data.revision} audience={audience} head={head} view={view.data} reload={() => void view.refetch()} />
 }
 
+// A dialog drawn as Activity's task card and 新建任务 are: a 56 px head with the title (its hint
+// beside it) and ✕, a body that scrolls under ScrollBox's floating bar, and the actions in a bar
+// along the bottom. On a phone it fills the screen.
 function PromptDialogContent({ title, description, children, actions, fillBody = false, pending = false }: { title: string; description?: string; children: React.ReactNode; actions?: React.ReactNode; fillBody?: boolean; pending?: boolean }) {
-  return <DialogContent showCloseButton={!pending} className="flex max-h-[min(80dvh,40rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
-    <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12"><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
-    <div tabIndex={fillBody ? undefined : 0} aria-label={fillBody ? undefined : title} className={`min-h-0 flex-1 px-5 py-4 text-sm leading-6 ${fillBody ? "flex flex-col" : "overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"}`}>{children}</div>
-    {actions && <div className="flex shrink-0 justify-end border-t bg-muted/50 px-5 py-4">{actions}</div>}
+  return <DialogContent showCloseButton={false} className="flex max-h-[min(90vh,48rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+    <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
+      <DialogTitle className="shrink-0 text-base font-medium">{title}</DialogTitle>
+      <DialogDescription className="min-w-0 truncate text-xs text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
+      <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto shrink-0" disabled={pending} aria-label={tr("关闭")}><X /></Button></DialogClose>
+    </div>
+    {fillBody ? <div className="flex min-h-0 flex-1 flex-col p-6 text-sm leading-6 max-sm:p-4">{children}</div>
+      : <ScrollBox className="min-h-0 flex-1"><div className="p-6 text-sm leading-6 max-sm:p-4">{children}</div></ScrollBox>}
+    <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
+      {actions ?? <DialogClose asChild><Button variant="outline">{tr("关闭")}</Button></DialogClose>}
+    </div>
   </DialogContent>
 }
 
@@ -181,16 +192,12 @@ function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, cus
       </PromptSettingRow>
       {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-md bg-sidebar px-3 py-2.5 text-sm leading-6 text-muted-foreground">{tr("尚未添加规则")}</p>}
     </div>
-    <PromptDialogContent title={editLabel} description={hint} fillBody={fillBody} pending={pending} actions={
-      <div className="flex w-full flex-wrap items-center gap-2">
-        {renderNote?.(buffer)}
-        <div className="ml-auto flex gap-2">
-          {renderActions?.(buffer, setBuffer)}
-          <Button variant="outline" disabled={pending} onClick={() => setEditing(false)}>{tr("取消")}</Button>
-          <Button disabled={pending || JSON.stringify(buffer) === JSON.stringify(value)} onClick={() => void onSave(buffer).then(() => setEditing(false), () => undefined)}>{pending && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
-        </div>
-      </div>
-    }>{renderEditor(buffer, setBuffer)}</PromptDialogContent>
+    <PromptDialogContent title={editLabel} description={hint} fillBody={fillBody} pending={pending} actions={<>
+      {renderNote?.(buffer)}
+      {renderActions?.(buffer, setBuffer)}
+      <Button variant="outline" disabled={pending} onClick={() => setEditing(false)}>{tr("取消")}</Button>
+      <Button disabled={pending || JSON.stringify(buffer) === JSON.stringify(value)} onClick={() => void onSave(buffer).then(() => setEditing(false), () => undefined)}>{pending && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
+    </>}>{renderEditor(buffer, setBuffer)}</PromptDialogContent>
   </Dialog>
 }
 
@@ -202,7 +209,7 @@ function PromptTextSetting({ value, defaultValue, onSave, pending, label = tr("�
     custom={!isDefault}
     excerpt={effective || undefined}
     renderEditor={(text, setText) => <Textarea autoFocus aria-label={label} value={text} maxLength={8000} disabled={pending} onChange={(event) => setText(event.target.value)} spellCheck={false} rows={8} className="min-h-40 flex-1 resize-none overscroll-contain px-3 py-2.5 text-sm leading-6" />}
-    renderNote={(text) => <span className="text-xs tabular-nums text-muted-foreground">{text.length.toLocaleString()} / 8,000</span>}
+    renderNote={(text) => <span className="mr-auto text-xs tabular-nums text-muted-foreground max-sm:w-full">{text.length.toLocaleString()} / 8,000</span>}
     renderActions={(text, setText) => hasDefault && <Button variant="ghost" disabled={pending || text === defaultValue} onClick={() => setText(defaultValue)}>{tr("使用平台默认")}</Button>}
   />
 }
@@ -308,7 +315,7 @@ function Preview({ audience, onReset, resetDisabled }: { audience: Audience; onR
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); setCopied(false) }}>
       <DialogTrigger asChild><Button variant="outline" className="shrink-0"><FileText />{tr("预览完整提示词")}</Button></DialogTrigger>
       <PromptDialogContent title={tr("预览完整提示词")} description={`${audienceLabel(audience)} · ${tr("已保存版本")}`}
-        actions={<div className="flex w-full flex-wrap items-center justify-between gap-2">
+        actions={<>
           <AlertDialog>
             <AlertDialogTrigger asChild><Button variant="ghost" disabled={resetDisabled}>{tr("恢复默认")}</Button></AlertDialogTrigger>
             <AlertDialogContent>
@@ -322,8 +329,8 @@ function Preview({ audience, onReset, resetDisabled }: { audience: Audience; onR
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-          <Button variant="outline" disabled={!q.data || !!q.error} onClick={() => void copy(q.data?.instructions ?? "")}>{copied ? <Check /> : <Copy />}{copied ? tr("已复制") : tr("复制")}</Button>
-        </div>}>
+          <Button variant="outline" disabled={!q.data || !!q.error} onClick={() => void copy(q.data?.instructions ?? "")}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{copied ? tr("已复制") : tr("复制")}</Button>
+        </>}>
         <div aria-busy={q.isPending}>
           {q.isPending ? <div className="flex justify-center p-4"><Spinner /></div>
             : q.error ? <div className="flex items-center justify-between gap-3"><p className="text-xs text-destructive">{errorText(q.error)}</p><Button variant="outline" onClick={() => void q.refetch()}>{tr("重试")}</Button></div>
