@@ -29,7 +29,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
-import { navigate } from "@/lib/router"
+import { navigate, normalizedRouteUrl, routeOf } from "@/lib/router"
 
 // The list a second-level page was opened from, as it stood then (its segment, search and
 // sort), by the addresses of its rows: what ↑ and ↓ in the page's head step through. Kept for
@@ -41,13 +41,15 @@ export function useListed(base: string, urls: string[]) {
   React.useEffect(() => { try { sessionStorage.setItem(LISTED + base, key) } catch { /* private mode */ } }, [base, key])
 }
 function stepOf() {
-  // A name in an address may stand escaped or not, by who wrote it.
-  const plain = (url: string) => { try { return decodeURI(url) } catch { return url } }
+  const route = routeOf(location.pathname, location.hash, location.search)
   let urls: string[] = []
-  try { urls = (sessionStorage.getItem(LISTED + location.pathname.split("/")[1]) ?? "").split("\n").filter(Boolean) } catch { /* private mode */ }
-  const at = urls.map(plain).indexOf(plain(location.pathname + location.search))
+  try { urls = (sessionStorage.getItem(LISTED + route.split("/")[0]) ?? "").split("\n").filter(Boolean) } catch { /* private mode */ }
+  const at = urls.map(normalizedRouteUrl).indexOf(normalizedRouteUrl(location.pathname + location.search + location.hash))
   if (at < 0 || urls.length < 2) return null
-  const to = (url?: string) => url ? () => navigate(url.slice(1)) : undefined
+  const to = (url?: string) => url ? () => {
+    const next = new URL(url, location.origin)
+    navigate(routeOf(next.pathname, next.hash, next.search), { search: next.search })
+  } : undefined
   return { previous: to(urls[at - 1]), next: to(urls[at + 1]) }
 }
 

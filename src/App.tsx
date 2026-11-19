@@ -17,7 +17,7 @@ import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { canonicalUrl, interceptLinks, pathOf, routeOf } from "@/lib/router"
+import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf, urlOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
 import { useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
@@ -58,8 +58,8 @@ const NAV = [
     ],
   },
   {
-    // 技能, 插件 and MCP are one sidebar entry, 自定义 (as Claude's Customize): each keeps its
-    // own address (/skills, /plugins, /mcps), and the page switches between them.
+    // 技能, 插件 and MCP are one sidebar entry, 自定义 (as Claude's Customize): one address,
+    // /customize, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
       { id: "integrations", label: tr("插件"), icon: Plug, page: IntegrationsPage },
@@ -127,11 +127,11 @@ function usePathRoute() {
   const read = () => {
     const url = canonicalUrl(location.pathname, location.search, location.hash)
     if (url) history.replaceState(history.state, "", url)
-    const route = routeOf(location.pathname, location.hash)
+    const route = routeOf(location.pathname, location.hash, location.search)
     const section = settingsSection(route)
     if (!section) return route
     const canonical = settingsRoute(section)
-    if (route !== canonical) history.replaceState(history.state, "", pathOf(canonical) + location.search)
+    if (route !== canonical) history.replaceState(history.state, "", urlOf(canonical, location.search))
     return canonical
   }
   const [route, setRoute] = useState(read)
@@ -323,6 +323,15 @@ function PageGate({ id, label, children }: { id: string; label: string; children
   return visible(id) ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
 
+// /customize with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
+// entry opens. With none, 插件's own no-access page answers.
+function CustomizeRedirect() {
+  const { visible } = useSession()
+  const first = CUSTOMIZE_IDS.find(visible) ?? CUSTOMIZE_IDS[0]
+  useEffect(() => { navigate(first, { replace: true, search: location.search }) }, [first])
+  return null
+}
+
 export default function App() {
   const pathRoute = usePathRoute()
   const section = settingsSection(pathRoute)
@@ -369,6 +378,7 @@ export default function App() {
   }, [base, sub, online, section])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
+  if (base === "customize") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)

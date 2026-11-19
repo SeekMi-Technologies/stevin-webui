@@ -11,18 +11,27 @@ test("paths map to routes, / is activity", () => {
   assert.equal(router.routeOf("/"), "activity")
   assert.equal(router.routeOf("/activity"), "activity")
   assert.equal(router.routeOf("/people"), "people")
+  assert.equal(router.routeOf("/integrations"), "integrations")
+  assert.equal(router.routeOf("/skills"), "skills")
+  assert.equal(router.routeOf("/mcps"), "mcps")
   assert.equal(router.routeOf("/mcps/41/"), "mcps/41")
   assert.equal(router.routeOf("/skills/acme/notes/edit"), "skills/acme/notes/edit")
+  assert.equal(router.routeOf("/customize", "", "?tab=plugins"), "integrations")
+  assert.equal(router.routeOf("/customize", "", "?tab=skills&details=acme/notes/edit"), "skills/acme/notes/edit")
+  assert.equal(router.routeOf("/customize", "", "?tab=mcps&details=41"), "mcps/41")
+  assert.equal(router.routeOf("/customize", "", ""), "customize")
+  assert.equal(router.routeOf("/customize", "", "?tab=bogus"), "customize")
 })
 
 test("legacy hash addresses still open their page", () => {
   assert.equal(router.routeOf("/", "#people"), "people")
   assert.equal(router.routeOf("/", "#automations/41"), "automations/41")
   assert.equal(router.routeOf("/automations", "#/41"), "automations/41")
-  assert.equal(router.canonicalUrl("/", "", "#integrations/github"), "/plugins/github")
+  assert.equal(router.canonicalUrl("/", "", "#integrations/github"), "/customize?tab=plugins&details=github")
   assert.equal(router.canonicalUrl("/automations", "?x=1", "#/41"), "/automations/41?x=1")
   assert.equal(router.routeOf("/automations", "#/a1b2-c3/edit"), "automations/a1b2-c3/edit")
   assert.equal(router.canonicalUrl("/automations", "", "#/a1b2-c3"), "/automations/a1b2-c3")
+  assert.equal(router.canonicalUrl("/integrations", "?x=1", "#/github"), "/customize?tab=plugins&details=github&x=1")
   assert.equal(router.routeOf("/people", "#members"), "people")
   assert.equal(router.canonicalUrl("/people", "", "#members"), null)
   assert.equal(router.canonicalUrl("/people", "", ""), null)
@@ -37,13 +46,31 @@ test("routes map back to paths", () => {
 test("plugin URLs keep the existing route identity and canonicalize old links", () => {
   assert.equal(router.routeOf("/plugins"), "integrations")
   assert.equal(router.routeOf("/plugins/github"), "integrations/github")
-  assert.equal(router.pathOf("integrations"), "/plugins")
-  assert.equal(router.pathOf("integrations/github"), "/plugins/github")
-  assert.equal(router.canonicalUrl("/integrations", "", ""), "/plugins")
-  assert.equal(router.canonicalUrl("/integrations/github", "?x=1", "#tools"), "/plugins/github?x=1#tools")
-  assert.equal(router.canonicalUrl("/integrations", "?x=1", "#/github"), "/plugins/github?x=1")
-  assert.equal(router.canonicalUrl("/plugins/github", "?x=1", "#tools"), null)
+  assert.equal(router.pathOf("integrations"), "/customize?tab=plugins")
+  assert.equal(router.pathOf("integrations/github"), "/customize?tab=plugins&details=github")
+  assert.equal(router.urlOf("integrations"), "/customize?tab=plugins")
+  assert.equal(router.urlOf("integrations/github", "?view=discover&tab=x"), "/customize?tab=plugins&details=github&view=discover")
+  assert.equal(router.urlOf("people", "x=1%20two"), "/people?x=1%20two")
+  assert.equal(router.canonicalUrl("/integrations", "", ""), "/customize?tab=plugins")
+  assert.equal(router.canonicalUrl("/integrations/github", "?x=1", "#tools"), "/customize?tab=plugins&details=github&x=1#tools")
+  assert.equal(router.canonicalUrl("/plugins/github", "?x=1", "#tools"), "/customize?tab=plugins&details=github&x=1#tools")
+  assert.equal(router.canonicalUrl("/plugins/github", "?x=1", ""), "/customize?tab=plugins&details=github&x=1")
+  assert.equal(router.canonicalUrl("/mcps/41", "", ""), "/customize?tab=mcps&details=41")
+  assert.equal(router.canonicalUrl("/customize", "?tab=plugins&details=github", ""), null)
   assert.equal(router.canonicalUrl("/api/integrations/github", "", ""), null)
+})
+
+test("Customize paths round-trip routes and normalize listed URLs", () => {
+  assert.equal(router.pathOf("skills/acme/notes"), "/customize?tab=skills&details=acme/notes")
+  assert.equal(router.pathOf("people"), "/people")
+  for (const route of ["integrations", "integrations/github", "mcps/41", "skills/new", "skills/acme/notes/edit", "skills/acme/a space/雪"]) {
+    const url = new URL(router.urlOf(route), "http://example.test")
+    assert.equal(router.routeOf(url.pathname, url.hash, url.search), route)
+  }
+  assert.equal(
+    router.normalizedRouteUrl("/customize?tab=skills&details=acme/notes&owner=zoe&view=others"),
+    router.normalizedRouteUrl("/customize?view=others&owner=zoe&tab=skills&details=acme%2Fnotes"),
+  )
 })
 
 test("core paths are left to the browser", () => {

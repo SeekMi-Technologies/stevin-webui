@@ -30,7 +30,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { ACCESS, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
-import { navigate } from "@/lib/router"
+import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
@@ -84,7 +84,7 @@ function LiveMcpList() {
     return () => clearTimeout(timer)
   }, [discover, keyword])
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
-  useListed("mcps", tools.rows.map((r) => `/mcps/${r.id}`))
+  useListed("mcps", tools.rows.map((r) => urlOf(`mcps/${r.id}`)))
   const currentCatalog = discover && keyword ? search : catalog
   const catalogLoading = catalog.isPending || registered.isPending
   const searchLoading = discover && (keyword !== q || (!!keyword && search.isPending))

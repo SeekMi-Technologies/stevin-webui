@@ -24,7 +24,7 @@ export function settingsSection(route: string): SectionId | null {
 }
 
 export function openSettings(section: SectionId = "account") {
-  const current = routeOf(location.pathname, location.hash)
+  const current = routeOf(location.pathname, location.hash, location.search)
   const route = settingsRoute(section)
   if (route === current) return
   if (settingsSection(current)) navigate(route, { replace: true })

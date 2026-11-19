@@ -26,6 +26,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { brand, cn } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
+import { urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
 import { useSession } from "@/session"
@@ -103,7 +104,7 @@ function LiveIntegrationList() {
   const rows = items.filter((p) => (view === "yours") === yours(p))
   const tools = useListTools(rows, (p) => `${p.title} ${p.description}`, byName((p: Provider) => p.title))
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
-  useListed("plugins", tools.rows.map((p) => `/plugins/${p.id}`))
+  useListed("integrations", tools.rows.map((p) => urlOf(`integrations/${p.id}`)))
   const write = can("integrations:write")
 
   if (list.error && !list.data) return (
