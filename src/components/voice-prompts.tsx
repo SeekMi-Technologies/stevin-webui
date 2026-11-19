@@ -5,7 +5,7 @@
 // someone else's answers 409, and the form reloads the newer text.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, Copy, FileText, LockKeyhole, Monitor, Pencil, Phone, Plus, X } from "lucide-react"
+import { Check, Copy, FileText, LockKeyhole, Maximize2, Monitor, Pencil, Phone, Plus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
@@ -131,24 +131,20 @@ function PromptDialogContent({ title, description, children, actions, fillBody =
   </DialogContent>
 }
 
-function ReadOnlyContent({ children, label }: { children: React.ReactNode; label: string }) {
+// Two lines of a field's text on a light ground; `onOverflow` says whether there is more than that.
+function Excerpt({ children, onOverflow }: { children: React.ReactNode; onOverflow: (more: boolean) => void }) {
   const excerpt = React.useRef<HTMLDivElement>(null)
-  const [overflowing, setOverflowing] = React.useState(false)
   React.useEffect(() => {
     const node = excerpt.current
     if (!node) return
-    const measure = () => setOverflowing(node.scrollHeight > node.clientHeight + 1)
+    const measure = () => onOverflow(node.scrollHeight > node.clientHeight + 1)
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
     return () => observer.disconnect()
-  }, [children])
-  return <div className="flex flex-col items-start gap-1 rounded-md bg-sidebar px-3 py-2.5">
-    <div ref={excerpt} className="line-clamp-2 w-full whitespace-pre-wrap text-sm leading-6 text-foreground/80 [overflow-wrap:anywhere]">{children}</div>
-    {overflowing && <Dialog>
-      <DialogTrigger asChild><Button variant="link" size="sm" className="h-auto p-0 text-xs">{tr("查看全文")}</Button></DialogTrigger>
-      <PromptDialogContent title={label} description={tr("只读预览，关闭后返回原位置。")}><div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{children}</div></PromptDialogContent>
-    </Dialog>}
+  }, [children, onOverflow])
+  return <div className="rounded-md bg-sidebar px-3 py-2.5">
+    <div ref={excerpt} className="line-clamp-2 whitespace-pre-wrap text-sm leading-6 text-foreground/80 [overflow-wrap:anywhere]">{children}</div>
   </div>
 }
 
@@ -158,22 +154,32 @@ function PromptSettingRow(props: Omit<React.ComponentProps<typeof SettingRow>, "
   </div>
 }
 
-function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, custom, preview, renderEditor, renderNote, renderActions, fillBody }: {
-  label: string; hint?: string; value: Value; onSave: (value: Value) => Promise<unknown>; pending: boolean; custom: boolean; preview: React.ReactNode; fillBody?: boolean
+function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, custom, excerpt, renderEditor, renderNote, renderActions, fillBody }: {
+  // `excerpt` is the field's text as it reads now; nothing when the field is empty.
+  label: string; hint?: string; value: Value; onSave: (value: Value) => Promise<unknown>; pending: boolean; custom: boolean; excerpt?: React.ReactNode; fillBody?: boolean
   renderNote?: (value: Value) => React.ReactNode
   renderEditor: (value: Value, setValue: (value: Value) => void) => React.ReactNode
   renderActions?: (value: Value, setValue: (value: Value) => void) => React.ReactNode
 }) {
   const [editing, setEditing] = React.useState(false)
+  const [more, setMore] = React.useState(false)
   const [buffer, setBuffer] = React.useState(value)
   const editLabel = tr("编辑{0}", [label])
+  const fullLabel = tr("查看全文")
   return <Dialog open={editing} onOpenChange={(open) => { if (pending) return; if (open) setBuffer(value); setEditing(open) }}>
     <div className="flex flex-col gap-2">
       <PromptSettingRow label={label} description={hint}>
         {custom && <Badge variant="secondary">{tr("自定义")}</Badge>}
-        <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={editLabel} className="text-muted-foreground hover:text-foreground"><Pencil /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{editLabel}</TooltipContent></Tooltip>
+        <div className="flex items-center gap-1">
+          {/* The whole text, read-only, when the two lines under the row cut it short. */}
+          {excerpt && more && <Dialog>
+            <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={fullLabel} className="text-muted-foreground hover:text-foreground"><Maximize2 /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{fullLabel}</TooltipContent></Tooltip>
+            <PromptDialogContent title={label} description={tr("只读预览，关闭后返回原位置。")}><div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{excerpt}</div></PromptDialogContent>
+          </Dialog>}
+          <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={editLabel} className="text-muted-foreground hover:text-foreground"><Pencil /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{editLabel}</TooltipContent></Tooltip>
+        </div>
       </PromptSettingRow>
-      {preview}
+      {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-md bg-sidebar px-3 py-2.5 text-sm leading-6 text-muted-foreground">{tr("尚未添加规则")}</p>}
     </div>
     <PromptDialogContent title={editLabel} description={hint} fillBody={fillBody} pending={pending} actions={
       <div className="flex w-full flex-wrap items-center gap-2">
@@ -194,7 +200,7 @@ function PromptTextSetting({ value, defaultValue, onSave, pending, label = tr("�
   return <EditablePromptSetting label={label} hint={hint} value={effective} pending={pending} fillBody
     onSave={(text) => onSave(text === defaultValue ? "" : text)}
     custom={!isDefault}
-    preview={effective ? <ReadOnlyContent label={label}>{effective}</ReadOnlyContent> : <p className="rounded-md bg-sidebar px-3 py-2.5 text-sm leading-6 text-muted-foreground">{tr("尚未添加规则")}</p>}
+    excerpt={effective || undefined}
     renderEditor={(text, setText) => <Textarea autoFocus aria-label={label} value={text} maxLength={8000} disabled={pending} onChange={(event) => setText(event.target.value)} spellCheck={false} rows={8} className="min-h-40 flex-1 resize-none overscroll-contain px-3 py-2.5 text-sm leading-6" />}
     renderNote={(text) => <span className="text-xs tabular-nums text-muted-foreground">{text.length.toLocaleString()} / 8,000</span>}
     renderActions={(text, setText) => hasDefault && <Button variant="ghost" disabled={pending || text === defaultValue} onClick={() => setText(defaultValue)}>{tr("使用平台默认")}</Button>}
@@ -210,10 +216,10 @@ function HandoffSetting({ value, defaults, owner, pending, onSave }: { value: Ha
   const usesDefault = !value.handoff_editable || !customRules.length
   return <EditablePromptSetting label={label} value={value} pending={pending} onSave={onSave} custom={customRules.length > 0}
     hint={usesDefault ? tr("下面的规则追加在默认规则之后。") : tr("下面的列表完全替代默认规则。")}
-    preview={<ReadOnlyContent label={label}>
+    excerpt={<>
       {usesDefault && defaults}
       {customRules.map((rule, index) => <div key={index}>- {rule}</div>)}
-    </ReadOnlyContent>}
+    </>}
     renderEditor={(draft, setDraft) => <fieldset disabled={pending} className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-muted-foreground">
