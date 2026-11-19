@@ -754,7 +754,8 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         </section>
         {/* The run log: a little more room than other cards (20 at the sides, taller rows) and
             one line a run; why a run failed or was skipped is the result's tooltip. */}
-        <Card ref={runLog} tabIndex={-1} aria-label={tr("运行记录")} className="scroll-mt-16 outline-none focus-visible:ring-2 focus-visible:ring-ring [--card-spacing:--spacing(5)]">
+        <Card ref={runLog} tabIndex={-1} aria-label={tr("运行记录")} // The table ends at the card's own edge: no band of padding under its last row.
+          className="scroll-mt-16 pb-0 outline-none focus-visible:ring-2 focus-visible:ring-ring [--card-spacing:--spacing(5)]">
           <CardHeader>
             <CardTitle>{tr("运行记录")}</CardTitle>
             <CardDescription>{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("尚无运行记录")}</CardDescription>
@@ -765,8 +766,8 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
             </CardAction>
           </CardHeader>
           <CardContent className="px-0">
-            {runs.length === 0 ? <p className="px-5 text-muted-foreground">{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</p>
-              : listed.length === 0 ? <p className="px-5 text-muted-foreground">{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</p> : <>
+            {runs.length === 0 ? <p className="px-5 pb-5 text-muted-foreground">{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</p>
+              : listed.length === 0 ? <p className="px-5 pb-5 text-muted-foreground">{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</p> : <>
               {/* The table runs to the card's edges, its rows inset 20 like the card's head, so
                   the first column doesn't sit pinned to the card's left line. */}
               <Table className="[&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
@@ -814,7 +815,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                 </TableBody>
               </Table>
               {listed.length > shown && (
-                <Button variant="ghost" className="mx-5 mt-2 w-[calc(100%-2.5rem)] text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
+                <Button variant="ghost" className="mx-5 my-2 w-[calc(100%-2.5rem)] text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
                   {tr("再显示 {0} 条", [pageSpan(shownPages + 1, listed.length, PAGE_SIZE)[1] - shown])}
                 </Button>
               )}
