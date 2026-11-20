@@ -103,7 +103,7 @@ export function LivePage() {
 }
 
 function DemoLivePage() {
-  // The page opens at rest (准备好, 开始对话): a call starts only when you start it.
+  // The page opens at rest (准备好, 开始通话): a call starts only when you start it.
   const [state, setState] = useState<State>("idle")
   useDraftGuard(state !== "idle", CALL_LEAVE)
   const [view, setView] = useState("voice")
@@ -269,11 +269,11 @@ function DemoLivePage() {
           </div>
         </ItemFooter>
       </Item>
-      <p className="mt-2 flex items-center justify-center gap-1.5 px-2 text-xs leading-5 text-muted-foreground"><Mic className="size-3.5 shrink-0" aria-hidden="true" />{muted ? tr("麦克风已关闭，请使用按钮确认。") : tr("也可以直接说「好」或「不」")}</p>
+      <p className="mt-2 flex items-center justify-center gap-1.5 px-2 text-xs leading-5 text-muted-foreground"><Mic className="size-3.5 shrink-0" aria-hidden="true" />{muted ? tr("麦克风已静音，请用按钮确认。") : tr("也可以直接说「好」或「不」")}</p>
     </div>
   )
 
-  // The call controls: 开始对话 at rest; once live, the capsule. The two faces crossfade with a
+  // The call controls: 开始通话 at rest; once live, the capsule. The two faces crossfade with a
   // small scale. In the record the capsule goes inside the message field instead.
   const capsule = (dense: boolean) => (
     <CallControls
@@ -292,7 +292,7 @@ function DemoLivePage() {
     <Button key="rest" ref={startRef} size="lg" className="px-4 duration-200 animate-in fade-in zoom-in-95 max-sm:h-12" disabled={state === "connecting"} onClick={start}>
       {/* Without data-icon, whose shorter padding on the icon's side pushes it off centre. */}
       {state === "connecting" ? <Spinner /> : <Mic />}
-      {state === "connecting" ? tr("正在接通…") : tr("开始对话")}
+      {state === "connecting" ? tr("正在接通…") : tr("开始通话")}
     </Button>
   )
 
@@ -329,7 +329,7 @@ function DemoLivePage() {
         {view === "voice" ? (
           // A voice mode in one centred column: what Stevin is doing at the top, the voice
           // filling the middle, one line of transcript under it, the call controls right below,
-          // and a line of small print under 开始对话.
+          // and a line of small print under 开始通话.
           <div className={cn("flex min-h-0 flex-col items-center pt-1 pb-1 text-center", !live && "voice-ready")}>
             {/* Only voice mode mounts the lens; transcript mode keeps its existing layout. */}
             <div className={cn(
@@ -365,7 +365,7 @@ function DemoLivePage() {
             {waiting && <div className="mt-3 w-full shrink-0">{askPanel}</div>}
 
             <div className="mt-3 shrink-0">{controls}</div>
-            {/* Small print under 开始对话 only; while live the pill is the last thing in the card. */}
+            {/* Small print under 开始通话 only; while live the pill is the last thing in the card. */}
             <p className={cn("mt-3 shrink-0 text-xs text-muted-foreground", live && "hidden")}>{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>
           </div>
         ) : (
@@ -382,7 +382,7 @@ function DemoLivePage() {
             <ScrollArea ref={record} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
               {/* Each line a shadcn Item: who and when, then what was said (yours in a grey
                   bubble at the right, Stevin's as plain text at the left). */}
-              {!lines.length ? <PageEmpty icon={<BookOpen />} description={tr("开始对话后，说过的话会出现在这里。")} /> : (
+              {!lines.length ? <PageEmpty icon={<BookOpen />} description={tr("通话中说过的话会出现在这里。")} /> : (
                 <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                   {lines.map((l, i) =>
                     l.who === "work" ? (

@@ -31,7 +31,7 @@ const ERROR_TEXT: Record<CallError, string> = {
   unavailable: tr("实时对话暂时不可用，请稍后再试。"),
   refused: tr("这次没能接通，请再试一次。"),
   network: tr("网络连接失败，检查网络后重试。"),
-  mic: tr("没能打开麦克风。在地址栏左侧的网站设置里把麦克风改为「允许」，然后重试。"),
+  mic: tr("没能打开麦克风。在地址栏的网站设置里把麦克风改为「允许」，然后重试。"),
   dropped: tr("连接断了。网络恢复后再开始一次。"),
 }
 const STATE_LABEL: Record<string, string> = { running: tr("进行中"), confirm: tr("等你确认"), approval: tr("等待审批"), queued: tr("转飞书"), done: tr("已完成"), failed: tr("失败"), late: tr("通话后继续"), cancelled: tr("已放弃") }
@@ -109,7 +109,7 @@ export function LiveCallPage() {
   }, [call])
 
   useDraftGuard(call.state !== "idle", CALL_LEAVE)
-  // A failed start hands the focus back to 开始对话, where the keyboard and a screen reader were.
+  // A failed start hands the focus back to 开始通话, where the keyboard and a screen reader were.
   const startButton = React.useRef<HTMLButtonElement>(null)
   const begin = () => { setSecs(0); setEnded(null); void call.start() }
   React.useEffect(() => { if (call.error && call.state === "idle") startButton.current?.focus() }, [call.error, call.state])
@@ -119,7 +119,7 @@ export function LiveCallPage() {
   // The model hears and speaks at once (full duplex), so a call has no "listening" or "speaking"
   // turn to show: only what stands apart from the talk itself — a decision it waits on, work running.
   const phase = waiting.length ? "waiting" : running.length ? "thinking" : "open"
-  const label = call.state === "connecting" ? tr("正在接通…") : call.state === "ending" ? tr("正在结束") : !live ? tr("准备好") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("在处理"), open: tr("通话中") }[phase]
+  const label = call.state === "connecting" ? tr("正在接通…") : call.state === "ending" ? tr("正在结束…") : !live ? tr("准备好") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("在处理"), open: tr("通话中") }[phase]
   // The line being said now: the one that changed last, not the one that began last — your
   // words keep arriving on a line that began before Stevin's reply did.
   const last = call.lines.reduce<typeof call.lines[number] | undefined>((a, l) => !a || (l.seen ?? l.at) >= (a.seen ?? a.at) ? l : a, undefined)
@@ -172,7 +172,7 @@ export function LiveCallPage() {
     />
   ) : (
     <Button ref={startButton} size="lg" className="px-4 max-sm:h-12" disabled={call.state === "connecting"} onClick={begin}>
-      {call.state === "connecting" ? <Spinner /> : <Mic />}{call.state === "connecting" ? tr("正在接通…") : tr("开始对话")}
+      {call.state === "connecting" ? <Spinner /> : <Mic />}{call.state === "connecting" ? tr("正在接通…") : tr("开始通话")}
     </Button>
   )
   const errorNote = call.error && (
@@ -246,7 +246,7 @@ export function LiveCallPage() {
             <div className="relative flex min-h-0 w-full flex-1 flex-col">
             <ScrollArea ref={scroller} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
               {/* With nothing said yet the controls belong to the empty state, not alone at the foot. */}
-              {!record.length ? <PageEmpty icon={<BookOpen />} description={tr("开始对话后，说过的话会出现在这里。")}>{controls}</PageEmpty> : (
+              {!record.length ? <PageEmpty icon={<BookOpen />} description={tr("通话中说过的话会出现在这里。")}>{controls}</PageEmpty> : (
                 <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                   {record.map((r) => r.job ? <WorkItem key={`j-${r.job.id}`} job={r.job} onDecide={call.decide} /> : r.line ? (
                     <Item key={r.line.key} size="sm" className="p-0">

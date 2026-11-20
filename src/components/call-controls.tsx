@@ -55,7 +55,7 @@ export function CallControls({ muted, onMuted, clock, clockLabel, onEnd, ending,
             <PhoneOff />
           </Button>
         </TooltipTrigger>
-        <TooltipContent side={side}>{tr("结束对话")}</TooltipContent>
+        <TooltipContent side={side}>{tr("结束通话")}</TooltipContent>
       </Tooltip>
     </div>
   )
