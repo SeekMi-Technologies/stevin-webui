@@ -32,6 +32,7 @@ import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE_IDS } from "@/components/customize"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
+import { useHasDetailHead } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { lazyPage } from "@/lib/lazy-page"
 import { ListSkeleton } from "@/components/page-table"
@@ -361,6 +362,7 @@ export default function App() {
     return () => vp.removeEventListener("scroll", on)
   }, [route])
   useShortcuts()
+  const hasDetailHead = useHasDetailHead()
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
   const online = useOnline()
@@ -417,14 +419,17 @@ export default function App() {
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
                 {detail ? (
-                  // A second-level page: no breadcrumb (its name is in the page's own head right
-                  // under it); as Claude's plugin and connector pages, ← and the list it belongs to.
+                  // A second-level page: ← and the list it belongs to, as its breadcrumb (as Claude's
+                  // plugin and connector pages). The record's name is the h1, in the page's own
+                  // head right under it; until that head is drawn the bar holds a hidden one.
                   <>
-                    <a href={pathOf(cur.id)} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
-                      <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
-                      <span className="truncate">{cur.label}</span>
-                    </a>
-                    <h1 className="sr-only">{detail}</h1>
+                    <nav aria-label={tr("面包屑")} className="flex min-w-0">
+                      <a href={pathOf(cur.id)} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                        <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
+                        <span className="truncate">{cur.label}</span>
+                      </a>
+                    </nav>
+                    {!hasDetailHead && <h1 className="sr-only">{detail}</h1>}
                   </>
                 ) : (
                   <h1 className="shrink-0 text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
