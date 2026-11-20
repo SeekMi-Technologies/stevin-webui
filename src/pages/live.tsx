@@ -1,21 +1,21 @@
 import { PageEmpty } from "@/components/page-table"
 import { VoiceLens } from "@/components/voice-lens"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, MicOff, Phone, PhoneOff } from "lucide-react"
+import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, Phone } from "lucide-react"
 import { toast } from "sonner"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { CallControls } from "@/components/call-controls"
 import { useDraftGuard } from "@/components/draft-guard"
 import { CALL_LEAVE } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Toggle } from "@/components/ui/toggle"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { earlierTranscript, liveAsks, transcript } from "@/data"
@@ -273,29 +273,22 @@ function DemoLivePage() {
     </div>
   )
 
-  // The call controls: 开始对话 at rest; once live, a round mute, the running clock as plain
-  // text, and a round end. The two faces crossfade with a small scale.
-  // Round on their own under the voice view; beside the record's message field they take its height and corners.
-  const shape = view === "voice" ? "size-10 rounded-full" : "size-8 rounded-lg"
-  const controls = state === "live" ? (
-    <div key="live" role="group" aria-label={tr("通话")} className="flex items-center gap-3 duration-200 animate-in fade-in zoom-in-95">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className={cn("min-w-0 bg-popover p-0 max-sm:size-12", shape, "aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background data-[state=on]:bg-foreground")}>
-            {muted ? <MicOff /> : <Mic />}
-          </Toggle>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
-      </Tooltip>
-      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-12 text-center text-sm text-muted-foreground tabular-nums">{clock}</span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="destructive" size="icon-lg" className={cn("bg-destructive text-white hover:bg-destructive/90 max-sm:size-12 dark:bg-destructive dark:hover:bg-destructive/90", shape)} aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{tr("结束对话")}</TooltipContent>
-      </Tooltip>
-    </div>
-  ) : (
+  // The call controls: 开始对话 at rest; once live, the capsule. The two faces crossfade with a
+  // small scale. In the record the capsule goes inside the message field instead.
+  const capsule = (dense: boolean) => (
+    <CallControls
+      key="live"
+      muted={muted}
+      onMuted={setMuted}
+      clock={clock}
+      clockLabel={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])}
+      onEnd={end}
+      dense={dense}
+      muteRef={muteRef}
+      className="duration-200 animate-in fade-in zoom-in-95"
+    />
+  )
+  const controls = state === "live" ? capsule(false) : (
     <Button key="rest" ref={startRef} size="lg" className="px-4 duration-200 animate-in fade-in zoom-in-95 max-sm:h-12" disabled={state === "connecting"} onClick={start}>
       {/* Without data-icon, whose shorter padding on the icon's side pushes it off centre. */}
       {state === "connecting" ? <Spinner /> : <Mic />}
@@ -427,20 +420,38 @@ function DemoLivePage() {
             {waiting && askPanel}
             {/* The call controls. */}
             <div className="flex w-full shrink-0 items-center gap-3 px-1 pb-1">
-              <Input
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault()
-                    sendMessage()
-                  }
-                }}
-                placeholder={tr("输入消息，Enter 发送")}
-                aria-label={tr("输入消息，Enter 发送")}
-                className="min-w-0 flex-1"
-              />
-              {controls}
+              {live ? (
+                <InputGroup className="h-10 max-sm:h-14">
+                  <InputGroupInput
+                    value={message}
+                    onChange={(event) => setMessage(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault()
+                        sendMessage()
+                      }
+                    }}
+                    placeholder={tr("输入消息，Enter 发送")}
+                    aria-label={tr("输入消息，Enter 发送")}
+                  />
+                  <InputGroupAddon align="inline-end" className="py-0 pr-1">{capsule(true)}</InputGroupAddon>
+                </InputGroup>
+              ) : <>
+                <Input
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault()
+                      sendMessage()
+                    }
+                  }}
+                  placeholder={tr("输入消息，Enter 发送")}
+                  aria-label={tr("输入消息，Enter 发送")}
+                  className="min-w-0 flex-1"
+                />
+                {controls}
+              </>}
             </div>
           </div>
         )}
