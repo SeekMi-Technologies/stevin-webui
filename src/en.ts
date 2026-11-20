@@ -1722,6 +1722,7 @@ export const en: Record<string, string> = {
   "修改了设置": "Changed a setting",
   "已关联到你的飞书账号，在飞书里可以直接找 Stevin。": "Linked to your Feishu account: message Stevin there directly.",
   "连续 {0} 次运行": "{0} runs in a row",
+  "查看全部 {0} 次运行": "View all {0} runs",
   "语音提示词": "Voice prompts",
   "保存后对新通话生效。": "Saving applies to new calls.",
   "查看全文": "View full text",
