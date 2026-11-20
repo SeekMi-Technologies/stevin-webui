@@ -1,6 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
+import { RunStrip, RunStripHead } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useRef, useState } from "react"
@@ -334,23 +335,6 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
   )
 }
 
-// The list's 近 30 天 strip uses the same result colors as the detail chart.
-function RunStrip({ a, muted = false }: { a: Automation; muted?: boolean }) {
-  const days = runsOf(a, 30).days
-  const total = days.reduce((n, d) => n + d.ok + d.failed + d.skipped, 0)
-  const failures = days.reduce((n, d) => n + d.failed, 0)
-  if (!total) return <span className="text-xs text-muted-foreground">—</span>
-  return (
-    <div role="img" aria-label={`${muted ? `${tr("已停用")}，` : ""}${tr("近 30 天 {0} 次，{1} 次失败", [total, failures])}`} className="flex w-32 items-center gap-px">
-      {days.map((d) => {
-        const hasRuns = d.ok + d.failed + d.skipped > 0
-        const tone = muted ? (hasRuns ? "bg-muted-foreground/30" : "bg-muted-foreground/15") : d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted-foreground/15"
-        return <span key={d.k} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", tone)} />
-      })}
-    </div>
-  )
-}
-
 // An automation's runs (illustrative, derived from its id): for each of the last 90 days, how
 // many went through, failed or were skipped (over the rate limit), and the credits they used;
 // a schedule runs on its own days, the other kinds as often as its 7-day count says. Today is
@@ -505,7 +489,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
           <TableRow className="hover:bg-transparent">
             <TableHead>{tr("名称")}</TableHead>
             {view === "added" ? (<>
-              <TableHead className="hidden w-36 md:table-cell">{tr("近 30 天")}</TableHead>
+              <TableHead className="hidden w-48 md:table-cell"><RunStripHead /></TableHead>
               <TableHead className="hidden w-36 sm:table-cell">{tr("上次触发")}</TableHead>
             </>) : (
               <TableHead className="hidden w-56 md:table-cell">{tr("触发条件")}</TableHead>
@@ -529,7 +513,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
             return (
               <OpenableTableRow key={a.id} className={cn(!a.enabled && "grayscale [&_td]:text-muted-foreground [&_td_.text-foreground]:text-muted-foreground [&_td_svg]:text-muted-foreground")} onOpen={() => openDetail("automations", a.id)}>
                 <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={<span className="flex min-w-0 items-center gap-2"><span className="truncate">{`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}`}</span>{!a.enabled && <span className="shrink-0 text-xs text-muted-foreground">· {tr("已停用")}</span>}</span>} /></TableCell>
-              <TableCell className="hidden md:table-cell"><RunStrip a={a} muted={!a.enabled} /></TableCell>
+              <TableCell className="hidden md:table-cell"><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
                   <RowMenu items={[
