@@ -62,11 +62,6 @@ const LOGIN = (p: { account: string }) => p.account !== "none"
 type Invite = { key: number; email: string; role: Role }
 let nextKey = 1
 const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
-function emailSub(email: string) {
-  const at = email.lastIndexOf("@")
-  return at < 0 ? email : <>{email.slice(0, at)}<wbr />@{email.slice(at + 1)}</>
-}
-
 // Invite by email (shadcn's Card, Field, InputGroup, Button; the role is the console's MenuSelect,
 // like the role column below): a head with 邀请 at its right, then one row per person — email
 // with a mail icon, role — and 再添加一个 for another row (rows after the first can be removed).
@@ -329,7 +324,7 @@ export function PeoplePage() {
             <TableRow key={`invite-${p.id ?? p.email}`} className="group/row">
               <TableCell className="max-w-0">
                   <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
-                    title={emailSub(p.email)} subTitle={p.email} sub={<>{tr("已邀请，尚未登录")}{p.created && <span className="sm:hidden"> · {since(p.created)}</span>}</>} wrapSub />
+                    title={p.email} subTitle={p.email} sub={<>{tr("已邀请，尚未登录")}{p.created && <span className="sm:hidden"> · {since(p.created)}</span>}</>} />
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground max-sm:hidden">{p.created ? since(p.created) : "—"}</TableCell>
               <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
@@ -375,7 +370,7 @@ export function PeoplePage() {
                       </span>
                     } title={p.name}
                       badge={<>{p.role === "owner" && <Badge variant="secondary">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
-                      sub={p.email || (withAccounts && p.created) ? <>{p.email && emailSub(p.email)}{withAccounts && p.created && <span className="block sm:hidden">{since(p.created)}</span>}</> : undefined} subTitle={p.email || undefined} wrapSub />
+                      sub={p.email || (withAccounts && p.created) ? <>{p.email && p.email}{withAccounts && p.created && <span className="sm:hidden">{p.email && " · "}{since(p.created)}</span>}</> : undefined} subTitle={p.email || undefined} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground max-sm:hidden">{withAccounts && p.created ? since(p.created) : "—"}</TableCell>
                   <TableCell className="hidden text-center sm:table-cell">
