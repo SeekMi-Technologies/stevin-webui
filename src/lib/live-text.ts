@@ -8,5 +8,3 @@ export const CALL_LEAVE = {
   cancel: tr("继续通话"),
   confirm: tr("结束并离开"),
 }
-// Things to say first, for someone who has not used a call before; choosing one starts the call.
-export const EXAMPLES = ["上周哪些自动化失败了？", "帮我查看待审批的任务。", "我今天有哪些会？"]

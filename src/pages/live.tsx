@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { useDraftGuard } from "@/components/draft-guard"
-import { CALL_LEAVE, EXAMPLES } from "@/lib/live-text"
+import { CALL_LEAVE } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
@@ -193,7 +193,7 @@ function DemoLivePage() {
   const heard = phase === "listening" ? demo.n : you.length
   // State text remains shared by voice and transcript; the lens is voice-only.
   const waiting = live && phase === "waiting" && asks.length > 0
-  const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("连接中") : tr("准备好")
+  const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("正在接通…") : tr("准备好")
   // Who the transcript line belongs to: you while it listens (and while it thinks, if it
   // started nothing), the work while it runs, Stevin while it speaks.
   const speaker = phase === "speaking" || phase === "waiting" ? "stevin" : phase === "thinking" && turn.work ? "work" : "you"
@@ -376,10 +376,6 @@ function DemoLivePage() {
             <div className="mt-3 shrink-0">{controls}</div>
             {/* Small print under 开始对话 only; while live the pill is the last thing in the card. */}
             <p className={cn("mt-3 shrink-0 text-xs text-muted-foreground", live && "hidden")}>{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>
-            {state === "idle" && <div className="mt-4 flex shrink-0 flex-col items-center gap-2">
-              <span className="text-xs text-muted-foreground">{tr("可以试着说")}</span>
-              <div className="flex flex-wrap justify-center gap-2">{EXAMPLES.map((say) => <Button key={say} variant="outline" size="sm" className="font-normal" onClick={start}>{tr(say)}</Button>)}</div>
-            </div>}
           </div>
         ) : (
           // The record, following the call: what has been said so far, the line being spoken

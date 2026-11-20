@@ -13,7 +13,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { useDraftGuard } from "@/components/draft-guard"
-import { CALL_LEAVE, EXAMPLES } from "@/lib/live-text"
+import { CALL_LEAVE } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Kbd } from "@/components/ui/kbd"
@@ -113,8 +113,7 @@ export function LiveCallPage() {
   useDraftGuard(call.state !== "idle", CALL_LEAVE)
   // A failed start hands the focus back to 开始对话, where the keyboard and a screen reader were.
   const startButton = React.useRef<HTMLButtonElement>(null)
-  const [hint, setHint] = React.useState<string | null>(null)
-  const begin = (say: string | null) => { setHint(say); setSecs(0); setEnded(null); void call.start() }
+  const begin = () => { setSecs(0); setEnded(null); void call.start() }
   React.useEffect(() => { if (call.error && call.state === "idle") startButton.current?.focus() }, [call.error, call.state])
 
   const waiting = call.jobs.filter((j) => j.state === "confirm" || (j.state === "approval" && !!j.approval_id))
@@ -179,7 +178,7 @@ export function LiveCallPage() {
     <Button variant="destructive" size="icon-lg" className="max-sm:size-12" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
     </div>
   ) : (
-    <Button ref={startButton} size="lg" className="px-4 max-sm:h-12" disabled={call.state === "connecting"} onClick={() => begin(null)}>
+    <Button ref={startButton} size="lg" className="px-4 max-sm:h-12" disabled={call.state === "connecting"} onClick={begin}>
       {call.state === "connecting" ? <Spinner /> : <Mic />}{call.state === "connecting" ? tr("正在接通…") : tr("开始对话")}
     </Button>
   )
@@ -187,7 +186,7 @@ export function LiveCallPage() {
     <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-2.5 dark:bg-destructive/10">
       <TriangleAlert />
       <AlertDescription>{ERROR_TEXT[call.error]}</AlertDescription>
-      <AlertAction><Button variant="outline" size="sm" onClick={() => begin(hint)}>{tr("重试")}</Button></AlertAction>
+      <AlertAction><Button variant="outline" size="sm" onClick={begin}>{tr("重试")}</Button></AlertAction>
     </Alert>
   )
   return (
@@ -234,7 +233,7 @@ export function LiveCallPage() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : live && hint ? tr("试着说：「{0}」", [tr(hint)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
+                  <p className="text-base leading-7 text-muted-foreground">{call.state === "connecting" ? tr("正在接通…") : ended !== null ? tr("通话已结束，用时 {0}。", [mmss(ended)]) : tr("直接跟 {0} 说要做什么。", [name])}</p>
                 )}
               </div>
               {shownJobs.length > 0 && <div className="flex w-full max-w-[34rem] flex-col items-center gap-2">
@@ -243,10 +242,6 @@ export function LiveCallPage() {
               {!inCall && <>
                 {controls}
                 {errorNote ? <div className="w-full max-w-[34rem]">{errorNote}</div> : <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
-                {call.state === "idle" && <div className="flex flex-col items-center gap-2">
-                  <span className="text-xs text-muted-foreground">{tr("可以试着说")}</span>
-                  <div className="flex flex-wrap justify-center gap-2">{EXAMPLES.map((say) => <Button key={say} variant="outline" size="sm" className="font-normal" onClick={() => begin(say)}>{tr(say)}</Button>)}</div>
-                </div>}
               </>}
             </div>
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
