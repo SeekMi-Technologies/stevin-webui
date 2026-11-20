@@ -30,7 +30,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { ACCESS, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
-import { navigate } from "@/lib/router"
+import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
@@ -52,7 +52,7 @@ function LiveMcpList() {
   const { can } = useSession()
   const write = can("resources:write")
   const queries = useQueryClient()
-  const [view, setView] = useUrlState("view", "yours")
+  const [view, setView] = useUrlState("view", "connected")
   const [custom, setCustom] = React.useState(false)
   const [q, setQ] = React.useState("")
   const installed = useQuery({ queryKey: ["mcps", "installed"], queryFn: () => api<{ resources: InstalledMcp[] }>("/api/resources") })
@@ -61,7 +61,7 @@ function LiveMcpList() {
   const search = useQuery({
     queryKey: ["mcps", "catalog", "curated", q],
     queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`),
-    enabled: view === "discover" && !!q,
+    enabled: view === "available" && !!q,
   })
   // Custom registrations nobody holds installed (an undone install): offered beside the
   // directory, where they can be installed again or forgotten for good.
@@ -75,7 +75,7 @@ function LiveMcpList() {
     .map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, status: e.status, connected: false, installed: false }))
   const offered = available(known.values())
   const matches = q ? available([...(search.data?.entries ?? []), ...(registered.data?.entries ?? [])]) : offered
-  const discover = view === "discover"
+  const discover = view === "available"
   const rows = discover ? matches : mine
   const tools = useListTools<Row>(rows, (r) => `${r.title} ${r.summary}`, byName((r: Row) => r.title))
   const keyword = tools.q.trim()
@@ -84,7 +84,7 @@ function LiveMcpList() {
     return () => clearTimeout(timer)
   }, [discover, keyword])
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
-  useListed("mcps", tools.rows.map((r) => `/mcps/${r.id}`))
+  useListed("mcps", tools.rows.map((r) => urlOf(`mcps/${r.id}`)))
   const currentCatalog = discover && keyword ? search : catalog
   const catalogLoading = catalog.isPending || registered.isPending
   const searchLoading = discover && (keyword !== q || (!!keyword && search.isPending))
@@ -119,8 +119,8 @@ function LiveMcpList() {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar loading={!installed.data || catalogLoading} lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: tr("已接入"), count: mine.length },
-        { value: "discover", label: tr("可接入"), count: offered.length },
+        { value: "connected", label: tr("已接入"), count: mine.length },
+        { value: "available", label: tr("可接入"), count: offered.length },
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
@@ -138,7 +138,7 @@ function LiveMcpList() {
         </PageEmpty>
       ) : showEmpty ? (
         <McpListEmpty discover={discover}
-          onDiscover={!discover && offered.length > 0 ? () => { tools.setQ(""); setView("discover") } : undefined}
+          onDiscover={!discover && offered.length > 0 ? () => { tools.setQ(""); setView("available") } : undefined}
           onAdd={write ? () => setCustom(true) : undefined} />
       ) : tools.rows.length ? (
         <ListTable>

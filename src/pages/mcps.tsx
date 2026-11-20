@@ -26,7 +26,7 @@ import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
 import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
-import { navigate } from "@/lib/router"
+import { navigate, pathOf } from "@/lib/router"
 import { LiveMcpsPage } from "@/pages/mcps-live"
 import { useSession } from "@/session"
 
@@ -38,12 +38,12 @@ export function McpsPage({ sub }: { sub?: string }) {
 
 function DemoMcpsPage({ sub }: { sub?: string }) {
   const [installed, setInstalled] = useState(() => [...mcpInstalled])
-  const [view, setView] = useUrlState("view", "yours")
+  const [view, setView] = useUrlState("view", "connected")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
   const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast(tr("已安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") }) }
   const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
-  const rows = view === "yours" ? installed : catalog
+  const rows = view === "connected" ? installed : catalog
   type Row = (typeof rows)[number]
   const tools = useListTools<Row>(rows, (m) => `${m.name} ${m.desc}`, byName((m: Row) => m.name))
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
@@ -71,8 +71,8 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: tr("已接入"), count: installed.length },
-        { value: "discover", label: tr("可接入"), count: catalog.length },
+        { value: "connected", label: tr("已接入"), count: installed.length },
+        { value: "available", label: tr("可接入"), count: catalog.length },
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
@@ -82,8 +82,8 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
         <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
       </ListToolbar>
       {rows.length === 0 ? (
-        <McpListEmpty discover={view === "discover"}
-          onDiscover={view === "yours" && catalog.length > 0 ? () => { tools.setQ(""); setView("discover") } : undefined}
+        <McpListEmpty discover={view === "available"}
+          onDiscover={view === "connected" && catalog.length > 0 ? () => { tools.setQ(""); setView("available") } : undefined}
           onAdd={() => setCustom(true)} />
       ) : tools.rows.length ? (
         <ListTable>
@@ -278,7 +278,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           <Prop label={tr("简介")}><span>{m.desc}</span></Prop>
           {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
           <Prop label={tr("来源")}><span>{installed ? m.source : tr("托管")}</span></Prop>
-          <Prop label={tr("主页")}><a href="/mcps" className="w-fit underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
+          <Prop label={tr("主页")}><a href={pathOf("mcps")} className="w-fit underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
         </SidePanel>
       }>
       {!installed ? (

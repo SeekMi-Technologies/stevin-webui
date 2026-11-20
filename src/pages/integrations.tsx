@@ -45,7 +45,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(() => seed)
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const [disconnecting, setDisconnecting] = useState<Integration | null>(null)
-  const [view, setView] = useUrlState("view", "yours")
+  const [view, setView] = useUrlState("view", "connected")
   const set = (id: string, status: Integration["status"]) => setItems((all) => all.map((i) => (i.id === id ? { ...i, status } : i)))
   const shown = sub ? items.find((i) => i.id === sub) : undefined
 
@@ -99,7 +99,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
     </>
   )
   const yours = (i: Integration) => i.status !== "off"
-  const rows = items.filter((i) => (view === "yours") === yours(i))
+  const rows = items.filter((i) => (view === "connected") === yours(i))
   const tools = useListTools(rows, (i) => `${i.name} ${i.desc}`, byName((i: Integration) => i.name))
   const paged = usePaged(tools.rows, `${view}|${tools.key}`)
   if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(tr("{0} 已连接", [shown.name])) }} onConnect={() => isBuiltin(shown) ? set(shown.id, "connected") : setConnecting(shown)} onDisconnect={() => isBuiltin(shown) ? set(shown.id, "off") : setDisconnecting(shown)} />{dialogs}</>
@@ -107,19 +107,19 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: tr("已接入"), count: items.filter(yours).length },
-        { value: "discover", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
+        { value: "connected", label: tr("已接入"), count: items.filter(yours).length },
+        { value: "available", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
         </ListIcons>
       </ListToolbar>
-      {view === "yours" && rows.length === 0 ? (
+      {view === "connected" && rows.length === 0 ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
-          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("discover") }}>{tr("查看可接入的插件")}</Button>}
+          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("available") }}>{tr("查看可接入的插件")}</Button>}
         </PageEmpty>
-      ) : view === "discover" && rows.length === 0 && !tools.searching ? (
+      ) : view === "available" && rows.length === 0 && !tools.searching ? (
         <PageEmpty icon={<Plug />} title={tr("暂无可接入的插件")} description={tr("此工作区目前没有其他可接入的插件。")} />
       ) : tools.rows.length ? (
         <ListTable>

@@ -201,7 +201,7 @@ export function PeoplePage() {
     onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
   })
   const [role, setRole] = useUrlState<string>("role", "all", ["all", ...ROLES])
-  const [acct, setAcct] = useUrlState("acct", "all")
+  const [acct, setAcct] = useUrlState("account", "all")
   const [disabling, setDisabling] = useState<Person | null>(null)
   const [revoking, setRevoking] = useState<Person | null>(null)
   // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.
@@ -214,7 +214,7 @@ export function PeoplePage() {
   const rows = items.filter(
     (p) =>
       (role === "all" || p.role === role) &&
-      (acct === "all" || (acct === "account" ? LOGIN(p) : p.account === "none"))
+      (acct === "all" || (acct === "yes" ? LOGIN(p) : p.account === "none"))
   )
   // Default order: owner, admins, members, guests, each by name; the sort menu offers names too.
   const SORTS = [
@@ -260,8 +260,8 @@ export function PeoplePage() {
         { value: "all", label: tr("全部"), count: items.length },
         // Below people:accounts core sends no account state, so there is nothing to split by.
         ...(withAccounts ? [
-          { value: "account", label: tr("已开账号"), count: items.filter(LOGIN).length },
-          { value: "roster", label: tr("未开账号"), count: items.filter((p) => p.account === "none").length },
+          { value: "yes", label: tr("已开账号"), count: items.filter(LOGIN).length },
+          { value: "no", label: tr("未开账号"), count: items.filter((p) => p.account === "none").length },
         ] : []),
       ]}>
         <ListIcons>
