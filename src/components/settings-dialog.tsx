@@ -142,19 +142,19 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         </div>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           {/* The sections: a column at the left; on a phone all of them laid out, wrapping. */}
-          <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-3 border-r p-4 md:w-64 max-md:border-r-0 max-md:border-b max-md:p-2">
+          <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2 border-r p-2 md:w-60 max-md:border-r-0 max-md:border-b">
             <InputGroup className="max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
             </InputGroup>
-            <div className="flex flex-col gap-3 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
+            <div className="flex flex-col gap-2 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
                 <React.Fragment key={i}>
-                  {i > 0 && <Separator className="mx-3 w-auto! max-md:hidden" />}
+                  {i > 0 && <Separator className="mx-2.5 w-auto! max-md:hidden" />}
                   <div className="flex flex-col gap-0.5 max-md:contents">
                     {g.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
-                        className={cn("h-9 justify-start gap-3 px-3 font-normal max-md:h-8 max-md:gap-1.5 max-md:px-2.5", section === s.id && "bg-accent")}>
+                        className={cn("h-8 justify-start gap-2 px-2.5! font-normal max-md:gap-1.5", section === s.id && "bg-accent")}>
                         <s.icon data-icon="inline-start" />{s.label}
                       </Button>
                     ))}

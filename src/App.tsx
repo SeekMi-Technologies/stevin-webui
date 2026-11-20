@@ -19,7 +19,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf, urlOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
-import { useUsage } from "@/lib/billing"
+import { planLabel, useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
@@ -171,6 +171,10 @@ function usePathRoute() {
   return route
 }
 
+// One row, wherever the console lists places to go: the sidebar, the account menu and the
+// sections of 设置 share a height (32), the icon's gap (8) and the inset (10), 2 apart.
+const MENU_ROW = "h-8 gap-2 px-2.5"
+
 // The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
 // 自定义 opens the first of 插件 / 技能 / MCP they can reach, and hides when they reach none.
 function useSidebar_() {
@@ -213,22 +217,22 @@ function AppSidebar({ route }: { route: string }) {
           on one line, and the bar's hairline falls above 搜索. Collapsed, only the toggle is left. */}
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
-          <SidebarMenuItem className="flex items-center gap-1">
+          <SidebarMenuItem className="flex min-w-0 items-center gap-1">
             <SidebarMenuButton tooltip={{ children: open ? tr("收起侧栏") : tr("展开侧栏"), hidden: false }} aria-label={open ? tr("收起侧栏") : tr("展开侧栏")} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
               <PanelLeft />
             </SidebarMenuButton>
-            <a href="/" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
+            <a href="/" aria-label="Stevin" className="flex shrink-0 items-center text-foreground group-data-[collapsible=icon]:hidden">
               <StevinWordmark className="h-4 w-auto" />
             </a>
             {/* The organisation you're in, right after the mark (Stevin / the org's name from /api/me); it opens
                 设置 → 工作区. Hidden with the mark when the sidebar folds. */}
-            <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
-              <span className="ml-1 text-muted-foreground/60" aria-hidden="true">/</span>
+            <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
+              <span className="ml-1 shrink-0 text-muted-foreground/60" aria-hidden="true">/</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
                     // stays centred in its own hover box.
-                    className="h-6 min-w-0 translate-y-[3px] px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
+                    className="h-6 min-w-0 shrink translate-y-[3px] justify-start px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
                     <span className="truncate">{orgName}</span>
                   </Button>
                 </TooltipTrigger>
@@ -263,30 +267,35 @@ function AppSidebar({ route }: { route: string }) {
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="lg" tooltip={tr("账号")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-7"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="min-w-0 truncate text-sm group-data-[collapsible=icon]:hidden"><span className="font-medium">{displayName}</span>{me.plan_name && <><span className="mx-1.5 text-muted-foreground/60">/</span><span className="text-muted-foreground">{me.plan_name}</span></>}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium group-data-[collapsible=icon]:hidden">{displayName}</span>
+                  {me.plan_name && <Badge variant="secondary" className="shrink-0 font-normal group-data-[collapsible=icon]:hidden">{planLabel(me.plan_name)}</Badge>}
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
                   <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="min-w-60">
+              <DropdownMenuContent side="top" align="start" className="flex w-60 flex-col gap-0.5 p-1.5">
                 {/* Who you are: your name with your plan at the right, then the company and your
                     role in it on one grey line. */}
-                <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-                  <span className="flex items-center justify-between gap-2 font-medium text-foreground">{displayName}{me.plan_name && <Badge variant="secondary" className="font-normal">{me.plan_name}</Badge>}</span>
-                  <span className="text-xs text-muted-foreground">{[me.org_name, role].filter(Boolean).join(" · ")}</span>
+                <DropdownMenuLabel className="flex min-w-0 items-center gap-2.5 px-2.5 py-1.5 font-normal">
+                  <Avatar aria-hidden="true" className="size-8 shrink-0"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium text-foreground" title={displayName}>{displayName}</span>
+                    <span className="truncate text-xs text-muted-foreground">{[me.plan_name && planLabel(me.plan_name), role].filter(Boolean).join(" · ")}</span>
+                  </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 py-2">
-                  <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
-                    <span>{tr("剩 {0} 天", [daysRemaining])}</span>
+                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 px-2.5 py-2">
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span>{tr("本月额度")}</span>
+                    <span className="font-medium">{tr("已用 {0}%", [quotaPercent])}</span>
                   </span>
                   <Progress aria-label={tr("本月额度 {0}%", [quotaPercent])} value={Math.min(100, quotaPercent)} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
+                  <span className="text-xs text-muted-foreground">{tr("{0} 天后重置", [daysRemaining])}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator /></>}
-                <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings />{tr("设置")}</DropdownMenuItem>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Sun />{tr("外观")}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger className={MENU_ROW}><Sun />{tr("外观")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
                       <DropdownMenuRadioItem value="light"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
@@ -296,7 +305,7 @@ function AppSidebar({ route }: { route: string }) {
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Languages />{tr("语言")}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger className={MENU_ROW}><Languages />{tr("语言")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
                       <DropdownMenuRadioItem value="zh">中文</DropdownMenuRadioItem>
@@ -305,7 +314,7 @@ function AppSidebar({ route }: { route: string }) {
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => void signOut()}><LogOut />{tr("退出登录")}</DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onSelect={() => void signOut()} className={MENU_ROW}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first"><Settings /></SidebarMenuButton>

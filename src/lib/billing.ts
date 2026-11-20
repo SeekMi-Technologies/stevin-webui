@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { api } from "@/lib/api"
 import { useSession } from "@/session"
+import { tr } from "@/i18n"
 
 export type Usage = {
   plan_name: string
@@ -27,3 +28,8 @@ export function useUsage() {
   const { live, can } = useSession()
   return useQuery({ queryKey: ["billing", "usage"], queryFn: () => api<Usage>("/api/billing/usage"), enabled: live && can("usage:read"), staleTime: 60_000, refetchInterval: 60_000 })
 }
+
+// A plan's name as the console shows it, the same in the sidebar, the account menu and the plan
+// cards. Core sends the plan's key (free, pro, max); one without a word here is capitalised.
+const PLAN_LABEL: Record<string, string> = { free: tr("免费"), starter: "Starter", pro: "Pro", team: "Team", business: "Business", enterprise: "Enterprise" }
+export const planLabel = (name: string) => PLAN_LABEL[name.toLowerCase()] ?? name.charAt(0).toUpperCase() + name.slice(1)
