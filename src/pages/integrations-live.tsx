@@ -189,6 +189,7 @@ function LiveIntegration({ id }: { id: string }) {
   if (!p) return <DetailSkeleton />
   const s = stateOf(p, label)
   const canConnect = write && p.connectable && !p.blocked_by
+  const slack = id === "slack"
 
   return (
     <div className="flex flex-col gap-8">
@@ -196,11 +197,12 @@ function LiveIntegration({ id }: { id: string }) {
         media={<LogoImg src={p.logo} className="p-2" fallback={p.title.slice(0, 1)} />}
         title={p.title}
         meta={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
-        actions={write && p.connectable && p.connected && p.disconnectable !== false ? <HeadMore>
+        actions={write && p.connectable && (p.connected || (slack && p.status === "installed")) && p.disconnectable !== false ? <HeadMore>
           {/* Reconnect re-runs the flow with no arguments, which only a flow that asks for
-              nothing can do; a paste-key provider rotates its keys by disconnecting first. */}
-          {!p.form && <><DropdownMenuItem onSelect={() => connect.mutate({ restart: true })}><RefreshCw />{tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
-          <DropdownMenuItem variant="destructive" onSelect={() => setDisconnecting(true)}><Unplug />{tr("断开连接")}</DropdownMenuItem>
+              nothing can do; a paste-key provider rotates its keys by disconnecting first.
+              For Slack it re-authorizes the installed workspace (new token, new scopes). */}
+          {!p.form && <><DropdownMenuItem onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
+          <DropdownMenuItem variant="destructive" onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
         </HeadMore> : undefined}
       />
       <DetailGrid aside={
@@ -213,7 +215,7 @@ function LiveIntegration({ id }: { id: string }) {
           <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("Slack 授权链接已失效，请重新开始。")}</AlertTitle></Alert>
         )}
         {id === "slack" && slackResult === "taken" && !p.connected && (
-          <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("这个 Slack 工作区已连接到另一个 Stevin 组织。")}</AlertTitle></Alert>
+          <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("这个 Slack 工作区已连接到另一个 Stevin 组织。")}</AlertTitle><AlertDescription>{tr("请先在那个组织的 Slack 插件页卸载 Stevin，再回来添加。")}</AlertDescription></Alert>
         )}
         {id === "slack" && slackResult === "cancelled" && !p.connected && (
           <Alert><Info /><AlertTitle>{tr("已取消 Slack 授权，可以重新连接。")}</AlertTitle></Alert>
@@ -226,6 +228,16 @@ function LiveIntegration({ id }: { id: string }) {
           if (id === "slack") setSlackResult("")
           connect.mutate({ body })
         }} />}
+        {slack && p.connected && p.reauthorize && (
+          <Alert>
+            <TriangleAlert />
+            <AlertTitle>{tr("Slack 授权需要更新")}</AlertTitle>
+            <AlertDescription>{tr("Stevin 需要的 Slack 权限有变化。重新授权后新功能才会生效，不需要卸载。")}</AlertDescription>
+            {write && <Button size="sm" variant="outline" className="col-start-2 mt-2 w-fit" disabled={connect.isPending} onClick={() => { setSlackResult(""); connect.mutate({ restart: true }) }}>
+              <RefreshCw data-icon="inline-start" />{tr("重新授权 Slack")}
+            </Button>}
+          </Alert>
+        )}
         {id === "slack" && p.connected && p.running && (
           <Alert>
             <CircleCheck />
@@ -243,12 +255,14 @@ function LiveIntegration({ id }: { id: string }) {
       <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("断开 {0}？", [p.title])}</AlertDialogTitle>
-            <AlertDialogDescription>{tr("断开后 Stevin 不再能用它，依赖它的自动化会失败。凭据保留在服务器上，重新连接时可以直接用。")}</AlertDialogDescription>
+            <AlertDialogTitle>{slack ? tr("从 Slack 卸载 Stevin？") : tr("断开 {0}？", [p.title])}</AlertDialogTitle>
+            <AlertDialogDescription>{slack
+              ? tr("会从 Slack 工作区卸载 Stevin 应用、撤销它的 token，并解除工作区和本组织的绑定；之后可以重新添加任意工作区。已关联的 Slack 账号会保留。")
+              : tr("断开后 Stevin 不再能用它，依赖它的自动化会失败。凭据保留在服务器上，重新连接时可以直接用。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => post.mutate({ path: "disconnect", done: tr("已断开 {0}", [p.title]) })}>{tr("断开连接")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={() => post.mutate({ path: "disconnect", done: slack ? tr("已卸载 Slack 应用") : tr("已断开 {0}", [p.title]) })}>{slack ? tr("卸载") : tr("断开连接")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -269,8 +283,10 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
   return (
     <Alert>
       <Info />
-      <AlertTitle>{tr("等待你在应用中确认")}</AlertTitle>
-      <AlertDescription>{copy ? tr("把链接复制到地址栏打开，或用 Lark 扫码，确认一次；这里会自动更新。") : tr("请在对应应用中确认；这里会自动更新。")}</AlertDescription>
+      <AlertTitle>{p.id === "slack" ? tr("等待在 Slack 中确认") : tr("等待你在应用中确认")}</AlertTitle>
+      <AlertDescription>{copy ? tr("把链接复制到地址栏打开，或用 Lark 扫码，确认一次；这里会自动更新。")
+        : p.id === "slack" ? <>{s.detail && <span className="block">{s.detail}</span>}{tr("卡住了可以重新开始，任何 Owner 都可以接管，之前的授权链接会失效。")}</>
+        : tr("请在对应应用中确认；这里会自动更新。")}</AlertDescription>
       <div className="col-start-2 mt-2 flex flex-col gap-3">
         {copy ? <>
           <div className="flex flex-wrap items-center gap-2">
