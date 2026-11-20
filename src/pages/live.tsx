@@ -275,11 +275,13 @@ function DemoLivePage() {
 
   // The call controls: 开始对话 at rest; once live, a round mute, the running clock as plain
   // text, and a round end. The two faces crossfade with a small scale.
+  // Round on their own under the voice view; beside the record's message field they take its height and corners.
+  const shape = view === "voice" ? "size-10 rounded-full" : "size-8 rounded-lg"
   const controls = state === "live" ? (
     <div key="live" role="group" aria-label={tr("通话")} className="flex items-center gap-3 duration-200 animate-in fade-in zoom-in-95">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="size-10 min-w-0 rounded-full bg-popover p-0 max-sm:size-12 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background data-[state=on]:bg-foreground">
+          <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className={cn("min-w-0 bg-popover p-0 max-sm:size-12", shape, "aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background data-[state=on]:bg-foreground")}>
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
         </TooltipTrigger>
@@ -288,7 +290,7 @@ function DemoLivePage() {
       <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-12 text-center text-sm text-muted-foreground tabular-nums">{clock}</span>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="destructive" size="icon-lg" className="size-10 rounded-full bg-destructive text-white hover:bg-destructive/90 max-sm:size-12 dark:bg-destructive dark:hover:bg-destructive/90" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
+          <Button variant="destructive" size="icon-lg" className={cn("bg-destructive text-white hover:bg-destructive/90 max-sm:size-12 dark:bg-destructive dark:hover:bg-destructive/90", shape)} aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">{tr("结束对话")}</TooltipContent>
       </Tooltip>
