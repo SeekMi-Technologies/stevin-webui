@@ -183,7 +183,7 @@ export function LiveCallPage() {
     </Button>
   )
   const errorNote = call.error && (
-    <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-2.5 dark:bg-destructive/10">
+    <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-2.5 has-data-[slot=alert-action]:pr-24 dark:bg-destructive/10">
       <TriangleAlert />
       <AlertDescription>{ERROR_TEXT[call.error]}</AlertDescription>
       <AlertAction><Button variant="outline" size="sm" onClick={begin}>{tr("重试")}</Button></AlertAction>
