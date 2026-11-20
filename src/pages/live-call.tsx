@@ -245,7 +245,8 @@ export function LiveCallPage() {
             {errorNote}
             <div className="relative flex min-h-0 w-full flex-1 flex-col">
             <ScrollArea ref={scroller} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
-              {!record.length ? <PageEmpty icon={<BookOpen />} description={tr("开始对话后，说过的话会出现在这里。")} /> : (
+              {/* With nothing said yet the controls belong to the empty state, not alone at the foot. */}
+              {!record.length ? <PageEmpty icon={<BookOpen />} description={tr("开始对话后，说过的话会出现在这里。")}>{controls}</PageEmpty> : (
                 <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                   {record.map((r) => r.job ? <WorkItem key={`j-${r.job.id}`} job={r.job} onDecide={call.decide} /> : r.line ? (
                     <Item key={r.line.key} size="sm" className="p-0">
@@ -272,7 +273,7 @@ export function LiveCallPage() {
               </Tooltip>
             )}
             </div>
-            <div className="flex w-full shrink-0 justify-center px-1 pb-1">{controls}</div>
+            {record.length > 0 && <div className="flex w-full shrink-0 justify-center px-1 pb-1">{controls}</div>}
           </div>
         )}
       </div>
