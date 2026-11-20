@@ -1,7 +1,7 @@
-// A call in progress, in one capsule: mute, a sign the line is open, the clock, and end. The
+// A call in progress, in one capsule: mute, the clock, and end. The
 // same capsule stands alone under the voice view and sits inside the record's message field.
 import type { Ref } from "react"
-import { AudioLines, Mic, MicOff, PhoneOff } from "lucide-react"
+import { Mic, MicOff, PhoneOff } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
@@ -41,7 +41,6 @@ export function CallControls({ muted, onMuted, clock, clockLabel, onEnd, ending,
         </TooltipTrigger>
         <TooltipContent side={side} className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <AudioLines aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span role="timer" aria-label={clockLabel} className="min-w-9 text-center text-sm text-muted-foreground tabular-nums">{clock}</span>
       <Tooltip>
         <TooltipTrigger asChild>
