@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Eye, EyeOff, Mail, Monitor, Moon, Sun } from "lucide-react"
+import { Eye, EyeOff, Mail, Monitor, Moon, Sun, TriangleAlert } from "lucide-react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { toast } from "sonner"
 
@@ -131,82 +131,106 @@ function useLiveProviders(): readonly SsoProvider[] | undefined {
 
 export function LoginPage(props: { providers?: readonly SsoProvider[] } = {}) {
   if (isLiveAuth && new URLSearchParams(window.location.search).get("slack_email") === "1") {
-    return <SlackEmailVerification />
+    return <SlackEmailVerification {...props} />
   }
   return <StandardLoginPage {...props} />
 }
 
-function SlackEmailVerification() {
+function SlackEmailVerification(props: { providers?: readonly SsoProvider[] }) {
   const [code, setCode] = useState("")
-  const [message, setMessage] = useState("")
+  // After a resend the button waits a minute, as it does on the sign-in code step.
+  const [resendUntil, setResendUntil] = useState(0)
+  const [resendSeconds, setResendSeconds] = useState(0)
+  useEffect(() => {
+    if (!resendUntil) return
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000))
+      setResendSeconds(remaining)
+      if (!remaining) window.clearInterval(timer)
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [resendUntil])
   const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<"" | "verify" | "send">("")
   const options = useQuery({
     queryKey: ["slack-email-flow"],
     queryFn: () => api<LoginOptions>("/api/login-options?slack_email=1", { redirectOn401: false }),
     retry: false,
   })
   const flow_id = options.data?.slack_email_flow
-  const submit = async (action: "verify" | "start") => {
-    if (!flow_id || busy) return
-    setBusy(true)
-    setMessage("")
+  const submit = async (action: "verify" | "start", value = code) => {
+    if (!flow_id || busy || (action === "start" && resendSeconds > 0)) return
     setError("")
+    if (action === "verify" && !/^[0-9]{6}$/.test(value)) {
+      setError(tr("验证码无效或已过期。"))
+      return
+    }
+    setBusy(action === "verify" ? "verify" : "send")
     try {
       const result = await api<{ next?: string }>(`/auth/sso/slack/email/${action}`, {
-        method: "POST", body: action === "verify" ? { flow_id, code } : { flow_id },
+        method: "POST", body: action === "verify" ? { flow_id, code: value } : { flow_id },
         redirectOn401: false,
       })
       if (action === "verify") window.location.assign(sanitizeNext(result.next ?? null))
-      else setMessage(tr("已重新发送验证码"))
+      else { setCode(""); setResendSeconds(60); setResendUntil(Date.now() + 60_000) }
     } catch (err) {
       setError(tr(err instanceof ApiError && err.status === 409 ? "这个登录链接已过期或已用过，请重新登录。"
         : err instanceof ApiError && err.status === 401 ? "验证码无效或已过期。"
           : "网络错误，请重试。"))
     } finally {
-      setBusy(false)
+      setBusy("")
     }
   }
+  // A link that is spent, or that could not be read, leaves nothing to verify: the sign-in page
+  // itself, with the note it shows for any spent link, so signing in again is one step away.
+  if (!options.isPending && !flow_id) return <StandardLoginPage {...props} notice={options.isError ? "网络错误，请重试。" : SSO_ERRORS.sso_expired} />
+  // The same card as the sign-in code step: six slots, the code sent off once it is whole.
   return (
     <AuthShell>
       <Card className="bg-background py-[22px]">
         <CardContent className="flex flex-col gap-5 px-[26px]">
-          <h1 className="text-xl leading-7 font-medium">{tr("验证邮箱并关联 Slack")}</h1>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl leading-7 font-medium">{tr("验证邮箱并关联 Slack")}</h1>
+            {flow_id && <p id="slack-code-hint" className="text-sm text-muted-foreground">{tr("输入我们发送到你 Slack 账号邮箱的 6 位验证码。验证后会自动关联你的 Slack 账号。")}</p>}
+          </div>
           {options.isPending ? <Spinner /> : flow_id ? (
-            <form onSubmit={(event) => { event.preventDefault(); void submit("verify") }}>
+            <form noValidate onSubmit={(event) => { event.preventDefault(); void submit("verify") }}>
               <FieldGroup className="gap-4">
-                <p className="text-sm text-muted-foreground">{tr("输入我们发送到 Slack 邮箱的 6 位验证码。验证后会自动关联账号。")}</p>
                 <Field>
                   <FieldLabel htmlFor="slack-email-code">{tr("验证码")}</FieldLabel>
-                  <Input id="slack-email-code" value={code} onChange={(event) => setCode(event.target.value)}
-                    inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6}
-                    pattern="[0-9]{6}" required disabled={busy} />
-                  {error && <FieldError>{error}</FieldError>}
-                  {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+                  <InputOTP id="slack-email-code" maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(value) => {
+                    setCode(value)
+                    if (value.length === 6) void submit("verify", value)
+                  }} disabled={!!busy} aria-invalid={!!error} aria-describedby={"slack-code-hint" + (error ? " slack-code-error" : "")} containerClassName="w-full">
+                    <InputOTPGroup className="w-full">
+                      {Array.from({ length: 6 }, (_, index) => <InputOTPSlot key={index} index={index} aria-invalid={!!error} className="h-10 min-w-0 flex-1 text-base" />)}
+                    </InputOTPGroup>
+                  </InputOTP>
+                  {error && <FieldError id="slack-code-error">{error}</FieldError>}
                 </Field>
-                <Button type="submit" disabled={busy || !/^[0-9]{6}$/.test(code)}>{tr("验证")}</Button>
-                <Button variant="ghost" type="button" disabled={busy} onClick={() => void submit("start")}>{tr("重新发送验证码")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {resendSeconds > 0
+                    ? <span className="px-3 text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">{tr("{0} 后可重新发送", [`${Math.floor(resendSeconds / 60)}:${String(resendSeconds % 60).padStart(2, "0")}`])}</span>
+                    : <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => void submit("start")}>{busy === "send" ? tr("发送中…") : tr("重新发送")}</Button>}
+                  <Button asChild variant="ghost" size="sm" className="text-sm leading-5"><a href="/login">{tr("返回登录")}</a></Button>
+                </div>
               </FieldGroup>
             </form>
-          ) : (
-            <Alert variant="destructive">
-              <AlertDescription>{tr(options.isError ? "网络错误，请重试。" : "这个登录链接已过期或已用过，请重新登录。")}</AlertDescription>
-            </Alert>
-          )}
-          <Button asChild variant="outline"><a href="/login">{tr("返回登录")}</a></Button>
+          ) : null}
         </CardContent>
       </Card>
     </AuthShell>
   )
 }
 
-function StandardLoginPage({ providers: given }: { providers?: readonly SsoProvider[] }) {
+function StandardLoginPage({ providers: given, notice }: { providers?: readonly SsoProvider[]; notice?: string }) {
   const live = useLiveProviders()
   const providers = given ? byOrder(given) : live ?? DEFAULT_PROVIDERS
   const params = new URLSearchParams(window.location.search)
   const next = sanitizeNext(params.get("next"))
   const errorCode = params.get("error") || ""
-  const ssoError = Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : undefined
+  const ssoError = notice ?? (Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : undefined)
   const [email, setEmail] = useState(() => params.get("email") || keptEmail())
   const [step, setStep] = useState<LoginStep>(params.get("email") ? "password" : "email")
   const [method, setMethod] = useState<LoginMethod>("password")
@@ -369,7 +393,8 @@ function StandardLoginPage({ providers: given }: { providers?: readonly SsoProvi
                 <Button type="submit" className="h-9 w-full">{tr("继续|登录")}</Button>
               </FieldGroup>
             </form>
-            {ssoError && <Alert variant="destructive"><AlertDescription>{tr(ssoError)}</AlertDescription></Alert>}
+            {/* Drawn as the console's own failure notes are (the Live page's): tinted, with the sign. */}
+            {ssoError && <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-2.5 dark:bg-destructive/10"><TriangleAlert /><AlertDescription>{tr(ssoError)}</AlertDescription></Alert>}
             {providers.length > 0 && <>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">{tr("或")}</FieldSeparator>
               <div className="flex flex-col gap-2.5">
