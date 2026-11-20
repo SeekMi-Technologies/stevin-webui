@@ -11,7 +11,6 @@ import { HeadMore } from "@/components/detail"
 import { VoiceLens } from "@/components/voice-lens"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { useDraftGuard } from "@/components/draft-guard"
 import { CALL_LEAVE } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -164,18 +163,17 @@ export function LiveCallPage() {
     <Alert><AudioLines /><AlertTitle>{tr("实时对话还没准备好")}</AlertTitle><AlertDescription>{tr("这个工作区的语音服务还没配置好。请联系管理员。")}</AlertDescription></Alert>
   )
   const controls = live || call.state === "ending" ? (
+    // 静音 and 结束 are two round buttons with the clock between them as plain text: apart, so a
+    // thumb aiming at one does not land on the other.
     <div role="group" aria-label={tr("通话")} className="flex items-center gap-3 duration-200 animate-in fade-in zoom-in-95">
-    <ButtonGroup>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Toggle variant="outline" size="lg" pressed={call.muted} onPressedChange={call.setMuted} aria-label={call.muted ? tr("取消静音") : tr("静音")} className="bg-popover max-sm:size-12">{call.muted ? <MicOff /> : <Mic />}</Toggle>
+          <Toggle variant="outline" size="lg" pressed={call.muted} onPressedChange={call.setMuted} aria-label={call.muted ? tr("取消静音") : tr("静音")} className="size-10 min-w-0 rounded-full bg-popover p-0 max-sm:size-12">{call.muted ? <MicOff /> : <Mic />}</Toggle>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="flex items-center gap-2">{call.muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <ButtonGroupText role="timer" className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums max-sm:h-12">{mmss(secs)}</ButtonGroupText>
-    </ButtonGroup>
-    {/* 结束 stands apart from 静音, so a thumb aiming at one does not land on the other. */}
-    <Button variant="destructive" size="icon-lg" className="max-sm:size-12" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
+      <span role="timer" className="w-12 text-center text-sm text-muted-foreground tabular-nums">{mmss(secs)}</span>
+      <Button variant="destructive" size="icon-lg" className="size-10 rounded-full max-sm:size-12" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
     </div>
   ) : (
     <Button ref={startButton} size="lg" className="px-4 max-sm:h-12" disabled={call.state === "connecting"} onClick={begin}>

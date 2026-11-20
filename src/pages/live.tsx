@@ -7,7 +7,6 @@ import { toast } from "sonner"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
 import { useDraftGuard } from "@/components/draft-guard"
 import { CALL_LEAVE } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -274,25 +273,22 @@ function DemoLivePage() {
     </div>
   )
 
-  // The call controls, one pill: 开始对话 at rest; once live, mute, the running clock and
-  // end. The two faces crossfade with a small scale.
+  // The call controls: 开始对话 at rest; once live, a round mute, the running clock as plain
+  // text, and a round end. The two faces crossfade with a small scale.
   const controls = state === "live" ? (
     <div key="live" role="group" aria-label={tr("通话")} className="flex items-center gap-3 duration-200 animate-in fade-in zoom-in-95">
-    <ButtonGroup>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="bg-popover max-sm:size-12">
+          <Toggle ref={muteRef} variant="outline" size="lg" pressed={muted} onPressedChange={setMuted} aria-label={muted ? tr("取消静音") : tr("静音")} className="size-10 min-w-0 rounded-full bg-popover p-0 max-sm:size-12">
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
-      <ButtonGroupText role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums max-sm:h-12">{clock}</ButtonGroupText>
-    </ButtonGroup>
-      {/* 结束 stands apart from 静音, so a thumb aiming at one does not land on the other. */}
+      <span role="timer" aria-label={tr("已进行 {0} 分 {1} 秒", [Math.floor(secs / 60), secs % 60])} className="w-12 text-center text-sm text-muted-foreground tabular-nums">{clock}</span>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="destructive" size="icon-lg" className="max-sm:size-12" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
+          <Button variant="destructive" size="icon-lg" className="size-10 rounded-full max-sm:size-12" aria-label={tr("结束")} onClick={end}><PhoneOff /></Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">{tr("结束对话")}</TooltipContent>
       </Tooltip>
