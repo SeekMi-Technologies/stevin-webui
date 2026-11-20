@@ -176,11 +176,14 @@ export function LiveCallPage() {
     </Button>
   )
   const errorNote = call.error && (
-    // As wide as what it says and centred, 重试 beside the words: no empty stretch inside the box.
-    <Alert variant="destructive" className="w-fit max-w-full border-destructive/30 bg-destructive/5 px-3 py-2.5 has-[>svg]:grid-cols-[auto_1fr_auto] dark:bg-destructive/10">
-      <TriangleAlert />
-      <AlertDescription className="text-wrap md:text-wrap">{ERROR_TEXT[call.error]}</AlertDescription>
-      <Button variant="outline" size="sm" className="ml-1 self-center" onClick={begin}>{tr("重试")}</Button>
+    // As wide as what it says, and centred. 重试 sits on the line of the words when both fit on
+    // one line; when they do not, it goes under them, at their left edge.
+    <Alert variant="destructive" className="flex w-fit max-w-full items-baseline gap-2 border-destructive/30 bg-destructive/5 px-3 py-2 dark:bg-destructive/10">
+      <TriangleAlert className="size-4 shrink-0 translate-y-0.5" />
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <AlertDescription className="text-wrap text-destructive/90 md:text-wrap">{ERROR_TEXT[call.error]}</AlertDescription>
+        <Button variant="outline" size="sm" onClick={begin}>{tr("重试")}</Button>
+      </div>
     </Alert>
   )
   return (
@@ -235,11 +238,11 @@ export function LiveCallPage() {
               </div>}
               {!inCall && <>
                 {controls}
-                {errorNote ? <div className="flex w-full max-w-[34rem] justify-center">{errorNote}</div> : <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
+                {errorNote ? <div className="flex w-full max-w-[38rem] justify-center">{errorNote}</div> : <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
               </>}
             </div>
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
-            {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-1">{errorNote && <div className="flex w-full max-w-[34rem] justify-center">{errorNote}</div>}{controls}</div>}
+            {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-1">{errorNote && <div className="flex w-full max-w-[38rem] justify-center">{errorNote}</div>}{controls}</div>}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
