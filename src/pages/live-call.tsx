@@ -9,7 +9,7 @@ import { ArrowDown, AudioLines, BookOpen, Check, Circle, Headphones, Mic, Phone,
 
 import { HeadMore } from "@/components/detail"
 import { VoiceLens } from "@/components/voice-lens"
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { CallControls } from "@/components/call-controls"
 import { useDraftGuard } from "@/components/draft-guard"
@@ -176,10 +176,11 @@ export function LiveCallPage() {
     </Button>
   )
   const errorNote = call.error && (
-    <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-2.5 has-data-[slot=alert-action]:pr-24 dark:bg-destructive/10">
+    // As wide as what it says and centred, 重试 beside the words: no empty stretch inside the box.
+    <Alert variant="destructive" className="w-fit max-w-full border-destructive/30 bg-destructive/5 px-3 py-2.5 has-[>svg]:grid-cols-[auto_1fr_auto] dark:bg-destructive/10">
       <TriangleAlert />
-      <AlertDescription>{ERROR_TEXT[call.error]}</AlertDescription>
-      <AlertAction><Button variant="outline" size="sm" onClick={begin}>{tr("重试")}</Button></AlertAction>
+      <AlertDescription className="text-wrap md:text-wrap">{ERROR_TEXT[call.error]}</AlertDescription>
+      <Button variant="outline" size="sm" className="ml-1 self-center" onClick={begin}>{tr("重试")}</Button>
     </Alert>
   )
   return (
@@ -234,11 +235,11 @@ export function LiveCallPage() {
               </div>}
               {!inCall && <>
                 {controls}
-                {errorNote ? <div className="w-full max-w-[34rem]">{errorNote}</div> : <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
+                {errorNote ? <div className="flex w-full max-w-[34rem] justify-center">{errorNote}</div> : <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
               </>}
             </div>
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
-            {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-1">{errorNote && <div className="w-full max-w-[34rem]">{errorNote}</div>}{controls}</div>}
+            {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-1">{errorNote && <div className="flex w-full max-w-[34rem] justify-center">{errorNote}</div>}{controls}</div>}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
