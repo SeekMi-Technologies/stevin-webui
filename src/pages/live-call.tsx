@@ -168,12 +168,12 @@ export function LiveCallPage() {
     <div role="group" aria-label={tr("通话")} className="flex items-center gap-3 duration-200 animate-in fade-in zoom-in-95">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Toggle variant="outline" size="lg" pressed={call.muted} onPressedChange={call.setMuted} aria-label={call.muted ? tr("取消静音") : tr("静音")} className="size-10 min-w-0 rounded-full bg-popover p-0 max-sm:size-12">{call.muted ? <MicOff /> : <Mic />}</Toggle>
+          <Toggle variant="outline" size="lg" pressed={call.muted} onPressedChange={call.setMuted} aria-label={call.muted ? tr("取消静音") : tr("静音")} className="size-10 min-w-0 rounded-full bg-popover p-0 max-sm:size-12 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background data-[state=on]:bg-foreground">{call.muted ? <MicOff /> : <Mic />}</Toggle>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="flex items-center gap-2">{call.muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
       </Tooltip>
       <span role="timer" className="w-12 text-center text-sm text-muted-foreground tabular-nums">{mmss(secs)}</span>
-      <Button variant="destructive" size="icon-lg" className="size-10 rounded-full max-sm:size-12" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
+      <Button variant="destructive" size="icon-lg" className="size-10 rounded-full bg-destructive text-white hover:bg-destructive/90 max-sm:size-12 dark:bg-destructive dark:hover:bg-destructive/90" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
     </div>
   ) : (
     <Button ref={startButton} size="lg" className="px-4 max-sm:h-12" disabled={call.state === "connecting"} onClick={begin}>
