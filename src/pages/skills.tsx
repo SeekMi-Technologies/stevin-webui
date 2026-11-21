@@ -49,10 +49,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
     const s = { ...k, on: true } as Skill
     seed.unshift(s as (typeof seed)[number])
     setItems((all) => [s, ...all])
-    toast(tr("已添加 {0}", [k.name]), { description: tr("已经启用，Stevin 遇到相关的请求时会用它。") })
+    toast(tr("已添加 {0}", [k.title || k.name]), { description: tr("已经启用，Stevin 遇到相关的请求时会用它。") })
   }
-  const tools = useListTools(rows, (k) => `${k.name} ${k.id} ${k.what}`, byName((k: Skill) => k.name))
-  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  const tools = useListTools(rows, (k) => `${k.title ?? ""} ${k.name} ${k.id} ${k.what}`, byName((k: Skill) => k.title || k.name))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`, 50)
   // A save writes into the skill itself too (the shell's breadcrumb and ⌘K read the same list).
   const save = (id: string, patch: Partial<Skill>) => {
     Object.assign(seed.find((x) => x.id === id)!, patch)
@@ -67,7 +67,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
     toast(tr("技能已创建"), { description: k.name })
   }
   if (sub === "new") return <NewSkill taken={items.map((k) => k.id)} onCreate={create} />
-  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const copy = { ...shown, id: `${shown.id}-copy-${n}`, name: tr("{0}（副本）", [shown.name]), on: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast(tr("副本已创建，默认停用"), { description: copy.name }) }} />
+  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const id = `${shown.id}-copy-${n}`; const copy = { ...shown, id, name: id, title: shown.title ? tr("{0}（副本）", [shown.title]) : undefined, on: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast(tr("副本已创建，默认停用"), { description: copy.title || copy.name }) }} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -106,7 +106,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
             {paged.rows.map((s) => view === "available" ? (
               <TableRow key={s.id}>
                 <TableCell className="max-w-0">
-                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
+                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name} sub={s.title ? `${s.name} · ${s.what}` : s.what} />
                 </TableCell>
                 <TableCell><Button size="sm" variant="outline" onClick={() => add(skillCatalog.find((k) => k.id === s.id)!)}>{tr("添加")}</Button></TableCell>
                 <TableCell>
@@ -116,7 +116,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
             ) : (
               <OpenableTableRow key={s.id} onOpen={() => openDetail("skills", s.id)}>
                 <TableCell className="max-w-0">
-                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.what} />
+                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name} sub={s.title ? `${s.name} · ${s.what}` : s.what} />
                 </TableCell>
                 <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
                 <TableCell>
@@ -136,7 +136,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
   )
 }
 
-type Skill = (typeof seed)[number] & { doc?: string; team?: boolean }
+type Skill = (typeof seed)[number] & { title?: string; doc?: string; team?: boolean }
 
 // The full instructions Stevin reads (a skill's SKILL.md); until someone edits them, a template
 // built from its name.
@@ -179,7 +179,7 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<Lightbulb className="text-muted-foreground" />}
+        media={<Lightbulb />}
         title={n}
         editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && (!NAME.test(n) || taken.includes(n)) }}
         meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
@@ -287,12 +287,12 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<Lightbulb className={cn("size-5", !s.on && "text-muted-foreground")} />}
-        title={s.name}
+        media={<Lightbulb className="size-5" />}
+        title={s.title || s.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: tried && bad?.name } : undefined}
         // As the automation's head: one grey line (its id · permissions · references · when it
         // changed), 编辑 and ⋯, the switch at the far right; while editing, 取消 / 保存.
-        meta={<>{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}{!s.on && <span>{tr("已停用")}</span>}</>}
+        meta={<>{s.title && <span className="font-mono text-xs">{s.name}</span>}{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{s.refs > 0 && <span>{tr("{0} 份补充资料", [s.refs])}</span>}{!s.on && <span>{tr("已停用")}</span>}</>}
         toggle={edit ? undefined : { checked: s.on, onCheckedChange: onToggle, label: tr("启用或关闭 {0}", [s.name]) }}
         actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={saveEdit} /> : <>
           <HeadEdit onClick={() => { setEdit({ name: s.name, what: s.what, doc: docOf(s) }); setTried(false) }} />

@@ -3,6 +3,7 @@
 // writes: create, edit (a new revision), enable, roll back, publish, unpin, delete, sync.
 export type SkillRow = {
   name: string
+  title?: string
   publisher: string
   resource_id: string
   revision: string

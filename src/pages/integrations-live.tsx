@@ -5,7 +5,7 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck, X } from "lucide-react"
+import { Code, Copy, ExternalLink, Eye, Info, Package, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck, X, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav } from "@/components/customize"
@@ -69,9 +69,14 @@ const FIELD: Record<string, { label: string; placeholder?: string; secret?: bool
 }
 const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.includes("secret") }
 const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
+const BUILTIN_ICON: Record<string, LucideIcon> = { code_exec: Code, code_packages: Package }
+const logoFallback = (p: Provider) => {
+  const Icon = BUILTIN_ICON[p.id]
+  return Icon ? <Icon /> : p.title.slice(0, 1)
+}
 
 function Logo({ p, size }: { p: Provider; size?: "default" | "lg" }) {
-  return <LogoTile size={size}><LogoImg src={p.logo} fallback={p.title.slice(0, 1)} /></LogoTile>
+  return <LogoTile size={size}><LogoImg src={p.logo} fallback={logoFallback(p)} /></LogoTile>
 }
 
 function useConnect(id: string) {
@@ -194,7 +199,7 @@ function LiveIntegration({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<LogoImg src={p.logo} className="p-2" fallback={p.title.slice(0, 1)} />}
+        media={<LogoImg src={p.logo} fallback={logoFallback(p)} />}
         title={p.title}
         meta={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
         actions={write && p.connectable && (p.connected || (slack && p.status === "installed")) && p.disconnectable !== false ? <HeadMore>

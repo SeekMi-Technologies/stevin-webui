@@ -1,6 +1,6 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useUrlState } from "@/lib/url-state"
-import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoBrand, LogoTile, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
 import { ChevronDown, Eye, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
@@ -25,7 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
-import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
+import { BRAND_ICONS } from "@/components/brand-icon"
 import { navigate, pathOf } from "@/lib/router"
 import { LiveMcpsPage } from "@/pages/mcps-live"
 import { useSession } from "@/session"
@@ -99,7 +99,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
               const mine = installed.find((i) => i.id === m.id)
               return (
                 <OpenableTableRow key={m.id} onOpen={() => openDetail("mcps", m.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} /> : <Server />}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[m.id] ? <LogoBrand icon={BRAND_ICONS[m.id]} /> : <Server />}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
                   <TableCell onClick={(e) => mine || e.stopPropagation()}>
                     {mine ? (mine.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>)
                       : <Button size="sm" variant="outline" onClick={() => install(m as (typeof mcpCatalog)[number])}>{tr("安装")}</Button>}
@@ -252,7 +252,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} className="size-5" /> : <Server />}
+        media={BRAND_ICONS[m.id] ? <LogoBrand icon={BRAND_ICONS[m.id]} size="lg" /> : <Server />}
         title={m.name}
         // The same head as every second-level page: its state a dot in the meta line, ⋯ and the
         // switch at the far right; not installed yet, one 安装 button there.

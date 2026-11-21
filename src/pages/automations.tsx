@@ -404,7 +404,7 @@ const usageConfig = { credits: { label: tr("积分"), color: "var(--chart-1)" } 
 function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNode; note?: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <LogoTile size="sm" className="text-muted-foreground">{icon ?? <User />}</LogoTile>
+      <LogoTile size="sm">{icon ?? <User />}</LogoTile>
       <span className="min-w-0 truncate">{name}</span>
       {note && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
     </span>

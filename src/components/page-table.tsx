@@ -30,6 +30,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { ApiError, errorText } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
+import type { SimpleIcon } from "simple-icons"
 
 export function ListTable({ className, ...props }: React.ComponentProps<typeof Table>) {
   return (
@@ -75,16 +76,21 @@ export function CompactTable({ className, ...props }: React.ComponentProps<typeo
 // A catalogue's tile: 36 square, the controls' 8px corner, a hairline, a mark or initial on it.
 export function LogoTile({ children, className, size = "default" }: { children: React.ReactNode; className?: string; size?: "sm" | "default" | "lg" }) {
   return (
-    <Avatar className={cn("rounded-lg after:rounded-[inherit]", size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] font-medium text-foreground", size === "sm" ? "text-xs [&_svg]:size-3.5" : size === "lg" ? "bg-background text-base [&_svg]:size-5" : "text-sm [&_svg]:size-4")}>{children}</AvatarFallback></Avatar>
+    <Avatar className={cn("rounded-lg after:rounded-[inherit] after:mix-blend-normal after:border-black/15", size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] bg-white font-medium text-neutral-500", size === "sm" ? "text-xs [&_svg]:size-3.5" : size === "lg" ? "text-base [&_svg]:size-5" : "text-sm [&_svg]:size-4")}>{children}</AvatarFallback></Avatar>
   )
+}
+
+export function LogoBrand({ icon, size = "default" }: { icon: SimpleIcon; size?: "sm" | "default" | "lg" }) {
+  const pixels = size === "sm" ? 16 : size === "lg" ? 32 : 24
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" focusable="false" style={{ color: `#${icon.hex}`, width: pixels, height: pixels }}><path d={icon.path} /></svg>
 }
 
 // A remote logo that may not load (an MCP's logo is its vendor's favicon): the fallback takes its
 // place instead of the browser's broken-image mark.
-export function LogoImg({ src, fallback, className }: { src?: string | null; fallback: React.ReactNode; className?: string }) {
+export function LogoImg({ src, fallback }: { src?: string | null; fallback: React.ReactNode }) {
   const [failed, setFailed] = React.useState<string>()
   if (!src || failed === src) return <>{fallback}</>
-  return <img src={src} alt="" className={cn("size-full object-contain p-1.5", className)} onError={() => setFailed(src)} />
+  return <img src={src} alt="" className="size-2/3 object-contain" onError={() => setFailed(src)} />
 }
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
@@ -323,7 +329,7 @@ export function FilterSelect({ value, onValueChange, all, options, label }: {
 
 // A page with nothing in it yet (a first login), shadcn's Empty as Claude's projects page draws
 // it: no box and no fill; a small line drawing on top (three outlined tiles and a fourth lifted
-// out, grey, holding the page's icon), the title in grey, a line on what will be here, and the
+// out, holding the page's icon), the title in grey, a line on what will be here, and the
 // way in as a quiet grey button. `compact` for a filter that leaves nothing, or a preview that
 // can't be shown.
 function EmptyArt({ icon }: { icon: React.ReactNode }) {
@@ -334,7 +340,7 @@ function EmptyArt({ icon }: { icon: React.ReactNode }) {
       <span className={cn(tile, "top-0 left-0 size-10 -rotate-2")} />
       <span className={cn(tile, "top-0 left-[2.375rem] size-10 rotate-1")} />
       <span className={cn(tile, "top-[2.375rem] left-0 size-10 rotate-1")} />
-      <span className={cn(tile, "top-[3.25rem] left-[3.5rem] grid size-11 -rotate-6 place-items-center bg-muted text-foreground shadow-[3px_3px_0_0_var(--foreground)] [&_svg]:size-5")}>{icon}</span>
+      <LogoTile size="lg" className="absolute top-[3.25rem] left-[3.5rem] -rotate-6 shadow-[3px_3px_0_0_var(--foreground)]">{icon}</LogoTile>
     </div>
   )
 }

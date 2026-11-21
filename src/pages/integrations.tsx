@@ -1,6 +1,6 @@
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useUrlState } from "@/lib/url-state"
-import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoBrand, LogoImg, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useState } from "react"
 import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
 import { toast } from "sonner"
@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav } from "@/components/customize"
-import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
+import { BRAND_ICONS } from "@/components/brand-icon"
 import { LiveIntegrationsPage } from "@/pages/integrations-live"
 import { useSession } from "@/session"
 
@@ -34,6 +34,14 @@ const STATUS = {
 
 const isBuiltin = (i: Integration) => i.id === "code_exec"
 const stateOf = (i: Integration) => isBuiltin(i) ? { tone: i.status === "off" ? "idle" as const : "ok" as const, label: i.status === "off" ? tr("已停用") : tr("已启用") } : STATUS[i.status]
+const logoFallback = (i: Integration, size: "default" | "lg" = "default") => {
+  const Icon = ICON[i.icon]
+  return BRAND_ICONS[i.id] ? <LogoBrand icon={BRAND_ICONS[i.id]} size={size} /> : <Icon />
+}
+
+function IntegrationLogo({ i }: { i: Integration }) {
+  return <LogoTile><LogoImg src={i.logo} fallback={logoFallback(i)} /></LogoTile>
+}
 
 export function IntegrationsPage({ sub }: { sub?: string }) {
   const { live } = useSession()
@@ -132,11 +140,10 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           </TableHeader>
           <TableBody>
             {paged.rows.map((i) => {
-              const Icon = ICON[i.icon]
               const s = stateOf(i)
               return (
                 <OpenableTableRow key={i.id} onOpen={() => openDetail("integrations", i.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[i.id] ? <BrandIcon icon={BRAND_ICONS[i.id]} /> : <Icon />}</LogoTile>} title={i.name} sub={i.status === "error" ? i.issue?.summary : i.desc} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell media={<IntegrationLogo i={i} />} title={i.name} sub={i.status === "error" ? i.issue?.summary : i.desc} /></TableCell>
                   <TableCell onClick={(e) => yours(i) || e.stopPropagation()}>
                     {yours(i) ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" onClick={() => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i)}>{isBuiltin(i) ? tr("启用") : tr("连接")}</Button>}
                   </TableCell>
@@ -174,14 +181,13 @@ const capsOf = (i: Integration): [string, string][] => (CAPS[i.id] ?? [[i.name, 
 // Stevin do (each capability granted or waiting for a grant), and Disconnect behind ⋯.
 function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Integration; onConnect: () => void; onConnected: () => void; onDisconnect: () => void }) {
   const [confirmLark, setConfirmLark] = useState(false)
-  const Icon = ICON[i.icon]
   const s = stateOf(i)
   const caps = capsOf(i)
   const granted = caps.length - (i.status === "error" ? 1 : 0)
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={BRAND_ICONS[i.id] ? <BrandIcon icon={BRAND_ICONS[i.id]} className="size-5" /> : <Icon />}
+        media={<LogoImg src={i.logo} fallback={logoFallback(i, "lg")} />}
         title={i.name}
         // The same head as every second-level page: its state, capabilities and App ID in the
         // meta line; 重新连接 when the connection fails, then ⋯.

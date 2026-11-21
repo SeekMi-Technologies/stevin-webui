@@ -339,7 +339,7 @@ function LiveMcp({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<LogoImg src={m.logo} className="p-2" fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
+        media={<LogoImg src={m.logo} fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
         title={m.title}
         meta={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge>{m.installed && <span>{tr("{0} 个工具", [m.tools.length])}</span>}</>}
         toggle={m.installed && write ? { checked: enabled, onCheckedChange: (on) => act.mutate({ verb: on ? "enable" : "disable", done: on ? tr("已启用 {0}", [m.title]) : tr("已停用 {0}", [m.title]) }), label: enabled ? tr("停用 {0}", [m.title]) : tr("启用 {0}", [m.title]) } : undefined}

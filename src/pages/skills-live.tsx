@@ -87,8 +87,8 @@ function LiveSkillList() {
   const data = list.data
   const admin = me.scopes["skills:write"] === "all"
   const rows = (view === "team" ? data?.team : view === "mine" ? data?.mine : data?.others) ?? []
-  const tools = useListTools<SkillRow>(rows, (s) => `${s.name} ${s.blurb}`, byName((s: SkillRow) => s.name))
-  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  const tools = useListTools<SkillRow>(rows, (s) => `${s.title ?? ""} ${s.name} ${s.blurb}`, byName((s: SkillRow) => s.title || s.name))
+  const paged = usePaged(tools.rows, `${view}|${tools.key}`, 50)
   const toggle = useMutation({
     mutationFn: (s: SkillRow) => api(`${skillApi(s)}/enabled`, { method: "PUT", body: { enabled: !s.enabled } }),
     onSuccess: (_, s) => toast(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
@@ -120,7 +120,7 @@ function LiveSkillList() {
       ]}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: SkillRow) => s.name)} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: SkillRow) => s.title || s.name)} />
           {admin && (
             <IconTip label={tr("同步仓库")}>
               <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} disabled={sync.isPending} onClick={() => sync.mutate()}>
@@ -150,7 +150,7 @@ function LiveSkillList() {
               const rowMeta = s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>
               return (
                 <OpenableTableRow key={`${s.resource_id}`} onOpen={() => open(s)}>
-                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.blurb} /></TableCell>
+                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name} sub={s.title ? `${s.name} · ${s.blurb}` : s.blurb} /></TableCell>
                   <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
                   <TableCell>
                     <RowMenu items={[
@@ -236,9 +236,9 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<Lightbulb className={cn("size-5", !s.enabled && "text-muted-foreground")} />}
-        title={s.name}
-        meta={<>{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}{!s.enabled && <span>{tr("已停用")}</span>}</>}
+        media={<Lightbulb className="size-5" />}
+        title={s.title || s.name}
+        meta={<>{s.title && <span className="font-mono text-xs">{s.name}</span>}{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}{!s.enabled && <span>{tr("已停用")}</span>}</>}
         toggle={edit || !s.writable || foreign ? undefined : { checked: s.enabled, onCheckedChange: (on) => act.mutate({ path: `${skillApi(s)}/enabled`, method: "PUT", body: { enabled: on }, done: on ? tr("已启用 {0}", [s.name]) : tr("已停用 {0}", [s.name]) }), label: tr("启用或关闭 {0}", [s.name]) }}
         actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={save} /> : s.writable ? <>
           {s.content ? <HeadEdit onClick={() => startEdit(s)} /> : null}
@@ -383,7 +383,7 @@ function LiveNewSkill() {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<Lightbulb className="text-muted-foreground" />}
+        media={<Lightbulb />}
         title={n}
         editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && !NAME.test(n) }}
         meta={<span>{tr("小写字母、数字和 -")}</span>}
