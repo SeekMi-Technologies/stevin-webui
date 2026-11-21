@@ -8,7 +8,7 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, Copy, CreditCard, Check, LogOut, AudioLines, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { Building2, Copy, CreditCard, Gauge, Check, LogOut, AudioLines, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 
@@ -48,7 +48,8 @@ const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] 
   [
     { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
     { id: "workspace", label: tr("工作区"), icon: Building2, find: [tr("工作区名称"), tr("工作区地址")] },
-    { id: "billing", label: tr("套餐与用量"), icon: CreditCard, find: [] },
+    { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
+    { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
   ],
   [
     { id: "appearance", label: tr("外观"), icon: Palette, find: [tr("主题"), tr("语言")] },
@@ -80,8 +81,9 @@ type EditSession = { active: string | null; dirty: boolean; setActive: (id: stri
 export const EditContext = React.createContext<EditSession | null>(null)
 const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-foreground [overflow-wrap:anywhere]">{children}</span>
 
-// 套餐与用量 draws charts: the chart library is read when that section is first opened.
+// The usage charts are read when their section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
+const PlanPage = lazyPage(() => import("@/pages/usage").then((m) => m.PlanPage))
 
 export function SettingsDialog({ section: routeSection }: { section: SectionId | null }) {
   const open = routeSection !== null
@@ -188,17 +190,23 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   )
 }
 
+function BlockHead({ title, description, action }: { title: string; description?: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 className="text-base font-medium">{title}</h3>
+        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+      </div>
+      {action}
+    </div>
+  )
+}
+
 // A block of rows under a heading (Profile, Where you're logged in…), an action at its right.
 export function Block({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h3 className="text-base font-medium">{title}</h3>
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
-        </div>
-        {action}
-      </div>
+      <BlockHead title={title} description={description} action={action} />
       <FieldGroup className={SETTING_ROWS}>{children}</FieldGroup>
     </section>
   )
@@ -311,7 +319,8 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <TextSetting id="s-org" label={tr("工作区名称")} value={data.org} onSave={(org) => setData((d) => ({ ...d, org }))} validate={(v) => !v.trim() ? tr("请输入工作区名称。") : undefined} />
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
   </Block>
-  if (id === "billing") return <React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense>
+  if (id === "plan") return <section className="flex flex-col gap-3"><BlockHead title={tr("套餐")} description={tr("对整个工作区生效。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><PlanPage /></React.Suspense></section>
+  if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense></section>
   if (id === "appearance") return <Block title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
     <ConfirmSetting immediate label={tr("主题")} value={theme} display={(v) => ({ light: tr("浅色"), dark: tr("深色"), system: tr("跟随系统") })[v]} onSave={setTheme}>
       {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as typeof theme)} label={tr("主题")} className={SETTING_CONTROL} options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />}

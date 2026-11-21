@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
@@ -321,10 +322,16 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         { value: "all", label: tr("全部|权限"), count: total },
         { value: "custom", label: tr("已修改|权限"), count: custom },
       ]}>
-        <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
-          <TooltipContent className="max-w-72">{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</TooltipContent>
-        </Tooltip>
+        {/* A popover, not a tooltip: it opens on a tap too, and stays while it is read. */}
+        <Popover>
+          <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></PopoverTrigger>
+          <PopoverContent align="end" collisionPadding={16}>
+            <PopoverHeader>
+              <PopoverTitle>{tr("这页怎么用")}</PopoverTitle>
+              <PopoverDescription>{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</PopoverDescription>
+            </PopoverHeader>
+          </PopoverContent>
+        </Popover>
         {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
             unfolding under the toolbar. */}
         <Button variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
@@ -384,10 +391,10 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       </div>
       )}
 
-      {/* The legend, as the reference: the locked column and the unsaved dot explained once. */}
+      {/* The legend, as the reference: the locked column, and the unsaved dot while there is one. */}
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
         <span className="inline-flex items-center gap-2"><Lock aria-hidden="true" className="size-4" />{tr("所有者始终拥有全部权限")}</span>
-        <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("未保存的改动")}</span>
+        {dirty && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("未保存的改动")}</span>}
       </p>
 
       {/* The save bar: floats at the foot while there are unsaved cells, as the sheet's footer.

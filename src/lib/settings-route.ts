@@ -3,6 +3,7 @@ import { navigate, routeOf } from "./router"
 const SECTION_SLUGS = {
   account: "account",
   workspace: "workspace",
+  plan: "plans",
   billing: "usage",
   appearance: "appearance",
   models: "models",

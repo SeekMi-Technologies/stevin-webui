@@ -1,4 +1,6 @@
 import { tr } from "@/i18n"
+import type { Plans } from "@/lib/billing"
+import feishuLogo from "@/assets/providers/feishu.png"
 export type TaskStatus = "running" | "review" | "done" | "failed" | "queued" | "cancelled"
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
@@ -240,6 +242,7 @@ export type Integration = {
   status: "connected" | "off" | "error" | "deprecated"
   caps: number
   icon: "message" | "git" | "chart" | "book" | "code" | "package"
+  logo?: string
   appId?: string
   issue?: { summary: string; since: string }
   lastUsed?: string
@@ -253,8 +256,8 @@ const recentCall = (time: string, taskId: number, day = "今天") => ({
 })
 
 export const integrations: Integration[] = [
-  { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message", appId: "cli_a5f2…9c1e", lastUsed: tr("今天 {0}", ["14:32"]), recentCalls: [recentCall("14:32", 1284), recentCall("14:05", 1283), recentCall("11:20", 1281)] },
-  { id: "lark", name: "Lark", desc: tr("在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。"), status: "off", caps: 9, icon: "message" },
+  { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message", logo: feishuLogo, appId: "cli_a5f2…9c1e", lastUsed: tr("今天 {0}", ["14:32"]), recentCalls: [recentCall("14:32", 1284), recentCall("14:05", 1283), recentCall("11:20", 1281)] },
+  { id: "lark", name: "Lark", desc: tr("在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。"), status: "off", caps: 9, icon: "message", logo: feishuLogo },
   { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git", appId: "Iv1.9a6b…d4f2", lastUsed: tr("今天 {0}", ["15:02"]), recentCalls: [recentCall("15:02", 1286), recentCall("14:50", 1285), recentCall("11:47", 1274, "昨天")] },
   { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", appId: "pk-lf-82a4…b901", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: tr("今天 09:12") } },
   { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code", lastUsed: tr("今天 {0}", ["08:05"]), recentCalls: [recentCall("08:05", 1275), recentCall("07:42", 1279), recentCall("07:20", 1272)] },
@@ -278,26 +281,29 @@ export const mcpCatalog = [
   { id: "postgres", name: "PostgreSQL", tools: 5, desc: tr("对只读副本执行查询。") },
 ]
 
-export const skills = [
-  { id: "meeting-notes", name: tr("会议纪要"), on: true, perms: 3, refs: 2, what: tr("把录音或逐字稿整理成纪要，提取决定与待办，建成飞书任务。"), access: [tr("读取日程"), tr("创建文档"), tr("创建任务")] },
-  { id: "weekly-report", name: tr("周报撰写"), on: true, perms: 2, refs: 4, what: tr("汇总多维表格、任务和群消息里的进展，按模板写周报。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
-  { id: "lead-routing", name: tr("线索分配"), on: true, perms: 2, refs: 1, what: tr("按地区与行业规则把新线索指派给销售。"), access: [tr("管理多维表格"), tr("识别团队成员")] },
-  { id: "invoice-check", name: tr("发票核对"), on: true, perms: 1, refs: 3, what: tr("比对发票与采购单金额、税号与日期，列出差异。"), access: [tr("读取云文档")] },
-  { id: "interview-debrief", name: tr("面试复盘"), on: true, perms: 2, refs: 1, what: tr("汇总面试官反馈，生成候选人对比表。"), access: [tr("读取文档"), tr("创建文档")] },
-  { id: "room-booking", name: tr("会议室预订"), on: true, perms: 1, refs: 0, what: tr("按人数和设备需求寻找空闲会议室并预订。"), access: [tr("管理日程")] },
-  { id: "release-notes", name: tr("发布说明"), on: false, perms: 0, refs: 2, what: tr("把合并的 PR 归类写成面向用户的发布说明。"), access: [] },
-  { id: "translation", name: tr("文档翻译"), on: true, perms: 1, refs: 1, what: tr("中英互译，保留格式并按术语表校对。"), access: [tr("创建文档")] },
-  { id: "data-cleanup", name: tr("数据清洗"), on: false, perms: 1, refs: 2, what: tr("识别并合并多维表格中的重复记录（合并前需审批）。"), access: [tr("管理多维表格")] },
-  { id: "oncall-handoff", name: tr("值班交接"), on: true, perms: 2, refs: 0, what: tr("整理未关闭事项，生成交接单发给下一班。"), access: [tr("创建并跟进任务"), tr("回顾未读消息")] },
-]
-
-// Skills the team's repository offers that this workspace hasn't added yet (技能 › 可添加).
-export const skillCatalog: { id: string; name: string; perms: number; refs: number; what: string; access: string[] }[] = [
-  { id: "contract-review", name: tr("合同审阅"), perms: 1, refs: 3, what: tr("对照公司模板标出合同里的风险条款，给出修改建议。"), access: [tr("读取云文档")] },
-  { id: "okr-check", name: tr("OKR 跟进"), perms: 2, refs: 1, what: tr("每周汇总各人 OKR 进度，提醒落后的项。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
-  { id: "expense-audit", name: tr("报销初审"), perms: 1, refs: 2, what: tr("核对报销单和发票，标出超标和缺票的条目。"), access: [tr("读取云文档")] },
-  { id: "customer-faq", name: tr("客服答疑"), perms: 1, refs: 4, what: tr("按知识库回答客户的常见问题，答不了的转人工。"), access: [tr("读取云文档")] },
-  { id: "event-recap", name: tr("活动复盘"), perms: 2, refs: 1, what: tr("汇总活动数据和反馈，写成复盘文档。"), access: [tr("读取多维表格"), tr("创建文档")] },
+export type DemoSkill = { id: string; name: string; title?: string; on: boolean; perms: number; refs: number; what: string; access: string[]; section?: "team" | "mine" | "others"; owner?: string; team?: boolean }
+export const skills: DemoSkill[] = [
+  { id: "meeting-notes", name: "meeting-notes", title: tr("会议纪要"), on: true, perms: 3, refs: 2, what: tr("把录音或逐字稿整理成纪要，提取决定与待办，建成飞书任务。"), access: [tr("读取日程"), tr("创建文档"), tr("创建任务")] },
+  { id: "weekly-report", name: "weekly-report", title: tr("周报撰写"), on: true, perms: 2, refs: 4, what: tr("汇总多维表格、任务和群消息里的进展，按模板写周报。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
+  { id: "lead-routing", name: "lead-routing", title: tr("线索分配"), on: true, perms: 2, refs: 1, what: tr("按地区与行业规则把新线索指派给销售。"), access: [tr("管理多维表格"), tr("识别团队成员")] },
+  { id: "invoice-check", name: "invoice-check", title: tr("发票核对"), on: true, perms: 1, refs: 3, what: tr("比对发票与采购单金额、税号与日期，列出差异。"), access: [tr("读取云文档")] },
+  { id: "interview-debrief", name: "interview-debrief", title: tr("面试复盘"), on: true, perms: 2, refs: 1, what: tr("汇总面试官反馈，生成候选人对比表。"), access: [tr("读取文档"), tr("创建文档")] },
+  { id: "room-booking", name: "room-booking", title: tr("会议室预订"), on: true, perms: 1, refs: 0, what: tr("按人数和设备需求寻找空闲会议室并预订。"), access: [tr("管理日程")] },
+  { id: "release-notes", name: "release-notes", on: false, perms: 0, refs: 2, what: tr("把合并的 PR 归类写成面向用户的发布说明。"), access: [] },
+  { id: "translation", name: "translation", title: tr("文档翻译"), on: true, perms: 1, refs: 1, what: tr("中英互译，保留格式并按术语表校对。"), access: [tr("创建文档")] },
+  { id: "data-cleanup", name: "data-cleanup", title: tr("数据清洗"), on: false, perms: 1, refs: 2, what: tr("识别并合并多维表格中的重复记录（合并前需审批）。"), access: [tr("管理多维表格")] },
+  { id: "oncall-handoff", name: "oncall-handoff", title: tr("值班交接"), on: true, perms: 2, refs: 0, what: tr("整理未关闭事项，生成交接单发给下一班。"), access: [tr("创建并跟进任务"), tr("回顾未读消息")] },
+  { id: "contract-review", name: "contract-review", title: tr("合同审阅"), on: true, perms: 1, refs: 3, what: tr("对照公司模板标出合同里的风险条款，给出修改建议。"), access: [tr("读取云文档")] },
+  { id: "okr-check", name: "okr-check", title: tr("OKR 跟进"), on: true, perms: 2, refs: 1, what: tr("每周汇总各人 OKR 进度，提醒落后的项。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
+  { id: "expense-audit", name: "expense-audit", title: tr("报销初审"), on: false, perms: 1, refs: 2, what: tr("核对报销单和发票，标出超标和缺票的条目。"), access: [tr("读取云文档")] },
+  { id: "customer-faq", name: "customer-faq", title: tr("客服答疑"), on: true, perms: 1, refs: 4, what: tr("按知识库回答客户的常见问题，答不了的转人工。"), access: [tr("读取云文档")] },
+  { id: "event-recap", name: "event-recap", title: tr("活动复盘"), on: true, perms: 2, refs: 1, what: tr("汇总活动数据和反馈，写成复盘文档。"), access: [tr("读取多维表格"), tr("创建文档")] },
+  { id: "personal-inbox", name: "personal-inbox", title: tr("收件箱清理"), on: true, perms: 1, refs: 0, what: tr("归纳当天未读消息并整理成待办。"), access: [tr("回顾未读消息")], section: "mine" },
+  { id: "travel-brief", name: "travel-brief", title: tr("差旅准备"), on: false, perms: 2, refs: 1, what: tr("整理行程、会议和酒店信息，生成出行清单。"), access: [tr("读取日程"), tr("读取云文档")], section: "mine" },
+  { id: "feedback-synthesis", name: "feedback-synthesis", title: tr("反馈归纳"), on: true, perms: 1, refs: 2, what: tr("汇总客户反馈并提取改进建议。"), access: [tr("读取云文档")], section: "mine" },
+  { id: "pipeline-watch", name: "pipeline-watch", title: tr("销售机会提醒"), on: true, perms: 2, refs: 1, what: tr("跟进重点销售机会，在阶段变化时提醒负责人。"), access: [tr("读取多维表格"), tr("识别团队成员")], section: "others", owner: "xiaoyu.lin@seekmi.ai" },
+  { id: "budget-variance", name: "budget-variance", title: tr("预算差异检查"), on: false, perms: 1, refs: 2, what: tr("检查部门预算与实际支出的差异并标记异常。"), access: [tr("读取云文档")], section: "others", owner: "jiaqi.wang@seekmi.ai" },
+  { id: "customer-voice", name: "customer-voice", title: tr("客户声音"), on: true, perms: 1, refs: 3, what: tr("汇总客服对话中的重复问题与客户建议。"), access: [tr("回顾未读消息")], section: "others", owner: "tom.lee@seekmi.ai" },
 ]
 
 export type Role = "owner" | "admin" | "member" | "viewer"
@@ -339,6 +345,12 @@ export const plans = [
   { name: "Max", credits: "100,000", tag: tr("适合重度依赖它的团队"), state: "upgrade", bullets: [tr("包含 Pro 全部功能"), tr("Pro 的 10 倍额度"), tr("优先支持")] },
 ] as const
 
+export const demoPlans: Plans["plans"] = [
+  { name: "free", credits_h: "1,000", state: "downgrade", action: "portal" },
+  { name: "pro", credits_h: "10,000", state: "current", action: "" },
+  { name: "max", credits_h: "100,000", state: "upgrade", action: "portal" },
+]
+
 // Extended workspace records for pagination, long content and mixed states.
 // Addable catalogs and integrations stay curated; do not expand them with density fixtures.
 const densityNames = [tr("客户续约提醒"),tr("每月项目进度汇总"),tr("整理跨部门评审反馈并生成待办清单"),tr("供应商交付追踪"),tr("产品反馈分类"),tr("季度预算核对"),tr("支持工单日报"),tr("海外客户会议准备"),tr("知识库内容巡检"),tr("研发发布风险汇总"),tr("市场活动效果分析"),tr("新同事入职指引"),tr("采购申请整理"),tr("合作伙伴周度跟进"),tr("移动端问题回访"),tr("销售预测与机会复盘")]
@@ -352,31 +364,31 @@ densityNames.forEach((name, n) => {
   const base = tasks[n % tasks.length]
   tasks.push({ ...base, id: 1200 - n, title: name, goal: name, automation: undefined })
   automations.push({ ...automations[n % 8], id: 100 + n, name, goal: name, enabled: n % 4 !== 1, last: densityLast[n], more: undefined, runs7d: n % 4 === 1 ? 0 : n + 2 })
-  skills.push({ id: `density-skill-${n}`, name, on: n % 4 !== 1, what: name, perms: 1, refs: n % 5, access: [tr("读取云文档")] })
+  skills.push({ id: `density-skill-${n}`, name: `density-skill-${n}`, title: name, on: n % 4 !== 1, what: name, perms: 1, refs: n % 5, access: [tr("读取云文档")] })
   library.push({ id: 100 + n * 2, name: `${name}.md`, kind: tr("文件"), owner: people[n % people.length].name, size: `${(n + 1) * 17} KB`, created: tr("昨天 15:10"), summary: name })
   library.push({ id: 101 + n * 2, name, kind: tr("逐字稿"), owner: people[n % people.length].name, size: `${18 + n} ${tr("分钟")}`, created: tr("今天 11:02"), parts: 5 })
 })
 const densityPeople = [tr("许知远"),tr("沈佳宁"),tr("陆星辰"),tr("程雨桐"),tr("顾言"),tr("苏沐"),tr("唐可"),tr("夏宁"),tr("叶晨"),tr("方予安"),tr("宋清和"),tr("季明"),tr("许诺"),tr("林若溪"),tr("温言"),tr("韩予")]
 densityPeople.forEach((name, n) => people.push({ name, email: `demo.member.${n + 1}@example.com`, dept: tr("研发"), role: n % 5 === 0 ? "viewer" : n % 7 === 0 ? "admin" : "member", account: n % 5 === 0 ? "none" : n % 6 === 0 ? "disabled" : n % 7 === 0 ? "invited" : "active", ids: 1 + n % 3 }))
 const channelBindings: Record<string, { id: string; account: string }[]> = {
-  "siyuan.chen@seekmi.ai": [{ id: "feishu", account: "陈思远" }, { id: "github", account: "chen-siyuan" }],
-  "xiaoyu.lin@seekmi.ai": [{ id: "feishu", account: "林晓雨" }, { id: "github", account: "xiaoyu-lin" }],
-  "zihang.zhou@seekmi.ai": [{ id: "feishu", account: "周子航" }, { id: "github", account: "zihang-zhou" }, { id: "telegram", account: "@zihang" }],
+  "siyuan.chen@seekmi.ai": [{ id: "feishu", account: "陈思远" }, { id: "slack", account: "@chen-siyuan" }],
+  "xiaoyu.lin@seekmi.ai": [{ id: "feishu", account: "林晓雨" }, { id: "slack", account: "@xiaoyu-lin" }],
+  "zihang.zhou@seekmi.ai": [{ id: "feishu", account: "周子航" }, { id: "slack", account: "@zihang-zhou" }, { id: "whatsapp", account: "+86 138 0013 2468" }],
   "jiaqi.wang@seekmi.ai": [{ id: "feishu", account: "王佳琪" }],
-  "kexin.zhao@seekmi.ai": [{ id: "github", account: "kexin-zhao" }],
-  "xiang.li@seekmi.ai": [{ id: "feishu", account: "李想" }, { id: "github", account: "xiang-li" }],
+  "kexin.zhao@seekmi.ai": [{ id: "slack", account: "@kexin-zhao" }],
+  "xiang.li@seekmi.ai": [{ id: "feishu", account: "李想" }, { id: "slack", account: "@xiang-li" }],
   "yiming.wang@seekmi.ai": [{ id: "feishu", account: "王一鸣" }],
   "yue.sun@seekmi.ai": [{ id: "feishu", account: "孙悦" }],
-  "tom.lee@seekmi.ai": [{ id: "github", account: "tom-lee" }, { id: "whatsapp", account: "+1 415 555 0182" }],
+  "tom.lee@seekmi.ai": [{ id: "slack", account: "@tom-lee" }, { id: "whatsapp", account: "+1 415 555 0182" }],
   "jing.wu@seekmi.ai": [{ id: "feishu", account: "吴静" }],
   "hao.zheng@seekmi.ai": [{ id: "feishu", account: "郑浩" }],
   "meilin.he@seekmi.ai": [{ id: "feishu", account: "何美琳" }],
-  "ava.chen@seekmi.ai": [{ id: "telegram", account: "@ava-chen" }],
+  "ava.chen@seekmi.ai": [{ id: "whatsapp", account: "+86 138 0013 9157" }],
 }
 people.forEach((person, n) => {
   person.channels = channelBindings[person.email] ?? Array.from({ length: person.ids }, (_, i) => {
-    const id = (["feishu", "github", "telegram", "whatsapp"] as const)[(n + i) % 4]
-    return { id, account: id === "feishu" ? person.name : `@${person.email.split("@")[0]}` }
+    const id = (["feishu", "slack", "whatsapp"] as const)[(n + i) % 3]
+    return { id, account: id === "feishu" ? person.name : id === "whatsapp" ? `+86 138 0013 ${String(1000 + n).slice(-4)}` : `@${person.email.split("@")[0]}` }
   })
 })
 

@@ -304,11 +304,11 @@ function LiveAutomation({ id }: { id: string }) {
           <Block title={tr("Webhook 地址")} hint={tr("把事件 POST 到这个地址，请求头带上密钥。")}>
             <CardContent className="flex flex-col gap-3 border-t px-5 py-4">
               {a.address_error ? <p className="text-sm text-destructive">{a.address_error}</p> : <>
-                <div className="flex items-center gap-2"><Input readOnly value={a.address} className="font-mono text-xs" aria-label={tr("Webhook 地址")} onFocus={(e) => e.currentTarget.select()} /><Button size="sm" variant="outline" onClick={() => void copy(a.address!)}><Copy data-icon="inline-start" />{tr("复制")}</Button></div>
+                <div className="flex items-center gap-2"><Input readOnly value={a.address} className="font-mono text-xs" aria-label={tr("Webhook 地址")} onFocus={(e) => e.currentTarget.select()} /><Button variant="outline" onClick={() => void copy(a.address!)}><Copy data-icon="inline-start" />{tr("复制")}</Button></div>
                 {a.secret !== undefined && <div className="flex items-center gap-2">
                   <Input readOnly type={showKey ? "text" : "password"} value={a.secret} className="font-mono text-xs" aria-label={tr("密钥")} />
-                  <Button size="sm" variant="ghost" onClick={() => setShowKey((v) => !v)}>{showKey ? tr("隐藏") : tr("显示")}</Button>
-                  <Button size="sm" variant="outline" onClick={() => void copy(a.secret!)}><Copy data-icon="inline-start" />{tr("复制")}</Button>
+                  <Button variant="ghost" onClick={() => setShowKey((v) => !v)}>{showKey ? tr("隐藏") : tr("显示")}</Button>
+                  <Button variant="outline" onClick={() => void copy(a.secret!)}><Copy data-icon="inline-start" />{tr("复制")}</Button>
                 </div>}
                 {a.webhook_filter && <p className="text-xs text-muted-foreground">{tr("只处理匹配这个正则的请求：")}<code className="font-mono">{a.webhook_filter}</code></p>}
               </>}

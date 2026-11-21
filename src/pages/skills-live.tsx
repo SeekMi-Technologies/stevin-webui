@@ -2,17 +2,16 @@
 // administrator published) and your own; an administrator also sees everyone else's personal
 // ones, to publish. A skill's page is /customize?tab=skills&details=<publisher>/<name>: its SKILL.md, reference files,
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
-import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronRight, CirclePause, CirclePlay, ExternalLink, Eye, FilePlus, History, Lightbulb, Plus, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 
-import { CustomizeNav } from "@/components/customize"
+import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
 import { Block, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, Prop, SidePanel, useListed } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
-import { byName, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, IconTip, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
@@ -28,12 +27,12 @@ import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemGroup } from "@/components/ui/item"
 import { Switch } from "@/components/ui/switch"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
+import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
-import { skillApi, skillPath, type SkillDetail, type SkillRow, type SkillsView } from "@/lib/skills"
+import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
 import { stamp } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
@@ -82,13 +81,18 @@ export function LiveSkillsPage({ sub }: { sub?: string }) {
 function LiveSkillList() {
   const { can, me } = useSession()
   const queries = useQueryClient()
-  const list = useQuery({ queryKey: ["skills", "list", lang], queryFn: () => api<SkillsView>(`/api/skills?lang=${lang}`) })
-  const [view, setView] = useUrlState("view", "team")
+  const list = useQuery(skillsListQuery(lang))
   const data = list.data
   const admin = me.scopes["skills:write"] === "all"
-  const rows = (view === "team" ? data?.team : view === "mine" ? data?.mine : data?.others) ?? []
-  const tools = useListTools<SkillRow>(rows, (s) => `${s.name} ${s.blurb}`, byName((s: SkillRow) => s.name))
-  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  // A row keeps the section it came from: two people may each have a personal skill of one name.
+  type Section = "team" | "mine" | "others"
+  type Row = SkillRow & { section: Section }
+  const inSection = (rows: SkillRow[] | undefined, section: Section): Row[] => (rows ?? []).map((s) => ({ ...s, section }))
+  const allRows = [...inSection(data?.team, "team"), ...inSection(data?.mine, "mine"), ...inSection(data?.others, "others")]
+  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${s.blurb} ${s.section === "others" ? s.owner : ""}`, byName((s: Row) => s.title || s.name))
+  const sectionRows = (section: Section) => tools.rows.filter((s) => s.section === section)
+  const [expanded, setExpanded] = React.useState({ team: false, mine: false, others: false })
+  const counts = useCustomizeCounts()
   const toggle = useMutation({
     mutationFn: (s: SkillRow) => api(`${skillApi(s)}/enabled`, { method: "PUT", body: { enabled: !s.enabled } }),
     onSuccess: (_, s) => toast(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
@@ -101,26 +105,39 @@ function LiveSkillList() {
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
   })
-  const urlForSkill = (s: SkillRow) => urlOf(`skills/${skillPath(s)}`, view === "others" ? `?owner=${encodeURIComponent(s.owner)}` : "")
+  const isOther = (s: Row) => s.section === "others"
+  const urlForSkill = (s: Row) => urlOf(`skills/${skillPath(s)}`, isOther(s) ? `?owner=${encodeURIComponent(s.owner)}` : "")
   useListed("skills", tools.rows.map(urlForSkill))
-  const open = (s: SkillRow) => navigate(`skills/${skillPath(s)}`, { search: view === "others" ? `?owner=${encodeURIComponent(s.owner)}` : "" })
+  const open = (s: Row) => navigate(`skills/${skillPath(s)}`, { search: isOther(s) ? `?owner=${encodeURIComponent(s.owner)}` : "" })
   // Who may switch a row (core _may_write): `all` writes anything, `own` only their own
   // personal skill.
-  const mayWrite = (s: SkillRow) => admin || (me.scopes["skills:write"] === "own" && s.publisher === "person" && view === "mine")
+  const mayWrite = (s: Row) =>
+    admin || (s.section === "mine" && me.scopes["skills:write"] === "own" && s.publisher === "person")
+  const renderSection = (section: Section, title: string, rows = sectionRows(section)) => rows.length > 0 && (
+    <ListSection id={section} title={title} count={rows.length} action={rows.length > 8 && !tools.searching
+      ? <Button variant="ghost" size="sm" onClick={() => setExpanded((state) => ({ ...state, [section]: !state[section] }))}>{expanded[section] ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
+      {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
+        const meta = s.title ? `${s.name} · ${s.blurb}` : s.blurb
+        return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
+          meta={section === "others" ? `${s.owner} · ${meta}` : meta}
+          status={s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}
+          onOpen={() => open(s)} menu={<RowMenu items={[
+            { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
+            ...(section !== "others" && mayWrite(s) ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
+          ]} />} />
+      })}
+    </ListSection>
+  )
 
   if (list.error && !data) return (
     <LoadError title={tr("技能加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data} lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
-        { value: "team", label: tr("团队技能"), count: data?.team.length ?? 0 },
-        { value: "mine", label: tr("我的技能"), count: data?.mine.length ?? 0 },
-        ...(data?.others ? [{ value: "others", label: tr("成员的技能"), count: data.others.length }] : []),
-      ]}>
+      <ListToolbar loading={!list.data} primary={<CustomizeNav current="skills" counts={counts.counts} loading={counts.loading} />}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: SkillRow) => s.name)} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: Row) => s.title || s.name)} />
           {admin && (
             <IconTip label={tr("同步仓库")}>
               <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} disabled={sync.isPending} onClick={() => sync.mutate()}>
@@ -131,43 +148,22 @@ function LiveSkillList() {
         </ListIcons>
         {can("skills:write") && <Button onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
       </ListToolbar>
-      {!data ? <ListSkeleton /> : !rows.length && !tools.searching ? (
-        <PageEmpty icon={<Lightbulb />} title={view === "mine" ? tr("还没有你自己的技能") : tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
+      {!data ? <ListSkeleton /> : !allRows.length && !tools.searching ? (
+        <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
           {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
         </PageEmpty>
-      ) : tools.rows.length ? (
-        <ListTable>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-24 max-sm:hidden">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.rows.map((s) => {
-              const mobileMeta = s.enabled ? tr("已启用") : tr("已停用")
-              const rowMeta = s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>
-              return (
-                <OpenableTableRow key={`${s.resource_id}`} onOpen={() => open(s)}>
-                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<LogoTile><Lightbulb /></LogoTile>} title={s.name} sub={s.blurb} /></TableCell>
-                  <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
-                  <TableCell>
-                    <RowMenu items={[
-                      { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
-                      ...(mayWrite(s) && view !== "others" ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
-                    ]} />
-                  </TableCell>
-                </OpenableTableRow>
-              )
-            })}
-            <FillerRows paged={paged} cols={4} />
-          </TableBody>
-        </ListTable>
-      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
-      <TablePager paged={paged} />
-      {/* Under the list, not over it: the table starts at the same height on every tab. */}
-      {data?.repo && view === "team" && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-medium text-foreground/80 underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
+      ) : tools.searching && !tools.rows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+        <div className="flex flex-col gap-6">
+          {renderSection("team", tr("团队技能"))}
+          {sectionRows("mine").length ? renderSection("mine", tr("我的技能")) : !tools.searching && (
+            <ListSection id="mine" title={tr("我的技能")} count={0}>
+              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} {can("skills:write") && <Button variant="link" size="sm" className="h-auto p-0 text-inherit" onClick={() => navigate("skills/new")}>{tr("新建技能")}</Button>}</p>
+            </ListSection>
+          )}
+          {renderSection("others", tr("成员的技能"))}
+          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-medium text-foreground/80 underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
+        </div>
+      )}
     </div>
   )
 }
@@ -236,9 +232,9 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<Lightbulb className={cn("size-5", !s.enabled && "text-muted-foreground")} />}
-        title={s.name}
-        meta={<>{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}{!s.enabled && <span>{tr("已停用")}</span>}</>}
+        media={<Lightbulb className="size-5" />}
+        title={s.title || s.name}
+        meta={<>{s.title && <span className="font-mono text-xs">{s.name}</span>}{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}{!s.enabled && <span>{tr("已停用")}</span>}</>}
         toggle={edit || !s.writable || foreign ? undefined : { checked: s.enabled, onCheckedChange: (on) => act.mutate({ path: `${skillApi(s)}/enabled`, method: "PUT", body: { enabled: on }, done: on ? tr("已启用 {0}", [s.name]) : tr("已停用 {0}", [s.name]) }), label: tr("启用或关闭 {0}", [s.name]) }}
         actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={save} /> : s.writable ? <>
           {s.content ? <HeadEdit onClick={() => startEdit(s)} /> : null}
@@ -383,7 +379,7 @@ function LiveNewSkill() {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<Lightbulb className="text-muted-foreground" />}
+        media={<Lightbulb />}
         title={n}
         editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && !NAME.test(n) }}
         meta={<span>{tr("小写字母、数字和 -")}</span>}

@@ -1,8 +1,9 @@
 import type { SimpleIcon } from "simple-icons"
-import { siFigma, siGithub, siLinear, siNotion, siPostgresql, siSentry, siTelegram, siWhatsapp } from "simple-icons"
+import { siFigma, siGithub, siGoogledrive, siLinear, siNotion, siPostgresql, siSentry, siTelegram, siWhatsapp } from "simple-icons"
 
 export const BRAND_ICONS: Record<string, SimpleIcon> = {
   figma: siFigma,
+  gdrive: siGoogledrive,
   github: siGithub,
   linear: siLinear,
   notion: siNotion,

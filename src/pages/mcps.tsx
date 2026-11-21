@@ -1,16 +1,15 @@
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useUrlState } from "@/lib/url-state"
-import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
-import { ChevronDown, Eye, ExternalLink, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ChevronDown, Eye, ExternalLink, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
@@ -24,11 +23,14 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { mcpCatalog, mcpInstalled } from "@/data"
 import { tr } from "@/i18n"
-import { CustomizeNav } from "@/components/customize"
-import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
+import { CustomizeNav, demoCustomizeCounts, scrollToAvailable } from "@/components/customize"
+import { BRAND_ICONS } from "@/components/brand-icon"
 import { navigate, pathOf } from "@/lib/router"
+import { useNavigationGuard } from "@/components/draft-guard"
+import { mcpNameFromUrl } from "@/lib/mcps"
 import { LiveMcpsPage } from "@/pages/mcps-live"
 import { useSession } from "@/session"
+import slackLogo from "@/assets/providers/slack.png"
 
 export function McpsPage({ sub }: { sub?: string }) {
   const { live } = useSession()
@@ -36,17 +38,23 @@ export function McpsPage({ sub }: { sub?: string }) {
   return <DemoMcpsPage sub={sub} />
 }
 
+function DemoMcpLogo({ id, name }: { id: string; name: string }) {
+  return <LogoTile>{id === "slack" ? <LogoImg src={slackLogo} fallback={name.slice(0, 1)} /> : BRAND_ICONS[id] ? <LogoBrand icon={BRAND_ICONS[id]} /> : <Server />}</LogoTile>
+}
+
 function DemoMcpsPage({ sub }: { sub?: string }) {
   const [installed, setInstalled] = useState(() => [...mcpInstalled])
-  const [view, setView] = useUrlState("view", "connected")
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
   const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast(tr("已安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") }) }
   const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
-  const rows = view === "connected" ? installed : catalog
-  type Row = (typeof rows)[number]
+  type Row = (typeof mcpInstalled)[number] & { installed: boolean }
+  const rows: Row[] = [...installed.map((m) => ({ ...m, installed: true })), ...catalog.map((m) => ({ ...m, source: tr("托管"), enabled: 0, connected: false, installed: false }))]
   const tools = useListTools<Row>(rows, (m) => `${m.name} ${m.desc}`, byName((m: Row) => m.name))
-  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  const connected = tools.rows.filter((m) => m.installed)
+  const available = tools.rows.filter((m) => !m.installed)
+  const [expanded, setExpanded] = useState({ connected: false, available: false })
+  const navCounts = demoCustomizeCounts("mcps", installed.length + catalog.length)
   const mine = sub ? installed.find((m) => m.id === sub) : undefined
   const listed = sub && !mine ? mcpCatalog.find((m) => m.id === sub) : undefined
   if (mine || listed) return (
@@ -70,10 +78,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
-        { value: "connected", label: tr("已接入"), count: installed.length },
-        { value: "available", label: tr("可接入"), count: catalog.length },
-      ]}>
+      <ListToolbar primary={<CustomizeNav current="mcps" counts={navCounts} />}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
@@ -81,48 +86,37 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
         {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
         <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
       </ListToolbar>
-      {rows.length === 0 ? (
-        <McpListEmpty discover={view === "available"}
-          onDiscover={view === "connected" && catalog.length > 0 ? () => { tools.setQ(""); setView("available") } : undefined}
-          onAdd={() => setCustom(true)} />
-      ) : tools.rows.length ? (
-        <ListTable>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-32">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.rows.map((m) => {
-              const mine = installed.find((i) => i.id === m.id)
-              return (
-                <OpenableTableRow key={m.id} onOpen={() => openDetail("mcps", m.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} /> : <Server />}</LogoTile>} title={m.name} sub={mine ? `${mine.source} · ${m.desc}` : m.desc} /></TableCell>
-                  <TableCell onClick={(e) => mine || e.stopPropagation()}>
-                    {mine ? (mine.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>)
-                      : <Button size="sm" variant="outline" onClick={() => install(m as (typeof mcpCatalog)[number])}>{tr("安装")}</Button>}
-                  </TableCell>
-                  <TableCell>
-                    <RowMenu items={mine ? [
-                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", m.id) },
-                      { label: mine.connected ? tr("重新连接") : tr("连接"), icon: mine.connected ? RefreshCw : Plug },
-                      "separator",
-                      { label: tr("卸载"), icon: Trash2, destructive: true, onSelect: () => setRemoving(mine) },
-                    ] : [
-                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", m.id) },
-                      { label: tr("安装"), icon: Plus, onSelect: () => install(m as (typeof mcpCatalog)[number]) },
-                    ]} />
-                  </TableCell>
-                </OpenableTableRow>
-              )
-            })}
-            <FillerRows paged={paged} cols={4} />
-          </TableBody>
-        </ListTable>
-      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
-      <TablePager paged={paged} />
+      {!connected.length && !available.length && !tools.searching ? (
+        <McpListEmpty discover={false} onAdd={() => setCustom(true)} />
+      ) : !connected.length && !available.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+        <div className="flex flex-col gap-6">
+          {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
+            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>
+            {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((m) => (
+              <ItemRow key={m.id} media={<DemoMcpLogo id={m.id} name={m.name} />} title={m.name}
+                meta={!m.connected ? tr("还没连接账号") : m.source === tr("自定义")
+                  ? `${m.source} · ${(() => { try { return new URL(m.desc).host } catch { return m.desc } })()} · ${m.enabled}/${m.tools} ${tr("个工具已开启")}`
+                  : `${m.source} · ${m.enabled}/${m.tools} ${tr("个工具已开启")}`}
+                metaTone={!m.connected ? "danger" : undefined}
+                status={m.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>}
+                onOpen={() => openDetail("mcps", m.id)} menu={<RowMenu items={[
+                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", m.id) },
+                  { label: m.connected ? tr("重新连接") : tr("连接"), icon: m.connected ? RefreshCw : Plug },
+                  "separator",
+                  { label: tr("卸载"), icon: Trash2, destructive: true, onSelect: () => setRemoving(m) },
+                ]} />} />
+            ))}
+          </ListSection>}
+          {available.length > 0 && <ListSection id="available" title={tr("可接入")} count={available.length} action={available.length > 8 && !tools.searching
+            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [available.length])}</Button> : undefined}>
+            <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((m) => (
+              <ItemCard key={m.id} media={<DemoMcpLogo id={m.id} name={m.name} />} title={m.name} desc={m.desc}
+                meta={`${tr("托管")} · ${m.tools} ${tr("个工具")}`} onOpen={() => openDetail("mcps", m.id)}
+                action={{ label: tr("安装 {0}", [m.name]), onClick: () => install(mcpCatalog.find((entry) => entry.id === m.id)!) }} />
+            ))}</ItemGrid>
+          </ListSection>}
+        </div>
+      )}
 
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>
@@ -155,59 +149,83 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
 const IDENT = /^[a-z0-9-]{1,24}$/
 function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; onOpenChange: (v: boolean) => void; taken: string[]; onAdd: (m: Mcp) => void }) {
   const [id, setId] = useState("")
+  const [manualName, setManualName] = useState(false)
   const [desc, setDesc] = useState("")
   const [url, setUrl] = useState("")
   const [auth, setAuth] = useState("auto")
-  const i = id.trim(), u = url.trim()
+  const i = (manualName ? id : mcpNameFromUrl(url)).trim(), u = url.trim()
   const idBad = !!i && (!IDENT.test(i) || taken.includes(i))
   const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
-  const reason = !i ? tr("请填写标识。")
+  const reason = !i ? tr("请填写名称。")
     : idBad ? taken.includes(i) ? tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i]) : tr("只能用小写字母、数字和 -。")
     : !u ? tr("请输入服务器地址。")
     : urlBad ? tr("要以 https:// 开头的完整地址。") : undefined
+  const guard = useNavigationGuard()
+  const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  const close = (toAvailable = false) => {
+    guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
+    guard.request(() => { reset(false); if (toAvailable) scrollToAvailable() })
+  }
   const register = () => {
     if (!ready) { toast.warning(reason ?? tr("请输入服务器地址。")); return }
     onAdd({ id: i, name: i, source: tr("自定义"), tools: 0, enabled: 0, connected: false, desc: desc.trim() || u })
+    reset(false)
   }
-  const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
   return (
-    <Dialog open={open} onOpenChange={reset}>
+    <Dialog open={open} onOpenChange={(v) => v ? reset(true) : close()}>
       <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
-          <DialogDescription>{tr("按地址接入一个远程 MCP 服务器：厂商的官方服务器，或者你们自己部署的。")}</DialogDescription>
+          <DialogDescription>
+            {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
+            <span className="whitespace-nowrap">{tr("「")}<button type="button" className="inline bg-transparent p-0 font-normal text-inherit underline underline-offset-4 hover:bg-transparent" onClick={() => close(true)}>{tr("可接入")}</button>{tr("」")}</span>
+            {tr("里安装。")}
+          </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
-          <Field data-invalid={idBad || undefined}>
-            <FieldLabel htmlFor="m-id">{tr("标识")}</FieldLabel>
-            <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
-            <FieldDescription className="flex justify-between gap-3">
-              <span>{i && taken.includes(i) ? tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i]) : idBad ? tr("只能用小写字母、数字和 -。") : tr("小写字母、数字和 -；会成为每个工具名的前缀。")}</span>
-              <span className="shrink-0 tabular-nums">{i.length}/24</span>
-            </FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
-            <Input id="m-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("公司 GitHub，acme 组织下的仓库")} />
-            <FieldDescription>{tr("同一个服务装了不止一个时，Stevin 靠它区分。")}</FieldDescription>
-          </Field>
           <Field data-invalid={urlBad || undefined}>
             <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-            <Input id="m-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
-            <FieldDescription>{urlBad ? tr("要以 https:// 开头的完整地址。") : tr("只支持 HTTPS。")}</FieldDescription>
+            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
+            <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>
+            {urlBad && <FieldError>{tr("要以 https:// 开头的完整地址。")}</FieldError>}
           </Field>
-          <Field>
-            <FieldLabel>{tr("认证方式")}</FieldLabel>
-            <MenuSelect value={auth} onValueChange={setAuth} label={tr("认证方式")} className="w-full" options={[
-              { value: "auto", label: tr("自动（第一次连接时由服务器决定）") }, { value: "none", label: tr("不需要") }, { value: "bearer", label: "Bearer token" }, { value: "oauth", label: "OAuth" },
-            ]} />
-            <FieldDescription>{tr("额外的请求头在连接时再填。")}</FieldDescription>
+          <Field data-invalid={idBad || undefined}>
+            <FieldLabel htmlFor="m-id">{tr("名称")}</FieldLabel>
+            <Input id="m-id" value={i} onChange={(e) => { const value = e.target.value; setId(value); setManualName(!!value) }} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
+            <FieldDescription className="flex justify-between gap-3">
+              <span>{tr("按地址自动填好，可以改。显示在 MCP 列表里，也是每个工具名的前缀；小写字母、数字和 -。")}</span>
+              <span className="shrink-0 tabular-nums">{i.length}/24</span>
+            </FieldDescription>
+            {i && taken.includes(i) && <FieldError>{tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i])}</FieldError>}
+            {idBad && !taken.includes(i) && <FieldError>{tr("只能用小写字母、数字和 -。")}</FieldError>}
           </Field>
+          <Collapsible>
+            <div className="flex items-center justify-between gap-3">
+              <CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="gap-2"><ChevronDown />{tr("高级选项")}</Button></CollapsibleTrigger>
+              <span className="text-xs text-muted-foreground">{tr("描述、认证方式")}</span>
+            </div>
+            <CollapsibleContent className="pt-3">
+              <FieldGroup className="gap-4 [&_[data-slot=field-description]]:text-xs">
+                <Field>
+                  <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
+                  <Input id="m-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("公司 GitHub，acme 组织下的仓库")} />
+                  <FieldDescription>{tr("同一个服务装了不止一个时，Stevin 靠它区分。")}</FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel>{tr("认证方式")}</FieldLabel>
+                  <MenuSelect value={auth} onValueChange={setAuth} label={tr("认证方式")} className="w-full" options={[
+                    { value: "auto", label: tr("自动（第一次连接时由服务器决定）") }, { value: "none", label: tr("不需要") }, { value: "bearer", label: "Bearer token" }, { value: "oauth", label: "OAuth" },
+                  ]} />
+                  <FieldDescription>{tr("额外的请求头在连接时再填。")}</FieldDescription>
+                </Field>
+              </FieldGroup>
+            </CollapsibleContent>
+          </Collapsible>
         </FieldGroup>
-        <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
+        <Alert><Info /><AlertDescription>{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</AlertDescription></Alert>
         <DialogFooter>
-          <Button variant="outline" onClick={() => reset(false)}>{tr("取消")}</Button>
+          <Button variant="outline" onClick={() => close()}>{tr("取消")}</Button>
           <Button onClick={register}>{tr("注册并安装")}</Button>
         </DialogFooter>
       </DialogContent>
@@ -252,7 +270,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={BRAND_ICONS[m.id] ? <BrandIcon icon={BRAND_ICONS[m.id]} className="size-5" /> : <Server />}
+        media={BRAND_ICONS[m.id] ? <LogoBrand icon={BRAND_ICONS[m.id]} size="lg" /> : <Server />}
         title={m.name}
         // The same head as every second-level page: its state a dot in the meta line, ⋯ and the
         // switch at the far right; not installed yet, one 安装 button there.

@@ -5,12 +5,12 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Copy, ExternalLink, Eye, Info, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck, X } from "lucide-react"
+import { Code, Copy, ExternalLink, Eye, Info, Package, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck, X, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { CustomizeNav } from "@/components/customize"
+import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
-import { byName, FillerRows, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, ItemCard, ItemGrid, ItemRow, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -23,11 +23,11 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { brand, cn } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
 import { urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
+import { integrationsListQuery } from "@/lib/customize-queries"
 import { stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
 import { useSession } from "@/session"
 import slackLogo from "@/assets/providers/slack.png"
@@ -69,9 +69,14 @@ const FIELD: Record<string, { label: string; placeholder?: string; secret?: bool
 }
 const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.includes("secret") }
 const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
+const BUILTIN_ICON: Record<string, LucideIcon> = { code_exec: Code, code_packages: Package }
+const logoFallback = (p: Provider) => {
+  const Icon = BUILTIN_ICON[p.id]
+  return Icon ? <Icon /> : p.title.slice(0, 1)
+}
 
 function Logo({ p, size }: { p: Provider; size?: "default" | "lg" }) {
-  return <LogoTile size={size}><LogoImg src={p.logo} fallback={p.title.slice(0, 1)} /></LogoTile>
+  return <LogoTile size={size}><LogoImg src={p.logo} size={size} fallback={logoFallback(p)} /></LogoTile>
 }
 
 function useConnect(id: string) {
@@ -91,6 +96,13 @@ function useConnect(id: string) {
   })
 }
 
+// The grey line under a plugin's name: what kind of thing it is and how much it can do.
+function metaOf(p: Provider): string {
+  if (p.id === "code_exec" || p.id === "code_packages") return tr("内置")
+  const kind = p.kind === "channel" ? tr("聊天渠道") : p.kind === "toolkit" ? tr("工具") : ""
+  return [kind, p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
+}
+
 export function LiveIntegrationsPage({ sub }: { sub?: string }) {
   if (sub) return <LiveIntegration id={sub} />
   return <LiveIntegrationList />
@@ -98,12 +110,13 @@ export function LiveIntegrationsPage({ sub }: { sub?: string }) {
 
 function LiveIntegrationList() {
   const { can, me } = useSession()
-  const list = useQuery({ queryKey: ["integrations", "list"], queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"), refetchInterval: POLL })
-  const [view, setView] = useUrlState("view", "connected")
+  const list = useQuery({ ...integrationsListQuery, refetchInterval: POLL })
   const items = (list.data?.integrations ?? []).map(localized)
-  const rows = items.filter((p) => (view === "connected") === yours(p))
-  const tools = useListTools(rows, (p) => `${p.title} ${p.description}`, byName((p: Provider) => p.title))
-  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  const tools = useListTools(items, (p) => `${p.title} ${p.description} ${p.info?.account ?? ""} ${p.info?.workspace ?? ""}`, byName((p: Provider) => p.title))
+  const connected = tools.rows.filter(yours)
+  const available = tools.rows.filter((p) => !yours(p))
+  const counts = useCustomizeCounts()
+  const [expanded, setExpanded] = React.useState({ connected: false, available: false })
   useListed("integrations", tools.rows.map((p) => urlOf(`integrations/${p.id}`)))
   const write = can("integrations:write")
 
@@ -112,49 +125,39 @@ function LiveIntegrationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data} lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
-        { value: "connected", label: tr("已接入"), count: items.filter(yours).length },
-        { value: "available", label: tr("可接入"), count: items.filter((p) => !yours(p)).length },
-      ]}>
+      <ListToolbar loading={!list.data} primary={<CustomizeNav current="integrations" counts={counts.counts} loading={counts.loading} />}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
         </ListIcons>
       </ListToolbar>
-      {!list.data ? <ListSkeleton /> : view === "connected" && rows.length === 0 ? (
-        <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
-          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("available") }}>{tr("查看可接入的插件")}</Button>}
-        </PageEmpty>
-      ) : view === "available" && rows.length === 0 && !tools.searching ? (
-        <PageEmpty icon={<Plug />} title={tr("暂无可接入的插件")} description={tr("此工作区目前没有其他可接入的插件。")} />
-      ) : tools.rows.length ? (
-        <ListTable>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-40 max-sm:hidden">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.rows.map((p) => {
+      {!list.data ? <ListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
+        <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
+      ) : !connected.length && !available.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+        <div className="flex flex-col gap-6">
+          {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
+            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>
+            {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((p) => {
               const s = stateOf(p, label)
-              const mobileMeta = s.label
-              const rowMeta = yours(p) || !write || !p.connectable || p.blocked_by || (p.id === "slack" && me.user.role !== "owner") ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
-                      : <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openDetail("integrations", p.id) }}>{tr("连接")}</Button>
-              return (
-                <OpenableTableRow key={p.id} onOpen={() => openDetail("integrations", p.id)}>
-                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<Logo p={p} />} title={p.title} sub={p.session?.state === "error" ? p.session.detail ?? undefined : p.description} /></TableCell>
-                  <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
-                  <TableCell><RowMenu items={[{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} /></TableCell>
-                </OpenableTableRow>
-              )
+              const issue = p.session?.state === "error" ? p.session.detail : p.sso?.error || p.publish?.error
+              const meta = issue || [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
+              return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} meta={meta} metaTone={issue ? "danger" : undefined}
+                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("integrations", p.id)}
+                menu={<RowMenu items={[{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} />} />
             })}
-            <FillerRows paged={paged} cols={3} />
-          </TableBody>
-        </ListTable>
-      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
-      <TablePager paged={paged} />
+          </ListSection>}
+          {available.length > 0 && <ListSection id="available" title={tr("可接入")} count={available.length} action={available.length > 8 && !tools.searching
+            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [available.length])}</Button> : undefined}>
+            <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((p) => {
+              const canConnect = write && p.connectable && !p.blocked_by && (p.id !== "slack" || me.user.role === "owner")
+              return <ItemCard key={p.id} media={<Logo p={p} />} title={p.title} desc={p.description}
+                meta={metaOf(p)}
+                onOpen={() => openDetail("integrations", p.id)}
+                action={canConnect ? { label: tr("连接 {0}", [p.title]), onClick: () => openDetail("integrations", p.id) } : undefined} />
+            })}</ItemGrid>
+          </ListSection>}
+        </div>
+      )}
     </div>
   )
 }
@@ -194,7 +197,7 @@ function LiveIntegration({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<LogoImg src={p.logo} className="p-2" fallback={p.title.slice(0, 1)} />}
+        media={<LogoImg src={p.logo} size="lg" fallback={logoFallback(p)} />}
         title={p.title}
         meta={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
         actions={write && p.connectable && (p.connected || (slack && p.status === "installed")) && p.disconnectable !== false ? <HeadMore>
@@ -507,8 +510,8 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
         {editing ? <>
           <Input list={`repos-${p.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name" className="max-w-xs font-mono text-sm" aria-label={tr("默认仓库")} autoFocus />
           <datalist id={`repos-${p.id}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>
-          <Button size="sm" disabled={save.isPending || !draft.trim()} onClick={() => save.mutate(draft.trim())}>{tr("保存")}</Button>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{tr("取消")}</Button>
+          <Button disabled={save.isPending || !draft.trim()} onClick={() => save.mutate(draft.trim())}>{tr("保存")}</Button>
+          <Button variant="ghost" onClick={() => setEditing(false)}>{tr("取消")}</Button>
           {repos.isLoading && <span className="text-xs text-muted-foreground">{tr("正在加载仓库…")}</span>}
         </> : <>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
