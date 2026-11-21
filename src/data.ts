@@ -1,4 +1,5 @@
 import { tr } from "@/i18n"
+import type { Plans } from "@/lib/billing"
 export type TaskStatus = "running" | "review" | "done" | "failed" | "queued" | "cancelled"
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
@@ -338,6 +339,12 @@ export const plans = [
   { name: "Pro", credits: "10,000", tag: tr("适合认真干活的团队"), state: "current", bullets: [tr("包含 Free 全部功能"), tr("10 倍月度额度"), tr("优先支持")] },
   { name: "Max", credits: "100,000", tag: tr("适合重度依赖它的团队"), state: "upgrade", bullets: [tr("包含 Pro 全部功能"), tr("Pro 的 10 倍额度"), tr("优先支持")] },
 ] as const
+
+export const demoPlans: Plans["plans"] = [
+  { name: "free", credits_h: "1,000", state: "downgrade", action: "portal" },
+  { name: "pro", credits_h: "10,000", state: "current", action: "" },
+  { name: "max", credits_h: "100,000", state: "upgrade", action: "portal" },
+]
 
 // Extended workspace records for pagination, long content and mixed states.
 // Addable catalogs and integrations stay curated; do not expand them with density fixtures.
