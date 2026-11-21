@@ -508,7 +508,7 @@ function MicPermission() {
     catch { setState("denied"); toast.error(tr("没能打开麦克风。请在浏览器里允许使用麦克风。")) }
   }
   return (
-    <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始对话时浏览器会询问，也可以现在先允许。")}>
+    <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始通话时浏览器会询问，也可以现在先允许。")}>
       {state === "granted" ? <StatusBadge tone="ok">{tr("已允许")}</StatusBadge> : state === "denied" ? <StatusBadge tone="bad">{tr("已拒绝")}</StatusBadge> : <>
         <StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="outline" onClick={() => void ask()}>{tr("允许")}</Button>
       </>}

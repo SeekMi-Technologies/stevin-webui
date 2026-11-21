@@ -5,20 +5,20 @@ import { PageEmpty } from "@/components/page-table"
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowDown, AudioLines, BookOpen, Check, Circle, Headphones, Mic, MicOff, Phone, PhoneOff, TriangleAlert, X } from "lucide-react"
+import { ArrowDown, AudioLines, BookOpen, Check, Circle, Headphones, Mic, Phone, TriangleAlert, X } from "lucide-react"
 
 import { HeadMore } from "@/components/detail"
 import { VoiceLens } from "@/components/voice-lens"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group"
+import { CallControls } from "@/components/call-controls"
+import { useDraftGuard } from "@/components/draft-guard"
+import { CALL_LEAVE } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Toggle } from "@/components/ui/toggle"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api } from "@/lib/api"
@@ -29,8 +29,9 @@ type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_
 const HIFI_KEY = "stevin-live-hifi"
 const ERROR_TEXT: Record<CallError, string> = {
   unavailable: tr("实时对话暂时不可用，请稍后再试。"),
-  refused: tr("这次没能接通。刷新页面后再试一次。"),
-  mic: tr("没能打开麦克风。请在浏览器里允许使用麦克风。"),
+  refused: tr("这次没能接通，请再试一次。"),
+  network: tr("网络连接失败，检查网络后重试。"),
+  mic: tr("没能打开麦克风。在地址栏的网站设置里把麦克风改为「允许」，然后重试。"),
   dropped: tr("连接断了。网络恢复后再开始一次。"),
 }
 const STATE_LABEL: Record<string, string> = { running: tr("进行中"), confirm: tr("等你确认"), approval: tr("等待审批"), queued: tr("转飞书"), done: tr("已完成"), failed: tr("失败"), late: tr("通话后继续"), cancelled: tr("已放弃") }
@@ -107,12 +108,18 @@ export function LiveCallPage() {
     return () => window.removeEventListener("hl:mute", on)
   }, [call])
 
+  useDraftGuard(call.state !== "idle", CALL_LEAVE)
+  // A failed start hands the focus back to 开始通话, where the keyboard and a screen reader were.
+  const startButton = React.useRef<HTMLButtonElement>(null)
+  const begin = () => { setSecs(0); setEnded(null); void call.start() }
+  React.useEffect(() => { if (call.error && call.state === "idle") startButton.current?.focus() }, [call.error, call.state])
+
   const waiting = call.jobs.filter((j) => j.state === "confirm" || (j.state === "approval" && !!j.approval_id))
   const running = call.jobs.filter((j) => j.state === "running")
   // The model hears and speaks at once (full duplex), so a call has no "listening" or "speaking"
   // turn to show: only what stands apart from the talk itself — a decision it waits on, work running.
   const phase = waiting.length ? "waiting" : running.length ? "thinking" : "open"
-  const label = call.state === "connecting" ? tr("连接中") : call.state === "ending" ? tr("正在结束") : !live ? tr("准备好") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("在处理"), open: tr("通话中") }[phase]
+  const label = call.state === "connecting" ? tr("正在接通…") : call.state === "ending" ? tr("正在结束…") : !live ? tr("准备好") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("在处理"), open: tr("通话中") }[phase]
   // The line being said now: the one that changed last, not the one that began last — your
   // words keep arriving on a line that began before Stevin's reply did.
   const last = call.lines.reduce<typeof call.lines[number] | undefined>((a, l) => !a || (l.seen ?? l.at) >= (a.seen ?? a.at) ? l : a, undefined)
@@ -155,32 +162,31 @@ export function LiveCallPage() {
     <Alert><AudioLines /><AlertTitle>{tr("实时对话还没准备好")}</AlertTitle><AlertDescription>{tr("这个工作区的语音服务还没配置好。请联系管理员。")}</AlertDescription></Alert>
   )
   const controls = live || call.state === "ending" ? (
-    <ButtonGroup aria-label={tr("通话")} className="duration-200 animate-in fade-in zoom-in-95">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Toggle variant="outline" size="lg" pressed={call.muted} onPressedChange={call.setMuted} aria-label={call.muted ? tr("取消静音") : tr("静音")} className="bg-popover">{call.muted ? <MicOff /> : <Mic />}</Toggle>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="flex items-center gap-2">{call.muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
-      </Tooltip>
-      <ButtonGroupText role="timer" className="w-14 justify-center bg-popover font-normal text-muted-foreground tabular-nums">{mmss(secs)}</ButtonGroupText>
-      <Button variant="outline" size="icon-lg" className="bg-popover text-destructive hover:text-destructive" aria-label={tr("结束")} disabled={call.state === "ending"} onClick={call.stop}><PhoneOff /></Button>
-    </ButtonGroup>
+    <CallControls
+      muted={call.muted}
+      onMuted={call.setMuted}
+      clock={mmss(secs)}
+      onEnd={call.stop}
+      ending={call.state === "ending"}
+      className="duration-200 animate-in fade-in zoom-in-95"
+    />
   ) : (
-    <Button size="lg" className="px-4" disabled={call.state === "connecting"} onClick={() => { setSecs(0); setEnded(null); void call.start() }}>
-      {call.state === "connecting" ? <Spinner /> : <Mic />}{call.state === "connecting" ? tr("连接中") : tr("开始对话")}
+    <Button ref={startButton} size="lg" className="px-4 max-sm:h-12" disabled={call.state === "connecting"} onClick={begin}>
+      {call.state === "connecting" ? <Spinner /> : <Mic />}{call.state === "connecting" ? tr("正在接通…") : tr("开始通话")}
     </Button>
   )
   const errorNote = call.error && (
-    <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-2.5 dark:bg-destructive/10">
+    <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-2.5 has-data-[slot=alert-action]:pr-24 dark:bg-destructive/10">
       <TriangleAlert />
       <AlertDescription>{ERROR_TEXT[call.error]}</AlertDescription>
+      <AlertAction><Button variant="outline" size="sm" onClick={begin}>{tr("重试")}</Button></AlertAction>
     </Alert>
   )
   return (
     <div className={cn("-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3", view === "transcript" && "gap-4")}>
       <div className="flex shrink-0 items-center gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v); setAway(false) }}>
-          <TabsList>
+          <TabsList className="max-sm:group-data-horizontal/tabs:h-10">
             <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><AudioLines />{tr("语音")}</TabsTrigger>
             <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen />{tr("文字记录")}</TabsTrigger>
           </TabsList>
@@ -239,7 +245,8 @@ export function LiveCallPage() {
             {errorNote}
             <div className="relative flex min-h-0 w-full flex-1 flex-col">
             <ScrollArea ref={scroller} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
-              {!record.length ? <PageEmpty icon={<BookOpen />} description={tr("开始对话后，说过的话会出现在这里。")} /> : (
+              {/* With nothing said yet the controls belong to the empty state, not alone at the foot. */}
+              {!record.length ? <PageEmpty icon={<BookOpen />} description={tr("通话中说过的话会出现在这里。")}>{controls}</PageEmpty> : (
                 <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                   {record.map((r) => r.job ? <WorkItem key={`j-${r.job.id}`} job={r.job} onDecide={call.decide} /> : r.line ? (
                     <Item key={r.line.key} size="sm" className="p-0">
@@ -266,7 +273,7 @@ export function LiveCallPage() {
               </Tooltip>
             )}
             </div>
-            <div className="flex w-full shrink-0 justify-center px-1 pb-1">{controls}</div>
+            {record.length > 0 && <div className="flex w-full shrink-0 justify-center px-1 pb-1">{controls}</div>}
           </div>
         )}
       </div>

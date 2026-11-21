@@ -25,7 +25,7 @@ export type Job = {
   at: number
   deciding?: "yes" | "no" | ""; error?: string
 }
-export type CallError = "unavailable" | "refused" | "mic" | "dropped"
+export type CallError = "unavailable" | "refused" | "network" | "mic" | "dropped"
 
 const RATE = 24000
 const HIGHPASS_HZ = 150
@@ -162,17 +162,7 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     setLines([])
     setJobs([])
     setState("connecting")
-    let admission: { call_sid: string; stream_sid: string; token: string }
-    try {
-      const admit = () => fetch("/api/live/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
-      let res = await admit()
-      if (res.status === 401 && await restoreSession()) res = await admit()
-      if (gone()) return release(c)
-      if (res.status === 401) { window.location.assign("/login?next=/live"); return }
-      if (!res.ok) return fail(res.status === 503 ? "unavailable" : "refused", c)
-      admission = await res.json()
-    } catch { return fail("refused", c) }
-    if (gone()) return release(c)
+    // The microphone first: a refused one never asks core for a call it cannot use.
     try {
       const plain = !hifi
       c.mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: plain, autoGainControl: plain, echoCancellation: plain } })
@@ -188,6 +178,17 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       c.out = dest.stream
     } catch { return fail("mic", c) }
     if (gone()) return release(c)
+    let admission: { call_sid: string; stream_sid: string; token: string }
+    try {
+      const admit = () => fetch("/api/live/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" })
+      let res = await admit()
+      if (res.status === 401 && await restoreSession()) res = await admit()
+      if (gone()) return release(c)
+      if (res.status === 401) { window.location.assign("/login?next=/live"); return }
+      if (!res.ok) return fail(res.status === 503 ? "unavailable" : "refused", c)
+      admission = await res.json()
+    } catch { return fail("network", c) }
+    if (gone()) return release(c)
     try {
       const pc = new RTCPeerConnection()
       c.pc = pc
@@ -201,7 +202,13 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
         c.audio!.srcObject = e.streams[0]
         void c.audio!.play().catch(() => {})
       }
-      pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") fail("dropped", c) }
+      // The call is live once the audio path is up, not when the control socket opens: what is
+      // said before that is not heard.
+      pc.onconnectionstatechange = () => {
+        if (gone()) return
+        if (pc.connectionState === "failed") fail("dropped", c)
+        else if (pc.connectionState === "connected" && !c.ending) { setStartedAt((at) => at ?? Date.now()); setState((now) => now === "connecting" ? "live" : now) }
+      }
       await pc.setLocalDescription(await pc.createOffer())
       await iceGathered(pc)
     } catch { return fail("dropped", c) }
@@ -213,8 +220,6 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     ws.onopen = () => {
       if (gone()) return
       ws.send(JSON.stringify({ event: "start", call_sid: admission.call_sid, stream_sid: admission.stream_sid, token: admission.token, sdp: c.pc?.localDescription?.sdp ?? "" }))
-      setStartedAt(Date.now())
-      setState("live")
     }
     ws.onmessage = (e) => {
       if (gone()) return
