@@ -2,7 +2,7 @@ import { ChevronRight, ExternalLink } from "lucide-react"
 import type React from "react"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -40,6 +40,25 @@ function Fold({ title, note, className, defaultOpen, children }: { title: string
   )
 }
 
+// One bar a day, as the automations' charts: credits are counted per day, so nothing is drawn
+// between two days. Dates are M/D in both languages, evenly spaced from the first day.
+function DailyChart({ days }: { days: { date: string; credits: number }[] }) {
+  return (
+    <ChartContainer config={config} className="aspect-auto h-52 w-full">
+      <BarChart data={days} margin={{ left: 0, right: 4 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={16} interval="equidistantPreserveStart" />
+        <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+        <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+        <Bar isAnimationActive={false} dataKey="credits" fill="var(--color-credits)" radius={[2, 2, 0, 0]} maxBarSize={18} />
+      </BarChart>
+    </ChartContainer>
+  )
+}
+
+// The day chart and the per-model split side by side once the section is wide enough, both open.
+const charts = "grid items-start gap-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+
 export function UsagePage() {
   const { live } = useSession()
   return live ? <LiveUsage /> : <DemoUsage />
@@ -74,7 +93,7 @@ function LiveUsage() {
     </div>
   )
   const pct = Math.round(u.percent)
-  const days = u.daily.map((d) => ({ date: day(d.date), credits: d.credits }))
+  const days = u.daily.map((d) => ({ date: `${+d.date.slice(5, 7)}/${+d.date.slice(8, 10)}`, credits: d.credits }))
   const top = u.by_model[0]
   const billing = !!plans.data?.billing_enabled && can("billing:write")
   return (
@@ -97,6 +116,22 @@ function LiveUsage() {
           {pct >= 100 && <p className="text-xs text-destructive">{tr("本期额度已用完，新的任务会被拒绝，直到升级或下个周期。")}</p>}
         </CardContent>
       </Card>
+      <div className="@container"><div className={charts}>
+        <Fold title={tr("本期每日用量")} note={tr("今日 {0} credits", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])} defaultOpen>
+          <DailyChart days={days} />
+        </Fold>
+        {u.by_model.length > 0 && <Fold title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4" defaultOpen>
+          {u.by_model.map((m) => (
+            <div key={m.model} className="flex flex-col gap-1.5">
+              <div className="flex justify-between text-sm">
+                <span>{named(m.model)}</span>
+                <span className="text-muted-foreground tabular-nums">{m.credits.toLocaleString()} · {Math.round(m.share)}%</span>
+              </div>
+              <Progress aria-label={tr("模型 {0} 用量占比", [named(m.model)])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
+            </div>
+          ))}
+        </Fold>}
+      </div></div>
       {plans.data && plans.data.plans.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {plans.data.plans.map((p) => (
@@ -111,29 +146,6 @@ function LiveUsage() {
         </div>
       )}
       {plans.data && !plans.data.billing_enabled && <p className="text-xs text-muted-foreground">{tr("这个工作区没有接入在线支付；更换套餐请联系我们。")}</p>}
-      <div className="flex flex-col gap-6">
-        <Fold title={tr("本期每日用量")} note={tr("今日 {0} credits", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])} defaultOpen>
-          <ChartContainer config={config} className="aspect-auto h-48 w-full">
-            <AreaChart data={days} margin={{ left: 4, right: 4 }}>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-              <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
-              <Area isAnimationActive={false} dataKey="credits" type="monotone" fill="var(--color-credits)" fillOpacity={0.2} stroke="var(--color-credits)" strokeWidth={2} />
-            </AreaChart>
-          </ChartContainer>
-        </Fold>
-        {u.by_model.length > 0 && <Fold title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
-          {u.by_model.map((m) => (
-            <div key={m.model} className="flex flex-col gap-1.5">
-              <div className="flex justify-between text-sm">
-                <span>{named(m.model)}</span>
-                <span className="text-muted-foreground tabular-nums">{m.credits.toLocaleString()} · {Math.round(m.share)}%</span>
-              </div>
-              <Progress aria-label={tr("模型 {0} 用量占比", [named(m.model)])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
-            </div>
-          ))}
-        </Fold>}
-      </div>
     </div>
   )
 }
@@ -182,19 +194,11 @@ function DemoUsage() {
         </CardContent>
       </Card>
 
-      {/* One card per row (the daily chart, then the models), each the full width. */}
-      <div className="flex flex-col gap-6">
+      <div className="@container"><div className={charts}>
         <Fold title={tr("本期每日用量")} note={tr("今日 {0} credits", [todayCredits.toLocaleString()])} defaultOpen>
-            <ChartContainer config={config} className="aspect-auto h-48 w-full">
-              <AreaChart data={days} margin={{ left: 4, right: 4 }}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-                <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
-                <Area isAnimationActive={false} dataKey="credits" type="monotone" fill="var(--color-credits)" fillOpacity={0.2} stroke="var(--color-credits)" strokeWidth={2} />
-              </AreaChart>
-            </ChartContainer>
+          <DailyChart days={days} />
         </Fold>
-        <Fold title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="flex flex-col gap-4">
+        <Fold title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="flex flex-col gap-4" defaultOpen>
             {models.map((m) => {
               const share = used ? Math.round((m.credits / used) * 100) : 0
               return (
@@ -208,7 +212,7 @@ function DemoUsage() {
               )
             })}
         </Fold>
-      </div>
+      </div></div>
 
     </div>
   )
