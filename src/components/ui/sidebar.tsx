@@ -515,7 +515,8 @@ function SidebarMenuButton({
     />
   )
 
-  if (!tooltip) {
+  // No tooltips in the phone's drawer: an open one, even hidden, takes the first Esc.
+  if (!tooltip || isMobile) {
     return button
   }
 
