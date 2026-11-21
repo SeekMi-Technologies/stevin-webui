@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
@@ -321,10 +322,16 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         { value: "all", label: tr("全部|权限"), count: total },
         { value: "custom", label: tr("已修改|权限"), count: custom },
       ]}>
-        <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></TooltipTrigger>
-          <TooltipContent className="max-w-72">{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</TooltipContent>
-        </Tooltip>
+        {/* A popover, not a tooltip: it opens on a tap too, and stays while it is read. */}
+        <Popover>
+          <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></PopoverTrigger>
+          <PopoverContent align="end" collisionPadding={16}>
+            <PopoverHeader>
+              <PopoverTitle>{tr("这页怎么用")}</PopoverTitle>
+              <PopoverDescription>{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</PopoverDescription>
+            </PopoverHeader>
+          </PopoverContent>
+        </Popover>
         {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
             unfolding under the toolbar. */}
         <Button variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
