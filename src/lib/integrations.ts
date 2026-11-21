@@ -27,6 +27,8 @@ export type Provider = {
   connected: boolean
   status: string
   running: boolean
+  // The stored grant lacks scopes the app now asks for (Slack): an Owner must authorize again.
+  reauthorize?: boolean
   info: Record<string, string>
   publish: { state: PublishState; version: string | null; error: string | null; console_url: string } | null
   sso: { state: SsoState; brand: "feishu" | "lark"; error: string | null; redirect_url: string; manual_redirect: boolean; grant_url: string | null; console_url: string } | null

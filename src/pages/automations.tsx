@@ -1,6 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
+import { RunStrip, RunStripHead } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useRef, useState } from "react"
@@ -24,7 +25,8 @@ import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { announceSaved, DetailGrid, Prop, SidePanel, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
-import { FilterSelect } from "@/components/page-table"
+import { FilterSelect, PAGE_SIZE } from "@/components/page-table"
+import { pageSpan } from "@/lib/paging"
 import { TopBar } from "@/components/top-bar"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -334,23 +336,6 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
   )
 }
 
-// The list's 近 30 天 strip uses the same result colors as the detail chart.
-function RunStrip({ a, muted = false }: { a: Automation; muted?: boolean }) {
-  const days = runsOf(a, 30).days
-  const total = days.reduce((n, d) => n + d.ok + d.failed + d.skipped, 0)
-  const failures = days.reduce((n, d) => n + d.failed, 0)
-  if (!total) return <span className="text-xs text-muted-foreground">—</span>
-  return (
-    <div role="img" aria-label={`${muted ? `${tr("已停用")}，` : ""}${tr("近 30 天 {0} 次，{1} 次失败", [total, failures])}`} className="flex w-32 items-center gap-px">
-      {days.map((d) => {
-        const hasRuns = d.ok + d.failed + d.skipped > 0
-        const tone = muted ? (hasRuns ? "bg-muted-foreground/30" : "bg-muted-foreground/15") : d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted-foreground/15"
-        return <span key={d.k} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", tone)} />
-      })}
-    </div>
-  )
-}
-
 // An automation's runs (illustrative, derived from its id): for each of the last 90 days, how
 // many went through, failed or were skipped (over the rate limit), and the credits they used;
 // a schedule runs on its own days, the other kinds as often as its 7-day count says. Today is
@@ -414,7 +399,6 @@ const runsConfig = {
   skipped: { label: tr("跳过|结果"), color: "var(--chart-3)" },
 } satisfies ChartConfig
 const usageConfig = { credits: { label: tr("积分"), color: "var(--chart-1)" } } satisfies ChartConfig
-const PAGE = 8
 
 // A person, a group chat or a trigger in the side panel: a small tile, then the name.
 function Who({ name, icon, note }: { name: React.ReactNode; icon?: React.ReactNode; note?: string }) {
@@ -444,11 +428,11 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     toast(tr("已删除这条自动化"))
   }
   // As skills and MCP: 已添加 (yours) and 可添加 (templates the workspace can add).
-  const [view, setView] = useUrlState("view", "yours")
+  const [view, setView] = useUrlState("view", "added")
   const [added, setAdded] = useState<string[]>([])
   const catalog = automationCatalog.filter((t) => !added.includes(t.key))
   type Row = Automation | (typeof automationCatalog)[number]
-  const tools = useListTools<Row>(view === "yours" ? items : catalog, (r) => `${r.name} ${r.goal}`, byName((r: Row) => r.name))
+  const tools = useListTools<Row>(view === "added" ? items : catalog, (r) => `${r.name} ${r.goal}`, byName((r: Row) => r.name))
   const paged = usePaged<Row>(tools.rows, `${view}|${tools.key}`)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
@@ -482,15 +466,15 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
 
   const empty = (
     <PageEmpty icon={<Zap />} title={tr("创建第一个自动化")} description={tr("选择模板，设置时间或触发条件，再启用自动化。")}>
-      <Button variant="secondary" onClick={() => setView("discover")}>{tr("查看可添加的自动化")}</Button>
+      <Button variant="secondary" onClick={() => setView("available")}>{tr("查看可添加的自动化")}</Button>
     </PageEmpty>
   )
 
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar value={view} onValueChange={setView} tabs={[
-        { value: "yours", label: tr("已添加|自动化"), count: items.length },
-        { value: "discover", label: tr("可添加|自动化"), count: catalog.length },
+        { value: "added", label: tr("已添加|自动化"), count: items.length },
+        { value: "available", label: tr("可添加|自动化"), count: catalog.length },
       ]}>
         {/* 🔍 and ⇅ (as Claude's lists), then 新建自动化, on the segments' line at its right end. */}
         <ListIcons>
@@ -499,18 +483,18 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
         </ListIcons>
         <Button onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
       </ListToolbar>
-      {view === "yours" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
+      {view === "added" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
       <ListTable>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>{tr("名称")}</TableHead>
-            {view === "yours" ? (<>
-              <TableHead className="hidden w-36 md:table-cell">{tr("近 30 天")}</TableHead>
+            {view === "added" ? (<>
+              <TableHead className="hidden w-48 md:table-cell"><RunStripHead /></TableHead>
               <TableHead className="hidden w-36 sm:table-cell">{tr("上次触发")}</TableHead>
             </>) : (
               <TableHead className="hidden w-56 md:table-cell">{tr("触发条件")}</TableHead>
             )}
-            {view === "discover" && <TableHead className="w-24" />}
+            {view === "available" && <TableHead className="w-24" />}
             <TableHead className="w-12" />
           </TableRow>
         </TableHeader>
@@ -529,7 +513,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
             return (
               <OpenableTableRow key={a.id} className={cn(!a.enabled && "grayscale [&_td]:text-muted-foreground [&_td_.text-foreground]:text-muted-foreground [&_td_svg]:text-muted-foreground")} onOpen={() => openDetail("automations", a.id)}>
                 <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={<span className="flex min-w-0 items-center gap-2"><span className="truncate">{`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}`}</span>{!a.enabled && <span className="shrink-0 text-xs text-muted-foreground">· {tr("已停用")}</span>}</span>} /></TableCell>
-              <TableCell className="hidden md:table-cell"><RunStrip a={a} muted={!a.enabled} /></TableCell>
+              <TableCell className="hidden md:table-cell"><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></TableCell>
                 <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
                 <TableCell>
                   <RowMenu items={[
@@ -619,7 +603,8 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const [range, setRange] = useState("30")
   const [result, setResult] = useState("all")
   const runLog = useRef<HTMLDivElement>(null)
-  const [shownCount, setShownCount] = useState(PAGE)
+  // 运行记录 grows a page at a time, by the lists' own rule: 10 rows, a tail of 5 or fewer with them.
+  const [shownPages, setShownPages] = useState(1)
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
   const st = settingsOf(a)
@@ -630,6 +615,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const credits = days.reduce((x, d) => x + d.credits, 0)
   const failureCount = runs.filter((r) => r.result === "failed").length
   const listed = runs.filter((r) => result === "all" || r.result === result)
+  const shown = pageSpan(shownPages, listed.length, PAGE_SIZE)[1]
   const rangeLabel = label(RANGES, range)
   return (
     <div className="flex flex-col gap-8">
@@ -710,7 +696,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                 <TabsTrigger value="usage" aria-controls={undefined} className="px-3">{tr("用量")}</TabsTrigger>
               </TabsList>
             </Tabs>
-            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownCount(PAGE) }} options={RANGES} label={tr("时间范围")} align="end" className="ml-auto" />
+            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" className="ml-auto" />
           </div>
           <Card>
             <CardHeader>
@@ -720,7 +706,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   : tr("{0} 积分 · 平均每次 {1}", [credits.toLocaleString(), total ? Math.round(credits / total) : 0])}
               </CardTitle>
               <CardDescription>{rangeLabel}</CardDescription>
-              {tab === "runs" && failureCount > 0 && <CardAction><Button variant="outline" size="sm" onClick={() => { setResult("failed"); setShownCount(PAGE); requestAnimationFrame(() => { runLog.current?.scrollIntoView({ behavior: "smooth", block: "start" }); runLog.current?.focus({ preventScroll: true }) }) }}>{tr("查看失败记录 {0}", [failureCount])}</Button></CardAction>}
+              {tab === "runs" && failureCount > 0 && <CardAction><Button variant="outline" size="sm" onClick={() => { setResult("failed"); setShownPages(1); requestAnimationFrame(() => { runLog.current?.scrollIntoView({ behavior: "smooth", block: "start" }); runLog.current?.focus({ preventScroll: true }) }) }}>{tr("查看失败记录 {0}", [failureCount])}</Button></CardAction>}
             </CardHeader>
             <CardContent>
               {tab === "runs" ? (
@@ -752,19 +738,20 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         </section>
         {/* The run log: a little more room than other cards (20 at the sides, taller rows) and
             one line a run; why a run failed or was skipped is the result's tooltip. */}
-        <Card ref={runLog} tabIndex={-1} aria-label={tr("运行记录")} className="scroll-mt-16 outline-none focus-visible:ring-2 focus-visible:ring-ring [--card-spacing:--spacing(5)]">
+        <Card ref={runLog} tabIndex={-1} aria-label={tr("运行记录")} // The table ends at the card's own edge: no band of padding under its last row.
+          className="scroll-mt-16 pb-0 outline-none focus-visible:ring-2 focus-visible:ring-ring [--card-spacing:--spacing(5)]">
           <CardHeader>
             <CardTitle>{tr("运行记录")}</CardTitle>
             <CardDescription>{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("尚无运行记录")}</CardDescription>
             <CardAction className="flex items-center gap-2">
-              {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownCount(PAGE) }} all={tr("全部结果")} label={tr("结果")}
+              {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
                 options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
               <Button variant="outline" onClick={run} aria-label={tr("立即运行")} className="max-sm:size-8 max-sm:p-0"><Play className="sm:hidden" /><Play data-icon="inline-start" className="max-sm:hidden" /><span className="max-sm:hidden">{tr("立即运行")}</span></Button>
             </CardAction>
           </CardHeader>
           <CardContent className="px-0">
-            {runs.length === 0 ? <p className="px-5 text-muted-foreground">{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</p>
-              : listed.length === 0 ? <p className="px-5 text-muted-foreground">{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</p> : <>
+            {runs.length === 0 ? <p className="px-5 pb-5 text-muted-foreground">{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</p>
+              : listed.length === 0 ? <p className="px-5 pb-5 text-muted-foreground">{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</p> : <>
               {/* The table runs to the card's edges, its rows inset 20 like the card's head, so
                   the first column doesn't sit pinned to the card's left line. */}
               <Table className="[&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
@@ -777,7 +764,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {listed.slice(0, shownCount).map((r) => {
+                  {listed.slice(0, shown).map((r) => {
                     const t = ts[r.t]
                     const I = TRIGGER_ICON[t.trigger]
                     const badge = <StatusBadge tone={RESULT_TONE[r.result]}>{RESULT_LABEL[r.result]}</StatusBadge>
@@ -811,9 +798,9 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   })}
                 </TableBody>
               </Table>
-              {listed.length > shownCount && (
-                <Button variant="ghost" className="mx-5 mt-2 w-[calc(100%-2.5rem)] text-muted-foreground" onClick={() => setShownCount((n) => n + PAGE)}>
-                  {tr("再显示 {0} 条", [Math.min(PAGE, listed.length - shownCount)])}
+              {listed.length > shown && (
+                <Button variant="ghost" className="mx-5 my-2 w-[calc(100%-2.5rem)] text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
+                  {tr("再显示 {0} 条", [pageSpan(shownPages + 1, listed.length, PAGE_SIZE)[1] - shown])}
                 </Button>
               )}
             </>}

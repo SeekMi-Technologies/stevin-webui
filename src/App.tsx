@@ -17,9 +17,9 @@ import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { canonicalUrl, interceptLinks, pathOf, routeOf } from "@/lib/router"
+import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf, urlOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
-import { useUsage } from "@/lib/billing"
+import { planLabel, useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
@@ -32,6 +32,7 @@ import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE_IDS } from "@/components/customize"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
+import { useHasDetailHead } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { lazyPage } from "@/lib/lazy-page"
 import { ListSkeleton } from "@/components/page-table"
@@ -58,8 +59,8 @@ const NAV = [
     ],
   },
   {
-    // 技能, 插件 and MCP are one sidebar entry, 自定义 (as Claude's Customize): each keeps its
-    // own address (/skills, /plugins, /mcps), and the page switches between them.
+    // 技能, 插件 and MCP are one sidebar entry, 自定义 (as Claude's Customize): one address,
+    // /customize, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
       { id: "integrations", label: tr("插件"), icon: Plug, page: IntegrationsPage },
@@ -127,11 +128,11 @@ function usePathRoute() {
   const read = () => {
     const url = canonicalUrl(location.pathname, location.search, location.hash)
     if (url) history.replaceState(history.state, "", url)
-    const route = routeOf(location.pathname, location.hash)
+    const route = routeOf(location.pathname, location.hash, location.search)
     const section = settingsSection(route)
     if (!section) return route
     const canonical = settingsRoute(section)
-    if (route !== canonical) history.replaceState(history.state, "", pathOf(canonical) + location.search)
+    if (route !== canonical) history.replaceState(history.state, "", urlOf(canonical, location.search))
     return canonical
   }
   const [route, setRoute] = useState(read)
@@ -170,6 +171,10 @@ function usePathRoute() {
   }, [guard.dirty, guard.request])
   return route
 }
+
+// One row, wherever the console lists places to go: the sidebar, the account menu and the
+// sections of 设置 share a height (32), the icon's gap (8) and the inset (10), 2 apart.
+const MENU_ROW = "h-8 gap-2 px-2.5"
 
 // The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
 // 自定义 opens the first of 插件 / 技能 / MCP they can reach, and hides when they reach none.
@@ -213,22 +218,22 @@ function AppSidebar({ route }: { route: string }) {
           on one line, and the bar's hairline falls above 搜索. Collapsed, only the toggle is left. */}
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
-          <SidebarMenuItem className="flex items-center gap-1">
+          <SidebarMenuItem className="flex min-w-0 items-center gap-1">
             <SidebarMenuButton tooltip={{ children: open ? tr("收起侧栏") : tr("展开侧栏"), hidden: false }} aria-label={open ? tr("收起侧栏") : tr("展开侧栏")} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
               <PanelLeft />
             </SidebarMenuButton>
-            <a href="/" aria-label="Stevin" className="flex items-center text-foreground group-data-[collapsible=icon]:hidden">
+            <a href="/" aria-label="Stevin" className="flex shrink-0 items-center text-foreground group-data-[collapsible=icon]:hidden">
               <StevinWordmark className="h-4 w-auto" />
             </a>
             {/* The organisation you're in, right after the mark (Stevin / the org's name from /api/me); it opens
                 设置 → 工作区. Hidden with the mark when the sidebar folds. */}
-            <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
-              <span className="ml-1 text-muted-foreground/60" aria-hidden="true">/</span>
+            <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
+              <span className="ml-1 shrink-0 text-muted-foreground/60" aria-hidden="true">/</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
                     // stays centred in its own hover box.
-                    className="h-6 min-w-0 translate-y-[3px] px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
+                    className="h-6 min-w-0 shrink translate-y-[3px] justify-start px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
                     <span className="truncate">{orgName}</span>
                   </Button>
                 </TooltipTrigger>
@@ -263,30 +268,35 @@ function AppSidebar({ route }: { route: string }) {
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="lg" tooltip={tr("账号")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-7"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="min-w-0 truncate text-sm group-data-[collapsible=icon]:hidden"><span className="font-medium">{displayName}</span>{me.plan_name && <><span className="mx-1.5 text-muted-foreground/60">/</span><span className="text-muted-foreground">{me.plan_name}</span></>}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium group-data-[collapsible=icon]:hidden">{displayName}</span>
+                  {me.plan_name && <Badge variant="secondary" className="shrink-0 font-normal group-data-[collapsible=icon]:hidden">{planLabel(me.plan_name)}</Badge>}
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
                   <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="min-w-60">
+              <DropdownMenuContent side="top" align="start" className="flex w-60 flex-col gap-0.5 p-1.5">
                 {/* Who you are: your name with your plan at the right, then the company and your
                     role in it on one grey line. */}
-                <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-                  <span className="flex items-center justify-between gap-2 font-medium text-foreground">{displayName}{me.plan_name && <Badge variant="secondary" className="font-normal">{me.plan_name}</Badge>}</span>
-                  <span className="text-xs text-muted-foreground">{[me.org_name, role].filter(Boolean).join(" · ")}</span>
+                <DropdownMenuLabel className="flex min-w-0 items-center gap-2.5 px-2.5 py-1.5 font-normal">
+                  <Avatar aria-hidden="true" className="size-8 shrink-0"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium text-foreground" title={displayName}>{displayName}</span>
+                    <span className="truncate text-xs text-muted-foreground">{[me.plan_name && planLabel(me.plan_name), role].filter(Boolean).join(" · ")}</span>
+                  </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 py-2">
-                  <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>{tr("本月额度 {0}%", [quotaPercent])}</span>
-                    <span>{tr("剩 {0} 天", [daysRemaining])}</span>
+                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 px-2.5 py-2">
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span>{tr("本月额度")}</span>
+                    <span className="font-medium">{tr("已用 {0}%", [quotaPercent])}</span>
                   </span>
                   <Progress aria-label={tr("本月额度 {0}%", [quotaPercent])} value={Math.min(100, quotaPercent)} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
+                  <span className="text-xs text-muted-foreground">{tr("{0} 天后重置", [daysRemaining])}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator /></>}
-                <DropdownMenuItem onSelect={() => openSettings()}><Settings />{tr("设置")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings />{tr("设置")}</DropdownMenuItem>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Sun />{tr("外观")}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger className={MENU_ROW}><Sun />{tr("外观")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
                       <DropdownMenuRadioItem value="light"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
@@ -296,7 +306,7 @@ function AppSidebar({ route }: { route: string }) {
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Languages />{tr("语言")}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger className={MENU_ROW}><Languages />{tr("语言")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
                       <DropdownMenuRadioItem value="zh">中文</DropdownMenuRadioItem>
@@ -305,7 +315,7 @@ function AppSidebar({ route }: { route: string }) {
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => void signOut()}><LogOut />{tr("退出登录")}</DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onSelect={() => void signOut()} className={MENU_ROW}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first"><Settings /></SidebarMenuButton>
@@ -321,6 +331,15 @@ function AppSidebar({ route }: { route: string }) {
 function PageGate({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   const { visible, can } = useSession()
   return visible(id) ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
+}
+
+// /customize with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
+// entry opens. With none, 插件's own no-access page answers.
+function CustomizeRedirect() {
+  const { visible } = useSession()
+  const first = CUSTOMIZE_IDS.find(visible) ?? CUSTOMIZE_IDS[0]
+  useEffect(() => { navigate(first, { replace: true, search: location.search }) }, [first])
+  return null
 }
 
 export default function App() {
@@ -343,6 +362,7 @@ export default function App() {
     return () => vp.removeEventListener("scroll", on)
   }, [route])
   useShortcuts()
+  const hasDetailHead = useHasDetailHead()
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
   const online = useOnline()
@@ -369,6 +389,7 @@ export default function App() {
   }, [base, sub, online, section])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
+  if (base === "customize") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)
@@ -398,14 +419,17 @@ export default function App() {
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
                 {detail ? (
-                  // A second-level page: no breadcrumb (its name is in the page's own head right
-                  // under it); as Claude's plugin and connector pages, ← and the list it belongs to.
+                  // A second-level page: ← and the list it belongs to, as its breadcrumb (as Claude's
+                  // plugin and connector pages). The record's name is the h1, in the page's own
+                  // head right under it; until that head is drawn the bar holds a hidden one.
                   <>
-                    <a href={pathOf(cur.id)} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
-                      <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
-                      <span className="truncate">{cur.label}</span>
-                    </a>
-                    <h1 className="sr-only">{detail}</h1>
+                    <nav aria-label={tr("面包屑")} className="flex min-w-0">
+                      <a href={pathOf(cur.id)} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                        <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
+                        <span className="truncate">{cur.label}</span>
+                      </a>
+                    </nav>
+                    {!hasDetailHead && <h1 className="sr-only">{detail}</h1>}
                   </>
                 ) : (
                   <h1 className="shrink-0 text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>

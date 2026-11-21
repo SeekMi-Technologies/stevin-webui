@@ -57,6 +57,8 @@ const LIVE_PAGE = PAGE_SIZE
 // Neighbouring finished runs of one automation, as one row: a routine firing every few minutes
 // would otherwise fill the page with its own name. Anything still asking for attention (running,
 // awaiting approval, failed) stays a row of its own. 
+// Unfolded, a run of them shows its latest few; the rest are in the automation's own run log.
+const SHOWN_RUNS = 5
 const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
   const last = out[out.length - 1]
   if (t.automation && t.status === "done" && last?.[0].status === "done" && last[0].automation === t.automation) last.push(t)
@@ -206,7 +208,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const count = (f: TaskFilter) => live ? feed.data?.counts[f] ?? 0 : items.filter(FILTERS.find((x) => x.id === f)!.match).length
   const total = live ? feed.data?.counts.all ?? 0 : items.length
   const tools = useListTools(all, (t) => t.title, byName((t: Task) => t.title))
-  const clientPaged = usePaged(tools.rows, `${filter}|${tools.key}`)
+  // Live pages come from the task feed, not from the address: `page` is left alone there.
+  const clientPaged = usePaged(live ? [] : tools.rows, `${filter}|${tools.key}`)
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
 
   const ids = tools.rows.map((t) => String(t.id))
@@ -441,7 +444,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
                       <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{head.day === tr("今天") ? head.time : head.day}</TableCell>
                       <TableCell><span className="flex size-8 items-center justify-center text-muted-foreground"><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></span></TableCell>
                     </OpenableTableRow>
-                    {open && g.map((t) => row(t, true))}
+                    {open && g.slice(0, SHOWN_RUNS).map((t) => row(t, true))}
+                    {open && g.length > SHOWN_RUNS && (
+                      <TableRow className="bg-muted/30 hover:bg-muted/30">
+                        <TableCell colSpan={5} className="pl-6!">
+                          <a href={`/automations/${head.automation}`} className="inline-flex items-center gap-0.5 rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring">{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
+                        </TableCell>
+                      </TableRow>
+                    )}
                   </Fragment>
                 )
               })

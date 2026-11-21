@@ -15,6 +15,7 @@ import { Block, DetailGrid, DetailHead, EditActions, HeadMore, openDetail, useLi
 import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
+import { RunStrip, RunStripHead } from "@/components/run-strip"
 import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
@@ -38,7 +39,6 @@ import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
-import { cn } from "@/lib/utils"
 import { stamp } from "@/lib/tasks"
 import { useSession } from "@/session"
 import { ListSkeleton, LoadError } from "@/components/page-table"
@@ -63,17 +63,8 @@ const triggerBrief = (t: CoreTrigger, described?: string) => {
   return rest ? `${label} · ${rest}` : label
 }
 const count = (d: Record<string, string | number>, k: string) => Number(d[k]) || 0
-// One bar a day, coloured by the worst thing that happened on it.
-function RunStrip({ days }: { days?: Record<string, string | number>[] }) {
-  const total = (days ?? []).reduce((n, d) => n + count(d, "succeeded") + count(d, "failed") + count(d, "skipped") + count(d, "rejected"), 0)
-  const failures = (days ?? []).reduce((n, d) => n + count(d, "failed"), 0)
-  if (!days?.length || !total) return <span className="text-xs text-muted-foreground">—</span>
-  return (
-    <div role="img" aria-label={tr("近 30 天 {0} 次，{1} 次失败", [total, failures])} className="flex w-32 items-center gap-px">
-      {days.map((d) => <span key={String(d.day)} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", count(d, "failed") ? "bg-destructive" : count(d, "skipped") + count(d, "rejected") ? "bg-chart-3" : count(d, "succeeded") ? "bg-chart-2" : "bg-muted-foreground/15")} />)}
-    </div>
-  )
-}
+// core's daily counts as the strip reads them; a delivery it turned away counts as skipped.
+const stripDays = (days?: Record<string, string | number>[]) => days?.map((d) => ({ key: String(d.day), ok: count(d, "succeeded"), failed: count(d, "failed"), skipped: count(d, "skipped") + count(d, "rejected") }))
 const eventDriven = (a: { triggers: CoreTrigger[] }) => a.triggers.some((t) => t.type !== "schedule")
 // core stores the cap as {"max_runs": n, "window_minutes": 60}; "{}" is uncapped.
 const maxRuns = (raw?: string) => { try { return (JSON.parse(raw || "{}") as { max_runs?: number }).max_runs || undefined } catch { return undefined } }
@@ -126,7 +117,7 @@ function LiveAutomationList() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-36 md:table-cell">{tr("近 30 天")}</TableHead>
+              <TableHead className="hidden w-48 md:table-cell"><RunStripHead /></TableHead>
               <TableHead className="w-36 max-sm:hidden">{tr("上次触发")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
@@ -139,7 +130,7 @@ function LiveAutomationList() {
               return (
                 <OpenableTableRow key={a.id} onOpen={() => openDetail("automations", a.id)}>
                   <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<LogoTile><Icon /></LogoTile>} title={a.title} sub={a.triggers.length ? `${triggerBrief(a.triggers[0], a.describe[0])}${a.triggers.length > 1 ? tr(" 等 {0} 个触发条件", [a.triggers.length]) : ""}` : undefined} /></TableCell>
-                  <TableCell className="hidden md:table-cell"><RunStrip days={a.spark} /></TableCell>
+                  <TableCell className="hidden md:table-cell"><RunStrip days={stripDays(a.spark)} /></TableCell>
                   <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
                   <TableCell>
                     <RowMenu items={[

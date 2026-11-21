@@ -29,7 +29,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
-import { navigate } from "@/lib/router"
+import { navigate, normalizedRouteUrl, routeOf } from "@/lib/router"
 
 // The list a second-level page was opened from, as it stood then (its segment, search and
 // sort), by the addresses of its rows: what ↑ and ↓ in the page's head step through. Kept for
@@ -41,13 +41,15 @@ export function useListed(base: string, urls: string[]) {
   React.useEffect(() => { try { sessionStorage.setItem(LISTED + base, key) } catch { /* private mode */ } }, [base, key])
 }
 function stepOf() {
-  // A name in an address may stand escaped or not, by who wrote it.
-  const plain = (url: string) => { try { return decodeURI(url) } catch { return url } }
+  const route = routeOf(location.pathname, location.hash, location.search)
   let urls: string[] = []
-  try { urls = (sessionStorage.getItem(LISTED + location.pathname.split("/")[1]) ?? "").split("\n").filter(Boolean) } catch { /* private mode */ }
-  const at = urls.map(plain).indexOf(plain(location.pathname + location.search))
+  try { urls = (sessionStorage.getItem(LISTED + route.split("/")[0]) ?? "").split("\n").filter(Boolean) } catch { /* private mode */ }
+  const at = urls.map(normalizedRouteUrl).indexOf(normalizedRouteUrl(location.pathname + location.search + location.hash))
   if (at < 0 || urls.length < 2) return null
-  const to = (url?: string) => url ? () => navigate(url.slice(1)) : undefined
+  const to = (url?: string) => url ? () => {
+    const next = new URL(url, location.origin)
+    navigate(routeOf(next.pathname, next.hash, next.search), { search: next.search })
+  } : undefined
   return { previous: to(urls[at - 1]), next: to(urls[at + 1]) }
 }
 
@@ -70,6 +72,14 @@ export function HeadStep({ previous, next }: { previous?: () => void; next?: () 
   )
 }
 
+// A record's head is the page's h1. The shell asks whether one is on the page, and draws its
+// own hidden h1 only when none is (a list has its visible one; a record still loading has none).
+let heads = 0
+const headListeners = new Set<() => void>()
+const subscribeHeads = (on: () => void) => { headListeners.add(on); return () => { headListeners.delete(on) } }
+const countHead = (by: number) => { heads += by; headListeners.forEach((on) => on()) }
+export const useHasDetailHead = () => React.useSyncExternalStore(subscribeHeads, () => heads > 0, () => false)
+
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
   // The entity's tile.
   media?: React.ReactNode
@@ -87,11 +97,20 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   // Not while the page is its own form: leaving would drop the draft.
   const step = editTitle ? null : stepOf()
   const titleId = React.useId()
+  // A new record has no name yet: the shell's own heading (新建自动化) stands until it has one.
+  const named = !editTitle || !!(editTitle.value || title)
+  React.useEffect(() => {
+    if (!named) return
+    countHead(1)
+    return () => countHead(-1)
+  }, [named])
   return (
     <header className="flex flex-wrap items-start gap-4">
       {media && <LogoTile size="lg">{media}</LogoTile>}
       <div className={cn("flex min-w-40 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
         {editTitle?.showLabel && <FieldLabel htmlFor={titleId}>{editTitle.label}</FieldLabel>}
+        {/* While the name is a field, the heading is still there for a screen reader. */}
+        {editTitle && named && <h1 className="sr-only">{editTitle.value || title}</h1>}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {editTitle ? (
             <Input id={titleId} value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.showLabel ? undefined : editTitle.label} aria-invalid={editTitle.invalid || undefined}
@@ -100,7 +119,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
               // only on hover and focus.
               className="-ml-2 h-7 max-w-2xl border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
           ) : (
-            <h2 className="truncate text-xl font-semibold">{title}</h2>
+            <h1 className="truncate text-xl font-semibold">{title}</h1>
           )}
           {badge}
         </div>

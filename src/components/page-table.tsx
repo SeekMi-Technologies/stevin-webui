@@ -9,6 +9,7 @@ import { MenuSelect } from "@/components/menu-select"
 //   page's TableHead classes), the name takes the rest, so paging never moves a column.
 // - CompactTable: records you read (a run log, invoices), in a Card: 8 above and below each
 //   row, every cell in the primary ink.
+import { pageCount, pageSpan } from "@/lib/paging"
 import { useUrlState } from "@/lib/url-state"
 import { TopBar } from "@/components/top-bar"
 import * as React from "react"
@@ -88,14 +89,13 @@ export function LogoImg({ src, fallback, className }: { src?: string | null; fal
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
 // line) and a line under it (13, secondary).
-export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub, mobileMeta }: {
+export function NameCell({ media, icon, title, sub, subTitle, badge, mobileMeta }: {
   media?: React.ReactNode
   icon?: React.ReactNode
   title: React.ReactNode
   sub?: React.ReactNode
   subTitle?: string
   badge?: React.ReactNode
-  wrapSub?: boolean
   mobileMeta?: React.ReactNode
 }) {
   return (
@@ -107,7 +107,7 @@ export function NameCell({ media, icon, title, sub, subTitle, badge, wrapSub, mo
           <span title={typeof title === "string" ? title : undefined} className="min-w-0 truncate text-sm font-medium text-foreground">{title}</span>
           {badge}
         </div>
-        {sub && <div title={subTitle ?? (typeof sub === "string" ? sub : undefined)} className={cn("truncate text-xs text-muted-foreground", wrapSub && "max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]", mobileMeta != null && "max-sm:hidden")}>{sub}</div>}
+        {sub && <div title={subTitle ?? (typeof sub === "string" ? sub : undefined)} className={cn("truncate text-xs text-muted-foreground", mobileMeta != null && "max-sm:hidden")}>{sub}</div>}
         {mobileMeta != null && <div className="truncate text-xs text-muted-foreground sm:hidden">{mobileMeta}</div>}
       </div>
     </div>
@@ -389,22 +389,26 @@ export function NoMatch({ onClear, inCard, searchOnly, className }: {
 }
 
 
-// Every list pages at 10 rows. `resetKey` (the segment, a filter) sends it back to page 1.
+// Every list pages at 10 rows; a last page of 5 or fewer joins the one before it (lib/paging).
+// `resetKey` (the segment, a filter) sends it back to page 1.
 export const PAGE_SIZE = 10
 export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {
   const [stored, store] = useUrlState("page", "1")
   // A changed filter starts again at page 1, in the address too.
   const [key, setKey] = React.useState(resetKey)
   if (key !== resetKey) { setKey(resetKey); store("1") }
-  const pages = Math.max(1, Math.ceil(all.length / size))
+  const pages = pageCount(all.length, size)
   // The page asked for holds in the address while the rows are still being read.
   const page = key === resetKey ? Math.min(Math.max(1, Math.floor(Number(stored)) || 1), pages) : 1
-  const start = (page - 1) * size
-  const rows = all.slice(start, start + size)
+  const [start, end] = pageSpan(page, all.length, size)
+  const rows = all.slice(start, end)
+  // Once the rows are in, a page past the last one (a stale or shared link) is corrected in the address too.
+  const stale = all.length > 0 && key === resetKey && stored !== "1" && stored !== String(page)
+  React.useEffect(() => { if (stale) store(String(page)) }, [stale, page, store])
   return {
     rows, page, pages, total: all.length, start,
     // A short last page is topped up to a full page's height, so turning to it never shortens the page.
-    filler: pages > 1 ? size - rows.length : 0,
+    filler: pages > 1 ? Math.max(0, size - rows.length) : 0,
     setPage: (p: number) => store(String(p)),
   }
 }

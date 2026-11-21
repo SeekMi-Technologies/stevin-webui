@@ -1,6 +1,6 @@
 // The skills page on core's data. The list is the team's skills (the repository's, and any an
 // administrator published) and your own; an administrator also sees everyone else's personal
-// ones, to publish. A skill's page is /skills/<publisher>/<name>: its SKILL.md, reference files,
+// ones, to publish. A skill's page is /customize?tab=skills&details=<publisher>/<name>: its SKILL.md, reference files,
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
@@ -32,7 +32,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Textarea } from "@/components/ui/textarea"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
-import { navigate } from "@/lib/router"
+import { navigate, urlOf } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow, type SkillsView } from "@/lib/skills"
 import { stamp } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
@@ -101,9 +101,9 @@ function LiveSkillList() {
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
   })
-  const urlOf = (s: SkillRow) => `/skills/${skillPath(s)}${view === "others" ? `?owner=${encodeURIComponent(s.owner)}` : ""}`
-  useListed("skills", tools.rows.map(urlOf))
-  const open = (s: SkillRow) => navigate(urlOf(s).slice(1))
+  const urlForSkill = (s: SkillRow) => urlOf(`skills/${skillPath(s)}`, view === "others" ? `?owner=${encodeURIComponent(s.owner)}` : "")
+  useListed("skills", tools.rows.map(urlForSkill))
+  const open = (s: SkillRow) => navigate(`skills/${skillPath(s)}`, { search: view === "others" ? `?owner=${encodeURIComponent(s.owner)}` : "" })
   // Who may switch a row (core _may_write): `all` writes anything, `own` only their own
   // personal skill.
   const mayWrite = (s: SkillRow) => admin || (me.scopes["skills:write"] === "own" && s.publisher === "person" && view === "mine")
