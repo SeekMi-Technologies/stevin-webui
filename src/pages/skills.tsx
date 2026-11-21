@@ -1,11 +1,9 @@
 import { useDraftGuard } from "@/components/draft-guard"
-import { useUrlState } from "@/lib/url-state"
 import { Markdown } from "@/components/markdown"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import * as React from "react"
-import { byName, OpenableTableRow, FillerRows, IconTip, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, IconTip, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { useState } from "react"
 import { ChevronRight, CirclePause, CirclePlay, Copy, Eye, FilePlus, Lightbulb, Plus, RefreshCw, ShieldCheck, Upload, X } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
@@ -18,14 +16,14 @@ import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
-import { skillCatalog, skills as seed } from "@/data"
+import { people, skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { Field, FieldError, FieldGroup } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { tr } from "@/i18n"
-import { CustomizeNav } from "@/components/customize"
+import { CustomizeNav, demoCustomizeCounts } from "@/components/customize"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { LiveSkillsPage } from "@/pages/skills-live"
@@ -39,47 +37,61 @@ export function SkillsPage({ sub }: { sub?: string }) {
 
 function DemoSkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState<Skill[]>(() => [...seed])
-  // As the MCP page: 已添加 (yours) and 可添加 (what the team's repository offers).
-  const [view, setView] = useUrlState("view", "added")
-  const toggle = (id: string, on: boolean) => { const source = seed.find((s) => s.id === id); if (source) source.on = on; setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s))) }
   const shown = sub ? items.find((s) => s.id === sub) : undefined
-  const catalog = skillCatalog.filter((k) => !items.some((i) => i.id === k.id))
-  const rows: Skill[] = view === "added" ? items : catalog.map((k) => ({ ...k, on: false }))
-  const add = (k: (typeof skillCatalog)[number]) => {
-    const s = { ...k, on: true } as Skill
-    seed.unshift(s as (typeof seed)[number])
-    setItems((all) => [s, ...all])
-    toast(tr("已添加 {0}", [k.title || k.name]), { description: tr("已经启用，Stevin 遇到相关的请求时会用它。") })
+  const toggle = (id: string, on: boolean) => {
+    const source = seed.find((s) => s.id === id)
+    if (source) source.on = on
+    setItems((all) => all.map((s) => (s.id === id ? { ...s, on } : s)))
   }
-  const tools = useListTools(rows, (k) => `${k.title ?? ""} ${k.name} ${k.id} ${k.what}`, byName((k: Skill) => k.title || k.name))
-  const paged = usePaged(tools.rows, `${view}|${tools.key}`, 50)
+  const tools = useListTools(items, (k) => `${k.title ?? ""} ${k.name} ${k.id} ${k.what} ${k.owner ? people.find((p) => p.email === k.owner)?.name ?? k.owner : ""}`, byName((k: Skill) => k.title || k.name))
+  const teamRows = tools.rows.filter((s) => (s.section ?? "team") === "team")
+  const mineRows = tools.rows.filter((s) => s.section === "mine")
+  const othersRows = tools.rows.filter((s) => s.section === "others")
+  const [expanded, setExpanded] = useState({ team: false, mine: false, others: false })
+  const navCounts = demoCustomizeCounts("skills", items.length)
   // A save writes into the skill itself too (the shell's breadcrumb and ⌘K read the same list).
   const save = (id: string, patch: Partial<Skill>) => {
-    Object.assign(seed.find((x) => x.id === id)!, patch)
+    const source = seed.find((x) => x.id === id)
+    if (source) Object.assign(source, patch)
     setItems((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x)))
     announceSaved()
   }
   // 新建技能: a skill of your own (or the team's), written as its SKILL.md; it opens once saved.
   const create = (k: Skill) => {
-    seed.unshift(k as (typeof seed)[number])
-    setItems((all) => [k, ...all])
+    const skill = { ...k, section: k.team ? "team" as const : "mine" as const }
+    seed.unshift(skill)
+    setItems((all) => [skill, ...all])
     navigate(`skills/${k.id}`)
     toast(tr("技能已创建"), { description: k.name })
   }
   if (sub === "new") return <NewSkill taken={items.map((k) => k.id)} onCreate={create} />
-  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const id = `${shown.id}-copy-${n}`; const copy = { ...shown, id, name: id, title: shown.title ? tr("{0}（副本）", [shown.title]) : undefined, on: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast(tr("副本已创建，默认停用"), { description: copy.title || copy.name }) }} />
+  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const id = `${shown.id}-copy-${n}`; const copy = { ...shown, id, name: id, title: shown.title ? tr("{0}（副本）", [shown.title]) : undefined, on: false, section: "mine" as const, owner: undefined, team: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast(tr("副本已创建，默认停用"), { description: copy.title || copy.name }) }} />
+
+  const renderSection = (section: "team" | "mine" | "others", title: string, rows: Skill[]) => rows.length > 0 && (
+    <ListSection id={section} title={title} count={rows.length} action={rows.length > 8 && !tools.searching
+      ? <Button variant="ghost" size="sm" onClick={() => setExpanded((state) => ({ ...state, [section]: !state[section] }))}>{expanded[section] ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
+      {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
+        const owner = s.owner ? people.find((p) => p.email === s.owner)?.name ?? s.owner : ""
+        const meta = s.title ? `${s.name} · ${s.what}` : s.what
+        return <ItemRow key={s.id} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
+          meta={section === "others" ? `${owner} · ${meta}` : meta}
+          status={s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}
+          onOpen={() => openDetail("skills", s.id)} menu={<RowMenu items={[
+            { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("skills", s.id) },
+            ...(section === "others" ? [] : [{ label: s.on ? tr("停用") : tr("启用"), icon: s.on ? CirclePause : CirclePlay, onSelect: () => toggle(s.id, !s.on) }]),
+          ]} />} />
+      })}
+    </ListSection>
+  )
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="skills" />} value={view} onValueChange={setView} tabs={[
-        { value: "added", label: tr("已添加|技能"), count: items.length },
-        { value: "available", label: tr("可添加|技能"), count: catalog.length },
-      ]}>
+      <ListToolbar primary={<CustomizeNav current="skills" counts={navCounts} />}>
         {/* The page's two actions on the segments' line, at its right end: pull the team's skills
             from their repository, and write a new one. */}
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.name)} />
+          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.title || k.name)} />
           <IconTip label={tr("同步仓库")}>
             <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
               <RefreshCw />
@@ -88,50 +100,17 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
         </ListIcons>
         <Button onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
       </ListToolbar>
-      {/* A first login has no skills yet: say what they are and where to get the first. */}
-      {view === "added" && !items.length ? (
-        <PageEmpty icon={<Lightbulb />} title={tr("添加第一个技能")} description={tr("从团队技能库添加，或新建技能，告诉 Stevin 怎么做。")}>
-          <Button variant="secondary" onClick={() => setView("available")}>{tr("查看可添加的技能")}</Button>
-        </PageEmpty>
-      ) : tools.rows.length ? (
-        <ListTable>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-24">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.rows.map((s) => view === "available" ? (
-              <TableRow key={s.id}>
-                <TableCell className="max-w-0">
-                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name} sub={s.title ? `${s.name} · ${s.what}` : s.what} />
-                </TableCell>
-                <TableCell><Button size="sm" variant="outline" onClick={() => add(skillCatalog.find((k) => k.id === s.id)!)}>{tr("添加")}</Button></TableCell>
-                <TableCell>
-                  <RowMenu items={[{ label: tr("添加"), icon: Plus, onSelect: () => add(skillCatalog.find((k) => k.id === s.id)!) }]} />
-                </TableCell>
-              </TableRow>
-            ) : (
-              <OpenableTableRow key={s.id} onOpen={() => openDetail("skills", s.id)}>
-                <TableCell className="max-w-0">
-                  <NameCell media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name} sub={s.title ? `${s.name} · ${s.what}` : s.what} />
-                </TableCell>
-                <TableCell>{s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}</TableCell>
-                <TableCell>
-                  <RowMenu items={[
-                    { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("skills", s.id) },
-                    { label: s.on ? tr("停用") : tr("启用"), icon: s.on ? CirclePause : CirclePlay, onSelect: () => toggle(s.id, !s.on) },
-                  ]} />
-                </TableCell>
-              </OpenableTableRow>
-            ))}
-            <FillerRows paged={paged} cols={4} />
-          </TableBody>
-        </ListTable>
-      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
-      <TablePager paged={paged} />
+      {tools.searching && !tools.rows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+        <div className="flex flex-col gap-6">
+          {renderSection("team", tr("团队技能"), teamRows)}
+          {mineRows.length ? renderSection("mine", tr("我的技能"), mineRows) : !tools.searching && (
+            <ListSection id="mine" title={tr("我的技能")} count={0}>
+              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} <Button variant="link" size="sm" className="h-auto p-0 text-inherit" onClick={() => navigate("skills/new")}>{tr("新建技能")}</Button></p>
+            </ListSection>
+          )}
+          {renderSection("others", tr("成员的技能"), othersRows)}
+        </div>
+      )}
     </div>
   )
 }

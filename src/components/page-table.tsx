@@ -14,14 +14,13 @@ import { useUrlState } from "@/lib/url-state"
 import { TopBar } from "@/components/top-bar"
 import * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ArrowUpDown, ChevronLeft, ChevronRight, Ellipsis, FileQuestion, Inbox, ListFilter, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
+import { ArrowUpDown, ChevronLeft, ChevronRight, Ellipsis, FileQuestion, Inbox, ListFilter, Plus, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Pagination, PaginationContent, PaginationItem, PaginationEllipsis } from "@/components/ui/pagination"
-import { Separator } from "@/components/ui/separator"
 import { Table, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -73,24 +72,96 @@ export function CompactTable({ className, ...props }: React.ComponentProps<typeo
   )
 }
 
-// A catalogue's tile: 36 square, the controls' 8px corner, a hairline, a mark or initial on it.
-export function LogoTile({ children, className, size = "default" }: { children: React.ReactNode; className?: string; size?: "sm" | "default" | "lg" }) {
+// A catalogue's tile: 36 square, the controls' 8px corner. A logo stands on the page with no ground
+// of its own (as Claude's lists have them); an icon or an initial keeps a quiet tile. `framed`
+// (a detail page's head) keeps the tile around a logo too.
+export function LogoTile({ children, className, size = "default", framed = false }: { children: React.ReactNode; className?: string; size?: "sm" | "default" | "lg"; framed?: boolean }) {
   return (
-    <Avatar className={cn("rounded-lg after:rounded-[inherit] after:mix-blend-normal after:border-black/15", size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] bg-white font-medium text-neutral-500", size === "sm" ? "text-xs [&_svg]:size-3.5" : size === "lg" ? "text-base [&_svg]:size-5" : "text-sm [&_svg]:size-4")}>{children}</AvatarFallback></Avatar>
+    <Avatar className={cn(
+      "rounded-lg after:rounded-[inherit] after:mix-blend-normal",
+      framed
+        ? "bg-white after:border-black/10 dark:bg-white/[0.06] dark:after:border-white/10"
+        : "bg-[#f5f5f4] after:border-black/10 dark:bg-[#0f0f0e] dark:after:border-white/10 has-[[data-logo]]:bg-transparent! has-[[data-logo]]:after:border-transparent!",
+      size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] bg-transparent font-medium text-muted-foreground", size === "sm" ? "text-xs [&_svg:not([data-logo])]:size-3.5" : size === "lg" ? "text-base [&_svg:not([data-logo])]:size-5" : "text-sm [&_svg:not([data-logo])]:size-4")}>{children}</AvatarFallback></Avatar>
   )
 }
 
+const LOGO_SIZE = { sm: "size-[18px]", default: "size-7", lg: "size-7" } as const
+
+// A simple-icons mark in its brand colour; a near-black one (GitHub, Notion) takes the text
+// colour in the dark theme.
 export function LogoBrand({ icon, size = "default" }: { icon: SimpleIcon; size?: "sm" | "default" | "lg" }) {
-  const pixels = size === "sm" ? 16 : size === "lg" ? 32 : 24
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" focusable="false" style={{ color: `#${icon.hex}`, width: pixels, height: pixels }}><path d={icon.path} /></svg>
+  return <svg aria-hidden="true" data-logo="" viewBox="0 0 24 24" fill="currentColor" focusable="false" className={cn(LOGO_SIZE[size], "text-[color:var(--logo-brand-color)]", isDarkBrand(icon.hex) && "dark:text-foreground")} style={{ "--logo-brand-color": `#${icon.hex}` } as React.CSSProperties}><path d={icon.path} /></svg>
 }
 
-// A remote logo that may not load (an MCP's logo is its vendor's favicon): the fallback takes its
+const darkBrands = new Map<string, boolean>()
+function isDarkBrand(hex: string) {
+  const cached = darkBrands.get(hex)
+  if (cached !== undefined) return cached
+  const linear = [0, 2, 4].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  const isDark = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] < 0.05
+  darkBrands.set(hex, isDark)
+  return isDark
+}
+
+// Whether a logo image is one flat near-black (or near-white) mark, read from its pixels: such a
+// mark is inverted on the ground it would vanish into. An image from another origin that does
+// not allow reading (no CORS header) stays "mixed" and is shown as it is.
+type LogoTone = "dark" | "light" | "mixed"
+const logoTones = new Map<string, LogoTone>()
+function readLogoTone(img: HTMLImageElement): LogoTone {
+  try {
+    const n = 32
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = n
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })
+    if (!ctx) return "mixed"
+    ctx.drawImage(img, 0, 0, n, n)
+    const px = ctx.getImageData(0, 0, n, n).data
+    let total = 0, dark = 0, light = 0, clear = 0
+    for (let i = 0; i < px.length; i += 4) {
+      const alpha = px[i + 3] / 255
+      if (alpha < 0.1) { clear++; continue }
+      const lum = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255
+      total += alpha
+      if (lum < 0.22) dark += alpha
+      else if (lum > 0.85) light += alpha
+    }
+    if (!total) return "mixed"
+    if (dark / total > 0.92) return "dark"
+    // A white mark only counts on a see-through ground: an opaque white square is a tile, not a mark.
+    if (light / total > 0.92 && clear > n) return "light"
+    return "mixed"
+  } catch {
+    return "mixed"
+  }
+}
+function useLogoTone(src?: string | null) {
+  const [, bump] = React.useReducer((n: number) => n + 1, 0)
+  React.useEffect(() => {
+    if (!src || logoTones.has(src)) return
+    let live = true
+    const probe = new Image()
+    // Same-origin images are readable as they are; another origin's needs its CORS consent.
+    if (new URL(src, location.href).origin !== location.origin) probe.crossOrigin = "anonymous"
+    probe.onload = () => { logoTones.set(src, readLogoTone(probe)); if (live) bump() }
+    probe.onerror = () => { logoTones.set(src, "mixed") }
+    probe.src = src
+    return () => { live = false }
+  }, [src])
+  return src ? logoTones.get(src) : undefined
+}
+
+// A logo image that may not load (an MCP's logo is its vendor's favicon): the fallback takes its
 // place instead of the browser's broken-image mark.
-export function LogoImg({ src, fallback }: { src?: string | null; fallback: React.ReactNode }) {
+export function LogoImg({ src, fallback, size = "default" }: { src?: string | null; fallback: React.ReactNode; size?: "sm" | "default" | "lg" }) {
   const [failed, setFailed] = React.useState<string>()
+  const tone = useLogoTone(src)
   if (!src || failed === src) return <>{fallback}</>
-  return <img src={src} alt="" className="size-2/3 object-contain" onError={() => setFailed(src)} />
+  return <img data-logo="" src={src} alt="" className={cn(LOGO_SIZE[size], "object-contain", tone === "dark" && "dark:invert", tone === "light" && "invert dark:invert-0")} onError={() => setFailed(src)} />
 }
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
@@ -116,6 +187,103 @@ export function NameCell({ media, icon, title, sub, subTitle, badge, mobileMeta 
         {sub && <div title={subTitle ?? (typeof sub === "string" ? sub : undefined)} className={cn("truncate text-xs text-muted-foreground", mobileMeta != null && "max-sm:hidden")}>{sub}</div>}
         {mobileMeta != null && <div className="truncate text-xs text-muted-foreground sm:hidden">{mobileMeta}</div>}
       </div>
+    </div>
+  )
+}
+
+export function ListSection({ id, title, count, action, children }: {
+  id?: string
+  title: string
+  count: number
+  action?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <section id={id} className="min-w-0">
+      <header className="mb-2 flex min-h-8 items-center gap-3">
+        <h2 className="text-sm font-medium text-foreground">{title}</h2>
+        <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+        {action && <div className="ml-auto">{action}</div>}
+      </header>
+      {children}
+    </section>
+  )
+}
+
+export function ItemRow({ media, title, meta, metaTone, status, menu, onOpen }: {
+  media: React.ReactNode
+  title: React.ReactNode
+  meta?: React.ReactNode
+  metaTone?: "danger"
+  status?: React.ReactNode
+  menu?: React.ReactNode
+  onOpen: () => void
+}) {
+  return (
+    <div role="button" tabIndex={0} onClick={(e) => {
+      // The row is itself a button: only a control inside it keeps the click.
+      const inner = (e.target as Element).closest("button, a, input, select, textarea, [role=button], [role=checkbox], [role=combobox], [role=switch], [data-row-action]")
+      if (inner && inner !== e.currentTarget) return
+      onOpen()
+    }} onKeyDown={(e) => {
+      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+      e.preventDefault()
+      if (!e.repeat) onOpen()
+    }} className="group relative -mx-2 flex min-h-[60px] cursor-pointer items-center gap-3 rounded-xl px-2 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-muted/50">
+      <div className="shrink-0">{media}</div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium text-foreground">{title}</div>
+        {meta && <div className={cn("truncate text-xs", metaTone === "danger" ? "text-destructive" : "text-muted-foreground")}>{meta}</div>}
+      </div>
+      {status && <div className="shrink-0">{status}</div>}
+      {menu && <div className="shrink-0" onClick={(e) => e.stopPropagation()}>{menu}</div>}
+    </div>
+  )
+}
+
+export function ItemGrid({ children }: { children: React.ReactNode }) {
+  return <div className="@container min-w-0">
+    <div className="grid grid-cols-1 gap-x-8 @md:grid-cols-2">{children}</div>
+  </div>
+}
+
+export function ItemCard({ media, title, desc, meta, onOpen, action, menu }: {
+  media: React.ReactNode
+  title: React.ReactNode
+  desc: string
+  meta?: React.ReactNode
+  onOpen: () => void
+  // The one thing to do with it from the list (install, connect); left out for someone who may not.
+  action?: { label: string; onClick: () => void; pending?: boolean }
+  // A row menu for the rare extra action; always shown, after the +.
+  menu?: React.ReactNode
+}) {
+  return (
+    <div role="button" tabIndex={0} onClick={(e) => {
+      const inner = (e.target as Element).closest("button, a, input, select, textarea, [role=button]")
+      if (inner && inner !== e.currentTarget) return
+      onOpen()
+    }} onKeyDown={(e) => {
+      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+      e.preventDefault()
+      if (!e.repeat) onOpen()
+    }} className="group relative -mx-2 flex min-h-[76px] min-w-0 cursor-pointer items-start gap-3 rounded-xl px-2 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-muted/50 focus-within:bg-muted/50 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+      <div className="mt-0.5 shrink-0">{media}</div>
+      <div className={cn("min-w-0 flex-1", menu && action ? "pr-[4.5rem]" : (menu || action) && "pr-9")}>
+        <div className="truncate text-sm font-medium text-foreground">{title}</div>
+        <div className="truncate text-xs text-text-secondary">{desc}</div>
+        {meta && <div className="truncate text-xs text-muted-foreground">{meta}</div>}
+      </div>
+      {(action || menu) && <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+        {action && <div className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+          <IconTip label={action.label}>
+            <Button size="icon" variant="secondary" className="size-8 rounded-lg" aria-label={action.label} disabled={action.pending} onClick={(e) => { e.stopPropagation(); action.onClick() }}>
+              <Plus />
+            </Button>
+          </IconTip>
+        </div>}
+        {menu && <div onClick={(e) => e.stopPropagation()}>{menu}</div>}
+      </div>}
     </div>
   )
 }
@@ -187,31 +355,31 @@ export const LIST_COUNT = "text-muted-foreground tabular-nums @max-[52rem]:group
 // The bar over a list page: the segmented filter with a count on each segment at the left; at
 // the right, as Claude's lists have them, icon buttons (ListSearch, ListFilterMenu, ListSort),
 // then the page's own buttons.
-export function ListToolbar({ tabs, value, onValueChange, children, lead, loading }: {
-  tabs: { value: string; label: string; count: number }[]
+export function ListToolbar({ tabs, value, onValueChange, children, loading, primary }: {
+  tabs?: { value: string; label: string; count: number }[]
   // While core answers, the counts are left out: a 0 would read as an empty list.
   loading?: boolean
-  value: string
-  onValueChange: (v: string) => void
+  value?: string
+  onValueChange?: (v: string) => void
   children?: React.ReactNode
-  // Something before the segments, set off by a short line (自定义's 技能 / 插件 / MCP).
-  lead?: React.ReactNode
+  // What stands at the left instead of the segments (自定义's 插件 / 技能 / MCP).
+  primary?: React.ReactNode
 }) {
   // A segment from a stale or hand-edited address that this list does not have: open the first.
   // Not while core answers: the segments it decides are not known yet, and the address must hold.
-  const known = loading || tabs.some((t) => t.value === value)
-  React.useEffect(() => { if (!known && tabs[0]) onValueChange(tabs[0].value) })
+  const known = loading || !tabs || tabs.some((t) => t.value === value)
+  React.useEffect(() => { if (!known && tabs?.[0]) onValueChange?.(tabs[0].value) }, [known, onValueChange, tabs])
+  const segmentGroup = (items: { value: string; label: string; count: number }[], selected: string, change: (v: string) => void, hideCounts: boolean) => (
+    <Tabs value={selected} onValueChange={change}>
+      <TabsList>
+        {items.map((t) => <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}{!hideCounts && <span className={LIST_COUNT}>{t.count}</span>}</TabsTrigger>)}
+      </TabsList>
+    </Tabs>
+  )
   return (
     <div className="@container">
     <div className={LIST_BAR}>
-      {lead && <>{lead}<Separator orientation="vertical" className="mx-1.5 h-5! max-sm:hidden" /></>}
-      <Tabs value={value} onValueChange={onValueChange}>
-        <TabsList>
-          {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}{!loading && <span className={LIST_COUNT}>{t.count}</span>}</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      {primary ?? (tabs && value !== undefined && onValueChange ? segmentGroup(tabs, value, onValueChange, !!loading) : null)}
       {children && <ListActions>{children}</ListActions>}
     </div>
     </div>
@@ -407,7 +575,7 @@ export function NoMatch({ onClear, inCard, searchOnly, className }: {
 }
 
 
-// Every list pages at 10 rows; a last page of 5 or fewer joins the one before it (lib/paging).
+// By default lists page at 10 rows; a last page of 5 or fewer joins the one before it.
 // `resetKey` (the segment, a filter) sends it back to page 1.
 export const PAGE_SIZE = 10
 export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {

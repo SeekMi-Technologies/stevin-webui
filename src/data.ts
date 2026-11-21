@@ -1,7 +1,6 @@
 import { tr } from "@/i18n"
 import type { Plans } from "@/lib/billing"
 import feishuLogo from "@/assets/providers/feishu.png"
-import githubLogo from "@/assets/providers/github.svg"
 export type TaskStatus = "running" | "review" | "done" | "failed" | "queued" | "cancelled"
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
@@ -259,7 +258,7 @@ const recentCall = (time: string, taskId: number, day = "今天") => ({
 export const integrations: Integration[] = [
   { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message", logo: feishuLogo, appId: "cli_a5f2…9c1e", lastUsed: tr("今天 {0}", ["14:32"]), recentCalls: [recentCall("14:32", 1284), recentCall("14:05", 1283), recentCall("11:20", 1281)] },
   { id: "lark", name: "Lark", desc: tr("在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。"), status: "off", caps: 9, icon: "message", logo: feishuLogo },
-  { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git", logo: githubLogo, appId: "Iv1.9a6b…d4f2", lastUsed: tr("今天 {0}", ["15:02"]), recentCalls: [recentCall("15:02", 1286), recentCall("14:50", 1285), recentCall("11:47", 1274, "昨天")] },
+  { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git", appId: "Iv1.9a6b…d4f2", lastUsed: tr("今天 {0}", ["15:02"]), recentCalls: [recentCall("15:02", 1286), recentCall("14:50", 1285), recentCall("11:47", 1274, "昨天")] },
   { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", appId: "pk-lf-82a4…b901", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: tr("今天 09:12") } },
   { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code", lastUsed: tr("今天 {0}", ["08:05"]), recentCalls: [recentCall("08:05", 1275), recentCall("07:42", 1279), recentCall("07:20", 1272)] },
   { id: "code_packages", name: tr("安装 Python 包"), desc: tr("程序缺少某个库时，把预编译的 wheel 安装进代码沙箱，只在那一次运行可用。"), status: "off", caps: 1, icon: "package" },
@@ -282,7 +281,8 @@ export const mcpCatalog = [
   { id: "postgres", name: "PostgreSQL", tools: 5, desc: tr("对只读副本执行查询。") },
 ]
 
-export const skills: { id: string; name: string; title?: string; on: boolean; perms: number; refs: number; what: string; access: string[] }[] = [
+export type DemoSkill = { id: string; name: string; title?: string; on: boolean; perms: number; refs: number; what: string; access: string[]; section?: "team" | "mine" | "others"; owner?: string; team?: boolean }
+export const skills: DemoSkill[] = [
   { id: "meeting-notes", name: "meeting-notes", title: tr("会议纪要"), on: true, perms: 3, refs: 2, what: tr("把录音或逐字稿整理成纪要，提取决定与待办，建成飞书任务。"), access: [tr("读取日程"), tr("创建文档"), tr("创建任务")] },
   { id: "weekly-report", name: "weekly-report", title: tr("周报撰写"), on: true, perms: 2, refs: 4, what: tr("汇总多维表格、任务和群消息里的进展，按模板写周报。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
   { id: "lead-routing", name: "lead-routing", title: tr("线索分配"), on: true, perms: 2, refs: 1, what: tr("按地区与行业规则把新线索指派给销售。"), access: [tr("管理多维表格"), tr("识别团队成员")] },
@@ -293,15 +293,17 @@ export const skills: { id: string; name: string; title?: string; on: boolean; pe
   { id: "translation", name: "translation", title: tr("文档翻译"), on: true, perms: 1, refs: 1, what: tr("中英互译，保留格式并按术语表校对。"), access: [tr("创建文档")] },
   { id: "data-cleanup", name: "data-cleanup", title: tr("数据清洗"), on: false, perms: 1, refs: 2, what: tr("识别并合并多维表格中的重复记录（合并前需审批）。"), access: [tr("管理多维表格")] },
   { id: "oncall-handoff", name: "oncall-handoff", title: tr("值班交接"), on: true, perms: 2, refs: 0, what: tr("整理未关闭事项，生成交接单发给下一班。"), access: [tr("创建并跟进任务"), tr("回顾未读消息")] },
-]
-
-// Skills the team's repository offers that this workspace hasn't added yet (技能 › 可添加).
-export const skillCatalog: { id: string; name: string; title?: string; perms: number; refs: number; what: string; access: string[] }[] = [
-  { id: "contract-review", name: "contract-review", title: tr("合同审阅"), perms: 1, refs: 3, what: tr("对照公司模板标出合同里的风险条款，给出修改建议。"), access: [tr("读取云文档")] },
-  { id: "okr-check", name: "okr-check", title: tr("OKR 跟进"), perms: 2, refs: 1, what: tr("每周汇总各人 OKR 进度，提醒落后的项。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
-  { id: "expense-audit", name: "expense-audit", title: tr("报销初审"), perms: 1, refs: 2, what: tr("核对报销单和发票，标出超标和缺票的条目。"), access: [tr("读取云文档")] },
-  { id: "customer-faq", name: "customer-faq", title: tr("客服答疑"), perms: 1, refs: 4, what: tr("按知识库回答客户的常见问题，答不了的转人工。"), access: [tr("读取云文档")] },
-  { id: "event-recap", name: "event-recap", title: tr("活动复盘"), perms: 2, refs: 1, what: tr("汇总活动数据和反馈，写成复盘文档。"), access: [tr("读取多维表格"), tr("创建文档")] },
+  { id: "contract-review", name: "contract-review", title: tr("合同审阅"), on: true, perms: 1, refs: 3, what: tr("对照公司模板标出合同里的风险条款，给出修改建议。"), access: [tr("读取云文档")] },
+  { id: "okr-check", name: "okr-check", title: tr("OKR 跟进"), on: true, perms: 2, refs: 1, what: tr("每周汇总各人 OKR 进度，提醒落后的项。"), access: [tr("读取多维表格"), tr("回顾未读消息")] },
+  { id: "expense-audit", name: "expense-audit", title: tr("报销初审"), on: false, perms: 1, refs: 2, what: tr("核对报销单和发票，标出超标和缺票的条目。"), access: [tr("读取云文档")] },
+  { id: "customer-faq", name: "customer-faq", title: tr("客服答疑"), on: true, perms: 1, refs: 4, what: tr("按知识库回答客户的常见问题，答不了的转人工。"), access: [tr("读取云文档")] },
+  { id: "event-recap", name: "event-recap", title: tr("活动复盘"), on: true, perms: 2, refs: 1, what: tr("汇总活动数据和反馈，写成复盘文档。"), access: [tr("读取多维表格"), tr("创建文档")] },
+  { id: "personal-inbox", name: "personal-inbox", title: tr("收件箱清理"), on: true, perms: 1, refs: 0, what: tr("归纳当天未读消息并整理成待办。"), access: [tr("回顾未读消息")], section: "mine" },
+  { id: "travel-brief", name: "travel-brief", title: tr("差旅准备"), on: false, perms: 2, refs: 1, what: tr("整理行程、会议和酒店信息，生成出行清单。"), access: [tr("读取日程"), tr("读取云文档")], section: "mine" },
+  { id: "feedback-synthesis", name: "feedback-synthesis", title: tr("反馈归纳"), on: true, perms: 1, refs: 2, what: tr("汇总客户反馈并提取改进建议。"), access: [tr("读取云文档")], section: "mine" },
+  { id: "pipeline-watch", name: "pipeline-watch", title: tr("销售机会提醒"), on: true, perms: 2, refs: 1, what: tr("跟进重点销售机会，在阶段变化时提醒负责人。"), access: [tr("读取多维表格"), tr("识别团队成员")], section: "others", owner: "xiaoyu.lin@seekmi.ai" },
+  { id: "budget-variance", name: "budget-variance", title: tr("预算差异检查"), on: false, perms: 1, refs: 2, what: tr("检查部门预算与实际支出的差异并标记异常。"), access: [tr("读取云文档")], section: "others", owner: "jiaqi.wang@seekmi.ai" },
+  { id: "customer-voice", name: "customer-voice", title: tr("客户声音"), on: true, perms: 1, refs: 3, what: tr("汇总客服对话中的重复问题与客户建议。"), access: [tr("回顾未读消息")], section: "others", owner: "tom.lee@seekmi.ai" },
 ]
 
 export type Role = "owner" | "admin" | "member" | "viewer"

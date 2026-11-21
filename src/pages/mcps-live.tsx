@@ -2,17 +2,16 @@
 // summaries from the directory) and what can be (GET /api/resources/catalog); a server's own
 // page reads GET /api/resources/{id} and drives install, connect (OAuth link or typed key),
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
-import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ExternalLink, Eye, Info, Plug, PlugZap, Plus, RefreshCw, Server, Trash2, TriangleAlert } from "lucide-react"
 import { toast } from "sonner"
 
-import { CustomizeNav } from "@/components/customize"
+import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
 import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, FillerRows, InlineEmpty, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoImg, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -25,11 +24,11 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
-import { ACCESS, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type InstalledMcp, type McpDetail, type McpSession } from "@/lib/mcps"
+import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
+import { ACCESS, mcpNameFromUrl, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn } from "@/lib/utils"
@@ -40,7 +39,7 @@ import { DetailSkeleton } from "@/components/detail"
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
 
 function Logo({ src, title, size }: { src?: string; title: string; size?: "default" | "lg" }) {
-  return <LogoTile size={size}><LogoImg src={src} fallback={title.trim().slice(0, 1).toUpperCase() || <Server />} /></LogoTile>
+  return <LogoTile size={size}><LogoImg src={src} size={size} fallback={title.trim().slice(0, 1).toUpperCase() || <Server />} /></LogoTile>
 }
 
 export function LiveMcpsPage({ sub }: { sub?: string }) {
@@ -52,51 +51,50 @@ function LiveMcpList() {
   const { can } = useSession()
   const write = can("resources:write")
   const queries = useQueryClient()
-  const [view, setView] = useUrlState("view", "connected")
+  const [expanded, setExpanded] = React.useState({ installed: false, available: false })
   const [custom, setCustom] = React.useState(false)
   const [q, setQ] = React.useState("")
-  const installed = useQuery({ queryKey: ["mcps", "installed"], queryFn: () => api<{ resources: InstalledMcp[] }>("/api/resources") })
+  const installed = useQuery(mcpsInstalledQuery)
   // The directory searches server-side; installed rows take their summary and logo from it.
-  const catalog = useQuery({ queryKey: ["mcps", "catalog", "curated"], queryFn: () => api<CatalogPage>("/api/resources/catalog?source=curated") })
+  const catalog = useQuery(mcpsCatalogQuery("curated"))
   const search = useQuery({
     queryKey: ["mcps", "catalog", "curated", q],
     queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`),
-    enabled: view === "available" && !!q,
+    enabled: !!q,
   })
   // Custom registrations nobody holds installed (an undone install): offered beside the
   // directory, where they can be installed again or forgotten for good.
-  const registered = useQuery({ queryKey: ["mcps", "catalog", "custom"], queryFn: () => api<CatalogPage>("/api/resources/catalog?source=custom") })
+  const registered = useQuery(mcpsCatalogQuery("custom"))
+  const counts = useCustomizeCounts()
   const known = new Map([...(catalog.data?.entries ?? []), ...(registered.data?.entries ?? [])].map((e) => [e.resource_id, e]))
-  type Row = { id: string; title: string; summary: string; source: string; logo?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
-  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, logo: known.get(r.resource_id)?.logo, status: r.status, connected: r.connected, installed: true }))
+  type Row = { id: string; title: string; summary: string; source: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
+  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true }))
   const ids = new Set(mine.map((r) => r.id))
   const available = (entries: Iterable<CatalogEntry>): Row[] => [...entries]
     .filter((e) => !ids.has(e.resource_id) && e.status === "not_installed")
-    .map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, status: e.status, connected: false, installed: false }))
+    .map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, homepage: e.homepage, status: e.status, connected: false, installed: false }))
   const offered = available(known.values())
   const matches = q ? available([...(search.data?.entries ?? []), ...(registered.data?.entries ?? [])]) : offered
-  const discover = view === "available"
-  const rows = discover ? matches : mine
+  const rows = [...mine, ...matches]
   const tools = useListTools<Row>(rows, (r) => `${r.title} ${r.summary}`, byName((r: Row) => r.title))
+  const installedRows = tools.rows.filter((r) => r.installed)
+  const availableRows = tools.rows.filter((r) => !r.installed)
   const keyword = tools.q.trim()
   React.useEffect(() => {
-    const timer = setTimeout(() => setQ(discover ? keyword : ""), 250)
+    const timer = setTimeout(() => setQ(keyword), 250)
     return () => clearTimeout(timer)
-  }, [discover, keyword])
-  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  }, [keyword])
   useListed("mcps", tools.rows.map((r) => urlOf(`mcps/${r.id}`)))
-  const currentCatalog = discover && keyword ? search : catalog
+  const currentCatalog = keyword ? search : catalog
   const catalogLoading = catalog.isPending || registered.isPending
-  const searchLoading = discover && (keyword !== q || (!!keyword && search.isPending))
+  const searchLoading = keyword !== q || (!!keyword && search.isPending)
   const catalogFailed = !!(currentCatalog.error || registered.error ||
     currentCatalog.data?.errors.length || registered.data?.errors.length)
   const retryCatalog = () => {
     void currentCatalog.refetch()
     void registered.refetch()
   }
-  const empty = discover ? offered.length === 0 : mine.length === 0
-  const showCatalogError = discover && !tools.rows.length && catalogFailed
-  const showEmpty = empty && (!discover || !tools.searching)
+  const showCatalogError = !availableRows.length && catalogFailed && !tools.searching
   const install = useMutation({
     mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
     onSuccess: (_, r) => { toast(tr("已安装 {0}", [r.title]), { description: tr("连接账号并审核工具后才会开放。") }); openDetail("mcps", r.id) },
@@ -118,10 +116,7 @@ function LiveMcpList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!installed.data || catalogLoading} lead={<CustomizeNav current="mcps" />} value={view} onValueChange={setView} tabs={[
-        { value: "connected", label: tr("已接入"), count: mine.length },
-        { value: "available", label: tr("可接入"), count: offered.length },
-      ]}>
+      <ListToolbar loading={!installed.data || catalogLoading} primary={<CustomizeNav current="mcps" counts={counts.counts} loading={counts.loading} />}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
@@ -131,47 +126,46 @@ function LiveMcpList() {
       {catalogFailed && !showCatalogError && (
         <p className="text-xs text-muted-foreground">{tr("部分 MCP 目录暂时无法加载。")}</p>
       )}
-      {!installed.data || (empty && catalogLoading) || searchLoading ? <ListSkeleton />
-        : showCatalogError ? (
+      {!installed.data || (!mine.length && catalogLoading) || searchLoading ? <ListSkeleton />
+        : showCatalogError && !installedRows.length ? (
         <PageEmpty icon={<TriangleAlert />} title={tr("MCP 目录加载失败")} description={tr("请重试加载可接入的 MCP。")}>
           <Button variant="secondary" onClick={retryCatalog}><RefreshCw data-icon="inline-start" />{tr("重试")}</Button>
         </PageEmpty>
-      ) : showEmpty ? (
-        <McpListEmpty discover={discover}
-          onDiscover={!discover && offered.length > 0 ? () => { tools.setQ(""); setView("available") } : undefined}
-          onAdd={write ? () => setCustom(true) : undefined} />
-      ) : tools.rows.length ? (
-        <ListTable>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-32 max-sm:hidden">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.rows.map((r) => {
+      ) : !installedRows.length && !availableRows.length && !tools.searching ? (
+        <McpListEmpty discover={offered.length > 0} onDiscover={offered.length ? () => scrollToAvailable() : undefined} onAdd={write ? () => setCustom(true) : undefined} />
+      ) : !installedRows.length && !availableRows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+        <div className="flex flex-col gap-6">
+          {installedRows.length > 0 && <ListSection title={tr("已接入")} count={installedRows.length} action={installedRows.length > 8 && !tools.searching
+            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, installed: !v.installed }))}>{expanded.installed ? tr("收起") : tr("显示全部 {0} 个", [installedRows.length])}</Button> : undefined}>
+            {installedRows.slice(0, tools.searching || expanded.installed ? installedRows.length : 8).map((r) => {
               const s = mcpState(r.status, r.connected)
-              const mobileMeta = s.label
-              const rowMeta = r.installed || !write ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" disabled={install.isPending} onClick={(e) => { e.stopPropagation(); install.mutate(r) }}>{tr("安装")}</Button>
-              return (
-                <OpenableTableRow key={r.id} onOpen={() => openDetail("mcps", r.id)}>
-                  <TableCell className="max-w-0"><NameCell mobileMeta={mobileMeta} media={<Logo src={r.logo} title={r.title} />} title={r.title} sub={[r.installed ? SOURCE_LABEL[r.source] ?? r.source : "", r.summary].filter(Boolean).join(" · ")} /></TableCell>
-                  <TableCell className="max-sm:hidden">{rowMeta}</TableCell>
-                  <TableCell>
-                    <RowMenu items={[
-                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
-                      ...(write ? r.installed ? ["separator" as const, { label: tr("卸载"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : [{ label: tr("安装"), icon: Plus, onSelect: () => install.mutate(r) }, ...(r.source === "custom" ? ["separator" as const, { label: tr("删除注册"), icon: Trash2, destructive: true, onSelect: () => setForgetting(r) }] : [])] : []),
-                    ]} />
-                  </TableCell>
-                </OpenableTableRow>
-              )
+              const issue = r.status === "failed" || r.status === "invalid" || !r.connected
+              const source = SOURCE_LABEL[r.source] ?? r.source
+              const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
+              const meta = issue ? r.detail || s.label : r.source === "custom" && host ? `${source} · ${host}` : source
+              return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} meta={meta} metaTone={issue ? "danger" : undefined}
+                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("mcps", r.id)}
+                menu={<RowMenu items={[
+                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
+                  ...(write ? ["separator" as const, { label: tr("卸载"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : []),
+                ]} />} />
             })}
-            <FillerRows paged={paged} cols={3} />
-          </TableBody>
-        </ListTable>
-      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
-      <TablePager paged={paged} />
+          </ListSection>}
+          {availableRows.length > 0 && <ListSection id="available" title={tr("可接入")} count={availableRows.length} action={availableRows.length > 8 && !tools.searching
+            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [availableRows.length])}</Button> : undefined}>
+            <ItemGrid>{availableRows.slice(0, tools.searching || expanded.available ? availableRows.length : 8).map((r) => (
+              <ItemCard key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} desc={r.summary}
+                meta={SOURCE_LABEL[r.source] ?? r.source} onOpen={() => openDetail("mcps", r.id)}
+                action={write ? { label: tr("安装 {0}", [r.title]), pending: install.isPending, onClick: () => install.mutate(r) } : undefined}
+                menu={write && r.source === "custom" ? <RowMenu items={[
+                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
+                  "separator" as const,
+                  { label: tr("删除注册"), icon: Trash2, destructive: true, onSelect: () => setForgetting(r) },
+                ]} /> : undefined} />
+            ))}</ItemGrid>
+          </ListSection>}
+        </div>
+      )}
       <UninstallDialog title={removing?.title} open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} onConfirm={() => { uninstall.mutate(removing!.id); setRemoving(null) }} />
       <AlertDialog open={!!forgetting} onOpenChange={(o) => !o && setForgetting(null)}>
         <AlertDialogContent>
@@ -222,17 +216,21 @@ const IDENT = /^[a-z0-9-]{1,24}$/
 function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const queries = useQueryClient()
   const [id, setId] = React.useState("")
+  const [manualName, setManualName] = React.useState(false)
   const [desc, setDesc] = React.useState("")
   const [url, setUrl] = React.useState("")
   const [auth, setAuth] = React.useState("auto")
-  const i = id.trim(), u = url.trim()
+  const i = (manualName ? id : mcpNameFromUrl(url)).trim(), u = url.trim()
   const idBad = !!i && !IDENT.test(i)
   const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
   // Closing with something written asks first, as leaving an automation's editor does.
   const guard = useNavigationGuard()
-  const reset = (v: boolean) => { if (!v) { setId(""); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
-  const close = () => { guard.setDirty(!!(i || u || desc.trim())); guard.request(() => reset(false)) }
+  const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  const close = (toAvailable = false) => {
+    guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
+    guard.request(() => { reset(false); if (toAvailable) scrollToAvailable() })
+  }
   const register = useMutation({
     mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
     onSuccess: (r) => { reset(false); toast(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); navigate(`mcps/${r.resource_id}`) },
@@ -244,38 +242,54 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
       <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
-          <DialogDescription>{tr("按地址接入一个远程 MCP 服务器：厂商的官方服务器，或者你们自己部署的。")}</DialogDescription>
+            <DialogDescription>
+              {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
+            <span className="whitespace-nowrap">{tr("「")}<button type="button" className="inline bg-transparent p-0 font-normal text-inherit underline underline-offset-4 hover:bg-transparent" onClick={() => close(true)}>{tr("可接入")}</button>{tr("」")}</span>
+            {tr("里安装。")}
+          </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
-          <Field data-invalid={idBad || undefined}>
-            <FieldLabel htmlFor="m-id">{tr("标识")}</FieldLabel>
-            <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
-            <FieldDescription className="flex justify-between gap-3">
-              <span>{idBad ? tr("只能用小写字母、数字和 -。") : tr("小写字母、数字和 -；会成为每个工具名的前缀。")}</span>
-              <span className="shrink-0 tabular-nums">{i.length}/24</span>
-            </FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
-            <Input id="m-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("公司 GitHub，acme 组织下的仓库")} />
-            <FieldDescription>{tr("同一个服务装了不止一个时，Stevin 靠它区分。")}</FieldDescription>
-          </Field>
           <Field data-invalid={urlBad || undefined}>
             <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-            <Input id="m-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
-            <FieldDescription>{urlBad ? tr("要以 https:// 开头的完整地址。") : tr("只支持 HTTPS。")}</FieldDescription>
+            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
+            <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>
+            {urlBad && <FieldError>{tr("要以 https:// 开头的完整地址。")}</FieldError>}
           </Field>
-          <Field>
-            <FieldLabel>{tr("认证方式")}</FieldLabel>
-            <MenuSelect value={auth} onValueChange={setAuth} label={tr("认证方式")} className="w-full" options={[
-              { value: "auto", label: tr("自动（第一次连接时由服务器决定）") }, { value: "none", label: tr("不需要") }, { value: "bearer", label: "Bearer token" }, { value: "oauth", label: "OAuth" },
-            ]} />
-            <FieldDescription>{tr("额外的请求头在连接时再填。")}</FieldDescription>
+          <Field data-invalid={idBad || undefined}>
+            <FieldLabel htmlFor="m-id">{tr("名称")}</FieldLabel>
+            <Input id="m-id" value={i} onChange={(e) => { const value = e.target.value; setId(value); setManualName(!!value) }} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
+            <FieldDescription className="flex justify-between gap-3">
+              <span>{tr("按地址自动填好，可以改。显示在 MCP 列表里，也是每个工具名的前缀；小写字母、数字和 -。")}</span>
+              <span className="shrink-0 tabular-nums">{i.length}/24</span>
+            </FieldDescription>
+            {idBad && <FieldError>{tr("只能用小写字母、数字和 -。")}</FieldError>}
           </Field>
+          <Collapsible>
+            <div className="flex items-center justify-between gap-3">
+              <CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="gap-2"><ChevronDown />{tr("高级选项")}</Button></CollapsibleTrigger>
+              <span className="text-xs text-muted-foreground">{tr("描述、认证方式")}</span>
+            </div>
+            <CollapsibleContent className="pt-3">
+              <FieldGroup className="gap-4 [&_[data-slot=field-description]]:text-xs">
+                <Field>
+                  <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
+                  <Input id="m-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("公司 GitHub，acme 组织下的仓库")} />
+                  <FieldDescription>{tr("同一个服务装了不止一个时，Stevin 靠它区分。")}</FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel>{tr("认证方式")}</FieldLabel>
+                  <MenuSelect value={auth} onValueChange={setAuth} label={tr("认证方式")} className="w-full" options={[
+                    { value: "auto", label: tr("自动（第一次连接时由服务器决定）") }, { value: "none", label: tr("不需要") }, { value: "bearer", label: "Bearer token" }, { value: "oauth", label: "OAuth" },
+                  ]} />
+                  <FieldDescription>{tr("额外的请求头在连接时再填。")}</FieldDescription>
+                </Field>
+              </FieldGroup>
+            </CollapsibleContent>
+          </Collapsible>
         </FieldGroup>
-        <p className="text-xs text-muted-foreground">{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</p>
+        <Alert><Info /><AlertDescription>{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</AlertDescription></Alert>
         <DialogFooter>
-          <Button variant="outline" onClick={close}>{tr("取消")}</Button>
+          <Button variant="outline" onClick={() => close()}>{tr("取消")}</Button>
           <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
         </DialogFooter>
       </DialogContent>
@@ -339,7 +353,7 @@ function LiveMcp({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<LogoImg src={m.logo} fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
+        media={<LogoImg src={m.logo} size="lg" fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
         title={m.title}
         meta={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge>{m.installed && <span>{tr("{0} 个工具", [m.tools.length])}</span>}</>}
         toggle={m.installed && write ? { checked: enabled, onCheckedChange: (on) => act.mutate({ verb: on ? "enable" : "disable", done: on ? tr("已启用 {0}", [m.title]) : tr("已停用 {0}", [m.title]) }), label: enabled ? tr("停用 {0}", [m.title]) : tr("启用 {0}", [m.title]) } : undefined}
