@@ -366,24 +366,24 @@ densityNames.forEach((name, n) => {
 const densityPeople = [tr("许知远"),tr("沈佳宁"),tr("陆星辰"),tr("程雨桐"),tr("顾言"),tr("苏沐"),tr("唐可"),tr("夏宁"),tr("叶晨"),tr("方予安"),tr("宋清和"),tr("季明"),tr("许诺"),tr("林若溪"),tr("温言"),tr("韩予")]
 densityPeople.forEach((name, n) => people.push({ name, email: `demo.member.${n + 1}@example.com`, dept: tr("研发"), role: n % 5 === 0 ? "viewer" : n % 7 === 0 ? "admin" : "member", account: n % 5 === 0 ? "none" : n % 6 === 0 ? "disabled" : n % 7 === 0 ? "invited" : "active", ids: 1 + n % 3 }))
 const channelBindings: Record<string, { id: string; account: string }[]> = {
-  "siyuan.chen@seekmi.ai": [{ id: "feishu", account: "陈思远" }, { id: "github", account: "chen-siyuan" }],
-  "xiaoyu.lin@seekmi.ai": [{ id: "feishu", account: "林晓雨" }, { id: "github", account: "xiaoyu-lin" }],
-  "zihang.zhou@seekmi.ai": [{ id: "feishu", account: "周子航" }, { id: "github", account: "zihang-zhou" }, { id: "telegram", account: "@zihang" }],
+  "siyuan.chen@seekmi.ai": [{ id: "feishu", account: "陈思远" }, { id: "slack", account: "@chen-siyuan" }],
+  "xiaoyu.lin@seekmi.ai": [{ id: "feishu", account: "林晓雨" }, { id: "slack", account: "@xiaoyu-lin" }],
+  "zihang.zhou@seekmi.ai": [{ id: "feishu", account: "周子航" }, { id: "slack", account: "@zihang-zhou" }, { id: "whatsapp", account: "+86 138 0013 2468" }],
   "jiaqi.wang@seekmi.ai": [{ id: "feishu", account: "王佳琪" }],
-  "kexin.zhao@seekmi.ai": [{ id: "github", account: "kexin-zhao" }],
-  "xiang.li@seekmi.ai": [{ id: "feishu", account: "李想" }, { id: "github", account: "xiang-li" }],
+  "kexin.zhao@seekmi.ai": [{ id: "slack", account: "@kexin-zhao" }],
+  "xiang.li@seekmi.ai": [{ id: "feishu", account: "李想" }, { id: "slack", account: "@xiang-li" }],
   "yiming.wang@seekmi.ai": [{ id: "feishu", account: "王一鸣" }],
   "yue.sun@seekmi.ai": [{ id: "feishu", account: "孙悦" }],
-  "tom.lee@seekmi.ai": [{ id: "github", account: "tom-lee" }, { id: "whatsapp", account: "+1 415 555 0182" }],
+  "tom.lee@seekmi.ai": [{ id: "slack", account: "@tom-lee" }, { id: "whatsapp", account: "+1 415 555 0182" }],
   "jing.wu@seekmi.ai": [{ id: "feishu", account: "吴静" }],
   "hao.zheng@seekmi.ai": [{ id: "feishu", account: "郑浩" }],
   "meilin.he@seekmi.ai": [{ id: "feishu", account: "何美琳" }],
-  "ava.chen@seekmi.ai": [{ id: "telegram", account: "@ava-chen" }],
+  "ava.chen@seekmi.ai": [{ id: "whatsapp", account: "+86 138 0013 9157" }],
 }
 people.forEach((person, n) => {
   person.channels = channelBindings[person.email] ?? Array.from({ length: person.ids }, (_, i) => {
-    const id = (["feishu", "github", "telegram", "whatsapp"] as const)[(n + i) % 4]
-    return { id, account: id === "feishu" ? person.name : `@${person.email.split("@")[0]}` }
+    const id = (["feishu", "slack", "whatsapp"] as const)[(n + i) % 3]
+    return { id, account: id === "feishu" ? person.name : id === "whatsapp" ? `+86 138 0013 ${String(1000 + n).slice(-4)}` : `@${person.email.split("@")[0]}` }
   })
 })
 

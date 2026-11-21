@@ -18,7 +18,7 @@ import { ArrowUpDown, ChevronLeft, ChevronRight, Ellipsis, FileQuestion, Inbox, 
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Pagination, PaginationContent, PaginationItem, PaginationEllipsis } from "@/components/ui/pagination"
 import { Separator } from "@/components/ui/separator"
@@ -115,7 +115,9 @@ export function NameCell({ media, icon, title, sub, subTitle, badge, mobileMeta 
 }
 
 export type RowMenuItem =
-  | { label: string; onSelect?: () => void; href?: string; destructive?: boolean; disabled?: boolean; icon?: React.ComponentType<{ className?: string }> }
+  | { label: string; onSelect?: () => void; href?: string; destructive?: boolean; disabled?: boolean; icon?: React.ComponentType<{ className?: string }>; sub?: undefined }
+  // A choice of one (a member's role): a submenu of radio items.
+  | { label: string; icon?: React.ComponentType<{ className?: string }>; sub: { value: string; options: { value: string; label: string }[]; onValueChange: (value: string) => void } }
   | "separator"
 
 // A row's ⋯ menu. A click on it never reaches the row's own click (which opens the row).
@@ -131,14 +133,24 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon-sm" aria-label={label}><Ellipsis /></Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-40">
+        {/* As wide as its longest item: an action reads on one line. */}
+        <DropdownMenuContent align="end" className="w-max min-w-40">
           {items.map((it, i) =>
             it === "separator" ? (
               <DropdownMenuSeparator key={i} />
+            ) : it.sub ? (
+              <DropdownMenuSub key={i}>
+                <DropdownMenuSubTrigger className="whitespace-nowrap">{it.icon && <it.icon />}{it.label}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup value={it.sub.value} onValueChange={(v) => { if (v !== it.sub.value) it.sub.onValueChange(v) }}>
+                    {it.sub.options.map((o) => <DropdownMenuRadioItem key={o.value} value={o.value} className="whitespace-nowrap">{o.label}</DropdownMenuRadioItem>)}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
             ) : it.href ? (
-              <DropdownMenuItem key={i} asChild disabled={it.disabled}><a href={it.href}>{it.icon && <it.icon />}{it.label}</a></DropdownMenuItem>
+              <DropdownMenuItem key={i} asChild disabled={it.disabled} className="whitespace-nowrap"><a href={it.href}>{it.icon && <it.icon />}{it.label}</a></DropdownMenuItem>
             ) : (
-              <DropdownMenuItem key={i} variant={it.destructive ? "destructive" : "default"} disabled={it.disabled} onSelect={it.onSelect}>
+              <DropdownMenuItem key={i} variant={it.destructive ? "destructive" : "default"} disabled={it.disabled} onSelect={it.onSelect} className="whitespace-nowrap">
                 {it.icon && <it.icon />}{it.label}
               </DropdownMenuItem>
             ),
