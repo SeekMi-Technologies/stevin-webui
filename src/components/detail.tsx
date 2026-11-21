@@ -119,7 +119,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
               // only on hover and focus.
               className="-ml-2 h-7 max-w-2xl border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
           ) : (
-            <h1 className="truncate text-xl font-semibold">{title}</h1>
+            <h1 className="text-xl font-semibold max-sm:line-clamp-2 max-sm:break-words sm:truncate">{title}</h1>
           )}
           {badge}
         </div>
