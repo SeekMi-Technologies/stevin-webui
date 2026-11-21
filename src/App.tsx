@@ -199,7 +199,9 @@ function AppSidebar({ route }: { route: string }) {
   // The organisation is core's (/api/me); without a name, the workspace's own address.
   const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
-  const { open, toggleSidebar } = useSidebar()
+  const { open, isMobile, toggleSidebar } = useSidebar()
+  // On a phone this button is inside the open drawer, so it only ever closes it.
+  const toggleLabel = isMobile || open ? tr("收起侧栏") : tr("展开侧栏")
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
   const { live } = useSession()
@@ -219,7 +221,7 @@ function AppSidebar({ route }: { route: string }) {
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem className="flex min-w-0 items-center gap-1">
-            <SidebarMenuButton tooltip={{ children: open ? tr("收起侧栏") : tr("展开侧栏"), hidden: false }} aria-label={open ? tr("收起侧栏") : tr("展开侧栏")} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
+            <SidebarMenuButton tooltip={{ children: toggleLabel, hidden: false }} aria-label={toggleLabel} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
               <PanelLeft />
             </SidebarMenuButton>
             <a href="/" aria-label="Stevin" className="flex shrink-0 items-center text-foreground group-data-[collapsible=icon]:hidden">
@@ -417,7 +419,7 @@ export default function App() {
               scrolled ? "border-border" : "border-transparent")}>
               <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
                 {/* On a phone the sidebar is a drawer: this opens it. */}
-                <SidebarTrigger className="-ml-2 text-muted-foreground md:hidden" />
+                <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden" />
                 {detail ? (
                   // A second-level page: ← and the list it belongs to, as its breadcrumb (as Claude's
                   // plugin and connector pages). The record's name is the h1, in the page's own
