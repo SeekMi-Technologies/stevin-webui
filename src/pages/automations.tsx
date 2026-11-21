@@ -634,7 +634,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         </>}
         actions={edit ? undefined : <>
           <span className="max-sm:hidden"><HeadEdit onClick={startEdit} /></span>
-          <Button variant="outline" size="sm" onClick={run} className="sm:hidden"><Play data-icon="inline-start" />{tr("立即运行")}</Button>
+          <Button variant="outline" onClick={run} className="sm:hidden"><Play data-icon="inline-start" />{tr("立即运行")}</Button>
           <HeadMore>
               <DropdownMenuItem className="sm:hidden" onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
               <DropdownMenuSeparator className="sm:hidden" />
