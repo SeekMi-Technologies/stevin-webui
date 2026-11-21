@@ -157,14 +157,14 @@ function LivePlan() {
         </CardHeader>
         <CardContent><p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [u.included_credits.toLocaleString()])}</p></CardContent>
       </Card>
-      {plans.data && plans.data.plans.length > 0 && <>
+      {plans.data && plans.data.plans.length > 0 && <div className="flex flex-col gap-3">
         <h3 className="text-sm font-medium">{tr("全部套餐")}</h3>
         <PlanCards
           plans={plans.data.plans}
           onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name }) : undefined}
           disabled={pay.isPending}
         />
-      </>}
+      </div>}
       {plans.data && !plans.data.billing_enabled && <p className="text-xs text-muted-foreground">{tr("这个工作区没有接入在线支付；更换套餐请联系我们。")}</p>}
     </div>
   )
@@ -266,8 +266,10 @@ function DemoPlan() {
         </CardHeader>
         <CardContent><p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [included.toLocaleString()])}</p></CardContent>
       </Card>
-      <h3 className="text-sm font-medium">{tr("全部套餐")}</h3>
-      <PlanCards plans={demoPlans} onPick={() => toast(tr("升级在支付页完成"))} />
+      <div className="flex flex-col gap-3">
+        <h3 className="text-sm font-medium">{tr("全部套餐")}</h3>
+        <PlanCards plans={demoPlans} onPick={() => toast(tr("升级在支付页完成"))} />
+      </div>
     </div>
   )
 }
