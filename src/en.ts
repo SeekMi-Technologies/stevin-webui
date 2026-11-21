@@ -1422,6 +1422,7 @@ export const en: Record<string, string> = {
   "头像": "Profile photo",
   "套餐": "Plans",
   "用量与限额": "Usage & limits",
+  "本计费周期内整个工作区的用量和已含额度。": "This billing period’s usage across the workspace, and what’s included.",
   "当前套餐": "Current plan",
   "全部套餐": "All plans",
   "更换套餐": "Change plan",
