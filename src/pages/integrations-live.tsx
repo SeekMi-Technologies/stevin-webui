@@ -507,8 +507,8 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
         {editing ? <>
           <Input list={`repos-${p.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name" className="max-w-xs font-mono text-sm" aria-label={tr("默认仓库")} autoFocus />
           <datalist id={`repos-${p.id}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>
-          <Button size="sm" disabled={save.isPending || !draft.trim()} onClick={() => save.mutate(draft.trim())}>{tr("保存")}</Button>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{tr("取消")}</Button>
+          <Button disabled={save.isPending || !draft.trim()} onClick={() => save.mutate(draft.trim())}>{tr("保存")}</Button>
+          <Button variant="ghost" onClick={() => setEditing(false)}>{tr("取消")}</Button>
           {repos.isLoading && <span className="text-xs text-muted-foreground">{tr("正在加载仓库…")}</span>}
         </> : <>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">

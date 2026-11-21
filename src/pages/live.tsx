@@ -448,7 +448,7 @@ function DemoLivePage() {
                   }}
                   placeholder={tr("输入消息，Enter 发送")}
                   aria-label={tr("输入消息，Enter 发送")}
-                  className="min-w-0 flex-1"
+                  className="h-9 min-w-0 flex-1 max-sm:h-12"
                 />
                 {controls}
               </>}
