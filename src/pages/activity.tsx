@@ -33,11 +33,11 @@ import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, TEXT_LINK } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { ScrollBox } from "@/components/scroll-box"
 import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
-import { useSession } from "@/session"
+import { useSession, warm } from "@/session"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 
 const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
@@ -128,30 +128,32 @@ function Part({ title, tone, children }: { title: React.ReactNode; tone?: "warni
   )
 }
 
+const taskQuery = (id: string) => ({ queryKey: ["tasks", "detail", id], queryFn: () => api<CoreTaskDetail>(`/api/tasks/${encodeURIComponent(id)}`) })
+
 function TaskSkeleton({ wholeBody = false }: { wholeBody?: boolean }) {
   return (
     wholeBody ? (
-      <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex min-h-0 flex-1 flex-col">
+      <SkeletonGroup aria-label={tr("加载中")} className="flex min-h-0 flex-1 flex-col">
         <div className="mx-6 flex h-10 shrink-0 items-end gap-5 border-b max-sm:mx-4">
           <Skeleton className="mb-2 h-4 w-12" />
           <Skeleton className="mb-2 h-4 w-10" />
         </div>
-        <div className="grid min-w-0 flex-1 items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
+        <div className="grid min-w-0 flex-1 content-start items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
           <div className="flex min-w-0 flex-col gap-6">
             <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>
             <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
           </div>
-          <div className="flex flex-col gap-6">
-            {Array.from({ length: 5 }, (_, i) => <div key={i} className="flex flex-col gap-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32" /></div>)}
+          <div className="flex min-w-0 flex-col gap-5 max-md:grid max-md:grid-cols-2 max-md:gap-x-10 max-md:border-t max-md:pt-5">
+            {Array.from({ length: 5 }, (_, i) => <div key={i} className="flex flex-col gap-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32 max-w-full" /></div>)}
           </div>
         </div>
-      </div>
+      </SkeletonGroup>
     ) : (
-      <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-2">
+      <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-2">
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-11/12" />
         <Skeleton className="h-4 w-2/3" />
-      </div>
+      </SkeletonGroup>
     )
   )
 }
@@ -255,8 +257,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   }
   // Live, a task's body (goal, result, what waits for approval) is read when it is opened.
   const detail = useQuery({
-    queryKey: ["tasks", "detail", openKey],
-    queryFn: () => api<CoreTaskDetail>(`/api/tasks/${encodeURIComponent(openKey!)}`),
+    ...taskQuery(openKey!),
     enabled: live && !!openKey,
     refetchInterval: (q) => ["queued", "in_progress"].includes(q.state.data?.status ?? "") ? 3000 : false,
   })
@@ -437,12 +438,12 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {(() => {
               // A run's source opens the automation that fired it.
               const source = (t: Task) => t.automation
-                ? <a href={`/automations/${t.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TEXT_LINK)}>{t.source}<ArrowUpRight className="size-3.5" /></a>
+                ? <a href={`/automations/${t.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{t.source}<ArrowUpRight className="size-3.5" /></a>
                 : t.source
               const row = (t: Task, nested = false) => {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
                 return (
-                  <OpenableTableRow key={t.id} className={cn(t.status === "review" && "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]", nested && "bg-muted/30 [&>td:first-child]:pl-6")} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
+                  <OpenableTableRow key={t.id} className={cn(t.status === "review" && "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]", nested && "bg-muted/30 [&>td:first-child]:pl-6")} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
                     <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
                     <TableCell className="hidden md:table-cell">{source(t)}</TableCell>
                     <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
@@ -475,7 +476,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     {open && g.length > SHOWN_RUNS && (
                       <TableRow className="bg-muted/30 hover:bg-muted/30">
                         <TableCell colSpan={5} className="pl-6!">
-                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
+                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
                         </TableCell>
                       </TableRow>
                     )}

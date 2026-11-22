@@ -128,7 +128,7 @@
     --destructive: #b53333;
     --border: rgb(31 30 29 / .15);
     --input: rgb(31 30 29 / .15);
-    --ring: color-mix(in oklch, var(--foreground) 40%, transparent);
+    --ring: var(--info-border);
     --info: #2e62a7;
     --info-soft: #d6e4f6;
     --info-border: #4682d5;
@@ -152,7 +152,7 @@
     --sidebar-accent: rgb(20 20 19 / .06);
     --sidebar-accent-foreground: #141413;
     --sidebar-border: rgb(31 30 29 / .15);
-    --sidebar-ring: color-mix(in oklch, var(--foreground) 40%, transparent);
+    --sidebar-ring: var(--info-border);
 }
 
 .dark {
@@ -175,7 +175,7 @@
     --destructive: #dd5353;
     --border: rgb(222 220 209 / .15);
     --input: rgb(222 220 209 / .15);
-    --ring: color-mix(in oklch, var(--foreground) 40%, transparent);
+    --ring: var(--info-border);
     --info: #80aadd;
     --info-soft: #253e5f;
     --info-border: #4682d5;
@@ -199,7 +199,7 @@
     --sidebar-accent: rgb(250 249 245 / .10);
     --sidebar-accent-foreground: #f0eee9;
     --sidebar-border: rgb(222 220 209 / .15);
-    --sidebar-ring: color-mix(in oklch, var(--foreground) 40%, transparent);
+    --sidebar-ring: var(--info-border);
 }
 
 @layer base {
@@ -244,6 +244,19 @@
 .auth-size-a [data-slot="card"] p.text-xs { font-size: 13px; line-height: 20px; }
 .auth-size-a [data-slot="input"], .auth-size-a [data-slot="card"] [data-slot="button"] { height: 40px; font-size: 15px; line-height: 22px; }
 .auth-size-a [data-slot="card"] [data-variant="ghost"] { font-size: 14px; line-height: 20px; }
+
+/* Loading. Quiet, and seldom seen: a skeleton (a [role=status][aria-busy] group of shapes) waits
+   300ms before it shows, so an answer that comes soon never flashes it; then its shapes breathe
+   slowly and in step (one clock, --skeleton-phase), one soft movement rather than each blinking on
+   its own. Reduced motion: nothing moves. SkeletonGroup sets the wait that is left and the clock,
+   so one skeleton following another reads as the same one. */
+@keyframes skeleton-in { from { opacity: 0; } }
+@keyframes skeleton-breathe { 50% { opacity: .6; } }
+[data-slot="skeleton"] { animation: skeleton-breathe 2s ease-in-out var(--skeleton-phase, 0s) infinite; }
+[role="status"][aria-busy="true"]:has([data-slot="skeleton"]) { animation: skeleton-in .2s ease-out var(--skeleton-wait, .3s) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="skeleton"], [role="status"][aria-busy="true"]:has([data-slot="skeleton"]) { animation: none; }
+}
 
 /* Text's ink sits above the centre of its line: by half a pixel where the line starts on a whole
    pixel, by nothing where it starts on a fraction (rows are 19.6 high, and glyphs snap to the pixel

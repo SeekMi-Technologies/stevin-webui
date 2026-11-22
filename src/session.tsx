@@ -8,8 +8,14 @@ import { isLiveAuth } from "@/lib/auth-api"
 import { tr } from "@/i18n"
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: (count, error) => count < 2 && !(error as { status?: number }).status, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: (count, error) => count < 2 && !(error as { status?: number }).status, refetchOnWindowFocus: false, gcTime: 30 * 60_000 } },
 })
+
+// Ask core ahead of a click (a row under the pointer or the focus), so the page it opens usually
+// has its answer and shows no skeleton. An answer under 15s old is not asked for again.
+export function warm(q: { queryKey: readonly unknown[]; queryFn: () => Promise<unknown> }) {
+  void queryClient.prefetchQuery({ ...q, staleTime: 15_000 })
+}
 
 // The demo build's "you": the same shape /api/me returns, everything visible.
 const DEMO_ME: Me = {

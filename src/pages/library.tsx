@@ -1,20 +1,17 @@
 import { useDraftGuard } from "@/components/draft-guard"
-import { TEXT_LINK } from "@/lib/utils"
+import { cn, TEXT_LINK } from "@/lib/utils"
 import { useUrlState } from "@/lib/url-state"
 import { toast } from "sonner"
-import { ActiveFilters, byName, OpenableTableRow, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, byName, ItemFact, ItemFacts, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { Download, Eye, FileAudio, FileText, Library, Link2, Pause, Play } from "lucide-react"
+import { ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2, Pause, Pencil, Play } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { library, transcriptPreview, type LibItem } from "@/data"
-import { announceSaved, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { tr } from "@/i18n"
 import { LiveLibraryPage } from "@/pages/library-live"
 import { useSession } from "@/session"
@@ -58,34 +55,21 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
       {all.length === 0 ? (
         <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
-          <ListTable>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>{tr("名称")}</TableHead>
-                <TableHead className="hidden w-28 sm:table-cell">{tr("时长 / 大小")}</TableHead>
-                <TableHead className="w-36">{tr("创建时间")}</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paged.rows.map((l) => (
-                <OpenableTableRow key={l.id} onOpen={() => openDetail("library", l.id)}>
-                  <TableCell className="max-w-0">
-                    <NameCell media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>} title={l.name} sub={l.owner} />
-                  </TableCell>
-                  <TableCell className="hidden tabular-nums sm:table-cell">{l.size}</TableCell>
-                  <TableCell className="text-muted-foreground! tabular-nums">{l.created}</TableCell>
-                  <TableCell>
-                    <RowMenu items={[
-                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", l.id) },
-                      ...(l.kind === tr("逐字稿") ? [] : [{ label: tr("下载"), icon: Download, onSelect: () => toast(tr("开始下载 {0}", [l.name])) }]),
-                    ]} />
-                  </TableCell>
-                </OpenableTableRow>
-              ))}
-              <FillerRows paged={paged} cols={4} />
-            </TableBody>
-          </ListTable>
+          <ItemList filler={paged.filler}>
+            {paged.rows.map((l) => (
+              <ItemRow key={l.id} onOpen={() => openDetail("library", l.id)}
+                media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>}
+                title={l.name} meta={l.owner} mobileMeta={<span className="tabular-nums">{l.owner} · {l.created}</span>}
+                status={<ItemFacts>
+                  <ItemFact className="w-20 max-sm:hidden" title={l.kind === tr("逐字稿") ? tr("时长") : tr("大小")}>{l.size}</ItemFact>
+                  <ItemFact className="w-32 max-sm:hidden" title={tr("创建时间")}>{l.created}</ItemFact>
+                </ItemFacts>}
+                menu={<RowMenu items={[
+                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", l.id) },
+                  ...(l.kind === tr("逐字稿") ? [] : [{ label: tr("下载"), icon: Download, onSelect: () => toast(tr("开始下载 {0}", [l.name])) }]),
+                ]} />} />
+            ))}
+          </ItemList>
         ) : !tools.searching && owner === "all" ? (
           <PageEmpty icon={<Library />} title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
             description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
@@ -114,6 +98,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
   const [playerTime, setPlayerTime] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [activeLine, setActiveLine] = useState<number | null>(null)
+  const [tab, setTab] = useState<"overview" | "text">("overview")
   const paragraphRefs = useRef<(HTMLDivElement | null)[]>([])
   const highlightTimer = useRef<number | undefined>(undefined)
   const totalSeconds = Math.max(60, Number(l.size.match(/\d+/)?.[0] ?? 38) * 60)
@@ -122,9 +107,11 @@ function LibraryDetail({ l }: { l: LibItem }) {
   const jumpTo = (index: number, time: number) => {
     setPlayerTime(Math.min(time, totalSeconds))
     setActiveLine(index)
+    setTab("text")
     if (highlightTimer.current !== undefined) window.clearTimeout(highlightTimer.current)
     highlightTimer.current = window.setTimeout(() => setActiveLine(null), 1300)
-    paragraphRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "center" })
+    // The line is on the 逐字稿 tab, which may only now be drawn.
+    window.requestAnimationFrame(() => paragraphRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "center" }))
   }
   useEffect(() => {
     if (!isPlaying) return
@@ -144,54 +131,26 @@ function LibraryDetail({ l }: { l: LibItem }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={isRec ? <FileAudio /> : <FileText />}
+        media={isRec ? <FileAudio className="size-5" /> : <FileText className="size-5" />}
         title={l.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => setEdit({ ...edit, name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
         // The same head as every second-level page: what kind of file it is first in the meta
-        // line, 编辑 and ⋯ (下载, 复制链接) at the right.
+        // line, and ⋯ (编辑, 下载, 复制链接) at the right.
         meta={<><span>{isRec ? tr("逐字稿") : ext(l.name)}</span><span>{l.size}</span></>}
-        actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={saveEdit} disabled={!edit.name.trim()} /> : <>
-          <HeadEdit onClick={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })} />
+        actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={saveEdit} disabled={!edit.name.trim()} /> : (
           <HeadMore>
+            <DropdownMenuItem onSelect={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })}><Pencil />{tr("编辑")}</DropdownMenuItem>
             {!isRec && <DropdownMenuItem onSelect={() => toast(tr("开始下载 {0}", [l.name]))}><Download />{tr("下载")}</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => toast(tr("已复制链接"))}><Link2 />{tr("复制链接")}</DropdownMenuItem>
           </HeadMore>
-        </>}
+        )}
       />
-      {isRec ? (
-        // As every second-level page: the main column holds the summary and transcript, the grey
-        // panel at the right what the recording is, its chapters and its speakers.
-        <DetailGrid aside={
-          <SidePanel>
-            <Prop label={tr("时长")}><span>{l.size}</span></Prop>
-            <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
-            <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
-            <Prop label={tr("章节")}>
-              {Array.from({ length: l.parts ?? 1 }, (_, i) => (
-                <Button key={i} variant="ghost" size="sm" className="h-auto w-full justify-start gap-2 px-1 py-1 font-normal tabular-nums" onClick={() => jumpTo(Math.min(Math.round(i * (transcriptPreview.length - 1) / Math.max(1, (l.parts ?? 1) - 1)), transcriptPreview.length - 1), i * 7 * 60)}>
-                  <span className="font-mono text-xs text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
-                  {`${String(i * 7).padStart(2, "0")}:00–${String(i * 7 + 7).padStart(2, "0")}:00`}
-                  <span className="ml-auto text-xs text-muted-foreground">{tr("{0} 段话", [8 + ((i * 5) % 9)])}</span>
-                </Button>
-              ))}
-            </Prop>
-            <Prop label={tr("说话人")}>
-              {speakers.map((w) => (
-                <span key={w} className="flex items-center gap-2">{w}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 段", [transcriptPreview.filter((t) => t.who === w).length])}</span></span>
-              ))}
-            </Prop>
-          </SidePanel>
-        }>
-          <Card>
-            <CardHeader><CardTitle>{tr("摘要")}</CardTitle></CardHeader>
-            <CardContent className="text-text-secondary">
-              {edit ? <Textarea value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} aria-label={tr("摘要")} className="min-h-28 text-foreground" /> : l.summary ?? SUMMARY}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader><CardTitle>{tr("逐字稿")}</CardTitle></CardHeader>
-            <CardContent>
-              <div className="mb-5 flex items-center gap-3 rounded-lg border bg-background px-3 py-2">
+      {/* The same parts as the live page: 概况 is what the recording is, 逐字稿 its lines. */}
+      {isRec && !edit && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("资料")}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: tr("逐字稿"), count: transcriptPreview.length }]} />}
+      {isRec && tab === "text" && !edit ? (
+        <div className="max-w-3xl">
+              <div className="flex items-center gap-3 rounded-xl bg-panel px-3 py-2">
                 <Button variant="ghost" size="icon-sm" aria-label={isPlaying ? tr("暂停录音") : tr("播放录音")} onClick={() => {
                   if (isPlaying) setPlaying(false)
                   else {
@@ -207,7 +166,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{timeLabel(playerTime)} / {timeLabel(totalSeconds)}</span>
               </div>
               {/* Each line a shadcn Item: the time as its media, who spoke and what they said. */}
-              <ItemGroup className="gap-4">
+              <ItemGroup className="mt-5 gap-4">
                 {transcriptPreview.map((t, i) => (
                   <div key={i} ref={(element) => { paragraphRefs.current[i] = element }} className={`rounded-md transition-colors duration-500 ${activeLine === i ? "bg-muted" : ""}`}>
                     <Item size="sm" className="items-start gap-3 p-1">
@@ -222,30 +181,67 @@ function LibraryDetail({ l }: { l: LibItem }) {
                   </div>
                 ))}
               </ItemGroup>
-            </CardContent>
-          </Card>
+        </div>
+      ) : isRec ? (
+        <DetailGrid className="gap-x-12 gap-y-8" aside={
+          <Facts>
+            <Prop label={tr("类型")}><FactTag className="self-start">{tr("逐字稿")}</FactTag></Prop>
+            <Prop label={tr("时长")}><span className="tabular-nums">{l.size}</span></Prop>
+            <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
+            <Prop label={tr("创建于")}><span className="tabular-nums">{l.created}</span></Prop>
+          </Facts>
+        }>
+          {edit
+            ? <Section title={tr("摘要")}><Textarea value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} aria-label={tr("摘要")} className="min-h-28" /></Section>
+            : <p className="max-w-3xl text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{l.summary ?? SUMMARY}</p>}
+          {!edit && <Section title={tr("章节")} hint={tr("{0} 段", [l.parts ?? 1])}>
+            <Panel role="list">
+              {Array.from({ length: l.parts ?? 1 }, (_, i) => (
+                <PanelRow key={i} role="listitem" className="p-0">
+                  <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => jumpTo(Math.min(Math.round(i * (transcriptPreview.length - 1) / Math.max(1, (l.parts ?? 1) - 1)), transcriptPreview.length - 1), i * 7 * 60)}>
+                    <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="min-w-0 flex-1 text-sm tabular-nums">{`${String(i * 7).padStart(2, "0")}:00–${String(i * 7 + 7).padStart(2, "0")}:00`}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tr("{0} 段话", [8 + ((i * 5) % 9)])}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </PanelRow>
+              ))}
+            </Panel>
+          </Section>}
+          {!edit && <Section title={tr("说话人")} hint={tr("{0} 位", [speakers.length])}>
+            <Panel role="list">
+              {speakers.map((w) => (
+                <PanelRow key={w} role="listitem"><span className="min-w-0 flex-1 truncate">{w}</span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tr("{0} 段", [transcriptPreview.filter((t) => t.who === w).length])}</span></PanelRow>
+              ))}
+            </Panel>
+          </Section>}
         </DetailGrid>
       ) : (
-        <DetailGrid aside={
-          <SidePanel>
-            <Prop label={tr("文件名")}><span className="font-mono text-xs break-all">{l.name}</span></Prop>
-            <Prop label={l.kind === tr("逐字稿") ? tr("时长") : tr("大小")}><span>{l.size}</span></Prop>
+        <DetailGrid className="gap-x-12 gap-y-8" aside={
+          <Facts>
+            <Prop label={tr("文件名")}><span className="break-all">{l.name}</span></Prop>
+            <Prop label={tr("类型")}><FactTag className="self-start">{ext(l.name)}</FactTag></Prop>
+            <Prop label={tr("大小")}><span className="tabular-nums">{l.size}</span></Prop>
             <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
-            <Prop label={tr("创建于")}><span>{l.created}</span></Prop>
-            <Prop label={tr("版本")}>
-              <span className="flex items-center gap-2">v2 · {l.created}<Badge variant="secondary" className="ml-auto bg-background">{tr("当前")}</Badge></span>
-              <a href={`/library/${l.id}`} className={TEXT_LINK}>{tr("v1 · 10月20日 09:12")}</a>
-            </Prop>
-          </SidePanel>
+            <Prop label={tr("创建于")}><span className="tabular-nums">{l.created}</span></Prop>
+          </Facts>
         }>
-          <Card>
-            <CardHeader><CardTitle>{tr("预览")}</CardTitle></CardHeader>
-            <CardContent>
-              <PageEmpty compact inCard icon={<FileText />} title={tr("{0} 文件", [ext(l.name)])} description={tr("暂不支持预览，请下载后查看。")}>
-                <Button variant="secondary" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>
-              </PageEmpty>
-            </CardContent>
-          </Card>
+          <Section title={tr("文件")}>
+            <Panel>
+              <PanelRow>
+                <FileText className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate text-sm">{l.name}</span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{l.size}</span>
+                <Button size="sm" variant="outline" className="-mr-1" onClick={() => toast(tr("开始下载 {0}", [l.name]))}><Download data-icon="inline-start" />{tr("下载")}</Button>
+              </PanelRow>
+            </Panel>
+          </Section>
+          <Section title={tr("版本")} hint={tr("{0} 个", [2])}>
+            <Panel role="list">
+              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v2</span><span className="text-xs text-muted-foreground tabular-nums">{l.created}</span><FactTag className="ml-auto bg-background">{tr("当前")}</FactTag></PanelRow>
+              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><span className="text-xs text-muted-foreground tabular-nums">{tr("10月20日 09:12")}</span><a href={`/library/${l.id}`} className={cn(TEXT_LINK, "ml-auto text-sm")}>{tr("查看")}</a></PanelRow>
+            </Panel>
+          </Section>
         </DetailGrid>
       )}
     </div>

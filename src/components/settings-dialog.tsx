@@ -79,7 +79,7 @@ type SettingsData = {
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 export const EditContext = React.createContext<EditSession | null>(null)
-const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-foreground [overflow-wrap:anywhere]">{children}</span>
+const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 
 // The usage charts are read when their section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))

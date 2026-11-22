@@ -4,26 +4,24 @@
 // text), a file downloads (GET /api/artifacts/{id}/download), each version its own row.
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
-import { Download, Eye, FileAudio, FileText, Library, Link2 } from "lucide-react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
-import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, OpenableTableRow, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
-import { Badge } from "@/components/ui/badge"
+import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
+import { ActiveFilters, byName, ItemFact, ItemFacts, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Button } from "@/components/ui/button"
-import { CardContent } from "@/components/ui/card"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
+import { libraryListQuery } from "@/lib/page-queries"
+import { warm } from "@/session"
 import { stamp } from "@/lib/tasks"
 import { cn, TEXT_LINK } from "@/lib/utils"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
-import { ScrollBox } from "@/components/scroll-box"
 
-type Listed = {
+export type Listed = {
   id: string; kind: string; created: string | null; chars: number; person_id: string; person_name: string
   title: string; duration_s: number; language: string; summary: string; published: boolean
   filename: string; version: number; size_bytes: number
@@ -54,7 +52,6 @@ const turnsOf = (body: string) => {
 const LANGUAGES: Record<string, string> = { zho: "中文", cmn: "中文", zh: "中文", yue: "粤语", eng: "英语", en: "英语", jpn: "日语", ja: "日语", kor: "韩语", ko: "韩语", fra: "法语", fr: "法语", deu: "德语", de: "德语", spa: "西班牙语", es: "西班牙语" }
 const languageName = (code: string) => { const k = code.toLowerCase().split(/[-_]/)[0]; return LANGUAGES[k] ? tr(LANGUAGES[k]) : code }
 const speakerName = (who: string) => { const m = /^speaker[_ ]?(\d+)$/i.exec(who); return m ? tr("说话人 {0}", [Number(m[1]) + 1]) : who }
-const Aside = ({ children }: { children: React.ReactNode }) => <span className="pr-3 text-xs text-muted-foreground tabular-nums">{children}</span>
 const sizeOf = (a: Listed) => isFile(a) ? bytes(a.size_bytes) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])
 
 export function LiveLibraryPage({ sub }: { sub?: string }) {
@@ -63,7 +60,7 @@ export function LiveLibraryPage({ sub }: { sub?: string }) {
 }
 
 function LiveLibraryList() {
-  const list = useQuery({ queryKey: ["library"], queryFn: () => api<{ artifacts: Listed[]; total: number }>("/api/artifacts") })
+  const list = useQuery(libraryListQuery)
   const all = list.data?.artifacts ?? []
   const [kind, setKind] = useUrlState("kind", "all")
   const [owner, setOwner] = useUrlState("owner", "all")
@@ -90,66 +87,70 @@ function LiveLibraryList() {
         </ListIcons>
       </ListToolbar>
       <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owners.find(([id]) => id === owner)?.[1] ?? owner}`, onClear: () => setOwner("all") }]} />
-      {!list.data ? <ListSkeleton /> : all.length === 0 ? (
+      {!list.data ? <ListSkeleton bare /> : all.length === 0 ? (
         <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : rows.length === 0 && !tools.searching && owner === "all" ? (
         <PageEmpty icon={<Library />} title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
           description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
-        <ListTable>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="hidden w-28 sm:table-cell">{tr("时长 / 大小")}</TableHead>
-              <TableHead className="w-36 max-sm:hidden">{tr("创建时间")}</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.rows.map((a) => (
-              <OpenableTableRow key={a.id} onOpen={() => openDetail("library", a.id)}>
-                <TableCell className="max-w-0"><NameCell
-                  media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>}
-                  title={nameOf(a)}
-                  sub={[typeOf(a), a.person_name].filter(Boolean).join(" · ")}
-                  mobileMeta={<span className="tabular-nums">{typeOf(a)} · {when(a.created)}</span>} /></TableCell>
-                <TableCell className="hidden tabular-nums sm:table-cell">{sizeOf(a)}</TableCell>
-                <TableCell className="text-muted-foreground! tabular-nums max-sm:hidden">{when(a.created)}</TableCell>
-                <TableCell>
-                  <RowMenu items={[
-                    { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", a.id) },
-                    ...(isFile(a) ? [{ label: tr("下载"), icon: Download, onSelect: () => { window.location.assign(`/api/artifacts/${encodeURIComponent(a.id)}/download`) } }] : []),
-                  ]} />
-                </TableCell>
-              </OpenableTableRow>
-            ))}
-            <FillerRows paged={paged} cols={4} />
-          </TableBody>
-        </ListTable>
+        <ItemList filler={paged.filler}>
+          {paged.rows.map((a) => (
+            <ItemRow key={a.id} onOpen={() => openDetail("library", a.id)} onIntent={() => warm(artifactQuery(a.id))}
+              media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>}
+              title={nameOf(a)}
+              meta={[typeOf(a), a.person_name].filter(Boolean).join(" · ")}
+              mobileMeta={<span className="tabular-nums">{typeOf(a)} · {when(a.created)}</span>}
+              // No column heads: each fact says what it is on hover.
+              status={<ItemFacts>
+                <ItemFact className="w-20 max-sm:hidden" title={isFile(a) ? tr("大小") : tr("时长")}>{sizeOf(a)}</ItemFact>
+                <ItemFact className="w-32 max-sm:hidden" title={tr("创建时间")}>{when(a.created)}</ItemFact>
+              </ItemFacts>}
+              menu={<RowMenu items={[
+                { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", a.id) },
+                ...(isFile(a) ? [{ label: tr("下载"), icon: Download, onSelect: () => { window.location.assign(`/api/artifacts/${encodeURIComponent(a.id)}/download`) } }] : []),
+              ]} />} />
+          ))}
+        </ItemList>
       ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}
       <TablePager paged={paged} />
     </div>
   )
 }
 
+const artifactQuery = (id: string) => ({ queryKey: ["library", id], queryFn: () => api<Artifact>(`/api/artifacts/${encodeURIComponent(id)}`) })
+
 function LiveArtifact({ id }: { id: string }) {
-  const one = useQuery({ queryKey: ["library", id], queryFn: () => api<Artifact>(`/api/artifacts/${encodeURIComponent(id)}`) })
+  const one = useQuery(artifactQuery(id))
+  // What the list already said this is, if the list was read: a file's page has no tabs, and its
+  // skeleton draws none.
+  const listed = useQueryClient().getQueryData<{ artifacts: Listed[] }>(libraryListQuery.queryKey)?.artifacts.find((x) => x.id === id)
   const [active, setActive] = React.useState<string | null>(null)
+  const [tab, setTab] = React.useState<"overview" | "text">("overview")
   const refs = React.useRef<Record<string, HTMLDivElement | null>>({})
+  React.useEffect(() => {
+    if (tab !== "text" || !active) return
+    refs.current[active]?.scrollIntoView({ behavior: "smooth", block: "center" })
+    const timer = window.setTimeout(() => setActive(null), 1300)
+    return () => window.clearTimeout(timer)
+  }, [tab, active])
   const a = one.data
   if (one.error && !a) return (
     <LoadError title={one.error instanceof ApiError && one.error.status === 404 ? tr("找不到这份资料") : tr("资料加载失败")} error={one.error} />
   )
-  if (!a) return <DetailSkeleton />
+  if (!a) return <DetailSkeleton tabs={!(listed && isFile(listed))} />
   const file = isFile(a)
   const turns = file || a.sections.length ? null : turnsOf(a.body)
   const name = nameOf(a)
   const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
-  const jump = (sid: string) => { setActive(sid); refs.current[sid]?.scrollIntoView({ behavior: "smooth", block: "center" }); window.setTimeout(() => setActive(null), 1300) }
+  // A chapter is in 逐字稿: go there first, then to its lines.
+  const jump = (sid: string) => { setTab("text"); setActive(sid) }
+  const text = file ? Boolean(a.body) : true
+  const shown = text ? tab : "overview"
+  const size = file ? bytes(a.size_bytes ?? 0) : tr("{0} 字", [a.chars])
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={file ? <FileText /> : <FileAudio />}
+        media={file ? <FileText className="size-5" /> : <FileAudio className="size-5" />}
         title={name}
         meta={<><span>{typeOf(a)}</span><span>{file ? bytes(a.size_bytes ?? 0) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])}</span></>}
         actions={<>
@@ -157,69 +158,77 @@ function LiveArtifact({ id }: { id: string }) {
           <HeadMore><DropdownMenuItem onSelect={() => void copyLink()}><Link2 />{tr("复制链接")}</DropdownMenuItem></HeadMore>
         </>}
       />
-      <DetailGrid aside={
-        <SidePanel>
+      {/* 概况 is what it is; 逐字稿 / 内容 is the text itself, on the page as it reads. */}
+      {text && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("资料")}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: file ? tr("内容") : tr("逐字稿"), count: file ? undefined : turns?.length || a.sections.length || undefined }]} />}
+      {shown === "text" ? (
+        file
+          ? <div className="overflow-hidden rounded-xl border"><pre className="p-4 font-mono text-xs leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap">{a.body}</pre></div>
+          : <div className="max-w-3xl">
+            {a.sections.length ? <div className="flex flex-col gap-3">
+              {a.sections.map((s) => (
+                <div key={s.id} ref={(el) => { refs.current[s.id] = el }} className={cn("-mx-2 flex gap-3 rounded-md px-2 transition-colors duration-500", active === s.id && "bg-muted")}>
+                  <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{clock(s.start_s)}</span>
+                  <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{s.text}</p>
+                </div>
+              ))}
+            </div> : turns ? <div className="flex flex-col gap-3">
+              {turns.map((t, i) => (
+                <div key={i} className="flex gap-3">
+                  <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{t.at}</span>
+                  <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{t.who && <span className="mr-2 text-xs text-muted-foreground">{speakerName(t.who)}</span>}{t.text}</p>
+                </div>
+              ))}
+            </div> : <p className="text-sm leading-6 whitespace-pre-wrap">{a.body || tr("这份逐字稿没有内容。")}</p>}
+          </div>
+      ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
+        <Facts>
           {file && a.filename && <Prop label={tr("文件名")}><span className="break-all">{a.filename}</span></Prop>}
-          {!file && a.duration_s > 0 && <Prop label={tr("时长")}><span>{clock(a.duration_s)}</span></Prop>}
+          <Prop label={tr("类型")}><FactTag className="self-start">{typeOf(a)}</FactTag></Prop>
+          {!file && a.duration_s > 0 && <Prop label={tr("时长")}><span className="tabular-nums">{clock(a.duration_s)}</span></Prop>}
+          <Prop label={file ? tr("大小") : tr("字数")}><span className="tabular-nums">{size}</span></Prop>
           {a.language && <Prop label={tr("语言")}><span>{languageName(a.language)}</span></Prop>}
-          <Prop label={tr("创建于")}><span>{when(a.created)}</span></Prop>
-          {file && a.versions && a.versions.length > 1 && <Prop label={tr("版本")}>
-            {a.versions.map((v) => v.id === a.id
-              ? <span key={v.id} className="flex items-center gap-2">v{v.version} · {when(v.created)}<Badge variant="secondary" className="ml-auto bg-background">{tr("当前")}</Badge></span>
-              : <a key={v.id} href={`/library/${v.id}`} className={TEXT_LINK}>v{v.version} · {when(v.created)}</a>)}
-          </Prop>}
-          {!file && a.sections.length > 1 && <Prop label={tr("章节")}>
-            {a.sections.map((s, i) => (
-              <Button key={s.id} variant="ghost" size="sm" className="h-auto w-full justify-start gap-2 px-1 py-1 font-normal tabular-nums" onClick={() => jump(s.id)}>
-                <span className="font-mono text-xs text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>{clock(s.start_s)}–{clock(s.end_s)}
-              </Button>
-            ))}
-          </Prop>}
-        </SidePanel>
+          <Prop label={tr("创建于")}><span className="tabular-nums">{when(a.created)}</span></Prop>
+        </Facts>
       }>
-        {a.summary && <Block title={tr("摘要")}><CardContent className="border-t px-5 py-4 text-sm leading-6 whitespace-pre-wrap">{a.summary}</CardContent></Block>}
-        {file ? (
-          a.body
-            ? <Block title={tr("内容")} action={<Aside>{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</Aside>}>
-              <CardContent className="border-t px-5 py-4">
-                <ScrollBox className="max-h-[60vh] rounded-lg bg-sidebar"><pre className="p-4 font-mono text-xs [overflow-wrap:anywhere] whitespace-pre-wrap">{a.body}</pre></ScrollBox>
-              </CardContent>
-            </Block>
-            // A file is read where it opens best: one row to take it from, no empty preview.
-            : <Block title={tr("文件")}>
-              <CardContent className="flex items-center gap-3 border-t px-5 py-4">
-                <LogoTile className="shrink-0"><FileText /></LogoTile>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium">{a.filename || name}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</span>
-                </span>
-                {a.download && <Button asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
-              </CardContent>
-            </Block>
-        ) : (
-          <Block title={tr("逐字稿")} action={<Aside>{[a.duration_s ? minutes(a.duration_s) : "", turns ? tr("{0} 段", [turns.length]) : a.sections.length ? tr("{0} 段", [a.sections.length]) : "", tr("{0} 字", [a.chars])].filter(Boolean).join(" · ")}</Aside>}>
-            <ScrollBox className="max-h-[70vh] border-t">
-            <CardContent className="px-5 py-4">
-              {a.sections.length ? <div className="flex flex-col gap-3">
-                {a.sections.map((s) => (
-                  <div key={s.id} ref={(el) => { refs.current[s.id] = el }} className={cn("flex gap-3 rounded-md transition-colors duration-500", active === s.id && "bg-muted")}>
-                    <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{clock(s.start_s)}</span>
-                    <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{s.text}</p>
-                  </div>
-                ))}
-              </div> : turns ? <div className="flex flex-col gap-3">
-                {turns.map((t, i) => (
-                  <div key={i} className="flex gap-3">
-                    <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{t.at}</span>
-                    <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{t.who && <span className="mr-2 text-xs text-muted-foreground">{speakerName(t.who)}</span>}{t.text}</p>
-                  </div>
-                ))}
-              </div> : <p className="text-sm leading-6 whitespace-pre-wrap">{a.body || tr("这份逐字稿没有内容。")}</p>}
-            </CardContent>
-            </ScrollBox>
-          </Block>
-        )}
-      </DetailGrid>
+        {a.summary
+          ? <p className="max-w-3xl text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{a.summary}</p>
+          : !file && <p className="text-sm text-muted-foreground">{tr("这份逐字稿还没有摘要。")}</p>}
+        {/* A file that has no text to show is read where it opens best: one row to take it from. */}
+        {file && !a.body && <Section title={tr("文件")}>
+          <Panel>
+            <PanelRow>
+              <FileText className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate text-sm">{a.filename || name}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{bytes(a.size_bytes ?? 0)}</span>
+              {a.download && <Button size="sm" variant="outline" className="-mr-1" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
+            </PanelRow>
+          </Panel>
+        </Section>}
+        {!file && a.sections.length > 1 && <Section title={tr("章节")} hint={tr("{0} 段", [a.sections.length])}>
+          <Panel role="list">
+            {a.sections.map((s, i) => <PanelRow key={s.id} role="listitem" className="p-0">
+              <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => jump(s.id)}>
+                <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                <span className="shrink-0 text-sm tabular-nums">{clock(s.start_s)}–{clock(s.end_s)}</span>
+                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{s.text}</span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            </PanelRow>)}
+          </Panel>
+        </Section>}
+        {file && a.versions && a.versions.length > 1 && <Section title={tr("版本")} hint={tr("{0} 个", [a.versions.length])}>
+          <Panel role="list">
+            {a.versions.map((v) => <PanelRow key={v.id} role="listitem">
+              <History className="size-4 shrink-0 text-muted-foreground" />
+              <span className="font-mono text-xs">v{v.version}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{when(v.created)}</span>
+              {v.id === a.id ? <FactTag className="ml-auto bg-background">{tr("当前")}</FactTag>
+                : <a href={`/library/${v.id}`} className={cn(TEXT_LINK, "ml-auto text-sm")}>{tr("查看")}</a>}
+            </PanelRow>)}
+          </Panel>
+        </Section>}
+      </DetailGrid>}
     </div>
   )
 }

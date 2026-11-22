@@ -13,7 +13,7 @@ import { pageCount, pageSpan } from "@/lib/paging"
 import { useUrlState } from "@/lib/url-state"
 import { TopBar } from "@/components/top-bar"
 import * as React from "react"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { ArrowUpDown, ChevronLeft, ChevronRight, Ellipsis, FileQuestion, Inbox, ListFilter, Plus, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -31,22 +31,38 @@ import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 import type { SimpleIcon } from "simple-icons"
 
-export function ListTable({ className, ...props }: React.ComponentProps<typeof Table>) {
-  return (
+// `bare` draws a table as ItemRows are drawn (成员, whose rows hold controls and so stay a table):
+// no column heads to see (they are still read out), a hairline from the name's left edge, the
+// hover rounded. A row that asks something in place (data-ask) keeps its own tint.
+export function ListTable({ className, bare, ...props }: React.ComponentProps<typeof Table> & { bare?: boolean }) {
+  const table = (
     <Table
       className={cn(
         "table-fixed [&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-10",
+        bare && "[&_th]:h-0 [&_th]:overflow-hidden [&_th]:py-0 [&_th]:text-[0px] [&_th]:leading-[0] [&_thead_tr]:border-0 [&_tbody_tr]:border-0 [&_tbody_tr]:bg-[linear-gradient(var(--border),var(--border))] [&_tbody_tr]:bg-[length:calc(100%-3.75rem)_1px] [&_tbody_tr]:bg-[position:right_0.5rem_bottom] [&_tbody_tr]:bg-no-repeat [&_tbody_tr[aria-hidden]]:bg-none [&_tbody_tr:hover]:bg-transparent [&_tbody_tr:not([aria-hidden],[data-ask]):hover>td]:bg-muted/50 [&_td:first-child]:rounded-l-xl [&_td:last-child]:rounded-r-xl",
         className,
       )}
       {...props}
     />
   )
+  // Its rows reach 8px past the page's edges, as ItemRows do, so what they hold lines up with it.
+  return bare ? <div className="-mx-2">{table}</div> : table
 }
 
 // Keep table semantics while sharing row activation and protecting nested controls.
-export function OpenableTableRow({ onOpen, className, ...props }: Omit<React.ComponentProps<typeof TableRow>, "onClick" | "onKeyDown" | "tabIndex"> & { onOpen: () => void }) {
-  return <TableRow {...props} tabIndex={0}
-    className={cn("cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", className)}
+// What opening a row will ask core for can be asked as soon as the pointer rests on it (80ms, so
+// a pointer crossing the list asks for nothing) or the focus reaches it (session's warm): the
+// page it opens usually has its answer already.
+let dwell = 0
+export const intent = (fn?: () => void) => fn && {
+  onPointerEnter: () => { clearTimeout(dwell); dwell = window.setTimeout(fn, 80) },
+  onPointerLeave: () => clearTimeout(dwell),
+  onFocus: fn,
+}
+
+export function OpenableTableRow({ onOpen, onIntent, className, ...props }: Omit<React.ComponentProps<typeof TableRow>, "onClick" | "onKeyDown" | "tabIndex"> & { onOpen: () => void; onIntent?: () => void }) {
+  return <TableRow {...props} {...intent(onIntent)} tabIndex={0}
+    className={cn("cursor-pointer focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-info-border", className)}
     onClick={(e) => {
       const target = e.target as Element
       if (target.closest("button, a, input, select, textarea, [role=button], [role=checkbox], [role=combobox], [role=switch], [data-row-action]")) return
@@ -221,6 +237,17 @@ export function NameCell({ media, icon, title, sub, subTitle, badge, mobileMeta 
   )
 }
 
+// Rows with no column heads, as 自定义's lists and 自动化, 资料库 and 成员 draw them. The rows share
+// their columns (ItemRow takes them as a subgrid): every status starts at the same place, its
+// icon under the one above, however long its word. Anything else in it takes the full width.
+// `filler` keeps a paged list's height on its last page, so the pager doesn't jump.
+export function ItemList({ children, filler = 0 }: { children: React.ReactNode; filler?: number }) {
+  return <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 [&>*]:col-span-full">
+    {children}
+    {filler > 0 && <div aria-hidden="true" style={{ height: filler * 60 }} />}
+  </div>
+}
+
 export function ListSection({ id, title, count, action, children }: {
   id?: string
   title: string
@@ -235,25 +262,27 @@ export function ListSection({ id, title, count, action, children }: {
         <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
         {action && <div className="ml-auto">{action}</div>}
       </header>
-      {/* The rows share their columns (ItemRow takes them as a subgrid): every status starts at
-          the same place, its icon under the one above, however long its word. Anything else in
-          the section takes the full width. */}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 [&>*]:col-span-full">{children}</div>
+      <ItemList>{children}</ItemList>
     </section>
   )
 }
 
-export function ItemRow({ media, title, meta, metaTone, status, menu, onOpen }: {
+export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, status, menu, onOpen, onIntent }: {
   media: React.ReactNode
   title: React.ReactNode
+  // Beside the name (你, a draft mark).
+  badge?: React.ReactNode
   meta?: React.ReactNode
+  // What the line under the name says on a phone, where the facts at the right are not drawn.
+  mobileMeta?: React.ReactNode
   metaTone?: "danger"
   status?: React.ReactNode
   menu?: React.ReactNode
   onOpen: () => void
+  onIntent?: () => void
 }) {
   return (
-    <div role="button" tabIndex={0} onClick={(e) => {
+    <div role="button" tabIndex={0} {...intent(onIntent)} onClick={(e) => {
       // The row is itself a button: only a control inside it keeps the click.
       const inner = (e.target as Element).closest("button, a, input, select, textarea, [role=button], [role=checkbox], [role=combobox], [role=switch], [data-row-action]")
       if (inner && inner !== e.currentTarget) return
@@ -262,16 +291,26 @@ export function ItemRow({ media, title, meta, metaTone, status, menu, onOpen }: 
       if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
       e.preventDefault()
       if (!e.repeat) onOpen()
-    }} className="group relative -mx-2 grid min-h-[60px] cursor-pointer grid-cols-subgrid items-center rounded-xl px-2 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-muted/50">
+    }} className="group relative -mx-2 grid min-h-[60px] cursor-pointer grid-cols-subgrid items-center rounded-xl px-2 py-2.5 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-info-border after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-muted/50">
       <div className="shrink-0">{media}</div>
       <div className="min-w-0">
-        <div className="truncate text-sm font-medium text-foreground">{title}</div>
-        {meta && <div className={cn("truncate text-xs", metaTone === "danger" ? "text-destructive" : "text-muted-foreground")}>{meta}</div>}
+        <div className="flex min-w-0 items-center gap-2"><span className="truncate text-sm font-medium text-foreground">{title}</span>{badge}</div>
+        {meta && <div className={cn("truncate text-xs", metaTone === "danger" ? "text-destructive" : "text-muted-foreground", mobileMeta != null && "max-sm:hidden")}>{meta}</div>}
+        {mobileMeta != null && <div className="truncate text-xs text-muted-foreground sm:hidden">{mobileMeta}</div>}
       </div>
       {status && <div className="col-start-3 justify-self-start">{status}</div>}
       {menu && <div className="col-start-4" onClick={(e) => e.stopPropagation()}>{menu}</div>}
     </div>
   )
+}
+
+// A fact at a row's right (a size, a date, a role): quiet, at a fixed width so it reads down as
+// a column with no head over it. `title` says what it is on hover.
+export function ItemFact({ className, ...props }: React.ComponentProps<"span">) {
+  return <span className={cn("shrink-0 truncate text-sm text-muted-foreground tabular-nums", className)} {...props} />
+}
+export function ItemFacts({ children }: { children: React.ReactNode }) {
+  return <div className="flex items-center gap-6">{children}</div>
 }
 
 export function ItemGrid({ children }: { children: React.ReactNode }) {
@@ -280,19 +319,20 @@ export function ItemGrid({ children }: { children: React.ReactNode }) {
   </div>
 }
 
-export function ItemCard({ media, title, desc, meta, onOpen, action, menu }: {
+export function ItemCard({ media, title, desc, meta, onOpen, action, menu, onIntent }: {
   media: React.ReactNode
   title: React.ReactNode
   desc: string
   meta?: React.ReactNode
   onOpen: () => void
+  onIntent?: () => void
   // The one thing to do with it from the list (install, connect); left out for someone who may not.
   action?: { label: string; onClick: () => void; pending?: boolean; disabledReason?: string }
   // A row menu for the rare extra action; always shown, after the +.
   menu?: React.ReactNode
 }) {
   return (
-    <div role="button" tabIndex={0} onClick={(e) => {
+    <div role="button" tabIndex={0} {...intent(onIntent)} onClick={(e) => {
       const inner = (e.target as Element).closest("button, a, input, select, textarea, [role=button]")
       if (inner && inner !== e.currentTarget) return
       onOpen()
@@ -300,7 +340,7 @@ export function ItemCard({ media, title, desc, meta, onOpen, action, menu }: {
       if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
       e.preventDefault()
       if (!e.repeat) onOpen()
-    }} className="group relative -mx-2 flex min-h-[76px] min-w-0 cursor-pointer items-start gap-3 rounded-xl px-2 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-muted/50 focus-within:bg-muted/50 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+    }} className="group relative -mx-2 flex min-h-[76px] min-w-0 cursor-pointer items-start gap-3 rounded-xl px-2 py-3 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-info-border hover:bg-muted/50 focus-within:bg-muted/50 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
       <div className="mt-0.5 shrink-0">{media}</div>
       <div className={cn("min-w-0 flex-1", menu && action ? "pr-[4.5rem]" : (menu || action) && "pr-9")}>
         <div className="truncate text-sm font-medium text-foreground">{title}</div>
@@ -694,14 +734,14 @@ export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; 
   const NAME = ["w-24", "w-32", "w-20", "w-28"]
   const LINE = ["w-56", "w-40", "w-64", "w-48"]
   return (
-    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-6">
       {rows > 0 && <div className="min-w-0">
         {head("w-12")}
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="relative -mx-2 flex min-h-[60px] items-center gap-3 px-2 py-2.5 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
             <Skeleton className="size-9 shrink-0 rounded-lg" />
             <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className={cn("h-3.5 max-w-full", NAME[i % 4])} /><Skeleton className={cn("h-3 max-w-full", LINE[i % 4])} /></div>
-            <Skeleton className="h-3.5 w-16 shrink-0 max-sm:hidden" />
+            <Skeleton className="h-3.5 w-16 shrink-0" />
             <Skeleton className="mx-2 h-3.5 w-4 shrink-0" />
           </div>
         ))}
@@ -719,13 +759,26 @@ export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; 
           </div>
         </div>
       </div>}
-    </div>
+    </SkeletonGroup>
   )
 }
 
-export function ListSkeleton({ rows = 6 }: { rows?: number }) {
+// `bare` for a list with no column heads (自动化, 资料库, 成员): rows as ItemRow draws them.
+export function ListSkeleton({ rows = 6, bare }: { rows?: number; bare?: boolean }) {
+  if (bare) return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="relative -mx-2 flex min-h-[60px] items-center gap-3 px-2 py-2.5 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+          <Skeleton className="size-9 shrink-0 rounded-lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-48 max-w-full" /><Skeleton className="h-3 w-72 max-w-full" /></div>
+          <Skeleton className="h-3.5 w-24 shrink-0 max-sm:hidden" />
+          <Skeleton className="mx-2 h-3.5 w-4 shrink-0" />
+        </div>
+      ))}
+    </SkeletonGroup>
+  )
   return (
-    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col">
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
       <div className="flex items-center gap-4 border-b pb-3"><Skeleton className="h-3 w-16" /><Skeleton className="ml-auto h-3 w-24" /></div>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-3 border-b py-3.5">
@@ -734,6 +787,6 @@ export function ListSkeleton({ rows = 6 }: { rows?: number }) {
           <Skeleton className="hidden h-3 w-24 sm:block" />
         </div>
       ))}
-    </div>
+    </SkeletonGroup>
   )
 }

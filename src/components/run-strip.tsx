@@ -1,9 +1,9 @@
 // 近 30 天 in the automations list: one bar a day, coloured by the worst thing that happened on
 // it, with the success rate written beside it. Hovering gives the counts the colours stand for;
-// the column's head carries the legend.
+// the legend is behind the ? among the list's icons (RunStripHelp).
 import { CircleHelp } from "lucide-react"
 import { cn } from "@/lib/utils"
-
+import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 
@@ -49,24 +49,20 @@ const LEGEND = [
   { tone: "bg-background/30", label: tr("没有运行") },
 ]
 
-// The column's head: its name, and what the strip's colours and number mean.
-export function RunStripHead() {
+// What the strip's colours and number mean: an icon among the list's own (the list has no column
+// heads to hang it on), shown where the strip is.
+export function RunStripHelp() {
   return (
-    <span className="inline-flex items-center gap-1">
-      {tr("近 30 天")}
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" aria-label={tr("色条说明")} className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
-            <CircleHelp className="size-3.5" />
-          </button>
+          <Button variant="ghost" size="icon" aria-label={tr("色条说明")} className="max-md:hidden"><CircleHelp /></Button>
         </TooltipTrigger>
         <TooltipContent className="flex-col items-start gap-1.5 py-2">
-          <span>{tr("每格是一天，颜色是当天最差的结果；右侧是成功率。")}</span>
+          <span>{tr("近 30 天")}：{tr("每格是一天，颜色是当天最差的结果；右侧是成功率。")}</span>
           <span className="flex flex-wrap gap-x-3 gap-y-1">
             {LEGEND.map((l) => <span key={l.tone} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn("size-2.5 rounded-[2px]", l.tone)} />{l.label}</span>)}
           </span>
         </TooltipContent>
       </Tooltip>
-    </span>
   )
 }

@@ -27,7 +27,7 @@ import { urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
 import { stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
-import { useSession } from "@/session"
+import { useSession, warm } from "@/session"
 import slackLogo from "@/assets/providers/slack.png"
 import { Skeleton } from "@/components/ui/skeleton"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
@@ -101,17 +101,24 @@ function useConnect(id: string) {
   })
 }
 
-// The grey line under a plugin's name: what kind of thing it is and how much it can do.
-function metaOf(p: Provider): string {
+// What kind of thing a plugin is: a place people talk to Stevin, tools it can call, or something
+// built in.
+function kindOf(p: Provider): string {
   if (p.id === "code_exec" || p.id === "code_packages") return tr("内置")
-  const kind = p.kind === "channel" ? tr("聊天渠道") : p.kind === "toolkit" ? tr("工具") : ""
-  return [kind, p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
+  return p.kind === "channel" ? tr("聊天渠道") : p.kind === "toolkit" ? tr("工具") : ""
+}
+// The grey line under a plugin's name in a list: its kind and how much it can do.
+function metaOf(p: Provider): string {
+  return [kindOf(p), p.id !== "code_exec" && p.id !== "code_packages" && p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
 }
 
 export function LiveIntegrationsPage({ sub }: { sub?: string }) {
   if (sub) return <LiveIntegration id={sub} />
   return <LiveIntegrationList />
 }
+
+// One plugin, as its page reads it and as a row under the pointer asks for it ahead.
+const integrationQuery = (id: string) => ({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`) })
 
 function LiveIntegrationList() {
   const { can, me } = useSession()
@@ -147,7 +154,7 @@ function LiveIntegrationList() {
               const issue = p.session?.state === "error" ? p.session.detail : p.sso?.error || p.publish?.error
               const meta = issue || [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
               return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} meta={meta} metaTone={issue ? "danger" : undefined}
-                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("integrations", p.id)}
+                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
                 menu={<RowMenu items={[{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} />} />
             })}
           </ListSection>}
@@ -159,7 +166,7 @@ function LiveIntegrationList() {
               const disabledReason = p.blocked_by ? blockedReasonFor(p, items) : undefined
               return <ItemCard key={p.id} media={<Logo p={p} />} title={p.title} desc={p.description}
                 meta={metaOf(p)}
-                onOpen={() => openDetail("integrations", p.id)}
+                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
                 action={canAdd ? { label: actionLabel, onClick: p.blocked_by ? () => {} : () => openDetail("integrations", p.id), disabledReason } : undefined} />
             })}</ItemGrid>
           </ListSection>}
@@ -174,7 +181,7 @@ function LiveIntegration({ id }: { id: string }) {
   const queries = useQueryClient()
   const write = can("integrations:write") && (id !== "slack" || me.user.role === "owner")
   const [slackResult, setSlackResult] = useUrlState("slack_install", "")
-  const query = useQuery({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`), refetchInterval: POLL })
+  const query = useQuery({ ...integrationQuery(id), refetchInterval: POLL })
   const blockerList = useQuery({ ...integrationsListQuery, enabled: !!query.data?.blocked_by, staleTime: 60_000 })
   const connect = useConnect(id)
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
@@ -212,6 +219,9 @@ function LiveIntegration({ id }: { id: string }) {
       <DetailHead
         media={<LogoImg src={p.logo} size="lg" fallback={logoFallback(p)} />}
         title={p.title}
+        // Who it is from, then its kind, as Claude's connector pages say under the name. Every
+        // plugin ships with Stevin; what a workspace adds itself is an MCP.
+        meta={<><span>{tr("Stevin 官方")}</span>{kindOf(p) && <span>{kindOf(p)}</span>}</>}
         status={{ tone: s.tone, label: s.label }}
         actions={write && p.connectable && (p.connected || (slack && p.status === "installed")) && p.disconnectable !== false ? <HeadMore>
           {/* Reconnect re-runs the flow with no arguments, which only a flow that asks for
@@ -231,7 +241,7 @@ function LiveIntegration({ id }: { id: string }) {
       <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={Object.keys(p.info).length > 0 || hasTools ? (
         <Facts>
           {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="break-all">{v}</span></Prop>)}
-          {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn("w-fit rounded-sm text-left outline-none focus-visible:outline-2 focus-visible:outline-ring", TEXT_LINK)} onClick={() => setTab("tools")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}</button></Prop>}
+          {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn("w-fit rounded-sm text-left outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("tools")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}</button></Prop>}
         </Facts>
       ) : undefined}>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{p.description}</p>

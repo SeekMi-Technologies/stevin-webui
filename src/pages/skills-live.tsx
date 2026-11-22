@@ -30,11 +30,12 @@ import { navigate, urlOf } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
 import { stamp } from "@/lib/tasks"
 import { cn, TEXT_LINK } from "@/lib/utils"
-import { useSession } from "@/session"
+import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
 
+const skillQuery = (id: { publisher: string; name: string }, owner: string) => ({ queryKey: ["skills", "one", id.publisher, id.name, owner, lang], queryFn: () => api<SkillDetail>(`${skillApi(id, owner)}${owner ? "&" : "?"}lang=${lang}`) })
 const ownerParam = () => new URLSearchParams(window.location.search).get("owner") ?? ""
 
 // A write core answers with 428 needs the person to confirm what it ships (.py helpers that run
@@ -116,7 +117,7 @@ function LiveSkillList() {
         return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
           meta={section === "others" ? `${s.owner} · ${meta}` : meta}
           status={s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}
-          onOpen={() => open(s)} menu={<RowMenu items={[
+          onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
             ...(section !== "others" && mayWrite(s) ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
           ]} />} />
@@ -170,7 +171,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   const queries = useQueryClient()
   const owner = ownerParam()
   const id = { publisher, name }
-  const detail = useQuery({ queryKey: ["skills", "one", publisher, name, owner, lang], queryFn: () => api<SkillDetail>(`${skillApi(id, owner)}${owner ? "&" : "?"}lang=${lang}`) })
+  const detail = useQuery(skillQuery(id, owner))
   const refresh = () => queries.invalidateQueries({ queryKey: ["skills"] })
   const consent = useConsent()
   const [edit, setEdit] = React.useState<{ content: string; refs: { key: number; name: string; text: string }[] } | null>(null)
@@ -307,7 +308,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   )
 }
 
-type Ref = { key: number; name: string; text: string }
+export type Ref = { key: number; name: string; text: string }
 // The frame's height: down to 24 above the window's foot, whatever is over it, so the page
 // itself doesn't scroll and nothing is left empty under the frame. From md up; on a phone the
 // file takes what the window has left under the head, the tabs and the list of files (and over
@@ -333,7 +334,7 @@ function useFill(min = 384, bottomOffset = 0) {
 // files: a path inside the skill and its text; uploads are read as text; .py files become
 // helpers in the sandbox), the chosen file at the right, as text or, for Markdown, as it
 // reads. Without onMain/onRefs it only shows them. On a phone the list goes over the file.
-function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0 }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number }) {
+export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0 }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number }) {
   const upload = React.useRef<HTMLInputElement>(null)
   const [frame, fill] = useFill(384, bottomOffset)
   const [at, setAt] = React.useState<number | null>(() => refs.find((r) => r.name === open)?.key ?? null)

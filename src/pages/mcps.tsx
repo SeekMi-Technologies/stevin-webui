@@ -1,11 +1,10 @@
 import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
-import { ArrowUpRight, ChevronDown, Eye, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowUpRight, ChevronDown, ChevronRight, Eye, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -13,10 +12,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { cn, TEXT_LINK } from "@/lib/utils"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
@@ -253,63 +251,40 @@ const ACCESS = [
   { id: "delete", label: tr("删除"), hint: tr("删除不能撤销：永远先问你，不能改成自动。"), dot: "bg-destructive" },
 ] as const
 
-// A server's own page (#mcps/linear), as the console's: its tile, name and state, source and
-// tool count; the switch and ⋯ (Test, Uninstall) in the head. The connection at the side; the
-// tools grouped by what a call costs, each group folding, each tool allowed or not.
+// A server's own page (#mcps/linear), as the live one: its tile and name, its state as a grey
+// pill and ⋯ (测试连接, 移除) in the head. 概况 is what it is, the account it is connected as and
+// the tools by what a call costs; 工具 is each tool, allowed or not, a group at a time.
 function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: boolean; onInstall: () => void; onRemove: () => void }) {
-  const [on, setOn] = useState(true)
+  const [tab, setTab] = useState<"overview" | "tools">("overview")
   const [filter, setFilter] = useState("all")
   const tools = toolsOf(m)
   const [allowed, setAllowed] = useState(() => new Set(tools.slice(0, m.enabled).map((t) => t.name)))
   const flip = (name: string, v: boolean) => setAllowed((a) => { const n = new Set(a); if (v) n.add(name); else n.delete(name); return n })
   const shown = tools.filter((t) => (filter === "all" || (filter === "on") === allowed.has(t.name)))
-  const firstGroupId = ACCESS.find((g) => shown.some((t) => t.access === g.id))?.id
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={BRAND_ICONS[m.id] ? <LogoBrand icon={BRAND_ICONS[m.id]} size="lg" /> : <Server />}
+        media={BRAND_ICONS[m.id] ? <LogoBrand icon={BRAND_ICONS[m.id]} size="lg" /> : <Server className="size-5" />}
         title={m.name}
-        // The same head as every second-level page: its state a dot in the meta line, ⋯ and the
-        // switch at the far right; not installed yet, one 安装 button there.
-        meta={<>
-          {!installed ? <StatusBadge tone="idle">{tr("未安装")}</StatusBadge> : !on ? <StatusBadge tone="idle">{tr("已停用")}</StatusBadge> : m.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>}
-          <span>{tr("{0} 个工具", [m.tools])}</span>
-        </>}
-        toggle={installed ? { checked: on, onCheckedChange: setOn, label: on ? tr("停用 {0}", [m.name]) : tr("启用 {0}", [m.name]) } : undefined}
+        meta={<span>{tr("{0} 个工具", [m.tools])}</span>}
+        status={!installed ? { tone: "idle", label: tr("未安装") } : m.connected ? { tone: "ok", label: tr("已连接") } : { tone: "warn", label: tr("未连接") }}
         actions={installed ? <>
           {!m.connected && <Button variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>}
           <HeadMore>
             {m.connected && <DropdownMenuItem onSelect={() => toast(tr("正在重新连接 {0}", [m.name]))}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => toast(tr("{0} 连接正常", [m.name]))}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2 />{tr("卸载")}</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2 />{tr("移除")}</DropdownMenuItem>
           </HeadMore>
         </> : <Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
       />
-      {/* As an automation's page: the main column holds 工具, the grey panel at the right what the
-          server is (简介, the account it is connected as, where it comes from, its home page). */}
-      <DetailGrid aside={
-        <SidePanel>
-          <Prop label={tr("简介")}><span>{m.desc}</span></Prop>
-          {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
-          <Prop label={tr("来源")}><span>{installed ? m.source : tr("托管")}</span></Prop>
-          <Prop label={tr("主页")}><a href={pathOf("mcps")} className={cn("w-fit", TEXT_LINK)}>{m.name}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></Prop>
-        </SidePanel>
-      }>
-      {!installed ? (
-          <Card>
-            <CardHeader><CardTitle>{tr("安装后")}</CardTitle><CardDescription>{tr("安装只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。")}</CardDescription></CardHeader>
-            <CardContent><Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")} {m.name}</Button></CardContent>
-          </Card>
-      ) : (
-        // One block: 工具, its count and how many are allowed; the filter; then one card with a
-        // folding section per kind (只读, 写入, 删除): its name and count, a line on what it
-        // means and, at the right, the whole group at once (全部允许 / 全部拒绝, 自定义 when
-        // mixed; never on 删除). Each tool a row: name and what it does, 需确认 when it asks,
-        // its switch; the tool's own id on hover.
-        // No heading over it (the integration page's 能力 has none either): the segments say how
-        // many there are and how many are allowed; each group's own row carries its count.
-        <div className="flex flex-col gap-3">
+      {installed && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label="MCP" tabs={[{ id: "overview", label: tr("概况") }, { id: "tools", label: tr("工具"), count: tools.length }]} />}
+      {installed && tab === "tools" ? (
+        // The filter, then a part per kind (只读, 写入, 删除): its name and how many are allowed
+        // outside the block, the whole group at once at the right (全部允许 / 全部拒绝, 自定义
+        // when mixed; never on 删除); in the block each tool a row: name and what it does,
+        // 需确认 when it asks, its switch; the tool's own id on hover.
+        <div className="flex flex-col gap-6">
           {!tools.length ? <InlineEmpty>{tr("连接账号后，审核并启用需要的工具。")}</InlineEmpty> : <>
           <Tabs value={filter} onValueChange={setFilter}>
             <TabsList>
@@ -318,58 +293,78 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
               <TabsTrigger value="off" aria-controls={undefined} className="gap-1.5 px-3">{tr("未允许")}<span className="text-muted-foreground tabular-nums">{tools.length - allowed.size}</span></TabsTrigger>
             </TabsList>
           </Tabs>
-          <Card className="gap-0 py-0">
-            {ACCESS.map((g, gi) => {
-              const rows = shown.filter((t) => t.access === g.id)
-              const requiresConfirmation = rows.some((t) => t.confirm)
-              const all = tools.filter((t) => t.access === g.id)
-              if (!rows.length) return null
-              const n = all.filter((t) => allowed.has(t.name)).length
-              const mode = n === all.length ? "allow" : n === 0 ? "deny" : "custom"
-              const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
-              return (
-                <Collapsible key={g.id} defaultOpen={g.id === firstGroupId} className={cn(gi > 0 && "border-t")}>
-                  {/* One line, as Claude's tool groups: ⌄, the kind, its count, the whole-group menu
-                      at the right, all on one centre line; what the kind means is the first line
-                      of the open group, set under the name like the tools. */}
-                  <div className="flex h-12 items-center gap-3 bg-muted/30 px-5">
-                    <CollapsibleTrigger className="group/tg flex min-w-0 flex-1 items-center gap-2 text-left">
-                      <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
-                      <span className="font-medium">{g.label}</span>
-                      <Badge variant="outline" className="rounded-full font-normal tabular-nums">{n}/{all.length}</Badge>
-                    </CollapsibleTrigger>
-                    {g.id !== "delete" && (
-                      <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [g.label])} className="w-28"
-                        options={[{ value: "allow", label: tr("全部允许") }, { value: "deny", label: tr("全部拒绝") }, { value: "custom", label: tr("自定义"), disabled: true }]} />
-                    )}
-                  </div>
-                  <CollapsibleContent>
-                    {requiresConfirmation && <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{tr("标有「需确认」的工具，Stevin 每次调用前都会先问你。")}</p>}
-                    <p className={cn("py-2.5 pr-5 pl-11 text-xs text-muted-foreground", !requiresConfirmation && "border-t")}>{g.hint}</p>
-                    {rows.map((t) => (
-                      <div key={t.name} className="flex items-center gap-4 border-t py-3 pr-5 pl-11">
-                        <div className="min-w-0 flex-1" title={t.name}>
-                          <div className="truncate">{t.label}</div>
-                          <div className="truncate text-xs text-muted-foreground">{t.desc}</div>
-                        </div>
-                        {t.confirm && <Badge variant="secondary" className="font-normal">{tr("需确认")}</Badge>}
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 Stevin 使用 {0}", [t.label])} />
-                          </TooltipTrigger>
-                          <TooltipContent>{tr("允许 Stevin 使用")}</TooltipContent>
-                        </Tooltip>
+          {ACCESS.map((g) => {
+            const rows = shown.filter((t) => t.access === g.id)
+            const all = tools.filter((t) => t.access === g.id)
+            if (!rows.length) return null
+            const n = all.filter((t) => allowed.has(t.name)).length
+            const mode = n === all.length ? "allow" : n === 0 ? "deny" : "custom"
+            const setMode = (v: string) => setAllowed((a) => v === "allow" ? new Set([...a, ...all.map((t) => t.name)]) : new Set([...a].filter((x) => !all.some((t) => t.name === x))))
+            return (
+              <Section key={g.id} title={tr("{0}工具", [g.label])} hint={<>{n}/{all.length} · {g.hint}</>}
+                action={g.id !== "delete" ? <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [g.label])} className="w-28"
+                  options={[{ value: "allow", label: tr("全部允许") }, { value: "deny", label: tr("全部拒绝") }, { value: "custom", label: tr("自定义"), disabled: true }]} /> : undefined}>
+                <Panel role="list">
+                  {rows.map((t) => (
+                    <PanelRow key={t.name} role="listitem" className="gap-4 py-3">
+                      <div className="min-w-0 flex-1" title={t.name}>
+                        <div className="truncate">{t.label}</div>
+                        <div className="truncate text-xs text-muted-foreground">{t.desc}</div>
                       </div>
-                    ))}
-                  </CollapsibleContent>
-                </Collapsible>
-              )
-            })}
-          </Card>
+                      {t.confirm && <FactTag className="bg-background">{tr("需确认")}</FactTag>}
+                      <Tooltip>
+                        {/* The trigger is a wrapper: on the switch itself the tooltip's data-state would replace checked / unchecked. */}
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex"><Switch checked={allowed.has(t.name)} onCheckedChange={(v) => flip(t.name, v)} aria-label={tr("允许 Stevin 使用 {0}", [t.label])} /></span>
+                        </TooltipTrigger>
+                        <TooltipContent>{tr("允许 Stevin 使用")}</TooltipContent>
+                      </Tooltip>
+                    </PanelRow>
+                  ))}
+                </Panel>
+              </Section>
+            )
+          })}
           </>}
         </div>
-      )}
+      ) : (
+      <DetailGrid className="gap-x-12 gap-y-8" aside={
+        <Facts>
+          {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
+          <Prop label={tr("来源")}><FactTag className="w-fit">{installed ? m.source : tr("托管")}</FactTag></Prop>
+          <Prop label={tr("主页")}><a href={pathOf("mcps")} className={cn("w-fit", TEXT_LINK)}>{m.name}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></Prop>
+        </Facts>
+      }>
+        <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.desc}</p>
+        {!installed ? (
+          <Section title={tr("安装后")}>
+            <p className="text-sm leading-6 text-muted-foreground">{tr("安装只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。")}</p>
+            <Button className="w-fit" onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")} {m.name}</Button>
+          </Section>
+        ) : <>
+          {!m.connected && <InfoPanel section={tr("连接状态")} tone="warn" title={tr("还没连接")} body={tr("连接账号后，审核并启用需要的工具。")}
+            actions={<Button size="sm" variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>} />}
+          {tools.length > 0 && <Section title={tr("工具")} hint={tr("已允许 {0} / {1}", [allowed.size, tools.length])}>
+            <Panel role="list">
+              {ACCESS.map((g) => {
+                const all = tools.filter((t) => t.access === g.id)
+                if (!all.length) return null
+                return <PanelRow key={g.id} role="listitem" className="p-0">
+                  <button type="button" className="grid min-h-14 w-full min-w-0 grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 text-left outline-none focus-visible:underline max-sm:grid-cols-[minmax(0,1fr)_auto]" onClick={() => setTab("tools")}>
+                    <span className="text-muted-foreground max-sm:col-start-1 max-sm:row-start-1">{tr("{0}工具", [g.label])}</span>
+                    <span className="line-clamp-2 min-w-0 max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-2">{all.map((t) => t.label).join(", ")}</span>
+                    <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums max-sm:col-start-2 max-sm:row-start-1">
+                      {all.filter((t) => allowed.has(t.name)).length}/{all.length}
+                      <ChevronRight className="size-4" />
+                    </span>
+                  </button>
+                </PanelRow>
+              })}
+            </Panel>
+          </Section>}
+        </>}
       </DetailGrid>
+      )}
     </div>
   )
 }

@@ -1,14 +1,15 @@
 // A settings row, as the account page and an automation's 设置 draw them: the label and a line
 // under it on the left, the control on the right; a short control (a status, a switch) stays
 // beside its label even on a phone (`inline`), a field or a select drops under it there.
-// SettingRows go in a FieldGroup with a hairline between rows (SETTING_ROWS); every select is
-// SETTING_CONTROL wide, so the right edge of a card lines up.
+// SettingRows go in a FieldGroup with a hairline between rows (SETTING_ROWS), every row at least
+// 56 tall whatever it holds (words, a badge, an avatar, a select); every select is SETTING_CONTROL
+// wide, so the right edge lines up.
 import type React from "react"
 
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 
 export const SETTING_CONTROL = "w-full sm:w-60"
-export const SETTING_ROWS = "gap-0 divide-y *:py-4 *:first:pt-1 *:last:pb-0"
+export const SETTING_ROWS = "gap-0 divide-y *:min-h-14 *:py-2.5"
 
 export function SettingRow({ label, description, htmlFor, inline, error, children }: { label: string; description?: React.ReactNode; htmlFor?: string; inline?: boolean; error?: string; children: React.ReactNode }) {
   return (

@@ -1,34 +1,31 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
-import { RunStrip, RunStripHead } from "@/components/run-strip"
+import { RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
-import { byName, OpenableTableRow, InlineEmpty, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
-import { useRef, useState } from "react"
-import { ArrowUpRight, Calendar, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, TriangleAlert, Webhook, Zap } from "lucide-react"
+import { byName, InlineEmpty, ItemCard, ItemFact, ItemFacts, ItemGrid, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { useState } from "react"
+import { ArrowUpRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
+import { cn, ICON_LINK } from "@/lib/utils"
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group"
-import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
-import { announceSaved, DetailGrid, Prop, SidePanel, DetailHead, EditActions, HeadEdit, HeadMore, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel, PanelRow, Prop, Section, DetailHead, EditActions, HeadIcon, HeadMore, openDetail } from "@/components/detail"
 import { FilterSelect, PAGE_SIZE } from "@/components/page-table"
 import { pageSpan } from "@/lib/paging"
 import { TopBar } from "@/components/top-bar"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { automationCatalog, automations as seed, DAY_LABEL, integrations, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
@@ -133,7 +130,7 @@ function TriggerRow({ d, set, onRemove }: { d: TriggerDraft; set: (p: Partial<Tr
     </ButtonGroup>
   </>
   return (
-    <Item variant="outline" className="flex-nowrap items-start p-3">
+    <Item className="flex-nowrap items-start rounded-xl bg-panel px-4 py-3">
       <ItemMedia variant="icon" className="mt-1 size-5 [&_svg]:size-4! [&_svg]:text-muted-foreground"><kind.icon /></ItemMedia>
       <ItemContent className="min-w-0 gap-2.5">
         {d.trigger === "schedule" ? <>
@@ -180,24 +177,23 @@ function TriggerRow({ d, set, onRemove }: { d: TriggerDraft; set: (p: Partial<Tr
   )
 }
 
-// The form of 新建自动化 and of an automation's page in edit mode, laid out as the console's
-// other second-level pages edit: cards in the main column (what it does; its triggers, any one
-// of them runs it; the integrations it may use; who hears when it finishes), each card's title
-// and line in its head and its add button at the head's right; the details at the side (model,
-// rate limit, who it runs as) and 高级. The page head (the name, the switch) and 取消 / 创建 or
-// 保存 in the top bar are the page's.
-function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; owner: string }) {
+// The form of 新建自动化 and of an automation's page in edit mode, laid out as the automation's
+// own page: what it does as a field, then its triggers (any one of them runs it), the
+// integrations it may use and who hears when it finishes, each a heading on the page (its add
+// button at the right) over pale blocks; the settings at the side (model, rate limit, who it
+// runs as) and 高级. The page head (the name) and 取消 / 创建 or 保存 in the top bar are the page's.
+function AutomationForm({ d, set, strict, owner, onEnabled }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; owner: string; onEnabled?: (on: boolean) => void }) {
   const setTrigger = (key: number, p: Partial<TriggerDraft>) => set({ triggers: d.triggers.map((t) => (t.key === key ? { ...t, ...p } : t)) })
   const [q, setQ] = useState("")
   const tools = TOOLS.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
   const taken = new Set(d.notify.map((n) => n.to))
   return (
-    // The side is the same grey panel as the automation's own page (and every second-level
-    // page): its settings under a small grey heading, 高级 below a line.
-    <DetailGrid aside={
-      <SidePanel>
-        <h3 className="text-xs text-muted-foreground">{tr("详情")}</h3>
-        <FieldGroup>
+    // The same page as the automation's own: what it does, its triggers, tools and who hears
+    // on the page (a heading, then a pale block); its settings straight on the page at the
+    // right, 高级 below a line.
+    <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
+      <Facts className="max-lg:flex!">
+        <FieldGroup className="[&_[data-slot=field-label]]:text-xs [&_[data-slot=field-label]]:font-normal [&_[data-slot=field-label]]:text-muted-foreground">
             <Field>
               <FieldLabel>{tr("模型")}</FieldLabel>
               <MenuSelect value={d.model} onValueChange={(v) => set({ model: v })} label={tr("模型")} className="w-full" options={MODELS} />
@@ -213,8 +209,11 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
               <FieldDescription>{tr("Stevin 按这个账号的飞书权限读写；换成工作区账号后，不会因为创建人离开而停掉。")}</FieldDescription>
             </Field>
           </FieldGroup>
-        <h3 className="border-t pt-5 text-xs text-muted-foreground">{tr("高级")}</h3>
-          <FieldGroup className={SETTING_ROWS}>
+        <h3 className="border-t pt-6 text-xs text-muted-foreground">{tr("高级")}</h3>
+          <FieldGroup className={cn(SETTING_ROWS, "-mt-3")}>
+            {onEnabled && <SettingRow inline label={tr("创建后启用")} htmlFor="a-enabled" description={tr("关掉的话先存着，不会被触发；之后在 ⋯ 里启用。")}>
+              <Switch id="a-enabled" checked={d.enabled} onCheckedChange={onEnabled} />
+            </SettingRow>}
             <SettingRow inline label={tr("同时触发时排队")} htmlFor="a-queue" description={tr("上一次还没跑完时，新的触发先等着，一次只跑一个。")}>
               <Switch id="a-queue" checked={d.queue} onCheckedChange={(v) => set({ queue: v })} />
             </SettingRow>
@@ -222,22 +221,15 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
               <Switch id="a-memory" checked={d.memory} onCheckedChange={(v) => set({ memory: v })} />
             </SettingRow>
           </FieldGroup>
-      </SidePanel>
+      </Facts>
     }>
-      <Card>
-        <CardHeader><CardTitle>{tr("做什么")}</CardTitle><CardDescription>{tr("描述每次触发后需要完成的工作。")}</CardDescription></CardHeader>
-        <CardContent>
-          <Field>
-            <Textarea value={d.goal} onChange={(e) => set({ goal: e.target.value })} aria-label={tr("做什么")} aria-invalid={strict && !d.goal.trim() || undefined}
-              placeholder={tr("用平常说话的方式写，比如：每周五下午汇总各项目进展，写成周报草稿发给我审阅。")} className="min-h-28" />
-          </Field>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{tr("触发条件")}</CardTitle>
-          <CardDescription>{d.triggers.length > 1 ? tr("满足任一触发条件时运行。") : tr("按计划时间或指定事件运行。")}</CardDescription>
-          <CardAction>
+      <Field data-invalid={strict && !d.goal.trim() || undefined}>
+        <FieldLabel htmlFor="a-goal">{tr("做什么")}</FieldLabel>
+        <Textarea id="a-goal" value={d.goal} onChange={(e) => set({ goal: e.target.value })} aria-invalid={strict && !d.goal.trim() || undefined}
+          placeholder={tr("用平常说话的方式写，比如：每周五下午汇总各项目进展，写成周报草稿发给我审阅。")} className="min-h-28" />
+        <FieldDescription>{tr("描述每次触发后需要完成的工作。")}</FieldDescription>
+      </Field>
+      <Section title={tr("触发条件")} hint={d.triggers.length > 1 ? tr("满足任一触发条件时运行。") : undefined} action={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm"><Plus data-icon="inline-start" />{tr("添加触发条件")}</Button>
@@ -251,47 +243,34 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
+      }>
           {d.triggers.length ? (
             <ItemGroup className="gap-2">
               {d.triggers.map((t) => (
                 <TriggerRow key={t.key} d={t} set={(p) => setTrigger(t.key, p)} onRemove={() => set({ triggers: d.triggers.filter((x) => x.key !== t.key) })} />
               ))}
             </ItemGroup>
-          ) : <InlineEmpty>{tr("点击「添加触发条件」开始。")}</InlineEmpty>}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{tr("可用工具")}</CardTitle>
-          <CardDescription>{tr("选择此自动化可使用的插件和 MCP 工具。未选择的工具不会被调用。")}</CardDescription>
-          <CardAction className="flex h-5.5 items-center"><span className="text-xs text-muted-foreground tabular-nums">{tr("已选 {0} 个", [d.tools.length])}</span></CardAction>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-hidden rounded-lg border">
-            <InputGroup className="rounded-none border-0 border-b shadow-none has-[[data-slot=input-group-control]:focus-visible]:ring-0">
+          ) : <Panel className="py-6 text-center text-muted-foreground">{tr("点击「添加触发条件」开始。")}</Panel>}
+      </Section>
+      <Section title={tr("可用工具")} hint={tr("已选 {0} 个", [d.tools.length])}>
+          <p className="-mt-2 text-sm text-muted-foreground">{tr("选择此自动化可使用的插件和 MCP 工具。未选择的工具不会被调用。")}</p>
+          <div className="overflow-hidden rounded-xl bg-panel text-sm">
+            <InputGroup className="rounded-none border-0 border-b bg-transparent shadow-none has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-transparent">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索插件和 MCP…")} aria-label={tr("搜索插件和 MCP")} />
             </InputGroup>
             {tools.length ? tools.map((t) => (
-              <FieldLabel key={t.id} className="w-full! cursor-pointer gap-0 rounded-none! border-0! font-normal has-data-checked:bg-transparent hover:bg-accent/50 [&+&]:border-t!">
-                <Field orientation="horizontal" className="items-center gap-3 px-3! py-2.5!">
+              <FieldLabel key={t.id} className="mx-4 w-auto! cursor-pointer gap-0 rounded-none! border-0! font-normal hover:bg-transparent! has-data-checked:bg-transparent dark:has-data-checked:bg-transparent [&+&]:border-t!">
+                <Field orientation="horizontal" className="min-h-12 items-center gap-3 px-0! py-2!">
                 <Checkbox checked={d.tools.includes(t.id)} onCheckedChange={(c) => set({ tools: c ? [...d.tools, t.id] : d.tools.filter((x) => x !== t.id) })} />
                 <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                <Badge variant="secondary" className="font-normal">{t.kind}</Badge>
+                <span className="shrink-0 text-xs text-muted-foreground">{t.kind}</span>
                 </Field>
               </FieldLabel>
-            )) : <p className="px-3 py-4 text-center text-muted-foreground">{tr("未找到与「{0}」匹配的插件或 MCP。", [q.trim()])}</p>}
+            )) : <p className="px-4 py-6 text-center text-muted-foreground">{tr("未找到与「{0}」匹配的插件或 MCP。", [q.trim()])}</p>}
           </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{tr("完成后通知")}</CardTitle>
-          <CardDescription>{tr("选择运行结束后接收飞书通知的成员或群聊。")}</CardDescription>
-          <CardAction>
+      </Section>
+      <Section title={tr("完成后通知")} action={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm"><Plus data-icon="inline-start" />{tr("添加通知")}</Button>
@@ -313,25 +292,23 @@ function AutomationForm({ d, set, strict, owner }: { d: Draft; set: (p: Partial<
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
+      }>
+          <p className="-mt-2 text-sm text-muted-foreground">{tr("选择运行结束后接收飞书通知的成员或群聊。")}</p>
           {d.notify.length ? (
-            <ItemGroup className="gap-2">
+            <Panel role="list">
               {d.notify.map((n) => (
-                <Item key={n.key} variant="outline" size="sm" className="flex-nowrap py-2">
-                  <ItemMedia variant="icon" className="[&_svg]:text-muted-foreground">{GROUPS.includes(n.to) ? <MessagesSquare /> : <Bell />}</ItemMedia>
-                  <ItemContent className="min-w-0"><ItemTitle className="truncate font-normal">{n.to}</ItemTitle></ItemContent>
-                  <ItemActions className="gap-1">
+                <PanelRow key={n.key} role="listitem">
+                  {GROUPS.includes(n.to) ? <MessagesSquare className="size-4 shrink-0 text-muted-foreground" /> : <Bell className="size-4 shrink-0 text-muted-foreground" />}
+                  <span className="min-w-0 flex-1 truncate">{n.to}</span>
+                  <span className="-mr-1.5 flex shrink-0 items-center gap-1">
                     <MenuSelect size="sm" value={n.when} onValueChange={(v) => set({ notify: d.notify.map((x) => (x.key === n.key ? { ...x, when: v as Notify["when"] } : x)) })} label={tr("什么时候通知")} align="end" options={NOTIFY_WHEN} />
                     <Button variant="ghost" size="icon-sm" aria-label={tr("移除 {0} 的通知", [n.to])} onClick={() => set({ notify: d.notify.filter((x) => x.key !== n.key) })} className="text-muted-foreground hover:text-destructive"><X /></Button>
-                  </ItemActions>
-                </Item>
+                  </span>
+                </PanelRow>
               ))}
-            </ItemGroup>
-          ) : <InlineEmpty>{tr("尚未设置通知。")}</InlineEmpty>}
-        </CardContent>
-      </Card>
+            </Panel>
+          ) : <Panel className="py-6 text-center text-muted-foreground">{tr("尚未设置通知。")}</Panel>}
+      </Section>
     </DetailGrid>
   )
 }
@@ -480,56 +457,45 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
+          {view === "added" && <RunStripHelp />}
         </ListIcons>
         <Button onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
       </ListToolbar>
       {view === "added" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
-      <ListTable>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead>{tr("名称")}</TableHead>
-            {view === "added" ? (<>
-              <TableHead className="hidden w-48 md:table-cell"><RunStripHead /></TableHead>
-              <TableHead className="hidden w-36 sm:table-cell">{tr("上次触发")}</TableHead>
-            </>) : (
-              <TableHead className="hidden w-56 md:table-cell">{tr("触发条件")}</TableHead>
-            )}
-            {view === "available" && <TableHead className="w-24" />}
-            <TableHead className="w-12" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {paged.rows.map((r) => {
-            const Icon = TRIGGER_ICON[r.trigger]
-            if (!("id" in r)) return (
-              <TableRow key={r.key}>
-                <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={r.name} sub={r.goal} /></TableCell>
-                <TableCell className="hidden md:table-cell max-w-0 truncate text-muted-foreground!">{`${TRIGGER_LABEL[r.trigger]} · ${triggerText(r)}`}</TableCell>
-                <TableCell><Button size="sm" variant="outline" onClick={() => add(r)}>{tr("添加")}</Button></TableCell>
-                <TableCell><RowMenu items={[{ label: tr("添加"), icon: Plus, onSelect: () => add(r) }]} /></TableCell>
-              </TableRow>
-            )
-            const a = r
-            return (
-              <OpenableTableRow key={a.id} className={cn(!a.enabled && "grayscale [&_td]:text-muted-foreground [&_td_.text-foreground]:text-muted-foreground [&_td_svg]:text-muted-foreground")} onOpen={() => openDetail("automations", a.id)}>
-                <TableCell className="max-w-0"><NameCell media={<LogoTile><Icon /></LogoTile>} title={a.name} sub={<span className="flex min-w-0 items-center gap-2"><span className="truncate">{`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}`}</span>{!a.enabled && <span className="shrink-0 text-xs text-muted-foreground">· {tr("已停用")}</span>}</span>} /></TableCell>
-              <TableCell className="hidden md:table-cell"><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></TableCell>
-                <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{a.last}</TableCell>
-                <TableCell>
-                  <RowMenu items={[
-                    { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("automations", a.id) },
-                    { label: tr("立即运行"), icon: Play, onSelect: () => toast(tr("已开始运行：{0}", [a.name])) },
-                    { label: a.enabled ? tr("停用") : tr("启用"), icon: a.enabled ? CirclePause : CirclePlay, onSelect: () => toggle(a.id, !a.enabled) },
-                    "separator",
-                    { label: tr("删除"), icon: Trash2, destructive: true, onSelect: () => setDeleting(a) },
-                  ]} />
-                </TableCell>
-              </OpenableTableRow>
-            )
-          })}
-          <FillerRows paged={paged} cols={4} />
-        </TableBody>
-      </ListTable>
+      view === "available" ? (
+        // What can be added, as 自定义's 可接入: two columns of cards, + at each one's right.
+        <ItemGrid>{paged.rows.map((r) => {
+          if ("id" in r) return null
+          const Icon = TRIGGER_ICON[r.trigger]
+          return <ItemCard key={r.key} media={<LogoTile><Icon /></LogoTile>} title={r.name} desc={r.goal} meta={`${TRIGGER_LABEL[r.trigger]} · ${triggerText(r)}`}
+            onOpen={() => add(r)} action={{ label: tr("添加 {0}", [r.name]), onClick: () => add(r) }} />
+        })}</ItemGrid>
+      ) : (
+      <ItemList filler={paged.filler}>
+        {paged.rows.map((r) => {
+          if (!("id" in r)) return null
+          const a = r
+          const Icon = TRIGGER_ICON[a.trigger]
+          return (
+            <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)}
+              media={<span className={cn(!a.enabled && "opacity-60 grayscale")}><LogoTile><Icon /></LogoTile></span>}
+              title={<span className={cn(!a.enabled && "text-muted-foreground")}>{a.name}</span>}
+              meta={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : ` · ${tr("已停用")}`}`}
+              status={<ItemFacts>
+                <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></span>
+                <ItemFact className="w-32 max-sm:hidden" title={tr("上次触发")}>{a.last}</ItemFact>
+              </ItemFacts>}
+              menu={<RowMenu items={[
+                { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("automations", a.id) },
+                { label: tr("立即运行"), icon: Play, onSelect: () => toast(tr("已开始运行：{0}", [a.name])) },
+                { label: a.enabled ? tr("停用") : tr("启用"), icon: a.enabled ? CirclePause : CirclePlay, onSelect: () => toggle(a.id, !a.enabled) },
+                "separator",
+                { label: tr("删除"), icon: Trash2, destructive: true, onSelect: () => setDeleting(a) },
+              ]} />} />
+          )
+        })}
+      </ItemList>
+      )
       )}
       <TablePager paged={paged} />
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
@@ -549,7 +515,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
 }
 
 // 新建自动化 as a page of its own (#automations/new), the same form as editing: the name is
-// the head's input, the switch says whether it starts on, 取消 and 创建 at the right (创建 off,
+// the head's input, 取消 and 创建 at the right; whether it starts on is a setting at the side (创建 off,
 // and the reason beside it, until the name, what it does and a trigger are there).
 function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
   const [d, setD] = useState<Draft>(blank)
@@ -560,16 +526,15 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
   const [tried, setTried] = useState(false)
   const Icon = d.triggers.length ? TRIGGER_ICON[d.triggers[0].trigger] : Zap
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <DetailHead
         media={<Icon className={d.triggers.length ? undefined : "text-muted-foreground"} />}
         title={d.name}
         editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !d.name.trim() }}
-        toggle={{ checked: d.enabled, onCheckedChange: (on) => set({ enabled: on }), text: d.enabled ? tr("创建后启用") : tr("创建后先不启用"), label: tr("创建后启用") }}
       />
       {/* 取消 and 创建 sit in the sticky top bar, in reach however far the form scrolls. */}
       <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { navigate("automations") })} onSave={() => guard.commit(() => onCreate(d))} onBlocked={() => setTried(true)} reason={missing} /></TopBar>
-      <AutomationForm d={d} set={set} strict={tried} owner={tr("陈思远")} />
+      <AutomationForm d={d} set={set} strict={tried} owner={tr("陈思远")} onEnabled={(on) => set({ enabled: on })} />
     </div>
   )
 }
@@ -599,10 +564,10 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
     setEdit(null)
     toast(tr("已保存"), { description: edit.name.trim() })
   }
-  const [tab, setTab] = useState("runs")
+  const [tab, setTab] = useState<"overview" | "runs">("overview")
+  const [chart, setChart] = useState("runs")
   const [range, setRange] = useState("30")
   const [result, setResult] = useState("all")
-  const runLog = useRef<HTMLDivElement>(null)
   // 运行记录 grows a page at a time, by the lists' own rule: 10 rows, a tail of 5 or fewer with them.
   const [shownPages, setShownPages] = useState(1)
   const { days, runs } = runsOf(a, Number(range))
@@ -620,26 +585,23 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<Icon className={first ? undefined : "text-muted-foreground"} />}
+        media={<Icon className={cn("size-5", !first && "text-muted-foreground")} />}
         title={a.name}
         editTitle={edit ? { value: edit.name, onChange: (v) => set({ name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
         // As the console's skill and plugin pages: who made it · its triggers · when it changed
-        // on one grey line; 编辑, ⋯ and the switch at the far right, all one height.
-        toggle={{ checked: a.enabled, onCheckedChange: onToggle, label: a.enabled ? tr("停用 {0}", [a.name]) : tr("启用 {0}", [a.name]) }}
+        // on one grey line; its state as a pill, then 立即运行 and ⋯ (编辑, 停用 / 启用 are in it).
+        status={edit ? undefined : a.enabled ? { tone: "ok", label: tr("运行中") } : { tone: "idle", label: tr("已停用") }}
         meta={<>
           {!a.lastOk && <span className="text-destructive">{tr("上次失败 · {0}", [a.last])}</span>}
           <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
           <span>{tr("{0}月{1}日更新", [10, Math.min(TODAY[2], a.id - 20 + (a.id % 5))])}</span>
-          {!a.enabled && <span>{tr("已停用")}</span>}
         </>}
         actions={edit ? undefined : <>
-          <span className="max-sm:hidden"><HeadEdit onClick={startEdit} /></span>
-          <Button variant="outline" onClick={run} className="sm:hidden"><Play data-icon="inline-start" />{tr("立即运行")}</Button>
+          <HeadIcon label={tr("立即运行")} onClick={run}><Play /></HeadIcon>
           <HeadMore>
-              <DropdownMenuItem className="sm:hidden" onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
-              <DropdownMenuSeparator className="sm:hidden" />
-              <DropdownMenuItem onSelect={run}><Play />{tr("立即运行")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onToggle(!a.enabled)}>{a.enabled ? <CirclePause /> : <CirclePlay />}{a.enabled ? tr("停用") : tr("启用")}</DropdownMenuItem>
               {ts.some((t) => t.trigger === "webhook") && <DropdownMenuItem onSelect={() => toast(tr("已轮换密钥"))}><KeyRound />{tr("轮换密钥")}</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}><Trash2 />{tr("删除")}</DropdownMenuItem>
@@ -653,108 +615,24 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       {edit ? (
         <AutomationForm d={edit} set={set} strict owner={a.owner} />
       ) : (
-      <DetailGrid aside={
-        // The side is one grey panel: each property a small label over its value, people and
-        // group chats with a small tile, as the console's skill page has it.
-        <SidePanel>
-          {/* What it does heads the panel, as a skill's 做什么 and an integration's 简介. */}
-          <Prop label={tr("做什么")}><span className="whitespace-pre-line">{a.goal}</span></Prop>
-          <Prop label={tr("创建人")}><Who name={a.owner} /><span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日", [a.id - 20])}</span></Prop>
-          <Prop label={tr("运行身份")}>{st.runAs === "owner" ? <Who name={a.owner} /> : <Who name={tr("Stevin 工作区账号")} icon={<Bot />} />}</Prop>
-          <Prop label={tr("触发条件")}>
-            {ts.map((t, i) => {
-              const I = TRIGGER_ICON[t.trigger]
-              return <Who key={i} icon={<I />} name={<span className={cn(t.trigger === "webhook" && "font-mono text-xs")}>{triggerText(t)}</span>} />
-            })}
-            {ts.length > 1 && <span className="text-xs text-muted-foreground">{tr("满足任意一个就运行")}</span>}
-          </Prop>
-          <Prop label={tr("上次触发")}><span>{a.last}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</span></Prop>
-          <Prop label={tr("模型和频率上限")}><span>{label(MODELS, a.model ?? "default")}</span><span className="text-xs text-muted-foreground">{label(LIMITS, a.limit ?? "5/10m")}</span></Prop>
-          <Prop label={tr("可用工具")}>
-            <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <Badge key={id} variant="outline" className="bg-background font-normal">{TOOLS.find((t) => t.id === id)?.name ?? id}</Badge>)}</div>
-          </Prop>
-          <Prop label={tr("完成后通知")}>
-            {st.notify.length ? st.notify.map((n) => (
-              <Who key={n.to} name={n.to} icon={GROUPS.includes(n.to) ? <MessagesSquare /> : undefined} note={n.when === "failed" ? tr("只在失败时") : undefined} />
-            )) : <span className="text-muted-foreground">{tr("不通知")}</span>}
-          </Prop>
-        </SidePanel>
-      }>
-        {!a.lastOk && (
-          <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-3 dark:bg-destructive/10">
-            <TriangleAlert />
-            <AlertTitle>{tr("上次运行失败")}</AlertTitle>
-            <AlertDescription className="!text-foreground/80">{tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。")}</AlertDescription>
-            {failedTask && <Button variant="outline" size="sm" asChild className="col-start-2 w-fit"><a href={`/activity/${failedTask.id}`}>{tr("查看对话")}<ArrowUpRight data-icon="inline-end" /></a></Button>}
-          </Alert>
-        )}
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList>
-                <TabsTrigger value="runs" aria-controls={undefined} className="px-3">{tr("运行情况")}</TabsTrigger>
-                <TabsTrigger value="usage" aria-controls={undefined} className="px-3">{tr("用量")}</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" className="ml-auto" />
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle className="tabular-nums">
-                {tab === "runs"
-                  ? total ? tr("{0} 次 · 成功率 {1}%", [total, okRate]) : tr("{0}没有运行", [rangeLabel])
-                  : tr("{0} 积分 · 平均每次 {1}", [credits.toLocaleString(), total ? Math.round(credits / total) : 0])}
-              </CardTitle>
-              <CardDescription>{rangeLabel}</CardDescription>
-              {tab === "runs" && failureCount > 0 && <CardAction><Button variant="outline" size="sm" onClick={() => { setResult("failed"); setShownPages(1); requestAnimationFrame(() => { runLog.current?.scrollIntoView({ behavior: "smooth", block: "start" }); runLog.current?.focus({ preventScroll: true }) }) }}>{tr("查看失败记录 {0}", [failureCount])}</Button></CardAction>}
-            </CardHeader>
-            <CardContent>
-              {tab === "runs" ? (
-                <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
-                  <BarChart data={days} margin={{ left: -8, right: 4 }}>
-                    <CartesianGrid vertical={false} />
-                    <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-                    <YAxis domain={[0, (dataMax: number) => Math.max(2, dataMax)]} allowDecimals={false} tickLine={false} axisLine={false} width={40} />
-                    <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-                    <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" maxBarSize={18} />
-                    <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" maxBarSize={18} />
-                    <Bar dataKey="skipped" stackId="r" fill="var(--color-skipped)" radius={[2, 2, 0, 0]} maxBarSize={18} />
-                    <ChartLegend itemSorter={null} content={<ChartLegendContent />} />
-                  </BarChart>
-                </ChartContainer>
-              ) : (
-                <ChartContainer config={usageConfig} className="aspect-auto h-44 w-full">
-                  <BarChart data={days} margin={{ left: -8, right: 4 }}>
-                    <CartesianGrid vertical={false} />
-                    <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
-                    <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-                    <Bar dataKey="credits" fill="var(--color-credits)" radius={[2, 2, 0, 0]} maxBarSize={18} />
-                  </BarChart>
-                </ChartContainer>
-              )}
-            </CardContent>
-          </Card>
-        </section>
-        {/* The run log: a little more room than other cards (20 at the sides, taller rows) and
-            one line a run; why a run failed or was skipped is the result's tooltip. */}
-        <Card ref={runLog} tabIndex={-1} aria-label={tr("运行记录")} // The table ends at the card's own edge: no band of padding under its last row.
-          className="scroll-mt-16 pb-0 outline-none focus-visible:ring-2 focus-visible:ring-ring [--card-spacing:--spacing(5)]">
-          <CardHeader>
-            <CardTitle>{tr("运行记录")}</CardTitle>
-            <CardDescription>{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("尚无运行记录")}</CardDescription>
-            <CardAction className="flex items-center gap-2">
+      <>
+      {/* The same parts as the live page: 概况 is what it does, when, and how it has gone;
+          运行记录 is every run. */}
+      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录"), count: runs.length || undefined }]} />
+      {tab === "runs" ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground tabular-nums">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("尚无运行记录")}</span>
+            <span className="ml-auto flex items-center gap-2">
               {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
                 options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
-              <Button variant="outline" onClick={run} aria-label={tr("立即运行")} className="max-sm:size-8 max-sm:p-0"><Play className="sm:hidden" /><Play data-icon="inline-start" className="max-sm:hidden" /><span className="max-sm:hidden">{tr("立即运行")}</span></Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="px-0">
-            {runs.length === 0 ? <p className="px-5 pb-5 text-muted-foreground">{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</p>
-              : listed.length === 0 ? <p className="px-5 pb-5 text-muted-foreground">{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</p> : <>
-              {/* The table runs to the card's edges, its rows inset 20 like the card's head, so
-                  the first column doesn't sit pinned to the card's left line. */}
-              <Table className="[&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 [&_thead_tr]:border-t">
+              <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" />
+            </span>
+          </div>
+          {runs.length === 0 ? <InlineEmpty>{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</InlineEmpty>
+            : listed.length === 0 ? <InlineEmpty>{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</InlineEmpty> : <>
+              <Table className="[&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-20">{tr("结果")}</TableHead>
@@ -773,7 +651,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                         <TableCell>
                           {r.note ? (
                             <Tooltip>
-                              <TooltipTrigger asChild><span tabIndex={0} className="cursor-default rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{badge}</span></TooltipTrigger>
+                              <TooltipTrigger asChild><span tabIndex={0} className="cursor-default rounded-sm outline-none focus-visible:ring-1 focus-visible:ring-info-border">{badge}</span></TooltipTrigger>
                               <TooltipContent>{r.note}</TooltipContent>
                             </Tooltip>
                           ) : badge}
@@ -799,14 +677,91 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                 </TableBody>
               </Table>
               {listed.length > shown && (
-                <Button variant="ghost" className="mx-5 my-2 w-[calc(100%-2.5rem)] text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
+                <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
                   {tr("再显示 {0} 条", [pageSpan(shownPages + 1, listed.length, PAGE_SIZE)[1] - shown])}
                 </Button>
               )}
             </>}
-          </CardContent>
-        </Card>
+        </div>
+      ) : (
+      <DetailGrid className="gap-x-12 gap-y-8" aside={
+        // The side is its facts straight on the page: each a small label over its value, people
+        // and group chats with a small tile.
+        <Facts>
+          <Prop label={tr("创建人")}><Who name={a.owner} /><span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日", [a.id - 20])}</span></Prop>
+          <Prop label={tr("运行身份")}>{st.runAs === "owner" ? <Who name={a.owner} /> : <Who name={tr("Stevin 工作区账号")} icon={<Bot />} />}</Prop>
+          <Prop label={tr("上次触发")}><span className="tabular-nums">{a.last}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</span></Prop>
+          <Prop label={tr("模型和频率上限")}><span>{label(MODELS, a.model ?? "default")}</span><span className="text-xs text-muted-foreground">{label(LIMITS, a.limit ?? "5/10m")}</span></Prop>
+          <Prop label={tr("可用工具")}>
+            <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <FactTag key={id}>{TOOLS.find((t) => t.id === id)?.name ?? id}</FactTag>)}</div>
+          </Prop>
+          <Prop label={tr("完成后通知")}>
+            {st.notify.length ? st.notify.map((n) => (
+              <Who key={n.to} name={n.to} icon={GROUPS.includes(n.to) ? <MessagesSquare /> : undefined} note={n.when === "failed" ? tr("只在失败时") : undefined} />
+            )) : <span className="text-muted-foreground">{tr("不通知")}</span>}
+          </Prop>
+        </Facts>
+      }>
+        {!a.lastOk && <InfoPanel tone="bad" title={tr("上次运行失败")} body={tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。")}
+          actions={failedTask && <a href={`/activity/${failedTask.id}`} className={ICON_LINK}>{tr("查看对话")}<ArrowUpRight /></a>} />}
+        {/* What it does opens the page, as a skill's 做什么 and a plugin's 简介. */}
+        <p className="max-w-3xl text-sm leading-6 whitespace-pre-line [overflow-wrap:anywhere]">{a.goal}</p>
+        <Section title={tr("触发条件")} hint={ts.length > 1 ? tr("满足任意一个就运行") : undefined}>
+          <Panel role="list">
+            {ts.map((t, i) => {
+              const I = TRIGGER_ICON[t.trigger]
+              return <PanelRow key={i} role="listitem">
+                <I className="size-4 shrink-0 text-muted-foreground" />
+                <span className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", t.trigger === "webhook" && "font-mono text-xs")}>{triggerText(t)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{TRIGGER_LABEL[t.trigger]}</span>
+              </PanelRow>
+            })}
+          </Panel>
+        </Section>
+        <Section title={chart === "runs" ? tr("运行情况") : tr("用量")}
+          hint={chart === "runs"
+            ? total ? tr("{0} · {1} 次 · 成功率 {2}%", [rangeLabel, total, okRate]) : tr("{0}没有运行", [rangeLabel])
+            : tr("{0} · {1} 积分 · 平均每次 {2}", [rangeLabel, credits.toLocaleString(), total ? Math.round(credits / total) : 0])}
+          action={<span className="flex items-center gap-2">
+            <Tabs value={chart} onValueChange={setChart}>
+              <TabsList>
+                <TabsTrigger value="runs" aria-controls={undefined} className="px-3">{tr("运行情况")}</TabsTrigger>
+                <TabsTrigger value="usage" aria-controls={undefined} className="px-3">{tr("用量")}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" />
+          </span>}>
+          <Panel className="py-4">
+              {chart === "runs" ? (
+                <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
+                  <BarChart data={days} margin={{ left: -8, right: 4 }}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
+                    <YAxis domain={[0, (dataMax: number) => Math.max(2, dataMax)]} allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+                    <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+                    <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" maxBarSize={18} />
+                    <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" maxBarSize={18} />
+                    <Bar dataKey="skipped" stackId="r" fill="var(--color-skipped)" radius={[2, 2, 0, 0]} maxBarSize={18} />
+                    <ChartLegend itemSorter={null} content={<ChartLegendContent />} />
+                  </BarChart>
+                </ChartContainer>
+              ) : (
+                <ChartContainer config={usageConfig} className="aspect-auto h-44 w-full">
+                  <BarChart data={days} margin={{ left: -8, right: 4 }}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
+                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+                    <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+                    <Bar dataKey="credits" fill="var(--color-credits)" radius={[2, 2, 0, 0]} maxBarSize={18} />
+                  </BarChart>
+                </ChartContainer>
+              )}
+          </Panel>
+          {chart === "runs" && failureCount > 0 && <Button variant="ghost" size="sm" className="-ml-2 self-start text-muted-foreground" onClick={() => { setResult("failed"); setShownPages(1); setTab("runs") }}>{tr("查看失败记录 {0}", [failureCount])}<ChevronRight data-icon="inline-end" /></Button>}
+        </Section>
       </DetailGrid>
+      )}
+      </>
       )}
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>

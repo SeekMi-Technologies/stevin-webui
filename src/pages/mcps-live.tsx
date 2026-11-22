@@ -30,11 +30,12 @@ import { ACCESS, mcpNameFromUrl, mcpNote, mcpState, SOURCE_LABEL, type CatalogEn
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
-import { useSession } from "@/session"
+import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
+const mcpQuery = (id: string) => ({ queryKey: ["mcps", "one", id], queryFn: () => api<McpDetail>(path(id)) })
 
 function Logo({ src, title, size }: { src?: string; title: string; size?: "default" | "lg" }) {
   return <LogoTile size={size}><LogoImg src={src} size={size} fallback={title.trim().slice(0, 1).toUpperCase() || <Server />} /></LogoTile>
@@ -142,7 +143,7 @@ function LiveMcpList() {
               const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
               const meta = issue ? r.detail || s.label : r.source === "custom" && host ? `${source} · ${host}` : source
               return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} meta={meta} metaTone={issue ? "danger" : undefined}
-                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("mcps", r.id)}
+                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
                 menu={<RowMenu items={[
                   { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
                   ...(write ? ["separator" as const, { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : []),
@@ -298,7 +299,7 @@ function LiveMcp({ id }: { id: string }) {
   const write = can("resources:write")
   const policy = can("resources:policy")
   const queries = useQueryClient()
-  const detail = useQuery({ queryKey: ["mcps", "one", id], queryFn: () => api<McpDetail>(path(id)) })
+  const detail = useQuery(mcpQuery(id))
   const refresh = () => queries.invalidateQueries({ queryKey: ["mcps"] })
   const act = useMutation({
     mutationFn: ({ verb, method = "POST", body }: { verb: string; method?: "POST" | "DELETE"; body?: unknown; done?: string }) => api<{ status?: string; detail?: string }>(verb ? `${path(id)}/${verb}` : "/api/resources", { method, body }),

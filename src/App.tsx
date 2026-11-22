@@ -25,17 +25,22 @@ import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
 import { LoginPage } from "@/pages/auth"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
-import { SessionGate, useSession } from "@/session"
+import { SessionGate, useSession, warm } from "@/session"
+import { integrationsListQuery, mcpsCatalogQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
+import { automationsListQuery, libraryListQuery } from "@/lib/page-queries"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE_IDS } from "@/components/customize"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-import { useHasDetailHead } from "@/components/detail"
+import { useHasDetailHead, DetailSkeleton } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
-import { lazyPage } from "@/lib/lazy-page"
-import { ListSkeleton } from "@/components/page-table"
+import { lazyPage, preloadPages } from "@/lib/lazy-page"
+import { ListSkeleton, intent } from "@/components/page-table"
+
+// The lists drawn with no column heads; their skeleton draws none either.
+const BARE_LISTS = new Set(["automations", "library", "people"])
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
 const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
@@ -176,6 +181,15 @@ function usePathRoute() {
 // sections of 设置 share a height (32), the icon's gap (8) and the inset (10), 2 apart.
 const MENU_ROW = "h-8 gap-2 px-2.5"
 
+// What a page's list reads from core, asked for as soon as the pointer or the focus reaches its
+// sidebar entry, so the list is usually there by the click.
+const LISTS: Record<string, Parameters<typeof warm>[0][]> = isLiveAuth ? {
+  customize: [integrationsListQuery, skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
+  automations: [automationsListQuery],
+  library: [libraryListQuery],
+} : {}
+const warmList = (id: string) => LISTS[id]?.forEach(warm)
+
 // The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
 // 自定义 opens the first of 插件 / 技能 / MCP they can reach, and hides when they reach none.
 function useSidebar_() {
@@ -252,7 +266,7 @@ function AppSidebar({ route }: { route: string }) {
               {sidebar.map((i) => (
                 <SidebarMenuItem key={i.id}>
                   <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
-                    <a href={pathOf(i.href ?? i.id)}><i.icon /><span>{i.label}</span></a>
+                    <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon /><span>{i.label}</span></a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -345,6 +359,7 @@ function CustomizeRedirect() {
 }
 
 export default function App() {
+  useEffect(preloadPages, [])
   const pathRoute = usePathRoute()
   const section = settingsSection(pathRoute)
   const route = section ? settingsBackground() : pathRoute
@@ -446,7 +461,7 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
+              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton bare={BARE_LISTS.has(cur.id)} />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>

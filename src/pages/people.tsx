@@ -32,6 +32,7 @@ import type { CorePerson, Invited, PeopleView, SlackAccessRequest } from "@/lib/
 import { useSession } from "@/session"
 import { tr } from "@/i18n"
 import { ListSkeleton, LoadError } from "@/components/page-table"
+import { Panel } from "@/components/detail"
 
 // A live row also carries core's id (what every write addresses) and whether it is you.
 type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string; wa?: string[] }
@@ -83,7 +84,7 @@ const LOGIN = (p: { account: string }) => p.account !== "none"
 type Invite = { key: number; email: string; role: Role }
 let nextKey = 1
 const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
-// Invite by email (shadcn's Card, Field, InputGroup, Button; the role is the console's MenuSelect,
+// Invite by email (a Panel, shadcn's Field, InputGroup, Button; the role is the console's MenuSelect,
 // like the role column below): a head with 邀请 at its right, then one row per person — email
 // with a mail icon, role — and 再添加一个 for another row (rows after the first can be removed).
 // 邀请 checks each address and that it isn't a member already, then adds them to the list as
@@ -123,19 +124,19 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
   return (
     <Collapsible open={open} className={open ? undefined : "hidden"}>
     <CollapsibleContent>
-    {/* Drawn as the table under it (and as 最近的改动 on the permissions page): a 40-tall grey
-        header row with 邀请 at its end, then one 48-tall line per address. */}
+    {/* One pale block, as a trigger on the automation form: what it is for with 发送邀请 at its
+        end, then one line per address (the fields carry no outline, so nothing is ruled). */}
     {/* Esc folds it (the rows stay as typed). A role menu is portalled out of the card, so its
         own Esc only closes the menu. */}
-    <div ref={card} className="overflow-hidden rounded-xl border"
+    <Panel ref={card} className="flex flex-col gap-2 pt-2 pb-3"
       onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing && card.current?.contains(e.target as Node)) { e.stopPropagation(); onClose() } }}>
-      <div className="flex h-10 items-center gap-2 bg-muted/50 pr-1.5 pl-4 text-sm">
+      <div className="flex min-h-8 items-center gap-2 text-sm font-medium">
         {tr("通过邮箱邀请新成员")}
         <Button size="sm" className="ml-auto" disabled={!filled.length} onClick={invite}><Mail data-icon="inline-start" />{tr("发送邀请")}</Button>
       </div>
-      <ul className="divide-y border-t">
+      <ul className="flex flex-col gap-2">
         {rows.map((r) => (
-          <li key={r.key} className="grid gap-2 px-4 py-2 sm:grid-cols-2 sm:gap-4">
+          <li key={r.key} className="grid gap-2 sm:grid-cols-2 sm:gap-3">
             <Field data-invalid={!!errors[r.key] || undefined} className="gap-1">
               <FieldLabel htmlFor={`invite-${r.key}`} className="sr-only">{tr("邮箱地址")}</FieldLabel>
               <InputGroup>
@@ -159,11 +160,11 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
             </Field>
           </li>
         ))}
-        <li className="flex h-10 items-center px-2">
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
+        <li className="flex items-center">
+          <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => setRows((r) => [...r, blank()])}><CirclePlus data-icon="inline-start" />{tr("再添加一个")}</Button>
         </li>
       </ul>
-    </div>
+    </Panel>
     </CollapsibleContent>
     </Collapsible>
   )
@@ -298,6 +299,22 @@ export function PeoplePage() {
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
           <ListFilterMenu value={role} onValueChange={setRole} label={tr("按角色筛选")} all={tr("全部角色")} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={SORTS} />
+          {/* What the dot on an avatar means: with no column head to hang it on, it sits with the
+              list's other icons. */}
+          {withAccounts && <Popover>
+          <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("头像旁的圆点")}><CircleHelp /></Button></PopoverTrigger>
+          <PopoverContent align="end" collisionPadding={16}>
+            <PopoverHeader><PopoverTitle>{tr("头像旁的圆点")}</PopoverTitle></PopoverHeader>
+            <ul className="flex flex-col gap-2 text-sm">
+              {DOT_MEANS.map(({ account, text }) => (
+                <li key={account} className="flex gap-2">
+                  <span aria-hidden="true" className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", DOT[account])} />
+                  <span><span className="font-medium">{ACCOUNT[account].label}</span><span className="text-muted-foreground"> · {text}</span></span>
+                </li>
+              ))}
+            </ul>
+          </PopoverContent>
+        </Popover>}
         </ListIcons>
         {/* 邀请成员 sits after the role filter; the form unfolds under the toolbar. */}
         {live && view.data?.can_sync && <Tooltip>
@@ -322,25 +339,11 @@ export function PeoplePage() {
       )}
       {live && view.error && !view.data ? (
         <LoadError title={tr("成员列表加载失败")} error={view.error} retry={() => void view.refetch()} />
-      ) : live && !view.data ? <ListSkeleton /> : tools.rows.length ? (
-          <ListTable>
+      ) : live && !view.data ? <ListSkeleton bare /> : tools.rows.length ? (
+          <ListTable bare>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead><span className="inline-flex items-center gap-1">{tr("成员")}
-        {withAccounts && <Popover>
-          <PopoverTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("头像旁的圆点")} className="text-muted-foreground"><CircleHelp className="size-3.5" /></Button></PopoverTrigger>
-          <PopoverContent align="start" collisionPadding={16}>
-            <PopoverHeader><PopoverTitle>{tr("头像旁的圆点")}</PopoverTitle></PopoverHeader>
-            <ul className="flex flex-col gap-2 text-sm">
-              {DOT_MEANS.map(({ account, text }) => (
-                <li key={account} className="flex gap-2">
-                  <span aria-hidden="true" className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", DOT[account])} />
-                  <span><span className="font-medium">{ACCOUNT[account].label}</span><span className="text-muted-foreground"> · {text}</span></span>
-                </li>
-              ))}
-            </ul>
-          </PopoverContent>
-        </Popover>}</span></TableHead>
+                <TableHead>{tr("成员")}</TableHead>
                 <TableHead className="w-24 max-sm:hidden">{tr("加入时间")}</TableHead>
                 <TableHead className="hidden w-24 text-center sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 text-center md:table-cell">{tr("已绑定渠道")}</TableHead>
@@ -392,8 +395,8 @@ export function PeoplePage() {
               )
               ) : disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
                 // 停用 asks in place: the row turns into its question, as the reference block's "Remove …?".
-                <TableRow key={p.id ?? p.email} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
-                  <TableCell colSpan={confirmCols} className="whitespace-normal">
+                <TableRow key={p.id ?? p.email} data-ask="">
+                  <TableCell colSpan={confirmCols} className="bg-destructive/5 whitespace-normal dark:bg-destructive/10">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
                         <div className="text-sm font-medium">{tr("停用 {0} 的账号？", [p.name])}</div>
@@ -412,7 +415,7 @@ export function PeoplePage() {
                         <Avatar><AvatarFallback>{p.name.slice(0, 1)}</AvatarFallback></Avatar>
                         {withAccounts && (
                           <Tooltip>
-                            <TooltipTrigger asChild><span role="img" tabIndex={0} aria-label={ACCOUNT[p.account].label} className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background outline-none focus-visible:ring-ring", DOT[p.account])} /></TooltipTrigger>
+                            <TooltipTrigger asChild><span role="img" tabIndex={0} aria-label={ACCOUNT[p.account].label} className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background outline-none focus-visible:ring-info-border", DOT[p.account])} /></TooltipTrigger>
                             <TooltipContent>{ACCOUNT[p.account].label}</TooltipContent>
                           </Tooltip>
                         )}

@@ -13,8 +13,8 @@ import { toast } from "sonner"
 // saves). Saving writes the change back and says so in a toast; 取消 drops the draft.
 import * as React from "react"
 import { Slot } from "radix-ui"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Check, ChevronDown, ChevronUp, CircleCheck, Ellipsis, Info, Pencil, TriangleAlert } from "lucide-react"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
+import { Check, ChevronDown, ChevronUp, CircleCheck, Ellipsis, Info, TriangleAlert } from "lucide-react"
 
 import { LogoTile } from "@/components/page-table"
 import { StatusIcon, type Tone } from "@/components/status"
@@ -121,7 +121,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
               placeholder={editTitle.placeholder} autoFocus
               // Light, so the head doesn't jump: the title's own size and line, a field's outline
               // only on hover and focus.
-              className={cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-ring md:text-xl")} />
+              className={cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-info-border md:text-xl")} />
           ) : (
             <h1 className={cn("max-sm:line-clamp-2 max-sm:break-words sm:truncate", media ? "min-w-0 flex-1 text-2xl leading-8 font-medium" : "font-semibold text-xl")}>{title}</h1>
           )}
@@ -136,9 +136,9 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
           name and the page's own controls. */}
       {step && <TopBar slot="actions"><HeadStep {...step} /></TopBar>}
       {(status || actions || toggle) && (
-        <div className={cn("flex shrink-0 items-center gap-3", media && "sm:h-12")}>
+        <div className={cn("flex shrink-0 items-center gap-3 has-[[data-variant=outline]]:[&>[data-head-status]]:h-8", media && "sm:h-12")}>
           {status && <HeadStatus {...status} />}
-          {actions && <div className="group/head-actions flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex items-center gap-1">{actions}</div>}
           {actions && toggle && <Separator orientation="vertical" className="h-5 data-vertical:self-center" />}
           {toggle && (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -154,7 +154,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
 
 function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
   return (
-    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-panel px-3 text-sm text-muted-foreground">
+    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-panel px-3 text-sm text-muted-foreground">
       {tone === "ok" ? <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" /> : <StatusIcon tone={tone} className="size-3.5" />}
       {label}
     </span>
@@ -169,16 +169,20 @@ const Meta = ({ children, className }: { children: React.ReactNode; className?: 
   </div>
 )
 
-// The head's controls, the same on every second-level page, all one height: 编辑 (an outline
-// button; its pencil alone on a phone), any other button, then ⋯ (HeadMore: each item with its
-// icon, a destructive one last below a line; bordered only beside another outline button, a
-// ghost icon when alone), then a thin divider and the switch at the far right (DetailHead's
-// toggle). A state that needs a word is a small pill before these controls.
-export function HeadEdit({ onClick }: { onClick: () => void }) {
+// The head's controls, the same on every second-level page: a state that needs a word is a small
+// pill, then any one-icon action (HeadIcon), then ⋯ (HeadMore: each item with its icon, 编辑
+// first, a destructive one last below a line; a ghost icon, no outline, on every page).
+
+// An action of the head that is one icon: no outline and no words, the same as ⋯ beside it;
+// what it does is in its tooltip.
+export function HeadIcon({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
-    <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
-      <Pencil data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("编辑")}</span>
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={label} onClick={onClick} disabled={disabled}>{children}</Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -187,7 +191,7 @@ export function HeadMore({ children }: { children: React.ReactNode }) {
   if (!React.Children.toArray(children).length) return null
   return (
     <DropdownMenu>
-      {/* A lone ⋯ stays ghost; its action group supplies an outline only beside another outline action. */}
+      {/* ⋯ is the same on every page: no outline, whatever stands beside it. */}
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
@@ -196,7 +200,7 @@ export function HeadMore({ children }: { children: React.ReactNode }) {
               size="icon"
               aria-label={tr("更多操作")}
               data-head-more=""
-              className="data-[state=open]:bg-muted group-has-[[data-variant=outline]]/head-actions:border-border group-has-[[data-variant=outline]]/head-actions:bg-background dark:group-has-[[data-variant=outline]]/head-actions:border-input dark:group-has-[[data-variant=outline]]/head-actions:bg-input/30"
+              className="data-[state=open]:bg-muted"
             ><Ellipsis /></Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
@@ -421,35 +425,37 @@ export const announceSaved = () => window.dispatchEvent(new CustomEvent("hl:save
 export const openDetail = (base: string, id: string | number) => { navigate(`${base}/${id}`) }
 
 // What stands in for a detail page while core answers: its head, then blocks beside a side panel.
-export function DetailSkeleton() {
+// `tabs={false}` for a page known to have none (a file in 资料库): nothing is drawn where the tab
+// line would be, so the page doesn't lose a row when it arrives.
+export function DetailSkeleton({ tabs = true }: { tabs?: boolean }) {
   return (
-    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
-      <div className="flex items-center gap-4">
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-center gap-4">
         <Skeleton className="size-12 rounded-xl" />
-        <div className="flex h-12 min-w-0 flex-1 flex-col justify-between"><Skeleton className="h-7 w-64 max-w-full" /><Skeleton className="h-5 w-40" /></div>
-        <Skeleton className="h-8 w-24 shrink-0" />
+        <div className="flex h-12 min-w-0 flex-1 flex-col justify-between max-sm:min-w-[calc(100%-4rem)]"><Skeleton className="h-7 w-64 max-w-full" /><Skeleton className="h-5 w-40" /></div>
+        <Skeleton className="h-7 w-20 shrink-0 rounded-full" />
       </div>
-      <div className="-mt-3 -mb-2 flex h-10 items-end gap-5 border-b"><Skeleton className="mb-2 h-4 w-12" /><Skeleton className="mb-2 h-4 w-10" /></div>
+      {tabs && <div className="-mt-3 -mb-2 flex h-10 items-end gap-5 border-b"><Skeleton className="mb-2 h-4 w-12" /><Skeleton className="mb-2 h-4 w-10" /></div>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>
           <Skeleton className="h-28 w-full rounded-xl bg-panel" />
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2">
           {Array.from({ length: 4 }, (_, i) => <div key={i} className="flex flex-col gap-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32" /></div>)}
         </div>
       </div>
-    </div>
+    </SkeletonGroup>
   )
 }
 
 // What stands in for a page of settings or blocks while core answers.
 export function BlockSkeleton({ blocks = 3 }: { blocks?: number }) {
   return (
-    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-6">
       {Array.from({ length: blocks }, (_, i) => (
         <div key={i} className="flex flex-col gap-3"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-64 max-w-full" /><Skeleton className="h-16 w-full rounded-xl" /></div>
       ))}
-    </div>
+    </SkeletonGroup>
   )
 }
