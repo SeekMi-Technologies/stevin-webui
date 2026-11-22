@@ -1,4 +1,5 @@
 import { byName, ItemCard, ItemGrid, ItemRow, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
+import { cn, TEXT_LINK } from "@/lib/utils"
 import { useState } from "react"
 import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
 import { toast } from "sonner"
@@ -94,7 +95,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
                 <Button variant="link" className="w-fit px-0">{tr("还没有应用？创建一个")}<ExternalLink data-icon="inline-end" /></Button>
               </FieldGroup>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setConnecting(null)}>{tr("取消")}</Button>
+                <Button variant="secondary" onClick={() => setConnecting(null)}>{tr("取消")}</Button>
                 <Button onClick={() => { set(connecting.id, "connected"); setConnecting(null); toast(tr("{0} 已连接", [connecting.name])) }}>{tr("连接")}</Button>
               </DialogFooter>
             </>
@@ -266,7 +267,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
               <CardContent className="divide-y">
                 {i.recentCalls.slice(0, 3).map((call) => (
                   <div key={`${call.time}-${call.taskId ?? call.title}`} className="flex items-center justify-between gap-4 py-3">
-                    {call.taskId ? <a href={`/activity/${call.taskId}`} className="min-w-0 truncate hover:underline">{call.title}</a> : <span className="min-w-0 truncate">{call.title}</span>}
+                    {call.taskId ? <a href={`/activity/${call.taskId}`} className={cn("min-w-0 truncate", TEXT_LINK)}>{call.title}</a> : <span className="min-w-0 truncate">{call.title}</span>}
                     <time className="shrink-0 text-xs text-muted-foreground">{call.time}</time>
                   </div>
                 ))}

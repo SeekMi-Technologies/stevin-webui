@@ -134,10 +134,11 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
       <DialogContent showCloseButton={false}
         // Esc leaves a field being edited first; the dialog closes on the next one.
         onEscapeKeyDown={(e) => { if (active) { e.preventDefault(); request(() => {}) } }}
-        onOpenAutoFocus={() => { opener.current = document.activeElement as HTMLElement | null }}
+        // The dialog itself takes the focus on opening, so no control wears a focus ring before a key is pressed.
+        onOpenAutoFocus={(e) => { opener.current = document.activeElement as HTMLElement | null; e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
         className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
-        <div className="flex h-14 shrink-0 items-center justify-between border-b px-6">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b pr-3 pl-6">
           <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
@@ -312,7 +313,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={() => {}} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
     </Block>
     <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
-      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="outline" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
+      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
     </Block>
   </>
   if (id === "workspace") return <Block title={tr("工作区")} description={tr("名称和地址的修改对整个工作区生效。")}>
@@ -334,7 +335,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       {(value, select) => <MenuSelect value={value} onValueChange={select} label={m.label} className={SETTING_CONTROL} options={MODELS.map((x) => ({ value: x, label: x }))} />}
     </ConfirmSetting>)}
   </Block>
-  if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <><StatusBadge tone="idle">{tr("未关联")}</StatusBadge><Button variant="outline" onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button></>}</SettingRow>)}</Block>
+  if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <><StatusBadge tone="idle">{tr("未关联")}</StatusBadge><Button variant="secondary" onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button></>}</SettingRow>)}</Block>
   if (id === "voice") return <>
     <Block title={tr("通话设置")} description={tr("只保存在这台设备的浏览器里。")}>
       <ConfirmSetting label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。")} value={data.mic} display={() => tr("系统默认")} onSave={(mic) => setData((d) => ({ ...d, mic }))}>
@@ -391,7 +392,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" || account.must_change_password ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={(password) => credentials.mutateAsync({ password })} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
     </Block>
     <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
-      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="outline" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
+      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
     </Block>
   </>
   if (id === "workspace") return <Block title={tr("工作区")}>
@@ -422,7 +423,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
         {ids.slack_linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <>
           <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>
           {/* Core's link flow: a form post that leaves for Slack and comes back to /account. */}
-          <form method="post" action="/auth/sso/slack/link"><Button type="submit" variant="outline">{tr("关联")}</Button></form>
+          <form method="post" action="/auth/sso/slack/link"><Button type="submit" variant="secondary">{tr("关联")}</Button></form>
         </>}
       </SettingRow>}
       {account.whatsapp_enabled && <WhatsAppRow />}
@@ -443,7 +444,7 @@ function WhatsAppRow() {
     ? tr("用你的 WhatsApp 把这 6 位数字发给公司的 WhatsApp 号码。{0} 分钟内有效，只能使用一次。", [Math.max(1, Math.floor(pair.data.ttl_s / 60))])
     : tr("生成配对码，再用你的 WhatsApp 把它发给公司的 WhatsApp 号码。")}>
     {pair.data && <span className="font-mono text-lg tracking-widest tabular-nums">{pair.data.code}</span>}
-    <Button variant="outline" disabled={pair.isPending} onClick={() => pair.mutate()}>{pair.data ? tr("重新生成") : tr("生成配对码")}</Button>
+    <Button variant="secondary" disabled={pair.isPending} onClick={() => pair.mutate()}>{pair.data ? tr("重新生成") : tr("生成配对码")}</Button>
   </SettingRow>
 }
 
@@ -489,14 +490,14 @@ function PhoneRow() {
   return <SettingRow inline label={tr("电话")} description={s.bound ? <span className="font-mono">{s.masked_phone}</span> : pending ? tr("输入短信里的验证码。") : tr("绑定后，用这个号码打进来时 Stevin 能认出你。")}>
     {s.bound ? <>
       <StatusBadge tone="ok">{tr("已关联")}</StatusBadge>
-      <Button variant="outline" disabled={unbind.isPending} onClick={() => unbind.mutate()}>{tr("解绑")}</Button>
+      <Button variant="secondary" disabled={unbind.isPending} onClick={() => unbind.mutate()}>{tr("解绑")}</Button>
     </> : pending ? <>
       <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className="w-28" />
-      <Button variant="outline" disabled={check.isPending || !/^[0-9]{4,10}$/.test(code.trim())} onClick={() => check.mutate()}>{tr("验证")}</Button>
+      <Button variant="secondary" disabled={check.isPending || !/^[0-9]{4,10}$/.test(code.trim())} onClick={() => check.mutate()}>{tr("验证")}</Button>
       <Button variant="ghost" onClick={() => setRetype(true)}>{tr("换个号码")}</Button>
     </> : <>
       <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className="w-44" />
-      <Button variant="outline" disabled={start.isPending || !/^\+[1-9][0-9]{7,14}$/.test(phone.trim())} onClick={() => start.mutate()}>{tr("发送验证码")}</Button>
+      <Button variant="secondary" disabled={start.isPending || !/^\+[1-9][0-9]{7,14}$/.test(phone.trim())} onClick={() => start.mutate()}>{tr("发送验证码")}</Button>
     </>}
   </SettingRow>
 }
@@ -519,7 +520,7 @@ function MicPermission() {
   return (
     <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始通话时浏览器会询问，也可以现在先允许。")}>
       {state === "granted" ? <StatusBadge tone="ok">{tr("已允许")}</StatusBadge> : state === "denied" ? <StatusBadge tone="bad">{tr("已拒绝")}</StatusBadge> : <>
-        <StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="outline" onClick={() => void ask()}>{tr("允许")}</Button>
+        <StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="secondary" onClick={() => void ask()}>{tr("允许")}</Button>
       </>}
     </SettingRow>
   )
@@ -534,7 +535,7 @@ function LiveQr({ url }: { url: string }) {
           <span className="text-sm">{tr("实时对话")}</span>
           <span className="truncate text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
         </div>
-        <Button variant="outline" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
+        <Button variant="secondary" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
       </div>
     </Block>
   )

@@ -92,7 +92,7 @@ function AuthShell({ children }: { children: ReactNode }) {
               ))}
             </ToggleGroup>
           </div>
-          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:relative [&_a]:whitespace-nowrap [&_a]:underline-offset-2 [&_a]:after:absolute [&_a]:after:-inset-x-1 [&_a]:after:-inset-y-2 [&_a:hover]:underline">
+          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:relative [&_a]:whitespace-nowrap [&_a]:text-info [&_a]:underline [&_a]:decoration-info/35 [&_a]:underline-offset-4 [&_a]:after:absolute [&_a]:after:-inset-x-1 [&_a]:after:-inset-y-2 [&_a:hover]:decoration-info">
             <a href={marketingUrl("/signin")}>{tr("换个工作区")}</a>
             <span aria-hidden="true">·</span>
             <a href={marketingUrl("/get-started")}>{tr("创建工作区")}</a>

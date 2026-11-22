@@ -41,9 +41,10 @@ node --test scripts/*.test.mjs
 
 - **文本框、多行文本、下拉、搜索框**（`Input`、`Textarea`、`SelectTrigger`、`InputGroup`）：32 高，和按钮一样；`bg-muted` 灰底、平时无描边。聚焦时灰底不变，多一条 1px 蓝线（`border-info-border`，套餐与用量的蓝），没有 3px 光环。报错（`aria-invalid`）只有 1px 红边。
 - **报错文字**（`FieldError`）：红色、前面一个 14px 的 `CircleAlert`，放在控件下方，替换原来的灰色说明。
-- **弹窗底部**（`DialogFooter`）：没有灰色按钮条和分隔线，按钮直接右对齐；「取消」是 `secondary`。
+- **弹窗底部**（`DialogFooter`、`AlertDialogFooter`）：没有灰色按钮条和分隔线，按钮直接右对齐；「取消」是 `secondary`。弹窗打开时焦点落在它的输入框上，没有输入框就落在弹窗本身，按钮不会一打开就带焦点框。
+- **高弹窗的正文**（任务详情、预览完整提示词）：会滚动的正文放在一个圆角 12 的描边框里，按钮在框外，上下都没有分隔线。任务详情的框里左边是一段段内容（结果、目标、步骤），右边一列是属性。
 - **不可点的主按钮**：灰底灰字（`disabled:bg-muted disabled:text-muted-foreground`），不是半透明的黑底。
-- **链接**：可跳转的链接用 `text-info`（`Button variant="link"`、Markdown 正文、`Alert` / `Empty` / `Item` / `FieldDescription` / `DialogDescription` 里的 `<a>`）。
+- **链接**：可跳转的文字是蓝色加下划线（`lib/utils.ts` 的 `TEXT_LINK`：`text-info` + 浅色下划线，悬停时下划线变实）（`Button variant="link"`、Markdown 正文、`Alert` / `Empty` / `Item` / `FieldDescription` / `DialogDescription` 里的 `<a>`）。
 - **浮层阴影**：`DropdownMenu`、`Select`、`Popover` 都是 `shadow-lg`；tooltip 不变。
 
 ### 3. 新增的组合件（只用 shadcn 组件拼的，不是新组件）
