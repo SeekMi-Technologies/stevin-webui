@@ -1,7 +1,7 @@
 import { byName, ItemCard, ItemGrid, ItemRow, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { cn, TEXT_LINK } from "@/lib/utils"
 import { useState } from "react"
-import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
+import { ArrowUpRight, BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, GitBranch, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -80,7 +80,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
                 <DialogDescription>{connecting.desc}</DialogDescription>
               </DialogHeader>
               {connecting.id === "lark" && (
-                <Alert><AlertDescription>{tr("这个工作区已经连了飞书。飞书和 Lark 只能留一个——要换的话请先断开飞书。")}</AlertDescription></Alert>
+                <Alert><AlertDescription>{tr("已经连了{0}，{1} 和{0}只能连一个。先断开{0}才能添加。", [items.find((i) => i.id === "feishu")?.name ?? tr("飞书"), connecting.name])}</AlertDescription></Alert>
               )}
               <FieldGroup>
                 <Field>
@@ -92,7 +92,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
                   <Input id="c-secret" type="password" placeholder={tr("来自开发者后台")} autoComplete="new-password" />
                   <FieldDescription>{tr("只保存在服务器上，永远不会回传到浏览器。")}</FieldDescription>
                 </Field>
-                <Button variant="link" className="w-fit px-0">{tr("还没有应用？创建一个")}<ExternalLink data-icon="inline-end" /></Button>
+                <Button variant="link" className="w-fit px-0">{tr("还没有应用？创建一个")}<ArrowUpRight data-icon="inline-end" /></Button>
               </FieldGroup>
               <DialogFooter>
                 <Button variant="secondary" onClick={() => setConnecting(null)}>{tr("取消")}</Button>
@@ -216,7 +216,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
                 </Field>
                 <div className="flex items-center gap-3">
                   <Button onClick={() => i.id === "lark" ? setConfirmLark(true) : onConnected()}>{tr("连接")}</Button>
-                  <Button variant="link" className="px-0">{tr("还没有应用？创建一个")}<ExternalLink data-icon="inline-end" /></Button>
+                  <Button variant="link" className="px-0">{tr("还没有应用？创建一个")}<ArrowUpRight data-icon="inline-end" /></Button>
                 </div>
               </FieldGroup>
             </CardContent>
@@ -230,7 +230,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
             <AlertTitle>{tr("连接异常")}{i.issue && <>{" "}<span className="ml-2 text-xs font-normal text-muted-foreground">{tr("{0} 起", [i.issue.since])}</span></>}</AlertTitle>
             <AlertDescription className="!text-foreground/80">{i.issue?.summary ?? tr("最近一次检查失败，重新连接后再试。")}</AlertDescription>
             <div className="col-start-2 mt-2 flex flex-wrap gap-2">
-              <Button size="sm" variant="outline">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button>
+              <Button size="sm" variant="outline">{tr("去授权")}<ArrowUpRight data-icon="inline-end" /></Button>
               <Button size="sm" variant="ghost" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>
             </div>
           </Alert>
@@ -254,7 +254,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
                   <div key={t} className="flex h-12 items-center gap-3 border-t pr-5 pl-11 text-sm">
                     <span className="shrink-0">{t}</span>
                     <span className="min-w-0 truncate text-muted-foreground">{d}</span>
-                    <span className="ml-auto shrink-0">{missing ? <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <StatusBadge tone={isBuiltin(i) ? s.tone : "ok"}>{isBuiltin(i) ? s.label : tr("已授权")}</StatusBadge>}</span>
+                    <span className="ml-auto shrink-0">{missing ? <Button size="sm">{tr("去授权")}<ArrowUpRight data-icon="inline-end" /></Button> : <StatusBadge tone={isBuiltin(i) ? s.tone : "ok"}>{isBuiltin(i) ? s.label : tr("已授权")}</StatusBadge>}</span>
                   </div>
                 )
               })}

@@ -1,7 +1,7 @@
 import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
-import { ChevronDown, Eye, ExternalLink, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowUpRight, ChevronDown, Eye, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -15,7 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
 import { DetailGrid, DetailHead, HeadMore, openDetail, Prop, SidePanel } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
-import { cn } from "@/lib/utils"
+import { cn, TEXT_LINK } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -293,7 +293,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           <Prop label={tr("简介")}><span>{m.desc}</span></Prop>
           {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
           <Prop label={tr("来源")}><span>{installed ? m.source : tr("托管")}</span></Prop>
-          <Prop label={tr("主页")}><a href={pathOf("mcps")} className="w-fit text-info underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
+          <Prop label={tr("主页")}><a href={pathOf("mcps")} className={cn("w-fit", TEXT_LINK)}>{m.name}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></Prop>
         </SidePanel>
       }>
       {!installed ? (

@@ -20,7 +20,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { HeadStep, Prop } from "@/components/detail"
+import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, LIST_BAR, LIST_COUNT, ListActions, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
@@ -117,16 +117,42 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
   }
 }
 
-// What stands in for a task's body while core answers: the goal's lines, then a result block.
-function TaskSkeleton() {
+function Part({ title, tone, children }: { title: React.ReactNode; tone?: "warning" | "destructive"; children: React.ReactNode }) {
   return (
-    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2"><Skeleton className="h-3 w-10" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div>
-      <div className="overflow-hidden rounded-xl border">
-        <div className="flex h-10 items-center bg-muted/50 px-4"><Skeleton className="h-3 w-10" /></div>
-        <div className="flex flex-col gap-2.5 border-t px-4 py-3.5"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-2/3" /></div>
+    <section className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-h-6 items-center gap-2">
+        <h3 className={cn("flex items-center gap-2 text-sm font-medium", tone === "warning" && "text-warning", tone === "destructive" && "text-destructive")}>{title}</h3>
       </div>
-    </div>
+      {children}
+    </section>
+  )
+}
+
+function TaskSkeleton({ wholeBody = false }: { wholeBody?: boolean }) {
+  return (
+    wholeBody ? (
+      <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex min-h-0 flex-1 flex-col">
+        <div className="mx-6 flex h-10 shrink-0 items-end gap-5 border-b max-sm:mx-4">
+          <Skeleton className="mb-2 h-4 w-12" />
+          <Skeleton className="mb-2 h-4 w-10" />
+        </div>
+        <div className="grid min-w-0 flex-1 items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>
+            <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
+          </div>
+          <div className="flex flex-col gap-6">
+            {Array.from({ length: 5 }, (_, i) => <div key={i} className="flex flex-col gap-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32" /></div>)}
+          </div>
+        </div>
+      </div>
+    ) : (
+      <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    )
   )
 }
 
@@ -161,7 +187,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const feed = useTaskFeed(filter, live)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
-  const [showGoal, setShowGoal] = useState(false)
+  // The tab of the task dialog, kept per task: another task opens on 概况.
+  const [part, setPart] = useState<{ of: string; tab: "overview" | "goal" | "steps" } | null>(null)
   const [creating, setCreating] = useState(false)
   const [goalMissing, setGoalMissing] = useState(false)
   // Closing 新建任务 with something written asks first, as leaving an automation's editor does.
@@ -222,9 +249,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const at = openKey ? ids.indexOf(openKey) : -1
   const stepTo = (by: 1 | -1) => {
     const to = ids[at + by]
-    if (to) return () => { setTurned(null); showTask(to, true); setShowAllAffected(false); setShowGoal(false) }
+    if (to) return () => { setTurned(null); showTask(to, true); setShowAllAffected(false) }
     const turn = live ? (by > 0 ? feed.next : feed.previous) : undefined
-    return turn && (() => { setTurned({ from: openKey!, by }); setShowAllAffected(false); setShowGoal(false); turn() })
+    return turn && (() => { setTurned({ from: openKey!, by }); setShowAllAffected(false); turn() })
   }
   // Live, a task's body (goal, result, what waits for approval) is read when it is opened.
   const detail = useQuery({
@@ -250,9 +277,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const done = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
 
-  const longGoal = (taskOpen?.goal?.length ?? 0) > 200 || (taskOpen?.goal?.split("\n").length ?? 0) > 4
+  const tab = part && part.of === openKey && (part.tab !== "steps" || taskOpen?.steps.length) && (part.tab !== "goal" || taskOpen?.goal) ? part.tab : "overview"
   const closeTask = () => {
-    setTurned(null); setShowAllAffected(false); setShowGoal(false)
+    setTurned(null); setShowAllAffected(false)
     if (!sub) return
     if (opened.current) history.back()
     else navigate("activity", { search: location.search })
@@ -478,10 +505,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <DialogDescription className="sr-only">{tr("任务")}</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
-            <div className="px-6 pt-1 pb-5">
-              {detail.error ? <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} />
-                : <TaskSkeleton />}
-            </div>
+            {detail.error
+              ? <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-5"><LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} /></div>
+              : <TaskSkeleton wholeBody />}
           </>}
           {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
@@ -493,93 +519,79 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
               </div>
             </div>
-            {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
-                and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
-                the grey panel at the right with what the task is. */}
-            {/* The body sits in one frame, so what scrolls ends at the frame's edge and not at the
-                buttons: its sections on the left, one under another, and the task's facts in a
-                column on the right. On a phone the facts go under the sections and the frame scrolls. */}
-            <div className="mx-6 flex min-h-0 flex-1 overflow-hidden rounded-xl border max-md:block max-md:overflow-y-auto max-sm:mx-4">
-              <ScrollBox className="min-w-0 md:min-h-0 md:flex-1">
-                <div className="flex min-w-0 flex-col divide-y">
+            {/* The body reads as a second-level page: the task's parts as tabs on a line (概况 is
+                what came of it, with what waits for you first), under it the chosen part and, in
+                a column at the right, the task's facts, straight on the dialog. What scrolls
+                runs between that line and the one over the buttons; the facts stay in view. On
+                a phone the facts go under the part. */}
+            {taskOpen.goal || taskOpen.steps.length > 0 ? (
+              <DetailTabs className="mx-6 shrink-0 max-sm:mx-4" value={tab} onValueChange={(v) => setPart({ of: openKey!, tab: v })} label={tr("任务")}
+                tabs={[{ id: "overview" as const, label: tr("概况") }, ...(taskOpen.goal ? [{ id: "goal" as const, label: tr("目标") }] : []), ...(taskOpen.steps.length ? [{ id: "steps" as const, label: tr("步骤"), count: taskOpen.steps.length }] : [])]} />
+            ) : <div className="mx-6 shrink-0 border-b max-sm:mx-4" />}
+            <ScrollBox className="min-h-0 flex-1">
+              <div className="grid items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
+                <div className="flex min-w-0 flex-col gap-6">
+                  {tab === "overview" && <>
                   {taskOpen.approval && (
-                    <div>
-                      <div className={cn("flex h-10 items-center gap-2 px-4 text-sm", taskOpen.destructive ? "bg-destructive/10 text-destructive" : "bg-warning-soft text-warning")}>
-                        <Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}
-                      </div>
-                      <div className="flex flex-col gap-1.5 px-4 py-3.5 text-sm">
+                    <Part tone={taskOpen.destructive ? "destructive" : "warning"} title={<><Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</>}>
+                      <div className="flex flex-col gap-1.5 text-sm">
                         {taskOpen.approvalNote && <p className="whitespace-pre-wrap">{taskOpen.approvalNote}</p>}
                         <p className={cn("whitespace-pre-wrap", live ? "font-mono text-xs leading-relaxed text-muted-foreground" : !!taskOpen.approvalNote && "text-muted-foreground")}>{taskOpen.approval}</p>
                       </div>
                       {taskOpen.affected && (
-                        <div className="border-t px-4 py-2">
-                          <ul className="divide-y text-sm tabular-nums">
-                            {(showAllAffected ? taskOpen.affected : taskOpen.affected.slice(0, 5)).map((item) => <li key={item} className="py-1.5">{item}</li>)}
-                          </ul>
+                        <div className="flex flex-col items-start gap-2">
+                          <Panel role="list" className="w-full tabular-nums">
+                            {(showAllAffected ? taskOpen.affected : taskOpen.affected.slice(0, 5)).map((item) => <PanelRow key={item} role="listitem" className="min-h-10">{item}</PanelRow>)}
+                          </Panel>
                           {!showAllAffected && taskOpen.affected.length > 5 && (
-                            <Button variant="ghost" size="sm" className="mt-1 h-auto px-0 text-muted-foreground" onClick={() => setShowAllAffected(true)}>
+                            <Button variant="secondary" size="sm" onClick={() => setShowAllAffected(true)}>
                               {tr("展开其余 {0} 个", [taskOpen.affected.length - 5])}
                             </Button>
                           )}
                         </div>
                       )}
-                    </div>
+                    </Part>
                   )}
                   {live && openKey && detail.error && !detail.data && (
-                    <div className="p-4"><Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert></div>
+                    <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
-                  {/* What came of it reads first; the goal, often an automation's whole instructions, folds to a few lines. */}
                   {/* The list row is all there is until the task's own answer arrives. */}
-                  {live && detail.isPending && <div className="p-4"><TaskSkeleton /></div>}
+                  {live && detail.isPending && <TaskSkeleton />}
                   {live && detail.data && (taskOpen.status === "running" || taskOpen.status === "queued") && (
                     <div role="status">
-                      <div className="flex h-10 items-center gap-2 bg-muted/50 px-4 text-sm">
+                      <Part title={<>
                         {taskOpen.status === "running" ? <Spinner aria-hidden="true" className={cn(BESIDE_TEXT, "text-info-border")} /> : <Clock className={cn(BESIDE_TEXT, "text-muted-foreground")} aria-hidden="true" />}
                         {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，轮到后自动开始")}
-                      </div>
-                      <p className="border-t px-4 py-3.5 text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
+                      </>}>
+                        <p className="text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
+                      </Part>
                     </div>
                   )}
-                  {taskOpen.result && (
-                    <div>
-                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
-                      <Markdown text={taskOpen.result} breaks className="border-t px-4 py-3.5" />
-                    </div>
-                  )}
+                  {taskOpen.result && (taskOpen.approval || taskOpen.error ? <Part title={tr("结果")}><Markdown text={taskOpen.result} breaks /></Part> : <Markdown text={taskOpen.result} breaks />)}
                   {taskOpen.error && (
-                    <div>
-                      <div className="flex h-10 items-center gap-2 bg-destructive/10 px-4 text-sm text-destructive"><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("没有完成")}</div>
-                      {taskOpen.errorNote && <p className="border-t px-4 py-3.5 text-sm">{taskOpen.errorNote}</p>}
-                      <pre className={cn("px-4 text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote ? "pb-3.5 text-muted-foreground" : "border-t py-3.5")}>{taskOpen.error}</pre>
-                    </div>
+                    <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("没有完成")}</>}>
+                      {taskOpen.errorNote && <p className="text-sm">{taskOpen.errorNote}</p>}
+                      <pre className={cn("text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote && "text-muted-foreground")}>{taskOpen.error}</pre>
+                    </Part>
                   )}
-                  {taskOpen.goal && (
-                    <div>
-                      <div className="flex h-10 items-center bg-muted/50 pr-1.5 pl-4 text-sm">{tr("目标")}
-                        {longGoal && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
-                      </div>
-                      <div className="relative border-t">
-                        <Markdown text={taskOpen.goal} breaks className={longGoal && !showGoal ? "max-h-28 overflow-hidden px-4 py-3.5" : "px-4 py-3.5"} />
-                        {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />}
-                      </div>
-                    </div>
-                  )}
-                  {taskOpen.steps.length > 0 && <div>
-                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
-                    <ol className="divide-y border-t">
-                      {taskOpen.steps.map((st, i) => (
-                        <li key={i} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
-                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span>{st}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>}
                   {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (
-                    <p className="p-4 text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
+                    <p className="text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
+                  )}
+                  </>}
+                  {tab === "goal" && taskOpen.goal && <Markdown text={taskOpen.goal} breaks />}
+                  {tab === "steps" && (
+                    <Panel asChild>
+                      <ol>
+                        {taskOpen.steps.map((st, i) => (
+                          <PanelRow asChild key={i}>
+                            <li><span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-background text-xs tabular-nums">{i + 1}</span>{st}</li>
+                          </PanelRow>
+                        ))}
+                      </ol>
+                    </Panel>
                   )}
                 </div>
-              </ScrollBox>
-              <div className="flex shrink-0 flex-col gap-5 bg-sidebar p-5 max-md:grid max-md:grid-cols-2 max-md:gap-4 max-md:border-t md:w-60 md:overflow-y-auto md:border-l">
+                <div className="flex min-w-0 flex-col gap-5 text-sm max-md:grid max-md:grid-cols-2 max-md:gap-x-10 max-md:border-t max-md:pt-5 md:sticky md:top-5">
                   <Prop label={tr("状态")}><TaskBadge status={taskOpen.status} /></Prop>
                   {taskOpen.automation ? (
                     <Prop label={tr("来源")}><span>{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span></Prop>
@@ -590,13 +602,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   <Prop label={tr("时间")}><span className="tabular-nums">{taskOpen.day} {taskOpen.time}</span></Prop>
                   <Prop label={tr("用时")}><span className="tabular-nums">{taskOpen.duration}</span></Prop>
                   <Prop label={tr("模型")}><span>{taskOpen.model}</span></Prop>
+                </div>
               </div>
-            </div>
+            </ScrollBox>
             {/* On a phone the actions share the width, and wrap to a second row rather than run off the side. */}
-            <div className="flex shrink-0 items-center justify-end gap-2 px-6 py-4 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
+            <div className="mx-6 flex shrink-0 items-center justify-end gap-2 border-t py-4 max-sm:mx-4 max-sm:flex-wrap max-sm:[&>button]:flex-1">
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
-                <Button variant="ghost" className="mr-auto max-sm:w-full max-sm:justify-start" asChild>
+                <Button variant="ghost" className="mr-auto -ml-2.5 max-sm:w-full max-sm:justify-start" asChild>
                   <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}

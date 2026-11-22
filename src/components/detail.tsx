@@ -12,10 +12,12 @@ import { toast } from "sonner"
 // stay as they are) and the head's controls become 取消 and 保存 (EditActions; ⌘/Ctrl+Enter
 // saves). Saving writes the change back and says so in a toast; 取消 drops the draft.
 import * as React from "react"
+import { Slot } from "radix-ui"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ChevronDown, ChevronUp, Ellipsis, Pencil } from "lucide-react"
+import { Check, ChevronDown, ChevronUp, CircleCheck, Ellipsis, Info, Pencil, TriangleAlert } from "lucide-react"
 
 import { LogoTile } from "@/components/page-table"
+import { StatusIcon, type Tone } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -25,6 +27,7 @@ import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
@@ -80,7 +83,7 @@ const subscribeHeads = (on: () => void) => { headListeners.add(on); return () =>
 const countHead = (by: number) => { heads += by; headListeners.forEach((on) => on()) }
 export const useHasDetailHead = () => React.useSyncExternalStore(subscribeHeads, () => heads > 0, () => false)
 
-export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc, actions }: {
+export function DetailHead({ media, title, editTitle, badge, toggle, meta, status, desc, actions }: {
   // The entity's tile.
   media?: React.ReactNode
   title: React.ReactNode
@@ -91,6 +94,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   // names the state beside it, for a switch that needs saying (新建: 创建后启用).
   toggle?: { checked: boolean; onCheckedChange: (on: boolean) => void; label: string; text?: string }
   meta?: React.ReactNode
+  status?: { tone: Tone; label: React.ReactNode }
   desc?: React.ReactNode
   actions?: React.ReactNode
 }) {
@@ -105,9 +109,9 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
     return () => countHead(-1)
   }, [named])
   return (
-    <header className="flex flex-wrap items-start gap-4">
+    <header className={cn("flex flex-wrap gap-4", media ? "items-center" : "items-start")}>
       {media && <LogoTile size="lg" framed>{media}</LogoTile>}
-      <div className={cn("flex min-w-40 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", !media && "min-w-40", media && "justify-center gap-0 max-sm:min-w-[calc(100%-4rem)]")}>
         {editTitle?.showLabel && <FieldLabel htmlFor={titleId}>{editTitle.label}</FieldLabel>}
         {/* While the name is a field, the heading is still there for a screen reader. */}
         {editTitle && named && <h1 className="sr-only">{editTitle.value || title}</h1>}
@@ -117,22 +121,23 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
               placeholder={editTitle.placeholder} autoFocus
               // Light, so the head doesn't jump: the title's own size and line, a field's outline
               // only on hover and focus.
-              className="-ml-2 h-7 max-w-2xl border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring md:text-xl dark:bg-transparent" />
+              className={cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-ring md:text-xl")} />
           ) : (
-            <h1 className="text-xl font-semibold max-sm:line-clamp-2 max-sm:break-words sm:truncate">{title}</h1>
+            <h1 className={cn("max-sm:line-clamp-2 max-sm:break-words sm:truncate", media ? "min-w-0 flex-1 text-2xl leading-8 font-medium" : "font-semibold text-xl")}>{title}</h1>
           )}
           {badge}
         </div>
-        {meta && <Meta>{meta}</Meta>}
+        {meta && <Meta className={media ? "mt-0.5 text-sm leading-5 sm:flex-nowrap [&>*]:min-w-0 sm:[&>*]:truncate" : undefined}>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
       {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
-          description under the name runs. */}
+          description under the name runs. On a phone the name keeps the row and these go under. */}
       {/* In the top bar, across from ← and the list's name: the head keeps its width for the
           name and the page's own controls. */}
       {step && <TopBar slot="actions"><HeadStep {...step} /></TopBar>}
-      {(actions || toggle) && (
-        <div className={cn("flex shrink-0 items-center gap-3", media && "h-12")}>
+      {(status || actions || toggle) && (
+        <div className={cn("flex shrink-0 items-center gap-3", media && "sm:h-12")}>
+          {status && <HeadStatus {...status} />}
           {actions && <div className="group/head-actions flex items-center gap-2">{actions}</div>}
           {actions && toggle && <Separator orientation="vertical" className="h-5 data-vertical:self-center" />}
           {toggle && (
@@ -147,12 +152,20 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   )
 }
 
-// Every item has its · in front, in a fixed 12-wide box; the row starts 12 to the left inside a
-// clipped box, so the · that lands at the start of a line (the first, or one wrapped on a
-// phone) falls outside and is never seen.
-const Meta = ({ children }: { children: React.ReactNode }) => (
+function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
+  return (
+    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-panel px-3 text-sm text-muted-foreground">
+      {tone === "ok" ? <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" /> : <StatusIcon tone={tone} className="size-3.5" />}
+      {label}
+    </span>
+  )
+}
+
+// Every item has its · in a fixed 12-wide box; the row starts 12 to the left inside a clipped box
+// so the first separator (and one at the start of a wrapped line) falls outside.
+const Meta = ({ children, className }: { children: React.ReactNode; className?: string }) => (
   <div className="overflow-hidden">
-    <div className="-ml-3 flex flex-wrap items-center text-xs text-muted-foreground [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']">{children}</div>
+    <div className={cn("-ml-3 flex min-w-0 flex-wrap items-center text-xs text-muted-foreground [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']", className)}>{children}</div>
   </div>
 )
 
@@ -160,8 +173,7 @@ const Meta = ({ children }: { children: React.ReactNode }) => (
 // button; its pencil alone on a phone), any other button, then ⋯ (HeadMore: each item with its
 // icon, a destructive one last below a line; bordered only beside another outline button, a
 // ghost icon when alone), then a thin divider and the switch at the far right (DetailHead's
-// toggle). A state that needs a word (已连接, 未连接) is a small status icon in the meta line
-// (StatusBadge), never a badge beside the name.
+// toggle). A state that needs a word is a small pill before these controls.
 export function HeadEdit({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} aria-label={tr("编辑")} className="max-sm:w-8 max-sm:px-0">
@@ -228,6 +240,76 @@ export function Block({ title, hint, action, children }: { title: string; hint?:
   )
 }
 
+// A part of a second-level page: its heading on the page itself (a quiet hint beside it,
+// something at its right), then what it holds. Words (a description, a document) and fields
+// stand on the page as they are; a list or a set of facts goes in a Panel.
+export function Section({ title, hint, action, children }: { title: React.ReactNode; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="flex shrink-0 items-center gap-2 text-base font-medium">{title}</h2>
+        {hint && <span className="min-w-0 text-xs text-muted-foreground tabular-nums">{hint}</span>}
+        {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+// A grey block, no outline: the rows of a list (PanelRow, a hairline between them, inset from
+// the block's edges) or anything else that is one thing.
+export function Panel({ className, asChild, ...props }: React.ComponentProps<"div"> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot.Root : "div"
+  return <Comp className={cn("overflow-hidden rounded-xl bg-panel px-4 text-sm", className)} {...props} />
+}
+export function PanelRow({ className, asChild, ...props }: React.ComponentProps<"div"> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot.Root : "div"
+  return <Comp className={cn("flex min-h-12 min-w-0 items-center gap-3 border-t py-2 first:border-t-0", className)} {...props} />
+}
+
+// What a page has to say about its state (connected, waiting on you, failed): the same pale block
+// whatever it says, the tone only in its icon. Its heading, body in full width, then what to do
+// about it on a line of its own. Under a section heading when the page files it under one.
+const NOTE_ICON = {
+  ok: <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />,
+  info: <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />,
+  warn: <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />,
+  bad: <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />,
+}
+export function InfoPanel({ section, tone = "info", title, body, actions, children }: {
+  section?: string
+  tone?: keyof typeof NOTE_ICON
+  title: React.ReactNode
+  body?: React.ReactNode
+  actions?: React.ReactNode
+  children?: React.ReactNode
+}) {
+  const panel = (
+    <Panel role={tone === "bad" ? "alert" : undefined}>
+      <PanelRow className="items-start gap-4 py-3">
+        {NOTE_ICON[tone]}
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{title}</p>
+          {body != null && body !== "" && <p className="mt-1 text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">{body}</p>}
+          {children && <div className="mt-3 flex flex-col gap-3">{children}</div>}
+          {actions && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{actions}</div>}
+        </div>
+      </PanelRow>
+    </Panel>
+  )
+  return section ? <Section title={section}>{panel}</Section> : panel
+}
+
+// The side of a second-level page: its facts straight on the page, each a small label over its
+// value. Under the main column on a narrow window, in two columns.
+export function Facts({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("flex flex-col gap-6 text-sm max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2", className)}>{children}</div>
+}
+// A word in a fact's value (a category, a permission): a small grey tag.
+export function FactTag({ className, ...props }: React.ComponentProps<typeof Badge>) {
+  return <Badge variant="secondary" className={cn("h-6 rounded-md bg-panel px-2 font-normal text-foreground", className)} {...props} />
+}
+
 export function SidePanel({ children, className }: { children: React.ReactNode; className?: string }) {
   return <Card className="gap-0 bg-sidebar py-0 ring-0"><CardContent className={cn("flex flex-col gap-5 p-5", className)}>{children}</CardContent></Card>
 }
@@ -240,10 +322,33 @@ export function Prop({ label, children }: { label: string; children: React.React
   )
 }
 
-export function DetailGrid({ children, aside, className }: { children: React.ReactNode; aside?: React.ReactNode; className?: string }) {
+// The parts of a second-level page (or of the task dialog) as tabs: shadcn's Tabs in its line
+// variant, on a hairline as wide as the page, the chosen one underlined on that line. A count
+// follows the label after a dot (文件 · 10).
+export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className }: {
+  value: T
+  onValueChange: (value: T) => void
+  tabs: { id: T; label: string; count?: number }[]
+  label: string
+  className?: string
+}) {
+  return (
+    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} className={cn("min-w-0 gap-0 border-b", className)}>
+      <TabsList variant="line" aria-label={label} className="max-w-full justify-start gap-5 overflow-x-auto overflow-y-clip p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-10 [&::-webkit-scrollbar]:hidden">
+        {tabs.map((t) => (
+          <TabsTrigger key={t.id} value={t.id} aria-controls={undefined} className="h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium">
+            {t.label}{t.count != null && <span className="font-normal text-muted-foreground tabular-nums">· {t.count}</span>}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  )
+}
+
+export function DetailGrid({ children, aside, className, contentClassName }: { children: React.ReactNode; aside?: React.ReactNode; className?: string; contentClassName?: string }) {
   return (
     <div className={cn("grid items-start gap-6", aside && "lg:grid-cols-[minmax(0,1fr)_300px]", className)}>
-      <div className="flex min-w-0 flex-col gap-6">{children}</div>
+      <div className={cn("flex min-w-0 flex-col gap-6", contentClassName)}>{children}</div>
       {aside && <aside className="flex min-w-0 flex-col gap-6">{aside}</aside>}
     </div>
   )
@@ -311,10 +416,20 @@ export const openDetail = (base: string, id: string | number) => { navigate(`${b
 export function DetailSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
-      <div className="flex items-center gap-4"><Skeleton className="size-12 rounded-xl" /><div className="flex flex-col gap-2"><Skeleton className="h-5 w-64 max-w-full" /><Skeleton className="h-3 w-40" /></div></div>
-      <div className="flex flex-col gap-6 lg:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col gap-6"><Skeleton className="h-28 w-full rounded-xl" /><Skeleton className="h-52 w-full rounded-xl" /></div>
-        <Skeleton className="h-64 w-full shrink-0 rounded-xl lg:w-72" />
+      <div className="flex items-center gap-4">
+        <Skeleton className="size-12 rounded-xl" />
+        <div className="flex h-12 min-w-0 flex-1 flex-col justify-between"><Skeleton className="h-7 w-64 max-w-full" /><Skeleton className="h-5 w-40" /></div>
+        <Skeleton className="h-8 w-24 shrink-0" />
+      </div>
+      <div className="-mt-3 -mb-2 flex h-10 items-end gap-5 border-b"><Skeleton className="mb-2 h-4 w-12" /><Skeleton className="mb-2 h-4 w-10" /></div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>
+          <Skeleton className="h-28 w-full rounded-xl bg-panel" />
+        </div>
+        <div className="flex flex-col gap-6">
+          {Array.from({ length: 4 }, (_, i) => <div key={i} className="flex flex-col gap-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32" /></div>)}
+        </div>
       </div>
     </div>
   )

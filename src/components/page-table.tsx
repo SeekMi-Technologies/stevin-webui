@@ -80,7 +80,7 @@ export function LogoTile({ children, className, size = "default", framed = false
     <Avatar className={cn(
       "rounded-lg after:rounded-[inherit] after:mix-blend-normal",
       framed
-        ? "bg-white after:border-black/10 dark:bg-white/[0.06] dark:after:border-white/10"
+        ? "bg-background after:border-border dark:bg-background dark:after:border-border"
         : "bg-[#f5f5f4] after:border-black/10 dark:bg-[#0f0f0e] dark:after:border-white/10 has-[[data-logo]]:bg-transparent! has-[[data-logo]]:after:border-transparent!",
       size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] bg-transparent font-medium text-muted-foreground", size === "sm" ? "text-xs [&_svg:not([data-logo])]:size-3.5" : size === "lg" ? "text-base [&_svg:not([data-logo])]:size-5" : "text-sm [&_svg:not([data-logo])]:size-4")}>{children}</AvatarFallback></Avatar>
   )
@@ -155,13 +155,43 @@ function useLogoTone(src?: string | null) {
   return src ? logoTones.get(src) : undefined
 }
 
-// A logo image that may not load (an MCP's logo is its vendor's favicon): the fallback takes its
-// place instead of the browser's broken-image mark.
+// A logo image that may be slow or never load (an MCP's logo is its vendor's favicon, on a host
+// we don't run): the fallback stands in the tile from the first paint, and the image takes its
+// place only once it has arrived, so a tile is never blank while a far host answers. What a URL
+// came to is kept for the session: the list and the detail page ask once, a dead one is not asked
+// again.
+const logoLoads = new Map<string, "ok" | "bad">()
+// How long an image may take before the fallback shows: one that is cached or near arrives first,
+// and its tile goes from empty to the logo without a letter flashing in between.
+const LOGO_GRACE = 250
+function useLogoLoad(src?: string | null): "ok" | "bad" | "wait" | "slow" {
+  const [slow, setSlow] = React.useState<string>()
+  const [, bump] = React.useReducer((n: number) => n + 1, 0)
+  React.useLayoutEffect(() => {
+    if (!src || logoLoads.has(src)) return
+    let live = true
+    const probe = new Image()
+    probe.decoding = "async"
+    probe.onload = () => { logoLoads.set(src, "ok"); if (live) bump() }
+    probe.onerror = () => { logoLoads.set(src, "bad"); if (live) bump() }
+    probe.src = src
+    // Already in the browser's memory: there before the first paint.
+    if (probe.complete && probe.naturalWidth) { logoLoads.set(src, "ok"); bump(); return }
+    const timer = window.setTimeout(() => { if (live) setSlow(src) }, LOGO_GRACE)
+    return () => { live = false; window.clearTimeout(timer) }
+  }, [src])
+  if (!src) return "bad"
+  return logoLoads.get(src) ?? (slow === src ? "slow" : "wait")
+}
+
 export function LogoImg({ src, fallback, size = "default" }: { src?: string | null; fallback: React.ReactNode; size?: "sm" | "default" | "lg" }) {
   const [failed, setFailed] = React.useState<string>()
-  const tone = useLogoTone(src)
-  if (!src || failed === src) return <>{fallback}</>
-  return <img data-logo="" src={src} alt="" className={cn(LOGO_SIZE[size], "object-contain", tone === "dark" && "dark:invert", tone === "light" && "invert dark:invert-0")} onError={() => setFailed(src)} />
+  const load = useLogoLoad(src)
+  const loaded = load === "ok" && failed !== src
+  const tone = useLogoTone(loaded ? src : undefined)
+  if (load === "wait") return null
+  if (!src || !loaded) return <>{fallback}</>
+  return <img data-logo="" src={src} alt="" decoding="async" className={cn(LOGO_SIZE[size], "object-contain", tone === "dark" && "dark:invert", tone === "light" && "invert dark:invert-0")} onError={() => { logoLoads.set(src, "bad"); setFailed(src) }} />
 }
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one
@@ -205,7 +235,10 @@ export function ListSection({ id, title, count, action, children }: {
         <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
         {action && <div className="ml-auto">{action}</div>}
       </header>
-      {children}
+      {/* The rows share their columns (ItemRow takes them as a subgrid): every status starts at
+          the same place, its icon under the one above, however long its word. Anything else in
+          the section takes the full width. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 [&>*]:col-span-full">{children}</div>
     </section>
   )
 }
@@ -229,14 +262,14 @@ export function ItemRow({ media, title, meta, metaTone, status, menu, onOpen }: 
       if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
       e.preventDefault()
       if (!e.repeat) onOpen()
-    }} className="group relative -mx-2 flex min-h-[60px] cursor-pointer items-center gap-3 rounded-xl px-2 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-muted/50">
+    }} className="group relative -mx-2 grid min-h-[60px] cursor-pointer grid-cols-subgrid items-center rounded-xl px-2 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-muted/50">
       <div className="shrink-0">{media}</div>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <div className="truncate text-sm font-medium text-foreground">{title}</div>
         {meta && <div className={cn("truncate text-xs", metaTone === "danger" ? "text-destructive" : "text-muted-foreground")}>{meta}</div>}
       </div>
-      {status && <div className="shrink-0">{status}</div>}
-      {menu && <div className="shrink-0" onClick={(e) => e.stopPropagation()}>{menu}</div>}
+      {status && <div className="col-start-3 justify-self-start">{status}</div>}
+      {menu && <div className="col-start-4" onClick={(e) => e.stopPropagation()}>{menu}</div>}
     </div>
   )
 }
@@ -254,7 +287,7 @@ export function ItemCard({ media, title, desc, meta, onOpen, action, menu }: {
   meta?: React.ReactNode
   onOpen: () => void
   // The one thing to do with it from the list (install, connect); left out for someone who may not.
-  action?: { label: string; onClick: () => void; pending?: boolean }
+  action?: { label: string; onClick: () => void; pending?: boolean; disabledReason?: string }
   // A row menu for the rare extra action; always shown, after the +.
   menu?: React.ReactNode
 }) {
@@ -276,8 +309,11 @@ export function ItemCard({ media, title, desc, meta, onOpen, action, menu }: {
       </div>
       {(action || menu) && <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
         {action && <div className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-          <IconTip label={action.label}>
-            <Button size="icon" variant="secondary" className="size-8 rounded-lg" aria-label={action.label} disabled={action.pending} onClick={(e) => { e.stopPropagation(); action.onClick() }}>
+          <IconTip label={action.disabledReason ?? action.label}>
+            <Button size="icon" variant="secondary" className="size-8 rounded-lg" aria-label={action.label}
+              aria-disabled={action.disabledReason ? "true" : undefined} data-disabled={action.disabledReason ? "" : undefined}
+              disabled={action.disabledReason ? undefined : action.pending}
+              onClick={(e) => { e.stopPropagation(); if (!action.disabledReason) action.onClick() }}>
               <Plus />
             </Button>
           </IconTip>
@@ -650,6 +686,43 @@ export function TablePager({ paged }: { paged: Paged }) {
 }
 
 // What stands in for a list while core answers: a toolbar's worth, then rows of a mark, a name and a detail.
+// A sectioned list (自定义's 插件 / 技能 / MCP) while core answers: the same shapes at the same
+// sizes as what arrives — a section's heading and count, rows with a tile, a name, a line and a
+// state at the right; then a second section as the two-column cards of what can be added.
+export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; cards?: number }) {
+  const head = (w: string) => <div className="mb-2 flex min-h-8 items-center gap-3"><Skeleton className={cn("h-3.5", w)} /><Skeleton className="h-3 w-3" /></div>
+  const NAME = ["w-24", "w-32", "w-20", "w-28"]
+  const LINE = ["w-56", "w-40", "w-64", "w-48"]
+  return (
+    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
+      {rows > 0 && <div className="min-w-0">
+        {head("w-12")}
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="relative -mx-2 flex min-h-[60px] items-center gap-3 px-2 py-2.5 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+            <Skeleton className="size-9 shrink-0 rounded-lg" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className={cn("h-3.5 max-w-full", NAME[i % 4])} /><Skeleton className={cn("h-3 max-w-full", LINE[i % 4])} /></div>
+            <Skeleton className="h-3.5 w-16 shrink-0 max-sm:hidden" />
+            <Skeleton className="mx-2 h-3.5 w-4 shrink-0" />
+          </div>
+        ))}
+      </div>}
+      {cards > 0 && <div className="min-w-0">
+        {head("w-12")}
+        <div className="@container min-w-0">
+          <div className="grid grid-cols-1 gap-x-8 @md:grid-cols-2">
+            {Array.from({ length: cards }, (_, i) => (
+              <div key={i} className="relative -mx-2 flex min-h-[76px] min-w-0 items-start gap-3 px-2 py-3 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+                <Skeleton className="mt-0.5 size-9 shrink-0 rounded-lg" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1"><Skeleton className={cn("h-3.5 max-w-full", NAME[(i + 1) % 4])} /><Skeleton className="h-3 w-4/5" /><Skeleton className="h-3 w-14" /></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>}
+    </div>
+  )
+}
+
 export function ListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col">

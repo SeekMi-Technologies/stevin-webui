@@ -1,4 +1,4 @@
-import { ChevronRight, ExternalLink } from "lucide-react"
+import { ArrowUpRight, ChevronRight } from "lucide-react"
 import type React from "react"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
@@ -152,7 +152,7 @@ function LivePlan() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">{planLabel(u.plan_name)}<Badge variant="secondary">{tr("当前套餐")}</Badge></CardTitle>
           <CardAction>
-            {billing && plans.data?.manageable && <Button variant="outline" size="sm" disabled={pay.isPending} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>}
+            {billing && plans.data?.manageable && <Button variant="outline" size="sm" disabled={pay.isPending} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
           </CardAction>
         </CardHeader>
         <CardContent><p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [u.included_credits.toLocaleString()])}</p></CardContent>
@@ -251,7 +251,7 @@ function DemoPlan() {
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="outline" size="sm">{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>
+                  <Button variant="outline" size="sm">{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
                 </TooltipTrigger>
                 <TooltipContent>{tr("支付方式、账单、取消订阅")}</TooltipContent>
               </Tooltip>
