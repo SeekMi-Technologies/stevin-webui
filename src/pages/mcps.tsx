@@ -10,7 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusBadge } from "@/components/status"
@@ -181,11 +181,11 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
         <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
           <Field data-invalid={idBad || undefined}>
             <FieldLabel htmlFor="m-id">{tr("标识")}</FieldLabel>
-            <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
-            <FieldDescription className="flex justify-between gap-3">
-              <span>{i && taken.includes(i) ? tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i]) : idBad ? tr("只能用小写字母、数字和 -。") : tr("小写字母、数字和 -；会成为每个工具名的前缀。")}</span>
-              <span className="shrink-0 tabular-nums">{i.length}/24</span>
-            </FieldDescription>
+            <Input id="m-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} aria-describedby={idBad ? "m-id-error" : undefined} className="font-mono" />
+            <div className="flex items-baseline justify-between gap-3">
+              {idBad ? <FieldError id="m-id-error" className="text-xs">{taken.includes(i) ? tr("已经有叫 {0} 的了，换一个，比如 {0}-acme。", [i]) : tr("只能用小写字母、数字和 -。")}</FieldError> : <FieldDescription>{tr("小写字母、数字和 -；会成为每个工具名的前缀。")}</FieldDescription>}
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{i.length}/24</span>
+            </div>
           </Field>
           <Field>
             <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
@@ -194,8 +194,8 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
           </Field>
           <Field data-invalid={urlBad || undefined}>
             <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-            <Input id="m-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
-            <FieldDescription>{urlBad ? tr("要以 https:// 开头的完整地址。") : tr("只支持 HTTPS。")}</FieldDescription>
+            <Input id="m-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} aria-describedby={urlBad ? "m-url-error" : undefined} className="font-mono" />
+            {urlBad ? <FieldError id="m-url-error" className="text-xs">{tr("要以 https:// 开头的完整地址。")}</FieldError> : <FieldDescription>{tr("只支持 HTTPS。")}</FieldDescription>}
           </Field>
           <Field>
             <FieldLabel>{tr("认证方式")}</FieldLabel>
@@ -278,7 +278,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           <Prop label={tr("简介")}><span>{m.desc}</span></Prop>
           {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
           <Prop label={tr("来源")}><span>{installed ? m.source : tr("托管")}</span></Prop>
-          <Prop label={tr("主页")}><a href={pathOf("mcps")} className="w-fit underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
+          <Prop label={tr("主页")}><a href={pathOf("mcps")} className="w-fit text-info underline-offset-4 hover:underline">{m.name}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>
         </SidePanel>
       }>
       {!installed ? (

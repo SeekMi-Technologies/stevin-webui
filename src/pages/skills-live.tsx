@@ -167,7 +167,7 @@ function LiveSkillList() {
       ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
       <TablePager paged={paged} />
       {/* Under the list, not over it: the table starts at the same height on every tab. */}
-      {data?.repo && view === "team" && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-medium text-foreground/80 underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
+      {data?.repo && view === "team" && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-medium text-info underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
     </div>
   )
 }

@@ -30,14 +30,21 @@ node --test scripts/*.test.mjs
 - **字号**：`text-xs` 13 / 18.2，`text-sm` 14 / 19.6，`text-base` 16 / 22.4。
 - **圆角**：控件 8（`rounded-lg`），菜单 10，卡片和弹窗 12（`rounded-xl`）。
 
-### 2. shadcn 组件源码：全部原样
+### 2. shadcn 组件源码：结构原样
 `card.tsx` 和 `avatar.tsx` 也已经用 `npx shadcn@4.22.1 add card avatar --overwrite` 换回原样（卡片圆角 12、内边距和间距 16、`ring-1` 细边、标题 16 号中等字重；头像外有一圈描边）。
 
 **卡片头的同行内容**：原样的 `CardAction` 顶对齐标题，内容比标题那一行（22 高）高或矮时就会偏上或偏下。所以每个 `CardAction` 都加上 `flex h-5.5 items-center`：动作区和标题一样高（22），里面的按钮、标签、文字都在这一行里垂直居中，比 22 高的控件（28 的小按钮）上下各溢出一点，不撑高卡片头。有描述的卡片头也一样，动作对齐的是标题那一行。比按钮更大的东西不放进卡片头：实时对话的 Tabs 放到顶栏，MCP 工具分组的「全部允许 / 全部拒绝」放到分组展开后的说明行右侧。
 
 **顶栏插槽**（`components/top-bar.tsx`）：顶栏留了两个空位，页面用 `<TopBar slot="title">` 把状态放在页面标题后面，用 `<TopBar slot="actions">` 把控件放在右端、页面主按钮之前。实时对话的标题后面不放状态（通话状态在语音区自己的状态行和计时里），右端是「语音 / 文字记录」和 ⋯（计时在通话控制里）。
 
-所有 shadcn 组件都是 `npx shadcn add` 加进来的原样代码。文本框（`Input`）也是原样的：32 高，和按钮一样。
+所有 shadcn 组件都是 `npx shadcn add` 加进来的代码，结构和 API 原样；下面几处只改了样式类：
+
+- **文本框、多行文本、下拉、搜索框**（`Input`、`Textarea`、`SelectTrigger`、`InputGroup`）：32 高，和按钮一样；`bg-muted` 灰底、平时无描边。聚焦时灰底不变，多一条 1px 蓝线（`border-info-border`，套餐与用量的蓝），没有 3px 光环。报错（`aria-invalid`）只有 1px 红边。
+- **报错文字**（`FieldError`）：红色、前面一个 14px 的 `CircleAlert`，放在控件下方，替换原来的灰色说明。
+- **弹窗底部**（`DialogFooter`）：没有灰色按钮条和分隔线，按钮直接右对齐；「取消」是 `secondary`。
+- **不可点的主按钮**：灰底灰字（`disabled:bg-muted disabled:text-muted-foreground`），不是半透明的黑底。
+- **链接**：可跳转的链接用 `text-info`（`Button variant="link"`、Markdown 正文、`Alert` / `Empty` / `Item` / `FieldDescription` / `DialogDescription` 里的 `<a>`）。
+- **浮层阴影**：`DropdownMenu`、`Select`、`Popover` 都是 `shadow-lg`；tooltip 不变。
 
 ### 3. 新增的组合件（只用 shadcn 组件拼的，不是新组件）
 - `components/page-table.tsx`：控制台的两种表格形式。
@@ -49,7 +56,7 @@ node --test scripts/*.test.mjs
   - **`ListToolbar`** + **`ListSearch`** / **`ListFilterMenu`** / **`ListSort`**（`useListTools`）+ **`NoMatch`**：列表页上面那一条。左边分段筛选（每段带数量）；右边照 Claude 的列表放一排 ghost 图标按钮，鼠标停上去有提示：🔍 搜索（也可以按 `/`；⌘F / Ctrl+F 留给浏览器的页内查找，点了原地变成输入框，✕ 或 Esc 收起），漏斗是筛选（成员页按角色、资料库按归属人；筛选生效时图标上有个小圆点），⇅ 是排序（最近 / 名称）；图标之间不留空（`ListIcons`），后面才是这一页自己的按钮。所有列表页（活动、自动化、资料库、集成、MCP、技能、成员）都有搜索和排序；搜不到时是「这里没有内容」，按钮可以清掉搜索。
 - `components/brand.tsx`：Stevin 标志，从 Figma「🔺 Brand」（节点 2003:6，Logo/Stevin/Mark/Black）原样导出，`currentColor` 着色。浏览器标签图标是 `public/favicon.svg`（Icon/Stevin/Avatar Dark）。
 - `components/status.tsx`：状态 = 图标 + 文字（无边框，照 shadcn 数据表示例）：完成打勾（绿）、失败打叉（红）、进行中转圈（紫，会转）、需要注意是带感叹号的圈（琥珀）、关闭 / 取消 / 跳过是虚线圈（灰）、提示是带点的圈（蓝）；任务的待审批是手、排队中是时钟（`TaskBadge`）。页头 meta 行里的状态是同一套小一号的图标（`HeadState`）。
-- `components/menu-select.tsx`：**所有下拉框**（`MenuSelect`），不用 shadcn 的 `Select`，而是用和行末 ⋯ 一样的 `DropdownMenu`：触发是描边按钮（值 + 最右的 ⌄，可带图标，`size="sm"` 用在表格行里）；菜单至少和按钮一样宽，每项左边一列 ✓，选中的打勾；长列表（24 个小时）在菜单里滚动；支持整体禁用和单项禁用。用在：筛选（`FilterSelect`）、成员的角色、设置里的模型 / 麦克风 / 主题 / 语言、自动化表单里的模型、频率和时间（时、分两个下拉拼成一个 `ButtonGroup`；shadcn 没有时间选择器，不用浏览器自带的时间输入）。
+- `components/menu-select.tsx`：**所有下拉框**（`MenuSelect`），10 项以内是 shadcn 的 `Select`，更多时是带搜索的 `Popover` + `Command`：触发是灰底、无描边（值 + 最右的 ⌄，可带图标，`size="sm"` 用在表格行里）；菜单至少和触发一样宽，选中项右边一个蓝色 ✓；长列表（24 个小时）在菜单里滚动；支持整体禁用和单项禁用。用在：筛选（`FilterSelect`）、成员的角色、设置里的模型 / 麦克风 / 主题 / 语言、自动化表单里的模型、频率和时间（时、分两个下拉拼成一个 `ButtonGroup`；shadcn 没有时间选择器，不用浏览器自带的时间输入）。
 - `components/detail.tsx`：二级页面的三件套，只用 `Card` 拼：`DetailHead`（48 方块、名称 + 状态、meta 行、说明，右侧放开关 / ⋯ / 主操作；传 `toggle` 时开关放在页头最右（⋯ 之后，和 Claude 的技能 / 插件页一样），这时不放状态标签，停用写进 meta 行；新建页的开关旁边写着「创建后启用」）、`DetailGrid`（主栏 + 300 宽侧栏，lg 以下单列）、`FactsCard`（侧栏的「标签 / 值」行）。
   - 二级页面里的列表和折叠块照权限表画，默认都折叠：MCP 的工具分组、技能的「完整说明」「补充资料」是 48 高的浅灰底组头（⌄ + 标题，右边灰字说明，整行可点）；集成的「能力」也是同样的灰底组头（⌄ 能力、数量，右边「9/9 已授权」），展开后第一行是说明，每项能力一行 48 高（名称、灰字说明、已授权或「去授权」）。
   - 页头 meta 行的「·」只出现在两项之间：手机上折行后，行首不会多出一个「·」。

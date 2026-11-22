@@ -5,7 +5,7 @@ import { cn } from "cn"
 // Markdown written by Stevin or kept in a skill, drawn in the app's own type. The text is not
 // trusted: raw HTML is left as text (react-markdown's default), links open in a new tab, and an
 // image becomes a link so that opening a task fetches nothing from elsewhere.
-const link = "underline underline-offset-4 hover:text-foreground/70"
+const link = "text-info underline decoration-info/35 underline-offset-4 hover:decoration-info"
 // react-markdown hands each element its syntax node; that is not an attribute, so it stops here.
 const el = <T extends keyof React.JSX.IntrinsicElements>(Tag: T, className: string) =>
   function Part({ node, ...props }: React.ComponentProps<T> & { node?: unknown }) {

@@ -1,7 +1,7 @@
 // Shared adapter: shadcn Select for short choices, the Popover + Command combobox
 // pattern for searchable long lists. Action menus remain DropdownMenu at their callers.
 import * as React from "react"
-import { Check, ChevronsUpDown } from "lucide-react"
+import { ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -28,15 +28,15 @@ function SearchableChoice({ value, onValueChange, options, label, size, align, d
   const [open, setOpen] = React.useState(false)
   const current = options.find((o) => o.value === value)
   return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><Button id={id} variant="outline" size={size} role="combobox" aria-expanded={open} aria-label={label} disabled={disabled} className={cn("justify-between font-normal", className)}>
-      <span className="flex min-w-0 items-center gap-2 truncate">{current?.icon}{current?.label ?? label}</span><ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+    <PopoverTrigger asChild><Button id={id} variant="secondary" size={size} role="combobox" aria-expanded={open} aria-label={label} disabled={disabled} className={cn("justify-between font-normal text-foreground", className)}>
+      <span className="flex min-w-0 items-center gap-2 truncate">{current?.icon}{current?.label ?? label}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" />
     </Button></PopoverTrigger>
     <PopoverContent align={align} className={cn("w-64 min-w-(--radix-popover-trigger-width) p-0", contentClassName)}>
       <Command>
         <CommandInput placeholder={tr("搜索…")} aria-label={tr("搜索{0}", [label])} />
         <CommandList className="max-h-64"><CommandEmpty>{tr("没有找到。")}</CommandEmpty><CommandGroup>
-          {options.map((option) => <CommandItem key={option.value} value={option.value} keywords={typeof option.label === "string" ? [option.label] : []} disabled={option.disabled} onSelect={() => { onValueChange(option.value); setOpen(false) }}>
-            <Check className={cn("size-4", option.value !== value && "invisible")} />{option.icon}{option.label}
+          {options.map((option) => <CommandItem key={option.value} value={option.value} keywords={typeof option.label === "string" ? [option.label] : []} disabled={option.disabled} data-checked={option.value === value} onSelect={() => { onValueChange(option.value); setOpen(false) }}>
+            {option.icon}{option.label}
           </CommandItem>)}
         </CommandGroup></CommandList>
       </Command>
