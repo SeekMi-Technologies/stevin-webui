@@ -192,6 +192,9 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
   })
+  // Another version replaces the files (切回这个版本, 跟随仓库最新版本). A draft written against the
+  // old ones would save over them whole, so it is given up first: asked when it has changes.
+  const replaceFiles = (to: Parameters<typeof act.mutate>[0]) => guard.discard(() => { setEdit(null); act.mutate(to) })
 
   if (detail.error && !s) return (
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个技能") : tr("技能加载失败")} error={detail.error} />
@@ -226,7 +229,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
         actions={s.writable ? <>
           <HeadMore>
             {personal && s.can_team && <DropdownMenuItem onSelect={publish}><Share2 />{tr("发布为团队技能")}</DropdownMenuItem>}
-            {s.pinned && s.can_team && !foreign && <DropdownMenuItem onSelect={() => act.mutate({ path: `${skillApi(s)}/unpin`, done: tr("已取消固定，跟随仓库最新版本") })}><RotateCw />{tr("跟随仓库最新版本")}</DropdownMenuItem>}
+            {s.pinned && s.can_team && !foreign && <DropdownMenuItem onSelect={() => replaceFiles({ path: `${skillApi(s)}/unpin`, done: tr("已取消固定，跟随仓库最新版本") })}><RotateCw />{tr("跟随仓库最新版本")}</DropdownMenuItem>}
             {/* No switch on the page: taking it off is removing it. One that was switched off before can still be put back on. */}
             {!s.enabled && !foreign && <DropdownMenuItem onSelect={() => act.mutate({ path: `${skillApi(s)}/enabled`, method: "PUT", body: { enabled: true }, done: tr("已启用 {0}", [s.name]) })}><Power />{tr("启用")}</DropdownMenuItem>}
             {(personal || s.can_team) && !foreign && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("移除")}</DropdownMenuItem></>}
@@ -285,7 +288,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
                 <span className="font-mono text-xs">{r.revision.slice(0, 10)}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">{when(r.created)}</span>
                 {r.active ? <FactTag className="ml-auto bg-background">{tr("当前")}</FactTag>
-                  : s.writable && !foreign && <Button size="sm" variant="ghost" className="-mr-2 ml-auto" disabled={act.isPending} onClick={() => act.mutate({ path: `${skillApi(s)}/revisions/${encodeURIComponent(r.revision)}/activate`, done: tr("已切回这个版本") })}>{tr("切回这个版本")}</Button>}
+                  : s.writable && !foreign && <Button size="sm" variant="ghost" className="-mr-2 ml-auto" disabled={act.isPending} onClick={() => replaceFiles({ path: `${skillApi(s)}/revisions/${encodeURIComponent(r.revision)}/activate`, done: tr("已切回这个版本") })}>{tr("切回这个版本")}</Button>}
               </PanelRow>)}
             </Panel>
             {s.revisions.length > REVISIONS_SHOWN && <Button variant="secondary" size="sm" className="self-start" aria-expanded={allRevisions} onClick={() => setAllRevisions((v) => !v)}>{allRevisions ? tr("收起") : tr("显示全部 {0} 个", [s.revisions.length])}</Button>}

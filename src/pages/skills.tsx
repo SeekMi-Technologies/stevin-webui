@@ -2,7 +2,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/status"
 import { byName, IconTip, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Plus, Power, RefreshCw, ShieldCheck } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
 import { Switch } from "@/components/ui/switch"
@@ -105,7 +105,9 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
   )
 }
 
-type Skill = (typeof seed)[number] & { title?: string; doc?: string; team?: boolean }
+// `files` is the reference files once someone has written them (a new skill, a saved edit);
+// a seeded skill only counts them (`refs`) and gets a file to show for each.
+type Skill = (typeof seed)[number] & { title?: string; doc?: string; team?: boolean; files?: { name: string; text: string }[] }
 
 // The full instructions Stevin reads (a skill's SKILL.md); until someone edits them, a template
 // built from its name.
@@ -139,7 +141,8 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
   const create = () => {
     if (reason) return
     const doc = `---\nname: ${n}\ndescription: ${what.trim()}\n---\n${body}`
-    guard.commit(() => onCreate({ id: n, name: n, on: true, perms: 0, refs: refs.filter((f) => f.name.trim()).length, what: what.trim(), access: [], doc, team }))
+    const files = refs.filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), text: f.text }))
+    guard.commit(() => onCreate({ id: n, name: n, on: true, perms: 0, refs: files.length, what: what.trim(), access: [], doc, team, files }))
   }
   return (
     <div className="flex flex-col gap-6">
@@ -176,8 +179,9 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
 function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle: (on: boolean) => void; onSave: (p: Partial<Skill>) => void; onDuplicate: () => void }) {
   const [tab, setTab] = useState<"overview" | "files">("overview")
   const [opened, setOpened] = useState<string>()
-  // The demo's skills only count their references: each gets a file to show.
-  const [files, setFiles] = useState<Ref[]>(() => Array.from({ length: s.refs }, (_, i) => ({ key: i, name: `references/part-${i + 1}.md`, text: tr("# 补充资料 {0}\n\n按需读取的参考内容。", [i + 1]) })))
+  // The files written for this skill; a seeded one only counts its references, so each gets a file to show.
+  const files = useMemo<Ref[]>(() => s.files ? s.files.map((f, i) => ({ key: i, ...f }))
+    : Array.from({ length: s.refs }, (_, i) => ({ key: i, name: `references/part-${i + 1}.md`, text: tr("# 补充资料 {0}\n\n按需读取的参考内容。", [i + 1]) })), [s.files, s.refs])
   const [edit, setEdit] = useState<{ doc: string; refs: Ref[] } | null>(null)
   const saved = { doc: docOf(s), refs: files }
   const draft = edit ?? saved
@@ -185,8 +189,8 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
   const guard = useDraftGuard(dirty)
   const saveEdit = () => {
     if (!edit) return
-    const kept = edit.refs.filter((r) => r.name.trim())
-    guard.commit(() => { setFiles(kept); onSave({ doc: edit.doc, refs: kept.length }) })
+    const kept = edit.refs.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), text: r.text }))
+    guard.commit(() => onSave({ doc: edit.doc, refs: kept.length, files: kept }))
     setEdit(null)
     toast(tr("已保存"), { description: s.title || s.name })
   }

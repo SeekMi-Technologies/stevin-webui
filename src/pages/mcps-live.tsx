@@ -317,7 +317,8 @@ function LiveMcp({ id }: { id: string }) {
   React.useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const connecting = session?.state === "starting" || session?.state === "pending"
   // Switching account: a server that takes a typed key shows its form again (the new key goes
-  // with force); one that uses a vendor consent goes straight to it.
+  // with force); one that uses a vendor consent goes straight to it. Both show in 概况, so
+  // choosing it from 工具 goes there.
   const [switching, setSwitching] = React.useState(false)
   const typed = (detail.data?.auth?.fields ?? []).some((f) => f.stage === "account")
   const connect = async (body: { fields?: Record<string, string>; force?: boolean }) => {
@@ -355,7 +356,7 @@ function LiveMcp({ id }: { id: string }) {
         title={m.title}
         status={{ tone: s.tone, label: s.label }}
         actions={!write ? undefined : m.installed ? <HeadMore>
-          {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => typed ? setSwitching(true) : void connect({ force: true })}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
+          {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => { setTab("overview"); if (typed) setSwitching(true); else void connect({ force: true }) }}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
           <DropdownMenuItem onSelect={() => act.mutate({ verb: "test", done: tr("{0} 连接正常", [m.title]) })}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
           {/* No switch on the page: taking it off is removing it. One that was switched off before can still be put back on. */}
           {!enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "enable", done: tr("已启用 {0}", [m.title]) })}><Power />{tr("启用")}</DropdownMenuItem>}
