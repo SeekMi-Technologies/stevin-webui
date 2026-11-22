@@ -106,7 +106,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, desc,
   }, [named])
   return (
     <header className="flex flex-wrap items-start gap-4">
-      {media && <LogoTile size="lg">{media}</LogoTile>}
+      {media && <LogoTile size="lg" framed>{media}</LogoTile>}
       <div className={cn("flex min-w-40 flex-1 flex-col gap-1", media && "min-h-12 justify-center")}>
         {editTitle?.showLabel && <FieldLabel htmlFor={titleId}>{editTitle.label}</FieldLabel>}
         {/* While the name is a field, the heading is still there for a screen reader. */}

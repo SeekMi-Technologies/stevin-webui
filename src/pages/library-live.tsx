@@ -188,7 +188,7 @@ function LiveArtifact({ id }: { id: string }) {
             // A file is read where it opens best: one row to take it from, no empty preview.
             : <Block title={tr("文件")}>
               <CardContent className="flex items-center gap-3 border-t px-5 py-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground [&_svg]:size-4"><FileText /></span>
+                <LogoTile className="shrink-0"><FileText /></LogoTile>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium">{a.filename || name}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">{[typeOf(a), bytes(a.size_bytes ?? 0)].join(" · ")}</span>

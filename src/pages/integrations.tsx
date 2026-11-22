@@ -1,6 +1,4 @@
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useUrlState } from "@/lib/url-state"
-import { byName, OpenableTableRow, FillerRows, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, ItemCard, ItemGrid, ItemRow, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { useState } from "react"
 import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
 import { toast } from "sonner"
@@ -19,8 +17,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Badge } from "@/components/ui/badge"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
-import { CustomizeNav } from "@/components/customize"
-import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
+import { CustomizeNav, demoCustomizeCounts } from "@/components/customize"
+import { BRAND_ICONS } from "@/components/brand-icon"
 import { LiveIntegrationsPage } from "@/pages/integrations-live"
 import { useSession } from "@/session"
 
@@ -34,6 +32,14 @@ const STATUS = {
 
 const isBuiltin = (i: Integration) => i.id === "code_exec"
 const stateOf = (i: Integration) => isBuiltin(i) ? { tone: i.status === "off" ? "idle" as const : "ok" as const, label: i.status === "off" ? tr("已停用") : tr("已启用") } : STATUS[i.status]
+const logoFallback = (i: Integration, size: "default" | "lg" = "default") => {
+  const Icon = ICON[i.icon]
+  return BRAND_ICONS[i.id] ? <LogoBrand icon={BRAND_ICONS[i.id]} size={size} /> : <Icon />
+}
+
+function IntegrationLogo({ i }: { i: Integration }) {
+  return <LogoTile><LogoImg src={i.logo} fallback={logoFallback(i)} /></LogoTile>
+}
 
 export function IntegrationsPage({ sub }: { sub?: string }) {
   const { live } = useSession()
@@ -45,7 +51,6 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(() => seed)
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const [disconnecting, setDisconnecting] = useState<Integration | null>(null)
-  const [view, setView] = useUrlState("view", "connected")
   const set = (id: string, status: Integration["status"]) => setItems((all) => all.map((i) => (i.id === id ? { ...i, status } : i)))
   const shown = sub ? items.find((i) => i.id === sub) : undefined
 
@@ -99,61 +104,47 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
     </>
   )
   const yours = (i: Integration) => i.status !== "off"
-  const rows = items.filter((i) => (view === "connected") === yours(i))
-  const tools = useListTools(rows, (i) => `${i.name} ${i.desc}`, byName((i: Integration) => i.name))
-  const paged = usePaged(tools.rows, `${view}|${tools.key}`)
+  const tools = useListTools(items, (i) => `${i.name} ${i.desc}`, byName((i: Integration) => i.name))
+  const connected = tools.rows.filter(yours)
+  const available = tools.rows.filter((i) => !yours(i))
+  const [expanded, setExpanded] = useState({ connected: false, available: false })
+  const navCounts = demoCustomizeCounts("integrations", items.length)
   if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(tr("{0} 已连接", [shown.name])) }} onConnect={() => isBuiltin(shown) ? set(shown.id, "connected") : setConnecting(shown)} onDisconnect={() => isBuiltin(shown) ? set(shown.id, "off") : setDisconnecting(shown)} />{dialogs}</>
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar lead={<CustomizeNav current="integrations" />} value={view} onValueChange={setView} tabs={[
-        { value: "connected", label: tr("已接入"), count: items.filter(yours).length },
-        { value: "available", label: tr("可接入"), count: items.filter((i) => !yours(i)).length },
-      ]}>
+      <ListToolbar primary={<CustomizeNav current="integrations" counts={navCounts} />}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
         </ListIcons>
       </ListToolbar>
-      {view === "connected" && rows.length === 0 ? (
-        <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")}>
-          {items.some((item) => !yours(item)) && <Button variant="secondary" onClick={() => { tools.setQ(""); setView("available") }}>{tr("查看可接入的插件")}</Button>}
-        </PageEmpty>
-      ) : view === "available" && rows.length === 0 && !tools.searching ? (
-        <PageEmpty icon={<Plug />} title={tr("暂无可接入的插件")} description={tr("此工作区目前没有其他可接入的插件。")} />
-      ) : tools.rows.length ? (
-        <ListTable>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{tr("名称")}</TableHead>
-              <TableHead className="w-36">{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.rows.map((i) => {
-              const Icon = ICON[i.icon]
-              const s = stateOf(i)
-              return (
-                <OpenableTableRow key={i.id} onOpen={() => openDetail("integrations", i.id)}>
-                  <TableCell className="max-w-0"><NameCell media={<LogoTile>{BRAND_ICONS[i.id] ? <BrandIcon icon={BRAND_ICONS[i.id]} /> : <Icon />}</LogoTile>} title={i.name} sub={i.status === "error" ? i.issue?.summary : i.desc} /></TableCell>
-                  <TableCell onClick={(e) => yours(i) || e.stopPropagation()}>
-                    {yours(i) ? <StatusBadge tone={s.tone}>{s.label}</StatusBadge> : <Button size="sm" variant="outline" onClick={() => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i)}>{isBuiltin(i) ? tr("启用") : tr("连接")}</Button>}
-                  </TableCell>
-                  <TableCell>
-                    <RowMenu items={[
-                      { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", i.id) },
-                      ...(isBuiltin(i) ? [{ label: i.status === "off" ? tr("启用") : tr("停用"), icon: i.status === "off" ? CirclePlay : CirclePause, onSelect: () => set(i.id, i.status === "off" ? "connected" : "off") }] : yours(i) ? [{ label: tr("重新连接"), icon: RefreshCw, onSelect: () => setConnecting(i) }, "separator" as const, { label: tr("断开连接"), icon: Unplug, destructive: true, onSelect: () => setDisconnecting(i) }] : [{ label: tr("连接"), icon: Plug, onSelect: () => setConnecting(i) }]),
-                    ]} />
-                  </TableCell>
-                </OpenableTableRow>
-              )
+      {!items.length ? <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
+        : !connected.length && !available.length ? <NoMatch onClear={() => tools.setQ("")} />
+        : <div className="flex flex-col gap-6">
+          {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
+            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>
+            {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((i) => {
+              const state = stateOf(i)
+              const meta = i.status === "error" ? i.issue?.summary : i.status === "deprecated" ? i.desc : isBuiltin(i) ? tr("内置")
+                : [i.caps ? tr("{0} 项能力", [i.caps]) : "", i.lastUsed ? tr("最近使用 {0}", [i.lastUsed]) : ""].filter(Boolean).join(" · ")
+              return <ItemRow key={i.id} media={<IntegrationLogo i={i} />} title={i.name} meta={meta} metaTone={i.status === "error" ? "danger" : undefined}
+                status={<StatusBadge tone={state.tone}>{state.label}</StatusBadge>} onOpen={() => openDetail("integrations", i.id)}
+                menu={<RowMenu items={[
+                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", i.id) },
+                  ...(isBuiltin(i) ? [{ label: i.status === "off" ? tr("启用") : tr("停用"), icon: i.status === "off" ? CirclePlay : CirclePause, onSelect: () => set(i.id, i.status === "off" ? "connected" : "off") }] : [{ label: tr("重新连接"), icon: RefreshCw, onSelect: () => setConnecting(i) }, "separator" as const, { label: tr("断开连接"), icon: Unplug, destructive: true, onSelect: () => setDisconnecting(i) }]),
+                ]} />}
+              />
             })}
-            <FillerRows paged={paged} cols={4} />
-          </TableBody>
-        </ListTable>
-      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
-      <TablePager paged={paged} />
+          </ListSection>}
+          {available.length > 0 && <ListSection id="available" title={tr("可接入")} count={available.length} action={available.length > 8 && !tools.searching
+            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [available.length])}</Button> : undefined}>
+            <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((i) => (
+              <ItemCard key={i.id} media={<IntegrationLogo i={i} />} title={i.name} desc={i.desc} meta={isBuiltin(i) ? tr("内置") : tr("{0} 项能力", [i.caps])}
+                onOpen={() => openDetail("integrations", i.id)} action={{ label: tr("连接 {0}", [i.name]), onClick: () => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i) }} />
+            ))}</ItemGrid>
+          </ListSection>}
+        </div>}
 
       {dialogs}
     </div>
@@ -174,14 +165,13 @@ const capsOf = (i: Integration): [string, string][] => (CAPS[i.id] ?? [[i.name, 
 // Stevin do (each capability granted or waiting for a grant), and Disconnect behind ⋯.
 function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Integration; onConnect: () => void; onConnected: () => void; onDisconnect: () => void }) {
   const [confirmLark, setConfirmLark] = useState(false)
-  const Icon = ICON[i.icon]
   const s = stateOf(i)
   const caps = capsOf(i)
   const granted = caps.length - (i.status === "error" ? 1 : 0)
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={BRAND_ICONS[i.id] ? <BrandIcon icon={BRAND_ICONS[i.id]} className="size-5" /> : <Icon />}
+        media={<LogoImg src={i.logo} size="lg" fallback={logoFallback(i, "lg")} />}
         title={i.name}
         // The same head as every second-level page: its state, capabilities and App ID in the
         // meta line; 重新连接 when the connection fails, then ⋯.

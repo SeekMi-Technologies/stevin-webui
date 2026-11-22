@@ -10,6 +10,15 @@ export type InstalledMcp = { resource_id: string; title: string; source: string;
 export type CatalogEntry = { resource_id: string; kind: string; name: string; title: string; summary: string; source: string; publisher: string; homepage: string; logo: string; logo_alt: string; tags: string[]; status: McpStatus }
 export type CatalogPage = { entries: CatalogEntry[]; next_cursor: string; errors: { source: string; detail: string }[] }
 
+export function mcpNameFromUrl(value: string): string {
+  try {
+    const host = new URL(value.trim()).hostname.toLowerCase().replace(/^(?:mcp|www|api)\./, "")
+    return host.split(".")[0].replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24).replace(/-+$/g, "")
+  } catch {
+    return ""
+  }
+}
+
 export type AuthField = { name: string; label: string; description: string; required: boolean; secret: boolean; stage: "account" | "config" | "header" | string }
 export type McpTool = { name: string; label: string; description?: string; access: string; confirm: string; reviewed: boolean }
 export type McpDetail = {
