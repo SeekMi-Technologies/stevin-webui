@@ -379,6 +379,8 @@ export const en: Record<string, string> = {
   "团队技能来自仓库": "Team skills come from the repository",
   "小写字母、数字和 -": "Lowercase letters, digits and -",
   "已切回这个版本": "Switched back to this version",
+  "切换版本会换掉这个技能的文件，「文件」页里还没保存的修改将被丢弃。": "Switching versions replaces this skill’s files. Your unsaved edits will be discarded.",
+  "放弃修改并切换": "Discard and switch",
   "已删除 {0}": "Deleted {0}",
   "已发布为团队技能": "Published as a team skill",
   "已取消固定，跟随仓库最新版本": "Unpinned. Now following the repository’s latest version",

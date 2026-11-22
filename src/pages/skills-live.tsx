@@ -194,7 +194,9 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   })
   // Another version replaces the files (切回这个版本, 跟随仓库最新版本). A draft written against the
   // old ones would save over them whole, so it is given up first: asked when it has changes.
-  const replaceFiles = (to: Parameters<typeof act.mutate>[0]) => guard.discard(() => { setEdit(null); act.mutate(to) })
+  const replaceFiles = (to: Parameters<typeof act.mutate>[0]) => guard.discard(() => { setEdit(null); act.mutate(to) }, {
+    title: tr("放弃未保存的修改？"), description: tr("切换版本会换掉这个技能的文件，「文件」页里还没保存的修改将被丢弃。"), cancel: tr("继续编辑"), confirm: tr("放弃修改并切换"),
+  })
 
   if (detail.error && !s) return (
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个技能") : tr("技能加载失败")} error={detail.error} />
