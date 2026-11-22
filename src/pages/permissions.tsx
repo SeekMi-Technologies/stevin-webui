@@ -29,10 +29,10 @@ import { useSession } from "@/session"
 import { BlockSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
 
-// The console's permission table, in shadcn's data-table shape: one bordered box (a hairline,
-// the cards' 12px corners, no card padding), a 40-tall head on a muted band naming each role
-// and who holds it (the owner's locked). The permissions sit in groups; a group is a 48-tall row
-// on a faint band with a keyboard-accessible disclosure button, its count, and what each role has.
+// The console's permission table: one pale block (Panel's fill and 12px corners, no border), a
+// 40-tall head naming each role and who holds it (the owner's locked). The permissions sit in
+// groups; a group is a 48-tall row with a keyboard-accessible disclosure button, its count, and
+// what each role has.
 // A permission is a 44-tall row, as the people list: its name, then ? with its description and what its scopes mean. A cell is a tick (a
 // permission), a scope (无 · 本人 · 全部) or an ask level.
 //
@@ -118,12 +118,12 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
     <>
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
       <TableRow className="h-12 hover:bg-transparent has-aria-expanded:bg-transparent">
-        <TableCell className="bg-muted/30 pl-2! font-medium text-foreground">
+        <TableCell className="pl-2! font-medium text-foreground">
           <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
             <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
           </Button>
         </TableCell>
-        {ROLES.map((r) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("bg-muted/30 text-center text-muted-foreground tabular-nums", hover === r && "bg-muted/60")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
+        {ROLES.map((r) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center text-muted-foreground tabular-nums", hover === r && "bg-muted/40")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
       </TableRow>
       </TableBody>
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
@@ -341,9 +341,9 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
 
       <Collapsible open={auditOpen} className="data-[state=closed]:hidden">
         <CollapsibleContent>
-          {/* Drawn as the table below it: the same box, a 40-tall grey header row, 40-tall lines. */}
-          <div className="overflow-hidden rounded-xl border">
-            <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">
+          {/* Drawn as the table below it: the same pale block, a 40-tall title row, 40-tall lines. */}
+          <div className="overflow-hidden rounded-xl bg-panel">
+            <div className="flex h-10 items-center px-4 text-sm font-medium">
               {tr("最近的改动")}
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
             </div>
@@ -367,9 +367,9 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       {onlyCustom && !custom && !dirty ? (
         <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
       ) : (
-      <div className="overflow-x-auto rounded-xl border">
+      <div className="overflow-x-auto rounded-xl bg-panel">
         <Table className="table-fixed sm:min-w-[640px] max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:text-xs">
-          <TableHeader className="bg-muted/50">
+          <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-auto w-[36%] py-2 pl-4! text-xs sm:w-[40%] font-normal text-muted-foreground align-bottom">{tr("权限")}</TableHead>
               {ROLES.map((r) => (

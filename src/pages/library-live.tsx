@@ -62,6 +62,7 @@ export function LiveLibraryPage({ sub }: { sub?: string }) {
 function LiveLibraryList() {
   const list = useQuery(libraryListQuery)
   const all = list.data?.artifacts ?? []
+  React.useEffect(() => { if (list.data) noteFiles(list.data.artifacts.filter(isFile).map((a) => a.id)) }, [list.data])
   const [kind, setKind] = useUrlState("kind", "all")
   const [owner, setOwner] = useUrlState("owner", "all")
   // Keyed by person, labelled by name: two people may share a name.
@@ -117,12 +118,25 @@ function LiveLibraryList() {
   )
 }
 
+// The files this browser has opened or listed, kept across reloads: one opened by its address
+// (a reload, a pasted link) gets the skeleton without a tab line too. Newest last, 300 at most.
+const FILES = "hl-library-files"
+const seenFiles = (): string[] => {
+  try { const ids: unknown = JSON.parse(localStorage.getItem(FILES) ?? "[]"); return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [] } catch { return [] }
+}
+const noteFiles = (ids: string[]) => {
+  if (!ids.length) return
+  const seen = seenFiles()
+  if (ids.every((id) => seen.includes(id))) return
+  try { localStorage.setItem(FILES, JSON.stringify([...seen.filter((id) => !ids.includes(id)), ...ids].slice(-300))) } catch { /* private window */ }
+}
+
 const artifactQuery = (id: string) => ({ queryKey: ["library", id], queryFn: () => api<Artifact>(`/api/artifacts/${encodeURIComponent(id)}`) })
 
 function LiveArtifact({ id }: { id: string }) {
   const one = useQuery(artifactQuery(id))
-  // What the list already said this is, if the list was read: a file's page has no tabs, and its
-  // skeleton draws none.
+  // What the list already said this is, if the list was read (else what this browser remembers):
+  // a file's page has no tabs, and its skeleton draws none.
   const listed = useQueryClient().getQueryData<{ artifacts: Listed[] }>(libraryListQuery.queryKey)?.artifacts.find((x) => x.id === id)
   const [active, setActive] = React.useState<string | null>(null)
   const [tab, setTab] = React.useState<"overview" | "text">("overview")
@@ -134,10 +148,12 @@ function LiveArtifact({ id }: { id: string }) {
     return () => window.clearTimeout(timer)
   }, [tab, active])
   const a = one.data
+  const isFileNow = !!a && isFile(a)
+  React.useEffect(() => { if (isFileNow) noteFiles([id]) }, [isFileNow, id])
   if (one.error && !a) return (
     <LoadError title={one.error instanceof ApiError && one.error.status === 404 ? tr("找不到这份资料") : tr("资料加载失败")} error={one.error} />
   )
-  if (!a) return <DetailSkeleton tabs={!(listed && isFile(listed))} />
+  if (!a) return <DetailSkeleton tabs={!(listed ? isFile(listed) : seenFiles().includes(id))} />
   const file = isFile(a)
   const turns = file || a.sections.length ? null : turnsOf(a.body)
   const name = nameOf(a)
