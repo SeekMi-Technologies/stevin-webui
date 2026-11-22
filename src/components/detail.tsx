@@ -345,6 +345,14 @@ export function DetailTabs<T extends string>({ value, onValueChange, tabs, label
   )
 }
 
+// A tab's content, mounted from its first visit on and only hidden after, so what is typed in it
+// outlives a look at another tab.
+export function TabPane({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const [seen, setSeen] = React.useState(active)
+  if (active && !seen) setSeen(true)
+  return seen ? <div className={active ? "contents" : "hidden"}>{children}</div> : null
+}
+
 export function DetailGrid({ children, aside, className, contentClassName }: { children: React.ReactNode; aside?: React.ReactNode; className?: string; contentClassName?: string }) {
   return (
     <div className={cn("grid items-start gap-6", aside && "lg:grid-cols-[minmax(0,1fr)_300px]", className)}>

@@ -345,8 +345,9 @@ function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading
   const markdown = !file || /\.(md|markdown)$/i.test(file.name)
   const row = (chosen: boolean) => cn("flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left font-mono text-xs outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-info-border max-md:w-auto max-md:shrink-0", chosen && "bg-muted")
   return (
-    // -mb-12: the page's own 72 under its last block would leave the frame short of the foot.
-    <div ref={frame} style={fill} className="flex min-w-0 overflow-hidden rounded-xl border max-md:flex-col md:-mb-12 md:h-(--fill)">
+    // -mb-12: the page's own 72 under its last block would leave the frame short of the foot. With
+    // the save bar up the 48 comes off the height instead: under the margin the bar covers the last lines.
+    <div ref={frame} style={fill} className={cn("flex min-w-0 overflow-hidden rounded-xl border max-md:flex-col", bottomOffset ? "md:h-[calc(var(--fill)-3rem)]" : "md:-mb-12 md:h-(--fill)")}>
       <div className="flex shrink-0 flex-col md:w-60 md:border-r max-md:border-b">
         <ScrollBox className="min-h-0 md:flex-1">
           <div role="tablist" aria-label={tr("文件")} aria-orientation="vertical" className="flex flex-col gap-0.5 p-2 max-md:flex-row max-md:overflow-x-auto">
@@ -404,7 +405,7 @@ function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading
                 })}
               </div>
               <Textarea key={file?.key ?? "main"} value={text} readOnly={!onMain} onChange={(e) => file ? set({ text: e.target.value }) : onMain?.(e.target.value)} aria-label={file ? tr("{0} 的内容", [file.name || tr("这个文件")]) : mainLabel} spellCheck={false}
-                className="absolute inset-y-0 right-0 left-10 h-full min-h-0 w-auto resize-none overflow-hidden whitespace-pre-wrap break-words rounded-none border-0 bg-transparent px-4 pt-0 pb-4 font-mono text-xs leading-relaxed text-transparent caret-foreground [field-sizing:fixed] dark:bg-transparent" />
+                className="absolute inset-y-0 right-0 left-10 h-full min-h-0 w-auto resize-none overflow-hidden whitespace-pre-wrap break-words rounded-none border-0 bg-transparent px-4 pt-0 pb-4 font-mono text-xs leading-relaxed text-transparent caret-foreground [field-sizing:fixed] md:text-xs dark:bg-transparent" />
             </div>
           </ScrollBox>}
       </div>

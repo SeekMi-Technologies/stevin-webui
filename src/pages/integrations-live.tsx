@@ -9,7 +9,7 @@ import { ArrowUpRight, Code, Copy, Eye, Package, Plug, RefreshCw, RotateCw, Sear
 import { toast } from "sonner"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
-import { DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -205,6 +205,7 @@ function LiveIntegration({ id }: { id: string }) {
   const canConnect = write && p.connectable && !p.blocked_by
   const slack = id === "slack"
   const hasCapabilities = p.connected && p.permissions !== null
+  const pane = hasCapabilities && tab === "capabilities" ? "capabilities" : hasTools && tab === "tools" ? "tools" : "overview"
 
   return (
     <div className="flex flex-col gap-8">
@@ -225,9 +226,9 @@ function LiveIntegration({ id }: { id: string }) {
         ...(hasCapabilities ? [{ id: "capabilities", label: tr("能力"), count: p.permissions?.length }] : []),
         ...(hasTools ? [{ id: "tools", label: tr("工具"), count: tools.data ? tools.data.tools.filter((t) => t.enabled).length : undefined }] : []),
       ]} />}
-      {hasCapabilities && tab === "capabilities"
-        ? <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />
-        : hasTools && tab === "tools" ? <Tools p={p} write={can("tools:write")} /> : <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={Object.keys(p.info).length > 0 || hasTools ? (
+      {hasCapabilities && <TabPane active={pane === "capabilities"}><Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} /></TabPane>}
+      {hasTools && <TabPane active={pane === "tools"}><Tools p={p} write={can("tools:write")} /></TabPane>}
+      <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={Object.keys(p.info).length > 0 || hasTools ? (
         <Facts>
           {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="break-all">{v}</span></Prop>)}
           {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn("w-fit rounded-sm text-left outline-none focus-visible:outline-2 focus-visible:outline-ring", TEXT_LINK)} onClick={() => setTab("tools")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}</button></Prop>}
@@ -265,7 +266,7 @@ function LiveIntegration({ id }: { id: string }) {
         {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
         {p.connected && p.settings_form && write && <SettingsForm p={p} busy={connect.isPending} onSave={(body) => connect.mutate({ body }, { onSuccess: () => toast(tr("已保存")) })} />}
         {p.connected && p.default_repo && <DefaultRepo p={p} write={write} />}
-      </DetailGrid>}
+      </DetailGrid></TabPane>
       <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
         <AlertDialogContent>
           <AlertDialogHeader>

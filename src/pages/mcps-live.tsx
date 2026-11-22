@@ -8,7 +8,7 @@ import { ArrowUpRight, ChevronDown, ChevronRight, Eye, Info, Plug, PlugZap, Plus
 import { toast } from "sonner"
 
 import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
-import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
 import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
@@ -363,7 +363,8 @@ function LiveMcp({ id }: { id: string }) {
         </HeadMore> : <Button disabled={act.isPending} onClick={() => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
       />
       {m.installed && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label="MCP" tabs={[{ id: "overview", label: tr("概况") }, { id: "tools", label: tr("工具"), count: m.tools.length }]} />}
-      {m.installed && tab === "tools" ? <ToolReview m={m} editable={policy} onSaved={refresh} /> : (
+      {m.installed && <TabPane active={tab === "tools"}><ToolReview m={m} editable={policy} onSaved={refresh} /></TabPane>}
+      <TabPane active={!m.installed || tab !== "tools"}>
         <DetailGrid className="gap-x-12 gap-y-8" aside={
           <Facts>
             <Prop label={tr("来源")}><FactTag className="w-fit">{SOURCE_LABEL[m.source] ?? m.source}</FactTag></Prop>
@@ -399,7 +400,7 @@ function LiveMcp({ id }: { id: string }) {
             </Section>}
           </>}
         </DetailGrid>
-      )}
+      </TabPane>
       <UninstallDialog title={m.title} open={removing} onOpenChange={setRemoving} onConfirm={() => { uninstall.mutate(id, { onSuccess: () => navigate("mcps") }); setRemoving(false) }} />
     </div>
   )
