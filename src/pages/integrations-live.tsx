@@ -219,7 +219,7 @@ function LiveIntegration({ id }: { id: string }) {
       <DetailHead
         media={<LogoImg src={p.logo} size="lg" fallback={logoFallback(p)} />}
         title={p.title}
-        // Who it is from, then its kind, as Claude's connector pages say under the name. Every
+        // Who it is from, then its kind, under the name. Every
         // plugin ships with Stevin; what a workspace adds itself is an MCP.
         meta={<><span>{tr("Stevin 官方")}</span>{kindOf(p) && <span>{kindOf(p)}</span>}</>}
         status={{ tone: s.tone, label: s.label }}
