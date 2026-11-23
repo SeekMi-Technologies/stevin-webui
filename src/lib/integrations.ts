@@ -17,6 +17,8 @@ export type Provider = {
   disconnectable?: boolean
   link_mode: "click" | "copy"
   has_tool_catalog: boolean
+  // Stevin's own tools the org may keep a subset of (Stevin Tools); null for other plugins.
+  tool_choice?: { slug: string; description: string; enabled: boolean }[] | null
   form: string[] | null
   form_defaults: Record<string, string> | null
   settings_form: string[] | null
