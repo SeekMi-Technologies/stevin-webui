@@ -1,11 +1,14 @@
 import * as React from "react"
 import type { Components } from "react-markdown"
 import { cn } from "cn"
+import { ArrowUpRight } from "lucide-react"
+import { TEXT_LINK } from "@/lib/utils"
 
 // Markdown written by Stevin or kept in a skill, drawn in the app's own type. The text is not
 // trusted: raw HTML is left as text (react-markdown's default), links open in a new tab, and an
 // image becomes a link so that opening a task fetches nothing from elsewhere.
-const link = "text-info underline decoration-info/35 underline-offset-4 hover:decoration-info"
+// Every link that leaves the page is the link blue with the arrow after it.
+const arrow = <ArrowUpRight className="ml-0.5 inline size-3.5" />
 // react-markdown hands each element its syntax node; that is not an attribute, so it stops here.
 const el = <T extends keyof React.JSX.IntrinsicElements>(Tag: T, className: string) =>
   function Part({ node, ...props }: React.ComponentProps<T> & { node?: unknown }) {
@@ -18,8 +21,8 @@ const parts: Components = {
   h2: el("h4", "text-base font-medium"),
   h3: el("h5", "text-sm font-medium"),
   h4: el("h6", "text-sm font-medium"),
-  a: ({ href, children }) => <a className={link} href={href} target="_blank" rel="noreferrer noopener">{children}</a>,
-  img: ({ src, alt }) => <a className={link} href={typeof src === "string" ? src : undefined} target="_blank" rel="noreferrer noopener">{alt || src}</a>,
+  a: ({ href, children }) => <a className={TEXT_LINK} href={href} target="_blank" rel="noreferrer noopener">{children}{arrow}</a>,
+  img: ({ src, alt }) => <a className={TEXT_LINK} href={typeof src === "string" ? src : undefined} target="_blank" rel="noreferrer noopener">{alt || src}{arrow}</a>,
   ul: el("ul", "flex list-disc flex-col gap-1 pl-5"),
   ol: el("ol", "flex list-decimal flex-col gap-1 pl-5"),
   blockquote: el("blockquote", "border-l-2 pl-3 text-muted-foreground"),

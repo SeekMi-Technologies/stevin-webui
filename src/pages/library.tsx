@@ -1,10 +1,10 @@
 import { useDraftGuard } from "@/components/draft-guard"
-import { cn, TEXT_LINK } from "@/lib/utils"
+import { cn, ICON_LINK } from "@/lib/utils"
 import { useUrlState } from "@/lib/url-state"
 import { toast } from "sonner"
-import { ActiveFilters, byName, ItemFact, ItemFacts, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2, Pause, Pencil, Play } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2, Pause, Pencil, Play } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -13,6 +13,7 @@ import { announceSaved, DetailGrid, DetailHead, DetailTabs, EditActions, Facts, 
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
 import { tr } from "@/i18n"
+import { Written } from "@/components/when"
 import { LiveLibraryPage } from "@/pages/library-live"
 import { useSession } from "@/session"
 
@@ -59,11 +60,7 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
             {paged.rows.map((l) => (
               <ItemRow key={l.id} onOpen={() => openDetail("library", l.id)}
                 media={<LogoTile>{l.kind === tr("逐字稿") ? <FileAudio /> : <FileText />}</LogoTile>}
-                title={l.name} meta={l.owner} mobileMeta={<span className="tabular-nums">{l.owner} · {l.created}</span>}
-                status={<ItemFacts>
-                  <ItemFact className="w-20 max-sm:hidden" title={l.kind === tr("逐字稿") ? tr("时长") : tr("大小")}>{l.size}</ItemFact>
-                  <ItemFact className="w-32 max-sm:hidden" title={tr("创建时间")}>{l.created}</ItemFact>
-                </ItemFacts>}
+                title={l.name} meta={<span className="tabular-nums">{l.kind} · {l.owner} · <Written text={l.created} label={tr("创建时间")} className="" /></span>}
                 menu={<RowMenu items={[
                   { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", l.id) },
                   ...(l.kind === tr("逐字稿") ? [] : [{ label: tr("下载"), icon: Download, onSelect: () => toast(tr("开始下载 {0}", [l.name])) }]),
@@ -188,7 +185,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
             <Prop label={tr("类型")}><FactTag className="self-start">{tr("逐字稿")}</FactTag></Prop>
             <Prop label={tr("时长")}><span className="tabular-nums">{l.size}</span></Prop>
             <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
-            <Prop label={tr("创建于")}><span className="tabular-nums">{l.created}</span></Prop>
+            <Prop label={tr("创建于")}><Written text={l.created} /></Prop>
           </Facts>
         }>
           {edit
@@ -223,7 +220,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
             <Prop label={tr("类型")}><FactTag className="self-start">{ext(l.name)}</FactTag></Prop>
             <Prop label={tr("大小")}><span className="tabular-nums">{l.size}</span></Prop>
             <Prop label={tr("归属人")}><span>{l.owner}</span></Prop>
-            <Prop label={tr("创建于")}><span className="tabular-nums">{l.created}</span></Prop>
+            <Prop label={tr("创建于")}><Written text={l.created} /></Prop>
           </Facts>
         }>
           <Section title={tr("文件")}>
@@ -238,8 +235,8 @@ function LibraryDetail({ l }: { l: LibItem }) {
           </Section>
           <Section title={tr("版本")} hint={tr("{0} 个", [2])}>
             <Panel role="list">
-              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v2</span><span className="text-xs text-muted-foreground tabular-nums">{l.created}</span><FactTag className="ml-auto bg-background">{tr("当前")}</FactTag></PanelRow>
-              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><span className="text-xs text-muted-foreground tabular-nums">{tr("10月20日 09:12")}</span><a href={`/library/${l.id}`} className={cn(TEXT_LINK, "ml-auto text-sm")}>{tr("查看")}</a></PanelRow>
+              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v2</span><Written text={l.created} className="text-xs text-muted-foreground tabular-nums" /><FactTag className="ml-auto bg-background">{tr("当前")}</FactTag></PanelRow>
+              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><Written text={tr("10月20日 09:12")} className="text-xs text-muted-foreground tabular-nums" /><a href={`/library/${l.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowUpRight /></a></PanelRow>
             </Panel>
           </Section>
         </DetailGrid>

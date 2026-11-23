@@ -427,6 +427,7 @@ export const openDetail = (base: string, id: string | number) => { navigate(`${b
 // What stands in for a detail page while core answers: its head, then blocks beside a side panel.
 // `tabs={false}` for a page known to have none (a file in 资料库): nothing is drawn where the tab
 // line would be, so the page doesn't lose a row when it arrives.
+// Shapes only: where the tab line and the side panel's rule will be, nothing is ruled yet.
 export function DetailSkeleton({ tabs = true }: { tabs?: boolean }) {
   return (
     <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-8">
@@ -435,13 +436,13 @@ export function DetailSkeleton({ tabs = true }: { tabs?: boolean }) {
         <div className="flex h-12 min-w-0 flex-1 flex-col justify-between max-sm:min-w-[calc(100%-4rem)]"><Skeleton className="h-7 w-64 max-w-full" /><Skeleton className="h-5 w-40" /></div>
         <Skeleton className="h-7 w-20 shrink-0 rounded-full" />
       </div>
-      {tabs && <div className="-mt-3 -mb-2 flex h-10 items-end gap-5 border-b"><Skeleton className="mb-2 h-4 w-12" /><Skeleton className="mb-2 h-4 w-10" /></div>}
+      {tabs && <div className="-mt-3 -mb-2 flex h-10 items-end gap-5"><Skeleton className="mb-2 h-4 w-12" /><Skeleton className="mb-2 h-4 w-10" /></div>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>
           <Skeleton className="h-28 w-full rounded-xl bg-panel" />
         </div>
-        <div className="flex flex-col gap-6 max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2">
+        <div className="flex flex-col gap-6 max-lg:grid max-lg:gap-x-10 max-lg:pt-6 sm:max-lg:grid-cols-2">
           {Array.from({ length: 4 }, (_, i) => <div key={i} className="flex flex-col gap-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32" /></div>)}
         </div>
       </div>

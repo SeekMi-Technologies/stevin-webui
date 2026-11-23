@@ -5,19 +5,20 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2 } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
-import { ActiveFilters, byName, ItemFact, ItemFacts, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { lang, tr } from "@/i18n"
+import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { libraryListQuery } from "@/lib/page-queries"
 import { warm } from "@/session"
-import { stamp } from "@/lib/tasks"
-import { cn, TEXT_LINK } from "@/lib/utils"
+import { whenExact } from "@/lib/time"
+import { When } from "@/components/when"
+import { cn, ICON_LINK } from "@/lib/utils"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
@@ -38,8 +39,7 @@ const isFile = (a: { kind: string }) => a.kind === "file"
 const clock = (s: number) => { const t = Math.round(s); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}` }
 const minutes = (s: number) => s >= 60 ? tr("{0} 分钟", [Math.round(s / 60)]) : tr("{0} 秒", [Math.round(s)])
 const bytes = (n: number) => n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`
-const when = (iso: string | null) => stamp(iso)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? "—"
-const nameOf = (a: { kind: string; title: string; filename?: string; created: string | null }) => isFile(a) ? a.filename || tr("文件") : a.title || tr("通话 {0}", [when(a.created)])
+const nameOf = (a: { kind: string; title: string; filename?: string; created: string | null }) => isFile(a) ? a.filename || tr("文件") : a.title || tr("通话 {0}", [whenExact(a.created)])
 const typeOf = (a: { kind: string; filename?: string }) => isFile(a) ? a.filename?.includes(".") ? a.filename.split(".").pop()!.toUpperCase() : tr("文件") : tr("逐字稿")
 // A transcript without sections still arrives one turn a line: "[00:10–00:12] speaker_0: text".
 const TURN = /^\[(\d[\d:]*)\s*[–-]\s*[\d:]+\]\s*(?:([^:：]{1,40})[:：]\s*)?(.*)$/
@@ -52,7 +52,6 @@ const turnsOf = (body: string) => {
 const LANGUAGES: Record<string, string> = { zho: "中文", cmn: "中文", zh: "中文", yue: "粤语", eng: "英语", en: "英语", jpn: "日语", ja: "日语", kor: "韩语", ko: "韩语", fra: "法语", fr: "法语", deu: "德语", de: "德语", spa: "西班牙语", es: "西班牙语" }
 const languageName = (code: string) => { const k = code.toLowerCase().split(/[-_]/)[0]; return LANGUAGES[k] ? tr(LANGUAGES[k]) : code }
 const speakerName = (who: string) => { const m = /^speaker[_ ]?(\d+)$/i.exec(who); return m ? tr("说话人 {0}", [Number(m[1]) + 1]) : who }
-const sizeOf = (a: Listed) => isFile(a) ? bytes(a.size_bytes) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])
 
 export function LiveLibraryPage({ sub }: { sub?: string }) {
   if (sub) return <LiveArtifact key={sub} id={sub} />
@@ -88,7 +87,7 @@ function LiveLibraryList() {
         </ListIcons>
       </ListToolbar>
       <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owners.find(([id]) => id === owner)?.[1] ?? owner}`, onClear: () => setOwner("all") }]} />
-      {!list.data ? <ListSkeleton bare /> : all.length === 0 ? (
+      {!list.data ? <ListSkeleton /> : all.length === 0 ? (
         <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : rows.length === 0 && !tools.searching && owner === "all" ? (
         <PageEmpty icon={<Library />} title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
@@ -99,13 +98,8 @@ function LiveLibraryList() {
             <ItemRow key={a.id} onOpen={() => openDetail("library", a.id)} onIntent={() => warm(artifactQuery(a.id))}
               media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>}
               title={nameOf(a)}
-              meta={[typeOf(a), a.person_name].filter(Boolean).join(" · ")}
-              mobileMeta={<span className="tabular-nums">{typeOf(a)} · {when(a.created)}</span>}
-              // No column heads: each fact says what it is on hover.
-              status={<ItemFacts>
-                <ItemFact className="w-20 max-sm:hidden" title={isFile(a) ? tr("大小") : tr("时长")}>{sizeOf(a)}</ItemFact>
-                <ItemFact className="w-32 max-sm:hidden" title={tr("创建时间")}>{when(a.created)}</ItemFact>
-              </ItemFacts>}
+              // The one line under the name ends with when it was made; size and length are in the item itself.
+              meta={<span className="tabular-nums">{[typeOf(a), a.person_name].filter(Boolean).join(" · ")}{" · "}<When value={a.created} label={tr("创建时间")} className="" /></span>}
               menu={<RowMenu items={[
                 { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", a.id) },
                 ...(isFile(a) ? [{ label: tr("下载"), icon: Download, onSelect: () => { window.location.assign(`/api/artifacts/${encodeURIComponent(a.id)}/download`) } }] : []),
@@ -204,7 +198,7 @@ function LiveArtifact({ id }: { id: string }) {
           {!file && a.duration_s > 0 && <Prop label={tr("时长")}><span className="tabular-nums">{clock(a.duration_s)}</span></Prop>}
           <Prop label={file ? tr("大小") : tr("字数")}><span className="tabular-nums">{size}</span></Prop>
           {a.language && <Prop label={tr("语言")}><span>{languageName(a.language)}</span></Prop>}
-          <Prop label={tr("创建于")}><span className="tabular-nums">{when(a.created)}</span></Prop>
+          <Prop label={tr("创建于")}><When value={a.created} /></Prop>
         </Facts>
       }>
         {a.summary
@@ -238,9 +232,9 @@ function LiveArtifact({ id }: { id: string }) {
             {a.versions.map((v) => <PanelRow key={v.id} role="listitem">
               <History className="size-4 shrink-0 text-muted-foreground" />
               <span className="font-mono text-xs">v{v.version}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">{when(v.created)}</span>
+              <When value={v.created} className="text-xs text-muted-foreground tabular-nums" />
               {v.id === a.id ? <FactTag className="ml-auto bg-background">{tr("当前")}</FactTag>
-                : <a href={`/library/${v.id}`} className={cn(TEXT_LINK, "ml-auto text-sm")}>{tr("查看")}</a>}
+                : <a href={`/library/${v.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowUpRight /></a>}
             </PanelRow>)}
           </Panel>
         </Section>}

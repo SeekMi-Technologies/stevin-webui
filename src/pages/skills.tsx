@@ -1,9 +1,8 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { Button } from "@/components/ui/button"
-import { StatusBadge } from "@/components/status"
-import { byName, IconTip, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
+import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { useMemo, useState } from "react"
-import { ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Plus, Power, RefreshCw, ShieldCheck } from "lucide-react"
+import { ArrowUpRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Plus, Power, RefreshCw, ShieldCheck } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
 import { Switch } from "@/components/ui/switch"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
@@ -14,6 +13,8 @@ import { announceSaved, DetailGrid, DetailHead, DetailTabs, EditActions, Facts, 
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { tr } from "@/i18n"
+import { dayOf } from "@/lib/time"
+import { cn, ICON_LINK } from "@/lib/utils"
 import { CustomizeNav, demoCustomizeCounts } from "@/components/customize"
 import { navigate } from "@/lib/router"
 import { FilesEditor, LiveSkillsPage, type Ref } from "@/pages/skills-live"
@@ -64,8 +65,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
         const owner = s.owner ? people.find((p) => p.email === s.owner)?.name ?? s.owner : ""
         const meta = s.title ? `${s.name} · ${s.what}` : s.what
         return <ItemRow key={s.id} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
-          meta={section === "others" ? `${owner} · ${meta}` : meta}
-          status={s.on ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}
+          {...stated(s.on ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${owner} · ${meta}` : meta)}
           onOpen={() => openDetail("skills", s.id)} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("skills", s.id) },
             ...(section === "others" ? [] : [{ label: s.on ? tr("停用") : tr("启用"), icon: s.on ? CirclePause : CirclePlay, onSelect: () => toggle(s.id, !s.on) }]),
@@ -88,14 +88,14 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
             </Button>
           </IconTip>
         </ListIcons>
-        <Button onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>
+        <Button aria-label={tr("新建技能")} onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>
       </ListToolbar>
       {tools.searching && !tools.rows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
         <div className="flex flex-col gap-6">
           {renderSection("team", tr("团队技能"), teamRows)}
           {mineRows.length ? renderSection("mine", tr("我的技能"), mineRows) : !tools.searching && (
             <ListSection id="mine" title={tr("我的技能")} count={0}>
-              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} <Button variant="link" size="sm" className="h-auto p-0 text-inherit" onClick={() => navigate("skills/new")}>{tr("新建技能")}</Button></p>
+              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowUpRight /></button></p>
             </ListSection>
           )}
           {renderSection("others", tr("成员的技能"), othersRows)}
@@ -212,7 +212,7 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
       {tab === "files" ? (
         <div className="flex flex-col gap-3">
           <FilesEditor key={opened ?? ""} main={draft.doc} onMain={(doc) => setEdit({ ...draft, doc })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading bottomOffset={dirty ? 88 : 0} />
-          {dirty && <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 shadow-lg sm:gap-4 sm:px-5">
+          {dirty && <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 sm:gap-4 sm:px-5">
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("有未保存的修改")}</p>
               <p className="truncate text-xs text-muted-foreground max-sm:hidden">{tr("保存后成为新版本并立即生效。")}</p>
@@ -229,7 +229,7 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
           <Prop label={tr("范围|技能")}><span>{s.team ? tr("团队技能") : tr("本工作区")}</span></Prop>
-          <Prop label={tr("更新于")}><span className="tabular-nums">{tr("{0}月{1}日", [10, 14 + (s.id.length % 10)])}</span></Prop>
+          <Prop label={tr("更新于")}><span className="tabular-nums">{dayOf(new Date(2026, 9, 14 + (s.id.length % 10)), false)}</span></Prop>
         </Facts>
       }>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.what}</p>

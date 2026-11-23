@@ -10,12 +10,13 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Progress } from "@/components/ui/progress"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { byModel, daily, demoPlans } from "@/data"
-import { lang, tr } from "@/i18n"
+import { tr } from "@/i18n"
 import { toast } from "sonner"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, errorText } from "@/lib/api"
 import { useUsage, type Plans, planLabel } from "@/lib/billing"
 import { openSettings } from "@/lib/settings-route"
+import { dayOf } from "@/lib/time"
 import type { Account } from "@/lib/account"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -73,7 +74,8 @@ export function PlanPage() {
   return live ? <LivePlan /> : <DemoPlan />
 }
 
-const day = (iso: string, year = false) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) })
+// A billing day has no time of day: the date alone.
+const day = (iso: string) => dayOf(new Date(`${iso.slice(0, 10)}T00:00:00`), false)
 
 // Core's period: what is used of what is included, each day, each model.
 function LiveUsage() {
@@ -194,7 +196,7 @@ function DemoUsage() {
   return (
     <div className="flex flex-col gap-6">
       <Panel className="flex flex-col gap-3 py-4">
-        <PanelHead action={<span className="text-xs text-muted-foreground">{tr("2026年10月1日 – 10月31日")}</span>}>{tr("本计费周期")}<Badge variant="info">{tr("Pro 套餐")}</Badge></PanelHead>
+        <PanelHead action={<span className="text-xs text-muted-foreground">{tr("10月1日 – 10月31日")}</span>}>{tr("本计费周期")}<Badge variant="info">{tr("Pro 套餐")}</Badge></PanelHead>
           <div className="flex items-baseline justify-between">
             <span className="text-sm">{tr("已含额度")}</span>
             <span className="text-sm tabular-nums">{used.toLocaleString()} / {included.toLocaleString()} credits</span>

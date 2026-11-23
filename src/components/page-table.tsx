@@ -267,6 +267,15 @@ export function ListSection({ id, title, count, action, children }: {
   )
 }
 
+// A row under 已接入 / 我的技能 carries no status at the right: its section already says it. What is
+// wrong with it is said in red in the line under its name; a state that is neither fine nor wrong
+// (已停用, 已弃用, 连接中…) leads that line.
+export function stated(state: { tone: string; label: string }, meta: React.ReactNode, issue?: string | false | null): { meta: React.ReactNode; metaTone?: "danger" } {
+  if (issue || state.tone === "bad") return { meta: issue || state.label, metaTone: "danger" }
+  if (state.tone === "ok" || state.tone === "info") return { meta }
+  return { meta: meta ? <>{state.label} · {meta}</> : state.label }
+}
+
 export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, status, menu, onOpen, onIntent }: {
   media: React.ReactNode
   title: React.ReactNode
@@ -303,6 +312,14 @@ export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, statu
     </div>
   )
 }
+
+// A run log inside a detail page: a headless list like the others, its rows one line high and
+// ruled edge to edge (they lead with a status, not a tile). What can be done with a run is in its ⋯.
+// How it went and when are as wide as the longest of each on the page (the table lays itself out),
+// 24 apart in either language; the column given RUN_REST takes what is left and truncates.
+export const RUN_TABLE = "table-auto [&_tbody_tr]:h-12 [&_tbody_tr]:bg-[length:calc(100%-1rem)_1px] [&_td]:text-foreground"
+export const RUN_FIT = "w-px pr-4"
+export const RUN_REST = "w-full max-w-0"
 
 // A fact at a row's right (a size, a date, a role): quiet, at a fixed width so it reads down as
 // a column with no head over it. `title` says what it is on hover.
@@ -446,9 +463,11 @@ export function ListToolbar({ tabs, value, onValueChange, children, loading, pri
   const known = loading || !tabs || tabs.some((t) => t.value === value)
   React.useEffect(() => { if (!known && tabs?.[0]) onValueChange?.(tabs[0].value) }, [known, onValueChange, tabs])
   const segmentGroup = (items: { value: string; label: string; count: number }[], selected: string, change: (v: string) => void, hideCounts: boolean) => (
-    <Tabs value={selected} onValueChange={change}>
-      <TabsList>
-        {items.map((t) => <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className="gap-1.5 px-3">{t.label}{!hideCounts && <span className={LIST_COUNT}>{t.count}</span>}</TabsTrigger>)}
+    // More than three segments do not fit a phone as they are: there they span the line, set
+    // smaller, and only the chosen one keeps its count (as 活动's).
+    <Tabs value={selected} onValueChange={change} className={cn(items.length > 3 && "min-w-0 max-sm:w-full")}>
+      <TabsList className={cn(items.length > 3 && "max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}>
+        {items.map((t) => <TabsTrigger key={t.value} value={t.value} aria-controls={undefined} className={cn("gap-1.5 px-3", items.length > 3 && "max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs")}>{t.label}{!hideCounts && <span className={cn(LIST_COUNT, items.length > 3 && "max-sm:[[data-state=inactive]_&]:hidden")}>{t.count}</span>}</TabsTrigger>)}
       </TabsList>
     </Tabs>
   )
@@ -729,6 +748,7 @@ export function TablePager({ paged }: { paged: Paged }) {
 // A sectioned list (自定义's 插件 / 技能 / MCP) while core answers: the same shapes at the same
 // sizes as what arrives — a section's heading and count, rows with a tile, a name, a line and a
 // state at the right; then a second section as the two-column cards of what can be added.
+// Shapes only, as in ListSkeleton: no rules between the rows.
 export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; cards?: number }) {
   const head = (w: string) => <div className="mb-2 flex min-h-8 items-center gap-3"><Skeleton className={cn("h-3.5", w)} /><Skeleton className="h-3 w-3" /></div>
   const NAME = ["w-24", "w-32", "w-20", "w-28"]
@@ -738,7 +758,7 @@ export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; 
       {rows > 0 && <div className="min-w-0">
         {head("w-12")}
         {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className="relative -mx-2 flex min-h-[60px] items-center gap-3 px-2 py-2.5 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+          <div key={i} className="-mx-2 flex min-h-[60px] items-center gap-3 px-2 py-2.5">
             <Skeleton className="size-9 shrink-0 rounded-lg" />
             <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className={cn("h-3.5 max-w-full", NAME[i % 4])} /><Skeleton className={cn("h-3 max-w-full", LINE[i % 4])} /></div>
             <Skeleton className="h-3.5 w-16 shrink-0" />
@@ -751,7 +771,7 @@ export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; 
         <div className="@container min-w-0">
           <div className="grid grid-cols-1 gap-x-8 @md:grid-cols-2">
             {Array.from({ length: cards }, (_, i) => (
-              <div key={i} className="relative -mx-2 flex min-h-[76px] min-w-0 items-start gap-3 px-2 py-3 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+              <div key={i} className="-mx-2 flex min-h-[76px] min-w-0 items-start gap-3 px-2 py-3">
                 <Skeleton className="mt-0.5 size-9 shrink-0 rounded-lg" />
                 <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1"><Skeleton className={cn("h-3.5 max-w-full", NAME[(i + 1) % 4])} /><Skeleton className="h-3 w-4/5" /><Skeleton className="h-3 w-14" /></div>
               </div>
@@ -763,28 +783,18 @@ export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; 
   )
 }
 
-// `bare` for a list with no column heads (自动化, 资料库, 成员): rows as ItemRow draws them.
-export function ListSkeleton({ rows = 6, bare }: { rows?: number; bare?: boolean }) {
-  if (bare) return (
+// A list while core answers: rows at the height ItemRow draws them, as shapes only. No rules
+// between them: a rule is darker than a shape, so on a wait just over the 300ms it was the six
+// rules that flashed, at places the real rows' rules then did not keep.
+export function ListSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
     <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="relative -mx-2 flex min-h-[60px] items-center gap-3 px-2 py-2.5 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+        <div key={i} className="-mx-2 flex min-h-[60px] items-center gap-3 px-2 py-2.5">
           <Skeleton className="size-9 shrink-0 rounded-lg" />
           <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-48 max-w-full" /><Skeleton className="h-3 w-72 max-w-full" /></div>
           <Skeleton className="h-3.5 w-24 shrink-0 max-sm:hidden" />
           <Skeleton className="mx-2 h-3.5 w-4 shrink-0" />
-        </div>
-      ))}
-    </SkeletonGroup>
-  )
-  return (
-    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
-      <div className="flex items-center gap-4 border-b pb-3"><Skeleton className="h-3 w-16" /><Skeleton className="ml-auto h-3 w-24" /></div>
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-3 border-b py-3.5">
-          <Skeleton className="size-9 shrink-0 rounded-lg" />
-          <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-48 max-w-full" /><Skeleton className="h-3 w-72 max-w-full" /></div>
-          <Skeleton className="hidden h-3 w-24 sm:block" />
         </div>
       ))}
     </SkeletonGroup>

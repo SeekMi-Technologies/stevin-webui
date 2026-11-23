@@ -2,7 +2,8 @@
 // POST /api/tasks, POST /api/tasks/{id}/{approve|reject}; /api/onboarding), and the one
 // mapping from core's rows onto the page's Task shape.
 import type { Task, TaskStatus } from "@/data"
-import { lang, tr } from "@/i18n"
+import { tr } from "@/i18n"
+import { dayTime, stamp } from "@/lib/time"
 
 export type TaskFilter = "all" | "routine" | "review" | "failed" | "done"
 type CoreStatus = "queued" | "in_progress" | "ready_for_review" | "done" | "failed" | "cancelled"
@@ -59,47 +60,6 @@ export const ORIGIN_LABEL: Record<string, string> = {
   automation: tr("自动化|来源"),
 }
 
-// Core writes timestamps as Postgres text ("2026-11-13 09:12:00+00" or ISO); a bare one is UTC.
-export function stamp(value: string | null | undefined): Date | null {
-  if (!value) return null
-  let iso = value.trim().replace(" ", "T").replace(/(\.\d{3})\d+/, "$1")
-  // Python/Postgres offsets come as +00, +0530 or +05:30; Date wants +HH:MM.
-  iso = /[+-]\d\d$/.test(iso) ? iso + ":00" : iso.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")
-  if (!/([zZ]|[+-]\d\d:\d\d)$/.test(iso)) iso += "Z"
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
-const locale = () => (lang === "en" ? "en-US" : "zh-CN")
-
-// How long ago, in the words a members list uses: 刚刚 · 5 分钟前 · 2 小时前 · 昨天 · 3 天前 · 9月14日
-// (with the year once it is not this year's).
-// `inline` for mid-sentence use (邀请于 …): English then says "just now" / "yesterday" in lower case.
-export function since(value: string | null | undefined, inline = false): string {
-  const date = stamp(value)
-  if (!date) return "—"
-  const now = new Date()
-  const minutes = Math.round((now.getTime() - date.getTime()) / 60000)
-  if (minutes < 1) return inline ? tr("刚刚|句中") : tr("刚刚")
-  if (minutes < 60) return minutes === 1 ? tr("1 分钟前") : tr("{0} 分钟前", [minutes])
-  const hours = Math.round(minutes / 60)
-  if (hours < 24 && date.toDateString() === now.toDateString()) return hours === 1 ? tr("1 小时前") : tr("{0} 小时前", [hours])
-  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0)
-  const days = Math.ceil((midnight.getTime() - date.getTime()) / 86400000)
-  if (days <= 1) return inline ? tr("昨天|句中") : tr("昨天")
-  if (days < 7) return tr("{0} 天前", [days])
-  return date.toLocaleDateString(locale(), date.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" })
-}
-
-function when(value: string | null | undefined): { day: string; time: string } {
-  const date = stamp(value)
-  if (!date) return { day: "—", time: "" }
-  const time = date.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false })
-  const today = new Date()
-  const sameDay = date.toDateString() === today.toDateString()
-  return { day: sameDay ? tr("今天") : date.toLocaleDateString(locale(), { month: "short", day: "numeric" }), time }
-}
-
 function took(started: string | null | undefined, finished: string | null | undefined): string {
   const from = stamp(started), to = stamp(finished)
   if (!from || !to) return "—"
@@ -145,7 +105,7 @@ export function pendingText(calls: PendingCall[] = []): string {
 export function toTask(row: CoreTaskRow | CoreTaskDetail): Task {
   const detail = "goal" in row ? row : null
   const status = STATUS[row.status] ?? "queued"
-  const at = when(row.created)
+  const at = dayTime(row.created)
   const calls = detail?.pending?.calls ?? []
   return {
     id: row.id,
@@ -153,8 +113,8 @@ export function toTask(row: CoreTaskRow | CoreTaskDetail): Task {
     status,
     requester: "",
     source: ORIGIN_LABEL[row.origin] ?? row.origin,
-    day: at.day,
-    time: at.time,
+    day: at?.day ?? "—",
+    time: at?.time ?? "",
     duration: took(detail?.started, row.finished),
     model: row.model_display_name || row.model,
     goal: detail?.goal ?? "",

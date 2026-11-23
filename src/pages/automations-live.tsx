@@ -7,7 +7,7 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
+import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessagesSquare, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "sonner"
 
@@ -16,7 +16,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
-import { byName, FillerRows, InlineEmpty, ItemFact, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -29,15 +29,17 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
-import { lang, tr } from "@/i18n"
+import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
-import { stamp } from "@/lib/tasks"
+import { cn } from "@/lib/utils"
+import { when, whenExact } from "@/lib/time"
+import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -45,7 +47,6 @@ import { DetailSkeleton } from "@/components/detail"
 const path = (id: string) => `/api/automations/${encodeURIComponent(id)}`
 const automationQuery = (id: string) => ({ queryKey: ["automations", "one", id], queryFn: () => api<AutomationDetail>(path(id)) })
 const eventsQuery = (id: string) => ({ queryKey: ["automations", "events", id], queryFn: () => api<Events>(`${path(id)}/events`) })
-const when = (iso: string | null | undefined) => stamp(iso || null)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? "—"
 const KIND_ICON: Record<string, typeof Zap> = { schedule: CalendarClock, github: GitBranch, custom: Webhook, feishu_base: Table2 }
 const KIND_LABEL: Record<string, string> = { schedule: tr("按时间"), github: "GitHub", custom: "Webhook", feishu_base: tr("多维表格") }
 const kindOf = (a: { triggers: CoreTrigger[] }) => a.triggers[0]?.type ?? "custom"
@@ -105,9 +106,9 @@ function LiveAutomationList() {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((a: CoreAutomation) => a.title)} />
           <RunStripHelp />
         </ListIcons>
-        {write && <Button onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
+        {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建自动化")}</span></Button>}
       </ListToolbar>
-      {!list.data ? <ListSkeleton bare /> : items.length === 0 ? (
+      {!list.data ? <ListSkeleton /> : items.length === 0 ? (
         <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
         </PageEmpty>
@@ -117,16 +118,17 @@ function LiveAutomationList() {
         <ItemList filler={paged.filler}>
           {paged.rows.map((a) => {
             const Icon = KIND_ICON[kindOf(a)] ?? Zap
-            const mobileMeta = a.stalled ? tr("已停止触发") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : a.last_run_at ? when(a.last_run_at) : tr("还没运行过")
-            const last = a.stalled ? <StatusBadge tone="warn">{tr("已停止触发")}</StatusBadge> : a.missed_at ? <StatusBadge tone="warn">{tr("错过 {0}", [when(a.missed_at)])}</StatusBadge> : a.last_run_at ? when(a.last_run_at) : tr("还没运行过")
+            // When it last ran is in the automation itself. The list only says so when it has stopped
+            // firing or missed a run.
+            const warning = a.stalled ? tr("已停止触发") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
             return (
               <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)} onIntent={() => { warm(automationQuery(a.id)); warm(eventsQuery(a.id)) }}
-                media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={mobileMeta}
+                media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning}
                 meta={a.triggers.length ? `${triggerBrief(a.triggers[0], a.describe[0])}${a.triggers.length > 1 ? tr(" 等 {0} 个触发条件", [a.triggers.length]) : ""}` : undefined}
-                // No column heads: the strip and the time each say what they are on hover.
+                // No column heads: the strip says what it is on hover.
                 status={<ItemFacts>
                   <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
-                  <ItemFact className="w-32 max-sm:hidden" title={tr("上次触发")}>{last}</ItemFact>
+                  {warning && <span className="max-sm:hidden" title={a.missed_at && !a.stalled ? whenExact(a.missed_at) : undefined}><StatusBadge tone="warn">{warning}</StatusBadge></span>}
                 </ItemFacts>}
                 menu={<RowMenu items={[
                   { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("automations", a.id) },
@@ -258,7 +260,7 @@ function LiveAutomation({ id }: { id: string }) {
       <DetailHead
         media={<Icon className="size-5" />}
         title={a.title}
-        meta={<><span>{KIND_LABEL[kindOf(a)] ?? tr("自动化")}</span><span>{a.last_run_at ? tr("上次运行 {0}", [when(a.last_run_at)]) : tr("还没运行过")}</span></>}
+        meta={<><span>{KIND_LABEL[kindOf(a)] ?? tr("自动化")}</span><span title={a.last_run_at ? whenExact(a.last_run_at) : undefined}>{a.last_run_at ? tr("上次运行 {0}", [when(a.last_run_at)]) : tr("还没运行过")}</span></>}
         status={a.stalled ? { tone: "warn", label: tr("已停止触发") } : { tone: "ok", label: tr("运行中") }}
         actions={a.can_write ? <>
           <HeadIcon label={tr("立即运行")} onClick={() => setRunning(true)}><Play /></HeadIcon>
@@ -278,13 +280,14 @@ function LiveAutomation({ id }: { id: string }) {
           {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p>
             : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
             : paged.total === 0 ? <InlineEmpty>{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</InlineEmpty> : (
-              <Table className="table-fixed [&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
+              // Pulled up by a row's own padding: the first run's words sit as far under the tabs as the overview's.
+              <div className="-mt-3"><ListTable bare className={RUN_TABLE}>
                 <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-28">{tr("结果")}</TableHead>
-                    <TableHead>{tr("摘要")}</TableHead>
-                    <TableHead className="w-32 max-sm:hidden">{tr("时间")}</TableHead>
-                    <TableHead className="w-8 sm:w-36"><span className="sr-only">{tr("对话")}</span></TableHead>
+                  <TableRow>
+                    <TableHead className={RUN_FIT}>{tr("结果")}</TableHead>
+                    <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
+                    <TableHead className={RUN_REST}>{tr("摘要")}</TableHead>
+                    <TableHead className="w-12"><span className="sr-only">{tr("更多操作")}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -293,27 +296,28 @@ function LiveAutomation({ id }: { id: string }) {
                     const what = plain(r.what)
                     return (
                       <TableRow key={`${r.at}-${paged.start + i}`}>
-                        <TableCell><StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge></TableCell>
+                        <TableCell className={RUN_FIT}><StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge></TableCell>
+                        {/* When it ran follows how it went, to the minute on every day: a log is read by time. */}
+                        <TableCell className={cn(RUN_FIT, "text-muted-foreground! tabular-nums max-sm:hidden")} title={[whenExact(r.at), r.seconds !== null && tr("用时 {0}", [`${r.seconds}s`])].filter(Boolean).join(" · ")}>{whenExact(r.at)}</TableCell>
                         {/* On a phone the time goes under the summary, which then has the row's width. */}
-                        <TableCell className="max-w-0 text-muted-foreground!" title={what}><span className="block truncate">{what || "—"}</span><span className="block truncate text-xs tabular-nums sm:hidden">{when(r.at)}</span></TableCell>
-                        <TableCell className="truncate text-muted-foreground! tabular-nums max-sm:hidden" title={r.seconds !== null ? tr("用时 {0}", [`${r.seconds}s`]) : undefined}>{when(r.at)}</TableCell>
-                        <TableCell className="text-right">
-                          {r.retryable && a.can_write ? <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") })}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
-                            : r.task_id ? <Button variant="link" size="sm" className="h-auto px-0 max-sm:size-6" asChild><a href={`/activity/${r.task_id}`} aria-label={tr("查看对话")}><span className="max-sm:hidden">{tr("查看对话")}</span><ArrowUpRight className="sm:hidden" /></a></Button>
-                            : <span className="text-muted-foreground">—</span>}
+                        <TableCell className={cn(RUN_REST, "text-muted-foreground!")} title={what}><span className="block truncate">{what || "—"}</span><When value={r.at} exact className="block truncate text-xs tabular-nums sm:hidden" /></TableCell>
+                        {/* An event that was skipped can be run again; any other run opens its conversation. */}
+                        <TableCell className="py-0!">
+                          <RowMenu items={r.retryable && a.can_write ? [{ label: tr("重试"), icon: RotateCw, disabled: act.isPending, onSelect: () => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") }) }]
+                            : r.task_id ? [{ label: tr("查看对话"), icon: MessagesSquare, href: `/activity/${r.task_id}` }] : []} />
                         </TableCell>
                       </TableRow>
                     )
                   })}
                   <FillerRows paged={paged} cols={4} />
                 </TableBody>
-              </Table>
+              </ListTable></div>
             )}
           {paged.pages > 1 && <TablePager paged={paged} />}
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
-          <Prop label={tr("上次触发")}><span className="tabular-nums">{a.last_run_at ? when(a.last_run_at) : tr("还没运行过")}</span></Prop>
+          <Prop label={tr("上次触发")}><When value={a.last_run_at} none={tr("还没运行过")} /></Prop>
           {a.triggers.some((t) => t.type === "schedule") && <Prop label={tr("时区")}><span>{a.triggers.map((t) => t.type === "schedule" ? zoneOf(String((t as { rrule: string }).rrule)) : null).filter(Boolean).join("、")}</span></Prop>}
           <Prop label={tr("模型")}><span>{a.model_display_name}{a.model_uses_default && <span className="text-muted-foreground"> · {tr("跟随默认")}</span>}{!a.model_available && <span className="text-destructive"> · {tr("不可用")}</span>}</span></Prop>
           <Prop label={tr("可用的 MCP")}>
@@ -322,10 +326,10 @@ function LiveAutomation({ id }: { id: string }) {
               : <div className="flex flex-wrap gap-1.5">{a.mcp_scope_resources.map((r) => <FactTag key={r.resource_id}>{r.logo ? <img src={r.logo} alt="" className="size-3.5" /> : <Server />}{r.title}</FactTag>)}</div>}
           </Prop>
           {limit ? <Prop label={tr("频率上限")}><span>{tr("每小时最多 {0} 次", [limit])}</span></Prop> : null}
-          <Prop label={tr("创建于")}><span className="tabular-nums">{when(a.created)}</span></Prop>
+          <Prop label={tr("创建于")}><When value={a.created} /></Prop>
         </Facts>
       }>
-        {a.missed_at && <InfoPanel tone="warn" title={tr("错过了一次运行")} body={tr("{0} 本该运行，但当时服务没有在线。错过的不会补跑；需要的话可以立即运行一次。", [when(a.missed_at)])} />}
+        {a.missed_at && <InfoPanel tone="warn" title={tr("错过了一次运行")} body={tr("{0} 本该运行，但当时服务没有在线。错过的不会补跑；需要的话可以立即运行一次。", [whenExact(a.missed_at)])} />}
         {a.stalled && <InfoPanel tone="warn" title={tr("已停止触发")} body={tr("它的触发源已经不再送达事件。检查一下插件或 Webhook 的配置。")} />}
         <div className="flex flex-col items-start gap-2">
           <div className="relative w-full max-w-3xl">

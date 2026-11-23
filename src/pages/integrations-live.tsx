@@ -10,7 +10,7 @@ import { toast } from "sonner"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
 import { DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
-import { byName, ItemCard, ItemGrid, ItemRow, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
+import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
@@ -21,7 +21,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { brand, cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
+import { brand, cn, ICON_LINK } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
 import { urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
@@ -152,9 +152,9 @@ function LiveIntegrationList() {
             {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((p) => {
               const s = stateOf(p, label)
               const issue = p.session?.state === "error" ? p.session.detail : p.sso?.error || p.publish?.error
-              const meta = issue || [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
-              return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} meta={meta} metaTone={issue ? "danger" : undefined}
-                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
+              const meta = [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
+              return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} {...stated(s, meta, issue)}
+                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
                 menu={<RowMenu items={[{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} />} />
             })}
           </ListSection>}
@@ -241,7 +241,7 @@ function LiveIntegration({ id }: { id: string }) {
       <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={Object.keys(p.info).length > 0 || hasTools ? (
         <Facts>
           {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="break-all">{v}</span></Prop>)}
-          {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn("w-fit rounded-sm text-left outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("tools")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}</button></Prop>}
+          {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn(ICON_LINK, "rounded-sm text-left outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => setTab("tools")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}<ArrowUpRight /></button></Prop>}
         </Facts>
       ) : undefined}>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{p.description}</p>
@@ -319,7 +319,7 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
     <Button size="sm" variant="outline" onClick={onNewLink}>
       <RefreshCw data-icon="inline-start" />{tr("重新开始 Slack 授权")}
     </Button>
-  ) : s.url && <a className={ICON_LINK} href={s.url} target="_blank" rel="noopener"><ArrowUpRight data-icon="inline-start" />{tr("打开验证链接")}</a>
+  ) : s.url && <a className={ICON_LINK} href={s.url} target="_blank" rel="noopener">{tr("打开验证链接")}<ArrowUpRight /></a>
   return (
     <InfoPanel section={tr("连接状态")}
       title={p.id === "slack" ? tr("等待在 Slack 中确认") : tr("等待你在应用中确认")} body={body}
@@ -376,12 +376,12 @@ function ConnectBlock({ p, blockedProviders, canConnect, write, busy, onConnect 
             {form && <Collapsible>
               <CollapsibleTrigger asChild><Button variant="link" className="w-fit px-0">{tr("已经有应用？填写 App ID 和 Secret")}</Button></CollapsibleTrigger>
               <CollapsibleContent className="pt-2">
-                {p.app_link_url && <p className="mb-3 text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className={TEXT_LINK} href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
+                {p.app_link_url && <p className="mb-3 text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className={cn(ICON_LINK, "align-bottom text-xs")} href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用")}<ArrowUpRight /></a></p>}
                 {form}
               </CollapsibleContent>
             </Collapsible>}
           </> : form ? <>
-            {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className={TEXT_LINK} href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
+            {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className={cn(ICON_LINK, "align-bottom text-xs")} href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用")}<ArrowUpRight /></a></p>}
             {form}
           </> : <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}><Plug data-icon="inline-start" />{busy || pending ? tr("连接中…") : p.id === "slack" ? tr(p.status === "installed" ? "重试 Slack 连接" : "添加到 Slack") : p.kind === "toolkit" ? tr("启用") : tr("连接")}</Button>)}
         </div>
@@ -615,7 +615,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
             </Panel>
           )}
           {shown.length > TOOLS_SHOWN && <span className="text-xs text-muted-foreground">{tr("还有 {0} 个，搜索以缩小范围", [shown.length - TOOLS_SHOWN])}</span>}
-          {draft && <div className="sticky bottom-4 z-10 flex items-center gap-2 rounded-xl border bg-popover py-2 pr-2 pl-4 shadow-lg">
+          {draft && <div className="sticky bottom-4 z-10 flex items-center gap-2 rounded-xl border bg-popover py-2 pr-2 pl-4">
             <span className="min-w-0 text-sm">{draft.size === 0 ? tr("至少保留一个工具") : tr("{0} 项更改未保存", [changed])}</span>
             <Button size="sm" variant="secondary" className="ml-auto" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>
             <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate([...draft])}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>

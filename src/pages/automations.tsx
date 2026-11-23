@@ -3,7 +3,7 @@ import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
-import { byName, InlineEmpty, ItemCard, ItemFact, ItemFacts, ItemGrid, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, InlineEmpty, ItemCard, ItemFacts, ItemGrid, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { useState } from "react"
 import { ArrowUpRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -13,7 +13,7 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -36,6 +36,7 @@ import { InputGroupInput } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
 import { Bell, Bot, MessagesSquare, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
+import { brief, dayOf } from "@/lib/time"
 import { navigate } from "@/lib/router"
 import { LiveAutomationsPage } from "@/pages/automations-live"
 import { useSession } from "@/session"
@@ -322,7 +323,7 @@ type Day = { k: number; date: string; ok: number; failed: number; skipped: numbe
 type Run = { id: string; k: number; at: string; result: Result; t: number; note?: string; took: string }
 const TODAY = [2026, 9, 25] as const
 const dateOf = (k: number) => new Date(TODAY[0], TODAY[1], TODAY[2] - k)
-const dayName = (k: number) => (k === 0 ? tr("今天") : k === 1 ? tr("昨天") : tr("{0}月{1}日", [dateOf(k).getMonth() + 1, dateOf(k).getDate()]))
+const dayName = (k: number) => (k === 0 ? tr("今天") : k === 1 ? tr("昨天") : dayOf(dateOf(k), false))
 const never = (a: Automation) => a.runs7d === 0 && a.last === tr("尚未运行")
 
 function onSchedule(w: Schedule, k: number) {
@@ -459,7 +460,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
           {view === "added" && <RunStripHelp />}
         </ListIcons>
-        <Button onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
+        <Button aria-label={tr("新建自动化")} onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建自动化")}</span></Button>
       </ListToolbar>
       {view === "added" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
       view === "available" ? (
@@ -483,7 +484,6 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
               meta={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : ` · ${tr("已停用")}`}`}
               status={<ItemFacts>
                 <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></span>
-                <ItemFact className="w-32 max-sm:hidden" title={tr("上次触发")}>{a.last}</ItemFact>
               </ItemFacts>}
               menu={<RowMenu items={[
                 { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("automations", a.id) },
@@ -592,9 +592,9 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         // on one grey line; its state as a pill, then 立即运行 and ⋯ (编辑, 停用 / 启用 are in it).
         status={edit ? undefined : a.enabled ? { tone: "ok", label: tr("运行中") } : { tone: "idle", label: tr("已停用") }}
         meta={<>
-          {!a.lastOk && <span className="text-destructive">{tr("上次失败 · {0}", [a.last])}</span>}
+          {!a.lastOk && <span className="text-destructive">{tr("上次失败 · {0}", [brief(a.last)])}</span>}
           <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
-          <span>{tr("{0}月{1}日更新", [10, Math.min(TODAY[2], a.id - 20 + (a.id % 5))])}</span>
+          <span>{tr("{0}更新", [dayOf(new Date(TODAY[0], TODAY[1], Math.min(TODAY[2], a.id - 20 + (a.id % 5))), false)])}</span>
         </>}
         actions={edit ? undefined : <>
           <HeadIcon label={tr("立即运行")} onClick={run}><Play /></HeadIcon>
@@ -632,13 +632,13 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           </div>
           {runs.length === 0 ? <InlineEmpty>{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</InlineEmpty>
             : listed.length === 0 ? <InlineEmpty>{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</InlineEmpty> : <>
-              <Table className="[&_td]:py-3 [&_td]:text-foreground [&_th]:h-9 [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
+              <ListTable bare className={RUN_TABLE}>
                 <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-20">{tr("结果")}</TableHead>
-                    <TableHead>{tr("触发")}</TableHead>
-                    <TableHead className="w-32">{tr("时间")}</TableHead>
-                    <TableHead className="w-8 sm:w-20"><span className="sr-only">{tr("对话")}</span></TableHead>
+                  <TableRow>
+                    <TableHead className={RUN_FIT}>{tr("结果")}</TableHead>
+                    <TableHead className={RUN_FIT}>{tr("时间")}</TableHead>
+                    <TableHead className={RUN_REST}>{tr("触发")}</TableHead>
+                    <TableHead className="w-12"><span className="sr-only">{tr("更多操作")}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -648,7 +648,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                     const badge = <StatusBadge tone={RESULT_TONE[r.result]}>{RESULT_LABEL[r.result]}</StatusBadge>
                     return (
                       <TableRow key={r.id}>
-                        <TableCell>
+                        <TableCell className={RUN_FIT}>
                           {r.note ? (
                             <Tooltip>
                               <TooltipTrigger asChild><span tabIndex={0} className="cursor-default rounded-sm outline-none focus-visible:ring-1 focus-visible:ring-info-border">{badge}</span></TooltipTrigger>
@@ -656,26 +656,21 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                             </Tooltip>
                           ) : badge}
                         </TableCell>
-                        <TableCell className="max-w-0">
+                        {/* When it ran follows how it went, to the minute on every day: a log is read by time. */}
+                        <TableCell className={cn(RUN_FIT, "text-muted-foreground! tabular-nums")} title={[r.at, r.took !== "—" && tr("用时 {0}", [r.took])].filter(Boolean).join(" · ")}>{r.at}</TableCell>
+                        <TableCell className={RUN_REST}>
                           <span className="flex min-w-0 items-center gap-2">
                             <I className="size-4 shrink-0 text-muted-foreground" />
                             {/* On a phone the trigger is its icon; its words stay for screen readers. */}
                             <span className="truncate max-sm:sr-only">{t.trigger === "schedule" ? tr("按时间触发") : t.trigger === "webhook" ? tr("收到 Webhook 请求") : t.rule}</span>
                           </span>
                         </TableCell>
-                        <TableCell className="truncate text-muted-foreground! tabular-nums" title={r.took === "—" ? undefined : tr("用时 {0}", [r.took])}>{r.at}</TableCell>
-                        <TableCell className="text-right">
-                          {r.result === "skipped" ? <span className="text-muted-foreground">—</span> : (
-                            <Button variant="link" size="sm" className="h-auto px-0 max-sm:size-6" asChild>
-                              <a href="/" aria-label={tr("查看对话")}><span className="max-sm:hidden">{tr("查看对话")}</span><ArrowUpRight className="sm:hidden" /></a>
-                            </Button>
-                          )}
-                        </TableCell>
+                        <TableCell className="py-0!"><RowMenu items={r.result === "skipped" ? [] : [{ label: tr("查看对话"), icon: MessagesSquare, href: "/" }]} /></TableCell>
                       </TableRow>
                     )
                   })}
                 </TableBody>
-              </Table>
+              </ListTable>
               {listed.length > shown && (
                 <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
                   {tr("再显示 {0} 条", [pageSpan(shownPages + 1, listed.length, PAGE_SIZE)[1] - shown])}
@@ -690,7 +685,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         <Facts>
           <Prop label={tr("创建人")}><Who name={a.owner} /><span className="text-xs text-muted-foreground">{tr("创建于 10月{0}日", [a.id - 20])}</span></Prop>
           <Prop label={tr("运行身份")}>{st.runAs === "owner" ? <Who name={a.owner} /> : <Who name={tr("Stevin 工作区账号")} icon={<Bot />} />}</Prop>
-          <Prop label={tr("上次触发")}><span className="tabular-nums">{a.last}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</span></Prop>
+          <Prop label={tr("上次触发")}><span className="tabular-nums" title={a.last}>{brief(a.last)}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</span></Prop>
           <Prop label={tr("模型和频率上限")}><span>{label(MODELS, a.model ?? "default")}</span><span className="text-xs text-muted-foreground">{label(LIMITS, a.limit ?? "5/10m")}</span></Prop>
           <Prop label={tr("可用工具")}>
             <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <FactTag key={id}>{TOOLS.find((t) => t.id === id)?.name ?? id}</FactTag>)}</div>

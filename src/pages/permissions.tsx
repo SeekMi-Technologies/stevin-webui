@@ -10,29 +10,30 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
-import { people as demoPeople, ROLES, type Role } from "@/data"
+import { people as demoPeople, ROLE_LABEL, ROLES, type Role } from "@/data"
 import type { PeopleView } from "@/lib/people"
-import { permissionGroups, PERMISSION_ROLE_LABEL as ROLE_LABEL, PERMISSION_VALUE_LABEL as VALUE_LABEL, type PermissionRow as Row, type PermissionValue as Value } from "@/permissions-data"
+import { permissionGroups, PERMISSION_VALUE_LABEL as VALUE_LABEL, type PermissionRow as Row, type PermissionValue as Value } from "@/permissions-data"
 import { lang, tr } from "@/i18n"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { CircleAlert, RotateCw } from "lucide-react"
 import { api, ApiError } from "@/lib/api"
-import { stamp } from "@/lib/tasks"
+import { whenExact } from "@/lib/time"
+import { When, Written } from "@/components/when"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
 import { useSession } from "@/session"
 import { BlockSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
 
-// The console's permission table: one pale block (Panel's fill and 12px corners, no border), a
-// 40-tall head naming each role and who holds it (the owner's locked). The permissions sit in
-// groups; a group is a 48-tall row with a keyboard-accessible disclosure button, its count, and
-// what each role has.
+// The console's permission table, drawn as the lists are: no block around it, lines the page's
+// width. Its head names each role and who holds it (the owner's locked) and stays under the top
+// bar while the page scrolls. The permissions sit in groups; a group is a 48-tall row with a
+// keyboard-accessible disclosure button, its count, and what each role has.
 // A permission is a 44-tall row, as the people list: its name, then ? with its description and what its scopes mean. A cell is a tick (a
 // permission), a scope (无 · 本人 · 全部) or an ask level.
 //
@@ -47,7 +48,8 @@ type Group = { id: GroupId; title: string; rows: Row[] }
 // The lowest step of any domain: a cell at it grants nothing (a ladder's lowest still allows,
 // it only asks every time).
 const allowed = (value: Value) => value !== "deny" && value !== "none"
-type AuditEntry = { who: string; what: string; to: string; at: string }
+// at is the time as the demo writes it; ts is core's stamp.
+type AuditEntry = { who: string; what: string; to: string; at: string; ts?: string }
 const savedAudits: Partial<Record<"demo", AuditEntry[]>> = {}
 const savedPermissions: Partial<Record<"demo", Record<GroupId, Row[]>>> = {}
 
@@ -92,10 +94,15 @@ function liveModel(view: PermissionsView): Model {
   return {
     groups: group(view.matrix),
     defaults: Object.fromEntries(group(view.seeds).map((g) => [g.id, g.rows])),
-    roleLabel: Object.fromEntries(ROLES.map((r) => [r, labels?.roles[r] ?? ROLE_LABEL[r]])) as Record<Role, string>,
+    roleLabel: ROLE_LABEL,
     valueLabel: (row, value) => labels?.choices[`${row.prefix ?? ""}${value}`] ?? VALUE_LABEL[value] ?? value,
   }
 }
+
+// On a phone a permission is two lines: its name across the page, then the four roles' answers
+// under the role names, each a quarter of the page and on one line (ask every time fits there;
+// beside a name it folded to three). The rows are grids and the role names stay under the top bar.
+const PHONE_TABLE = "max-sm:block max-sm:[&_thead]:block max-sm:[&_thead]:bg-background max-sm:[&_tbody:not([hidden])]:block max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:grid-cols-4 max-sm:[&_tr]:items-center max-sm:[&_td:first-child]:col-span-4 max-sm:[&_td]:whitespace-nowrap"
 
 function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHover, onChange, last, model }: {
   g: Group
@@ -118,8 +125,8 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
     <>
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
       <TableRow className="h-12 hover:bg-transparent has-aria-expanded:bg-transparent">
-        <TableCell className="pl-2! font-medium text-foreground">
-          <Button id={`permission-trigger-${g.id}`} variant="ghost" className="h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
+        <TableCell className="pl-0! font-medium text-foreground max-sm:pb-0!">
+          <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
             <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
           </Button>
         </TableCell>
@@ -129,7 +136,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
       {rows.map((row) => (
         <TableRow key={row.id} className="h-11">
-          <TableCell className="pl-3! sm:pl-9!">
+          <TableCell className="pl-0! sm:pl-6! max-sm:pb-0!">
             {/* One line: the name, then ? with what it does (and what its scopes mean). */}
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="min-w-0 leading-5 text-foreground max-sm:whitespace-normal sm:truncate">{row.label}</span>
@@ -151,24 +158,27 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
             const locked = r === "owner"
             const name = `${ROLE_LABEL[r]} · ${row.label}`
             return (
-              <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center whitespace-normal break-words leading-5", (dirtyRoles.includes(r) || hover === r) && "bg-muted/40")}>
+              <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("px-1 text-center leading-5 max-sm:px-0!", (dirtyRoles.includes(r) || hover === r) && "bg-muted/40")}>
                 {row.scoped ? (
-                  locked ? <span className="text-xs text-muted-foreground">{VALUE_LABEL.label(row, row.v[r])}</span> : (
-                    <span className="relative inline-flex">
+                  locked ? <span className="inline-flex h-6 items-center text-xs text-muted-foreground max-sm:text-[11px]">{VALUE_LABEL.label(row, row.v[r])}</span> : (
+                    <span className="relative inline-flex max-w-full">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          {/* The chevron sits outside the flow, so the word stays centred in its cell. */}
-                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell relative h-6 px-1.5 text-xs font-normal hover:bg-transparent aria-expanded:bg-transparent">
-                            {VALUE_LABEL.label(row, row.v[r])}<ChevronDown aria-hidden="true" className="absolute top-1/2 -right-2.5 size-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100" />
+                          {/* The chevron sits outside the flow, so the word stays centred in its cell. On a
+                              phone the cell is narrower than its longest value: the value wraps between
+                              words there, and the chevron (hover's) is not drawn. */}
+                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell relative h-6 px-1.5 text-xs font-normal hover:bg-transparent aria-expanded:bg-transparent max-sm:px-0 max-sm:text-[11px]">
+                            {VALUE_LABEL.label(row, row.v[r])}<ChevronDown aria-hidden="true" className="absolute top-1/2 -right-2.5 size-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100 max-sm:hidden" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                        {/* As wide as its longest choice, so none wraps under a narrow cell. */}
+                        <DropdownMenuContent align="end" className="w-max max-w-[calc(100vw-2rem)]">
                           <DropdownMenuRadioGroup value={row.v[r]} onValueChange={(v) => onChange(row.id, r, v as Value)}>
                             {row.choices.map((value) => <DropdownMenuRadioItem key={value} value={value}>{VALUE_LABEL.label(row, value)}</DropdownMenuRadioItem>)}
                           </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      {unsaved(row, r) && <span aria-hidden="true" className="absolute top-1/2 -right-5.5 size-1.5 -translate-y-1/2 rounded-full bg-warning" />}
+                      {unsaved(row, r) && <span aria-hidden="true" className="absolute top-1/2 -right-5.5 size-1.5 -translate-y-1/2 rounded-full bg-warning max-sm:top-0 max-sm:-right-0.5 max-sm:translate-y-0" />}
                     </span>
                   )
                 ) : (
@@ -240,7 +250,8 @@ export function PermissionsPage() {
     return {
       who: person(e.actor) || short(e.actor),
       what, to,
-      at: stamp(e.ts)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? e.ts,
+      at: whenExact(e.ts, e.ts),
+      ts: e.ts,
     }
   })
   // One PUT per changed cell, in order; core audits each. Whatever went through stays saved.
@@ -308,7 +319,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       })()
       return
     }
-    const changes = unsavedCells.map((c) => ({ who: tr("陈思远"), what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.r], c.row.label]), to: model.valueLabel(c.row, c.row.v[c.r]), at: tr("刚刚") }))
+    const changes = unsavedCells.map((c) => ({ who: tr("陈思远"), what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.r], c.row.label]), to: model.valueLabel(c.row, c.row.v[c.r]), at: whenExact(new Date().toISOString()) }))
     guard.commit(() => { savedPermissions["demo"] = perms; setBefore(perms) })
     setAudit((a) => { const next = [...changes.reverse(), ...a]; savedAudits["demo"] = next; return next })
     setSaved(true)
@@ -334,8 +345,8 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         </Popover>
         {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
             unfolding under the toolbar. */}
-        <Button variant="outline" aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
-          <History data-icon="inline-start" />{tr("最近的改动")}<ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/aud:rotate-180" />
+        <Button variant="outline" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
+          <History data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("最近的改动")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/aud:rotate-180 max-sm:hidden" />
         </Button>
       </ListToolbar>
 
@@ -351,11 +362,13 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
             <ul className="divide-y">
               {!audit.length && <li><InlineEmpty embedded>{tr("尚无权限变更记录。")}</InlineEmpty></li>}
               {audit.map((a, i) => (
-                <li key={i} className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:flex-nowrap sm:py-0">
-                  <span className="max-w-56 shrink-0 truncate text-foreground">{a.who}</span>
-                  <span className="min-w-0 shrink-[2] text-muted-foreground sm:truncate" title={a.what}>{a.what}</span>
-                  {a.to && <Badge variant="outline" className="max-w-full min-w-0 shrink justify-start font-normal sm:max-w-[45%]" title={a.to}><span className="truncate">{a.to}</span></Badge>}
-                  <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">{a.at}</span>
+                // One line: who did what, what it became, and when at the right.
+                <li key={i} className="flex h-10 items-center gap-2 px-4 text-sm">
+                  <span className="max-w-56 shrink-0 truncate text-foreground max-sm:max-w-20">{a.who}</span>
+                  {/* What was done gives way first; what it became keeps its width as long as it can. */}
+                  <span className="min-w-8 shrink-[9999] truncate text-muted-foreground" title={a.what}>{a.what}</span>
+                  {a.to && <Badge variant="outline" className="max-w-[50%] min-w-0 shrink justify-start font-normal" title={a.to}><span className="truncate">{a.to}</span></Badge>}
+                  <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">{a.ts ? <When value={a.ts} exact /> : <Written text={a.at} exact />}</span>
                 </li>
               ))}
             </ul>
@@ -367,17 +380,19 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       {onlyCustom && !custom && !dirty ? (
         <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
       ) : (
-      <div className="overflow-x-auto rounded-xl bg-panel">
-        <Table className="table-fixed sm:min-w-[640px] max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:text-xs">
-          <TableHeader>
+      // No block around it, as the lists: lines the page's width. The roles stay under the top
+      // bar while the page scrolls, so a column can be told from the next one far down.
+      <div>
+        <table className={cn("w-full table-fixed text-sm max-sm:[&_td]:px-1 max-sm:[&_th]:px-0", PHONE_TABLE)}>
+          <TableHeader className="[&_th]:sticky [&_th]:top-14 [&_th]:z-[5] [&_th]:bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-0 max-sm:sticky max-sm:top-14 max-sm:z-[5]">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-auto w-[36%] py-2 pl-4! text-xs sm:w-[40%] font-normal text-muted-foreground align-bottom">{tr("权限")}</TableHead>
+              <TableHead className="h-auto w-[40%] py-2 max-sm:hidden"><span className="sr-only">{tr("权限")}</span></TableHead>
               {ROLES.map((r) => (
-                <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle", (dirtyRoles.includes(r) || hover === r) && "bg-muted")}>
+                <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle max-sm:text-[11px]", (dirtyRoles.includes(r) || hover === r) && "bg-[image:linear-gradient(var(--muted),var(--muted))]")}>
                   <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground max-sm:hidden" />}{ROLE_LABEL[r]}</span>
-                  {/* Who holds the role; an amber dot while the column has unsaved cells. */}
+                  {/* Who holds the role (on a phone, how many); an amber dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
-                    {dirtyRoles.includes(r) && <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />}{tr("{0} 人", [headcount.byRole[r] ?? 0])}
+                    {dirtyRoles.includes(r) && <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />}<span className="max-sm:hidden">{tr("{0} 人", [headcount.byRole[r] ?? 0])}</span><span className="sm:hidden">{headcount.byRole[r] ?? 0}</span>
                   </span>
                 </TableHead>
               ))}
@@ -387,20 +402,23 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={openGroups.includes(g.id)} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change(g.id)}
                 onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />
             })}
-        </Table>
+        </table>
       </div>
       )}
 
-      {/* The legend, as the reference: the locked column, and the unsaved dot while there is one. */}
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
-        <span className="inline-flex items-center gap-2"><Lock aria-hidden="true" className="size-4" />{tr("所有者始终拥有全部权限")}</span>
-        {dirty && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("未保存的改动")}</span>}
-      </p>
+      {/* The legend: the locked column, and the unsaved dot while there is one. 已修改 lists only
+          what differs from the defaults, so the owner's line is not said there. */}
+      {(!onlyCustom || dirty) && (
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
+          {!onlyCustom && <span className="inline-flex items-center gap-2"><Lock aria-hidden="true" className="size-4" />{tr("所有者始终拥有全部权限")}</span>}
+          {dirty && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("未保存的改动")}</span>}
+        </p>
+      )}
 
       {/* The save bar: floats at the foot while there are unsaved cells, as the sheet's footer.
           Sticky, so it sits over the table and settles under it at the page's end. */}
       {(dirty || saved) && (
-        <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 shadow-lg sm:gap-4 sm:px-5">
+        <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 sm:gap-4 sm:px-5">
           <div className="min-w-0 flex-1">
             {dirty ? (
               <>

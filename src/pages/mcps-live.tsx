@@ -11,8 +11,7 @@ import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/component
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
-import { StatusBadge } from "@/components/status"
+import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
@@ -120,7 +119,7 @@ function LiveMcpList() {
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
         </ListIcons>
-        {write && <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>}
+        {write && <Button aria-label={tr("添加 MCP")} onClick={() => setCustom(true)}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("添加 MCP")}</span></Button>}
       </ListToolbar>
       {catalogFailed && !showCatalogError && (
         <p className="text-xs text-muted-foreground">{tr("部分 MCP 目录暂时无法加载。")}</p>
@@ -138,12 +137,12 @@ function LiveMcpList() {
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, installed: !v.installed }))}>{expanded.installed ? tr("收起") : tr("显示全部 {0} 个", [installedRows.length])}</Button> : undefined}>
             {installedRows.slice(0, tools.searching || expanded.installed ? installedRows.length : 8).map((r) => {
               const s = mcpState(r.status, r.connected)
-              const issue = r.status === "failed" || r.status === "invalid" || !r.connected
+              const issue = (s.tone === "bad" || s.tone === "warn") && (r.detail || s.label)
               const source = SOURCE_LABEL[r.source] ?? r.source
               const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
-              const meta = issue ? r.detail || s.label : r.source === "custom" && host ? `${source} · ${host}` : source
-              return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} meta={meta} metaTone={issue ? "danger" : undefined}
-                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
+              const meta = r.source === "custom" && host ? `${source} · ${host}` : source
+              return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} {...stated(s, meta, issue)}
+                onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
                 menu={<RowMenu items={[
                   { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
                   ...(write ? ["separator" as const, { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : []),
@@ -243,7 +242,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
             <DialogDescription>
               {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <span className="whitespace-nowrap">{tr("「")}<button type="button" className="inline bg-transparent p-0 font-normal text-info underline decoration-info/35 underline-offset-4 hover:bg-transparent hover:decoration-info" onClick={() => close(true)}>{tr("可接入")}</button>{tr("」")}</span>
+            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowUpRight /></button>
             {tr("里安装。")}
           </DialogDescription>
         </DialogHeader>

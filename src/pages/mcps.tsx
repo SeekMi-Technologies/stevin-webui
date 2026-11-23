@@ -11,10 +11,9 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { StatusBadge } from "@/components/status"
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
-import { cn, TEXT_LINK } from "@/lib/utils"
+import { cn, TEXT_LINK, ICON_LINK } from "@/lib/utils"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
@@ -82,7 +81,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
         </ListIcons>
         {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
-        <Button onClick={() => setCustom(true)}><Plus data-icon="inline-start" />{tr("添加 MCP")}</Button>
+        <Button aria-label={tr("添加 MCP")} onClick={() => setCustom(true)}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("添加 MCP")}</span></Button>
       </ListToolbar>
       {!connected.length && !available.length && !tools.searching ? (
         <McpListEmpty discover={false} onAdd={() => setCustom(true)} />
@@ -96,7 +95,6 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
                   ? `${m.source} · ${(() => { try { return new URL(m.desc).host } catch { return m.desc } })()} · ${m.enabled}/${m.tools} ${tr("个工具已开启")}`
                   : `${m.source} · ${m.enabled}/${m.tools} ${tr("个工具已开启")}`}
                 metaTone={!m.connected ? "danger" : undefined}
-                status={m.connected ? <StatusBadge tone="ok">{tr("已连接")}</StatusBadge> : <StatusBadge tone="warn">{tr("未连接")}</StatusBadge>}
                 onOpen={() => openDetail("mcps", m.id)} menu={<RowMenu items={[
                   { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", m.id) },
                   { label: m.connected ? tr("重新连接") : tr("连接"), icon: m.connected ? RefreshCw : Plug },
@@ -177,7 +175,7 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
           <DialogDescription>
             {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <span className="whitespace-nowrap">{tr("「")}<button type="button" className="inline bg-transparent p-0 font-normal text-info underline decoration-info/35 underline-offset-4 hover:bg-transparent hover:decoration-info" onClick={() => close(true)}>{tr("可接入")}</button>{tr("」")}</span>
+            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowUpRight /></button>
             {tr("里安装。")}
           </DialogDescription>
         </DialogHeader>

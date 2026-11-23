@@ -39,8 +39,6 @@ import { useNavigationGuard } from "@/components/draft-guard"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
 import { ListSkeleton, intent } from "@/components/page-table"
 
-// The lists drawn with no column heads; their skeleton draws none either.
-const BARE_LISTS = new Set(["automations", "library", "people"])
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
 const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
@@ -461,7 +459,7 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton bare={BARE_LISTS.has(cur.id)} />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
+              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>

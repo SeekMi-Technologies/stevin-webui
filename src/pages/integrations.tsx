@@ -1,5 +1,5 @@
-import { byName, ItemCard, ItemGrid, ItemRow, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
-import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
+import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
+import { cn, ICON_LINK } from "@/lib/utils"
 import { useState } from "react"
 import { ArrowUpRight, BookOpen, ChartColumn, CirclePause, CirclePlay, Code, Eye, GitBranch, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
@@ -124,10 +124,11 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>
             {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((i) => {
               const state = stateOf(i)
-              const meta = i.status === "error" ? i.issue?.summary : i.status === "deprecated" ? i.desc : isBuiltin(i) ? tr("内置")
+              const issue = i.status === "error" && i.issue?.summary
+              const meta = isBuiltin(i) ? tr("内置")
                 : [i.caps ? tr("{0} 项能力", [i.caps]) : "", i.lastUsed ? tr("最近使用 {0}", [i.lastUsed]) : ""].filter(Boolean).join(" · ")
-              return <ItemRow key={i.id} media={<IntegrationLogo i={i} />} title={i.name} meta={meta} metaTone={i.status === "error" ? "danger" : undefined}
-                status={<StatusBadge tone={state.tone}>{state.label}</StatusBadge>} onOpen={() => openDetail("integrations", i.id)}
+              return <ItemRow key={i.id} media={<IntegrationLogo i={i} />} title={i.name} {...stated(state, meta, issue)}
+                onOpen={() => openDetail("integrations", i.id)}
                 menu={<RowMenu items={[
                   { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", i.id) },
                   ...(isBuiltin(i) ? [{ label: i.status === "off" ? tr("启用") : tr("停用"), icon: i.status === "off" ? CirclePlay : CirclePause, onSelect: () => set(i.id, i.status === "off" ? "connected" : "off") }] : [{ label: tr("重新连接"), icon: RefreshCw, onSelect: () => setConnecting(i) }, "separator" as const, { label: tr("断开连接"), icon: Unplug, destructive: true, onSelect: () => setDisconnecting(i) }]),
@@ -248,7 +249,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
               <Panel role="list">
                 {i.recentCalls.slice(0, 3).map((call) => (
                   <PanelRow key={`${call.time}-${call.taskId ?? call.title}`} role="listitem" className="justify-between gap-4">
-                    {call.taskId ? <a href={`/activity/${call.taskId}`} className={cn("min-w-0 truncate", TEXT_LINK)}>{call.title}</a> : <span className="min-w-0 truncate">{call.title}</span>}
+                    {call.taskId ? <a href={`/activity/${call.taskId}`} className={cn(ICON_LINK, "min-w-0")}><span className="truncate">{call.title}</span><ArrowUpRight /></a> : <span className="min-w-0 truncate">{call.title}</span>}
                     <time className="shrink-0 text-xs text-muted-foreground tabular-nums">{call.time}</time>
                   </PanelRow>
                 ))}

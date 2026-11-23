@@ -11,8 +11,7 @@ import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
-import { byName, IconTip, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
-import { StatusBadge } from "@/components/status"
+import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
@@ -28,8 +27,8 @@ import { api, ApiError, errorText } from "@/lib/api"
 import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
-import { stamp } from "@/lib/tasks"
-import { cn, TEXT_LINK } from "@/lib/utils"
+import { When } from "@/components/when"
+import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -115,8 +114,7 @@ function LiveSkillList() {
       {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
         const meta = s.title ? `${s.name} · ${s.blurb}` : s.blurb
         return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
-          meta={section === "others" ? `${s.owner} · ${meta}` : meta}
-          status={s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}
+          {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${s.owner} · ${meta}` : meta)}
           onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
             ...(section !== "others" && mayWrite(s) ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
@@ -142,7 +140,7 @@ function LiveSkillList() {
             </IconTip>
           )}
         </ListIcons>
-        {can("skills:write") && <Button onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
+        {can("skills:write") && <Button aria-label={tr("新建技能")} onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>}
       </ListToolbar>
       {!data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
         <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
@@ -153,7 +151,7 @@ function LiveSkillList() {
           {renderSection("team", tr("团队技能"))}
           {sectionRows("mine").length ? renderSection("mine", tr("我的技能")) : !tools.searching && (
             <ListSection id="mine" title={tr("我的技能")} count={0}>
-              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} {can("skills:write") && <Button variant="link" size="sm" className="h-auto p-0 text-inherit" onClick={() => navigate("skills/new")}>{tr("新建技能")}</Button>}</p>
+              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} {can("skills:write") && <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowUpRight /></button>}</p>
             </ListSection>
           )}
           {renderSection("others", tr("成员的技能"))}
@@ -165,7 +163,6 @@ function LiveSkillList() {
 }
 
 const REVISIONS_SHOWN = 5
-const when = (iso: string) => stamp(iso)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? iso
 
 function LiveSkill({ publisher, name, startEditing }: { publisher: string; name: string; startEditing: boolean }) {
   const queries = useQueryClient()
@@ -245,7 +242,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
         s.writable && s.content ? (
           <div className="flex flex-col gap-3">
             <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} bottomOffset={dirty ? 88 : 0} />
-            {dirty && <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 shadow-lg sm:gap-4 sm:px-5">
+            {dirty && <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 sm:gap-4 sm:px-5">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("有未保存的修改")}</p>
                 <p className="truncate text-xs text-muted-foreground max-sm:hidden">{tr("保存后成为新版本并立即生效。")}</p>
@@ -266,7 +263,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
           <Prop label={tr("范围|技能")}><span>{personal ? tr("个人技能") : tr("团队技能")}</span></Prop>
-          {current && <Prop label={tr("当前版本")}><span>{current.revision.slice(0, 10)}</span><span className="text-xs text-muted-foreground tabular-nums">{when(current.created)}</span></Prop>}
+          {current && <Prop label={tr("当前版本")}><span>{current.revision.slice(0, 10)}</span><When value={current.created} none={current.created} className="text-xs text-muted-foreground tabular-nums" /></Prop>}
           {s.required_by.length > 0 && <Prop label={tr("被这些依赖")}><div className="flex flex-wrap gap-1.5">{s.required_by.map((n) => <FactTag key={n}>{n}</FactTag>)}</div></Prop>}
         </Facts>
       }>
@@ -288,7 +285,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
               {(allRevisions ? s.revisions : s.revisions.slice(0, REVISIONS_SHOWN)).map((r) => <PanelRow key={r.revision} role="listitem">
                 <History className="size-4 shrink-0 text-muted-foreground" />
                 <span className="font-mono text-xs">{r.revision.slice(0, 10)}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{when(r.created)}</span>
+                <When value={r.created} none={r.created} className="text-xs text-muted-foreground tabular-nums" />
                 {r.active ? <FactTag className="ml-auto bg-background">{tr("当前")}</FactTag>
                   : s.writable && !foreign && <Button size="sm" variant="ghost" className="-mr-2 ml-auto" disabled={act.isPending} onClick={() => replaceFiles({ path: `${skillApi(s)}/revisions/${encodeURIComponent(r.revision)}/activate`, done: tr("已切回这个版本") })}>{tr("切回这个版本")}</Button>}
               </PanelRow>)}
