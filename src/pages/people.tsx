@@ -198,7 +198,7 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
           <Panel>
             <PanelRow className={row}>
               <span className="text-muted-foreground">{tr("角色")}</span>
-              {onRole ? <MenuSelect size="sm" align="end" value={m.role} label={tr("{0} 的角色", [m.name])} onValueChange={(v) => onRole(v as Role)}
+              {onRole ? <MenuSelect id="member-role" size="sm" align="end" value={m.role} label={tr("{0} 的角色", [m.name])} onValueChange={(v) => onRole(v as Role)}
                 options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} /> : <span>{ROLE_LABEL[m.role]}</span>}
             </PanelRow>
             {withAccounts && !pending && <PanelRow className={row}>
@@ -303,7 +303,15 @@ export function PeoplePage() {
   const [disabling, setDisabling] = useState<Person | null>(null)
   // A new role is asked about first, from ⋯ and from the member dialog alike.
   const [roling, setRoling] = useState<{ person: Person; next: Role } | null>(null)
-  const askRole = (p: Person, next: Role) => { if (next !== p.role) setRoling({ person: p, next }) }
+  // Its menu or select has closed by now, so focus goes back to the control it came from.
+  const roleOpener = useRef<HTMLElement | null>(null)
+  const askRole = (p: Person, next: Role, from: "row" | "dialog") => {
+    if (next === p.role) return
+    roleOpener.current = from === "dialog"
+      ? document.getElementById("member-role")
+      : document.querySelector<HTMLElement>(`[data-member-menu="${CSS.escape(String(keyOf(p)))}"] button`)
+    setRoling({ person: p, next })
+  }
   const [revoking, setRevoking] = useState<Person | null>(null)
   // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.
   const confirmCols = useIsMobile() ? 3 : 4
@@ -348,12 +356,12 @@ export function PeoplePage() {
   // ⋯ keeps every action the dialog has, under 查看详情: the role as a submenu, then the account's.
   const more = (p: Person) => {
     const acts = actionsOf(p)
-    return <RowMenu items={[
+    return <div data-member-menu={keyOf(p)} className="contents"><RowMenu items={[
       { label: tr("查看详情"), icon: Eye, onSelect: () => openMember(p) },
       ...(p.email ? [{ label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } }] : []),
-      ...(canSetRole(p) && !PENDING(p) ? ["separator" as const, { label: tr("修改角色"), icon: UserCog, sub: { value: p.role, options: ROLES.filter((r) => r !== "owner").map((r) => ({ value: r, label: ROLE_LABEL[r] })), onValueChange: (v: string) => askRole(p, v as Role) } }] : []),
+      ...(canSetRole(p) && !PENDING(p) ? ["separator" as const, { label: tr("修改角色"), icon: UserCog, sub: { value: p.role, options: ROLES.filter((r) => r !== "owner").map((r) => ({ value: r, label: ROLE_LABEL[r] })), onValueChange: (v: string) => askRole(p, v as Role, "row") } }] : []),
       ...(acts.length ? ["separator" as const, ...acts] : []),
-    ]} />
+    ]} /></div>
   }
   const actionsOf = (p: Person): MemberAction[] => {
     if (PENDING(p)) return canEdit ? [
@@ -562,9 +570,9 @@ export function PeoplePage() {
       {/* Opening an account on a roster row (or re-addressing an unused invitation): core mails
           a sign-in link to this address; no password is made. */}
       <MemberDialog open={viewOpen} person={viewed} pending={!!viewed && PENDING(viewed)} withAccounts={withAccounts} actions={viewed ? actionsOf(viewed) : []}
-        onRole={viewed && canSetRole(viewed) && !PENDING(viewed) ? (next) => askRole(viewed, next) : undefined} onClose={() => setViewOpen(false)} />
+        onRole={viewed && canSetRole(viewed) && !PENDING(viewed) ? (next) => askRole(viewed, next, "dialog") : undefined} onClose={() => setViewOpen(false)} />
       <AlertDialog open={!!roling} onOpenChange={(o) => !o && setRoling(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={(e) => { const el = roleOpener.current; if (el?.isConnected) { e.preventDefault(); el.focus() } }}>
           <AlertDialogHeader>
             <AlertDialogTitle>{roling && tr("把 {0} 改为{1}？", [roling.person.name || roling.person.email, ROLE_LABEL[roling.next]])}</AlertDialogTitle>
             <AlertDialogDescription>{roling && tr("从{0}改为{1}后，立即按「权限」页里{1}的权限生效。", [ROLE_LABEL[roling.person.role], ROLE_LABEL[roling.next]])}</AlertDialogDescription>
