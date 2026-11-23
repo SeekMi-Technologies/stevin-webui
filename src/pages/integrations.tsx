@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
-import { ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, Meta, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, Meta, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { integrations as seed, type Integration } from "@/data"
 import { lang, tr } from "@/i18n"
@@ -313,19 +313,19 @@ function DemoPluginConnectionInfo({ i, status, connected, appId, granted, caps, 
   const actions = connected ? headMoreItems && <HeadMore>{headMoreItems}</HeadMore> : connectAction && <Button variant="secondary" onClick={connectAction}>{tr("连接")}</Button>
   return (
     <ConnectionInfo name={i.name} status={status} actions={actions} hasRows={hasRows}>
-            {appId && <PanelRow className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+            {appId && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
               <span className="text-muted-foreground">App ID</span>
               <div className="flex min-w-0 items-center gap-2">
                 <span className="min-w-0 flex-1 break-all">{appId}</span>
-                <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={tr("复制")} onClick={async () => {
+                <Button variant="ghost" size="icon-xs" className="shrink-0 -my-[2px]" aria-label={tr("复制")} onClick={async () => {
                   try { await navigator.clipboard.writeText(appId); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
                 }}><Copy /></Button>
               </div>
             </PanelRow>}
-            {i.status === "connected" && i.lastUsed && <PanelRow className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+            {i.status === "connected" && i.lastUsed && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
               <span className="text-muted-foreground">{tr("上次使用")}</span><span>{i.lastUsed}</span>
             </PanelRow>}
-            {caps.length > 0 && <PanelRow className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+            {caps.length > 0 && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
               <span className="text-muted-foreground">{tr("能力")}</span>
               {connected
                 ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -334,7 +334,7 @@ function DemoPluginConnectionInfo({ i, status, connected, appId, granted, caps, 
                   </span>
                 : <span>{caps.map(([title]) => title).join(LIST_SEPARATOR)}</span>}
             </PanelRow>}
-            <PanelRow className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+            <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
               <span className="text-muted-foreground">{tr("登录|连接信息")}</span>
               <span>{tr(signInRequired ? "需要|登录" : "不需要|登录")}</span>
             </PanelRow>

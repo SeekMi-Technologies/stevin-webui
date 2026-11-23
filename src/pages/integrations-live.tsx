@@ -9,7 +9,7 @@ import { ArrowUpRight, Code, Copy, Eye, Globe, Package, RefreshCw, RotateCw, Sea
 import { toast } from "@/lib/toast"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
-import { ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -548,13 +548,12 @@ function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, si
   onPermissions: () => void
 }) {
   const copyable = new Set(["app_id", "mcp_server_id", "public_key"])
-  const rows: { key: string; label: string; value: React.ReactNode; copyValue?: string; align?: "center" | "start" }[] =
+  const rows: { key: string; label: string; value: React.ReactNode; copyValue?: string }[] =
     Object.entries(p.info).filter(([, value]) => !!value).map(([key, value]) => ({
       key,
       label: INFO_LABEL[key] ?? key,
       value,
       copyValue: copyable.has(key) ? value : undefined,
-      align: "center",
     }))
   const permissions = p.permissions ?? []
   const granted = permissions.filter((permission) => permission.state === "granted").length
@@ -566,7 +565,6 @@ function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, si
         {tools.tools.map((tool) => toolName(p, tool.slug)).join(LIST_SEPARATOR)}
       </MeasuredClamp>
     </div>,
-    align: "start",
   })
   const showCapabilities = connected ? hasCapabilities : permissions.length > 0
   if (showCapabilities) rows.push({
@@ -578,24 +576,22 @@ function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, si
           <button type="button" className={cn("rounded-sm text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={onPermissions}>{tr("查看")}</button>
         </span>
       : <span>{permissions.map((permission) => capability(permission)[0]).join(LIST_SEPARATOR)}</span>,
-    align: "start",
   })
   rows.push({
     key: "login",
     label: tr("登录|连接信息"),
     value: tr(signInRequired ? "需要|登录" : "不需要|登录"),
-    align: "center",
   })
   const hasRows = rows.length > 0
   const actions = connected ? headMoreItems && <HeadMore>{headMoreItems}</HeadMore> : connectAction
   return (
     <ConnectionInfo name={p.title} status={status} actions={actions} hasRows={hasRows}>
-      {rows.map((row) => <PanelRow key={row.key} className={cn("grid grid-cols-[8rem_minmax(0,1fr)] gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]", row.align === "center" ? "items-center" : "items-start")}>
+      {rows.map((row) => <PanelRow key={row.key} className={cn(CONNECTION_ROW, "items-start")}>
         <span className="text-muted-foreground">{row.label}</span>
         {row.copyValue !== undefined
           ? <div className="flex min-w-0 items-center gap-2">
               <span className="min-w-0 flex-1 break-all">{row.value}</span>
-              <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={tr("复制")} onClick={async () => {
+              <Button variant="ghost" size="icon-xs" className="shrink-0 -my-[2px]" aria-label={tr("复制")} onClick={async () => {
                 try { await navigator.clipboard.writeText(row.copyValue!); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
               }}><Copy /></Button>
             </div>

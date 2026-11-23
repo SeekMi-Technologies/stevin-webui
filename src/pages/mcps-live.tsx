@@ -8,7 +8,7 @@ import { ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Plus, Power, Refre
 import { toast } from "@/lib/toast"
 
 import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
-import { ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
 import { byName, IconTip, InlineEmpty, ItemCard, ItemGrid, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
@@ -28,7 +28,7 @@ import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
 import { ACCESS, mcpNameFromUrl, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
-import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
+import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -379,9 +379,10 @@ function LiveMcp({ id }: { id: string }) {
     const links: React.ReactNode[] = []
     if (m.homepage) {
       const host = (() => { try { return new URL(m.homepage).host } catch { return m.homepage } })()
-      links.push(<a key="homepage" href={m.homepage} target="_blank" rel="noopener" className={cn("w-fit [overflow-wrap:anywhere]", TEXT_LINK)}>{host}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>)
+      const split = Math.max(host.lastIndexOf("."), 0)
+      links.push(<a key="homepage" href={m.homepage} target="_blank" rel="noopener" className={WRAP_LINK}><span>{host.slice(0, split)}</span><span className="whitespace-nowrap">{host.slice(split)}<ArrowUpRight /></span></a>)
     }
-    if (m.auth?.guide_url) links.push(<a key="guide" href={m.auth.guide_url} target="_blank" rel="noopener" className={cn("w-fit", TEXT_LINK)}>{tr("接入说明")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>)
+    if (m.auth?.guide_url) links.push(<a key="guide" href={m.auth.guide_url} target="_blank" rel="noopener" className={WRAP_LINK}><span className="whitespace-nowrap">{tr("接入说明")}<ArrowUpRight /></span></a>)
     return links.length ? <Prop label={tr("更多信息")}>{links}</Prop> : null
   })()
   const connectionStatus = !m.installed ? { tone: "idle" as const, label: tr("未连接") }
@@ -401,13 +402,13 @@ function LiveMcp({ id }: { id: string }) {
         ? <Button variant="secondary" disabled={connecting} onClick={scrollToConnect}>{tr("连接")}</Button>
         : null
   const connectionRows: React.ReactNode[] = []
-  if (m.connected) connectionRows.push(<PanelRow key="account" className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+  if (m.connected) connectionRows.push(<PanelRow key="account" className={cn(CONNECTION_ROW, "items-start")}>
     <span className="text-muted-foreground">{tr("账号")}</span><span className="min-w-0 break-all">{m.credential}</span>
   </PanelRow>)
   groups.forEach((group, index) => {
     const key = `${group.access}-${index}`
     const expanded = expandedToolGroups[key] ?? false
-    connectionRows.push(<PanelRow key={`tools-${key}`} className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+    connectionRows.push(<PanelRow key={`tools-${key}`} className={cn(CONNECTION_ROW, "items-start")}>
       <span className="text-muted-foreground">{tr("{0}工具", [ACCESS[group.access]?.label ?? group.access])}</span>
       <div className="min-w-0">
         <MeasuredClamp clampClassName="line-clamp-3" expanded={expanded} after={(truncated) => m.installed
@@ -419,7 +420,7 @@ function LiveMcp({ id }: { id: string }) {
       </div>
     </PanelRow>)
   })
-  connectionRows.push(<PanelRow key="login" className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+  connectionRows.push(<PanelRow key="login" className={cn(CONNECTION_ROW, "items-start")}>
     <span className="text-muted-foreground">{tr("登录|连接信息")}</span>
     <span>{tr(m.auth && m.needs_credential ? "需要|登录" : "不需要|登录")}</span>
   </PanelRow>)
@@ -428,6 +429,7 @@ function LiveMcp({ id }: { id: string }) {
       <DetailHead
         media={<LogoImg src={m.logo} size="lg" fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
         title={m.title}
+        meta={<><span>{SOURCE_LABEL[m.source] ?? m.source}</span>{m.summary && <span>{m.summary}</span>}</>}
         status={m.installed ? { tone: s.tone, label: s.label } : undefined}
         actions={m.installed
           ? write && headMoreItems && <HeadMore>{headMoreItems}</HeadMore>

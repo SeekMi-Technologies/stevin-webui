@@ -28,7 +28,7 @@ import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
 import { When } from "@/components/when"
-import { cn, ICON_LINK, MUTED_LINK } from "@/lib/utils"
+import { cn, ICON_LINK, MUTED_LINK, WRAP_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -239,7 +239,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<span className="block min-w-0 truncate">{s.title && s.title !== s.name && <><span className="font-mono">{s.name}</span> · </>}{personal ? tr("个人技能") : tr("团队技能")} · {s.blurb}</span>}
+        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{s.blurb}</span></>}
         status={{ tone: s.enabled ? "ok" : "idle", label: tr(s.enabled ? "已启用" : "已停用") }}
         actions={s.writable ? <>
           <HeadMore>
@@ -276,7 +276,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
           <Prop label={tr("来源")}>{personal
             ? personalOwner ? <span>{tr("{0} 的个人技能", [personalOwner])}</span> : <span>{tr("本工作区")}</span>
             : repositoryUrl && repo
-              ? <a className={ICON_LINK} href={repositoryUrl} target="_blank" rel="noopener">github.com/{repo}<ArrowUpRight /></a>
+              ? <a className={WRAP_LINK} href={repositoryUrl} target="_blank" rel="noopener"><span>github.com/{repo.slice(0, repo.lastIndexOf("/") + 1)}</span><span className="whitespace-nowrap">{repo.slice(repo.lastIndexOf("/") + 1)}<ArrowUpRight /></span></a>
               : <span>{tr("本工作区")}</span>}
           </Prop>
           <Prop label={tr("权限")}>
@@ -288,18 +288,18 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
         </Facts>
       }>
           {s.blurb && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.blurb}</p>}
-          {s.ref_files.length > 0 && <Section title={tr("补充资料")}>
+          <Section title={tr("技能|技能详情")}>
             <Panel role="list">
-              {s.ref_files.map((f) => <PanelRow key={f.name} role="listitem" className="p-0">
-                <button type="button" className="group/file flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(f.name); setTab("files") }}>
+              <PanelRow role="listitem" className="p-0">
+                <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(undefined); setTab("files") }}>
                   <FileText className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 truncate font-mono text-xs">{f.name}</span>
-                  {f.name.endsWith(".py") && <FactTag className="bg-background">{tr("沙箱脚本")}</FactTag>}
+                  <span className="max-w-[40%] shrink-0 truncate">{s.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.blurb}</span>
                   <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
                 </button>
-              </PanelRow>)}
+              </PanelRow>
             </Panel>
-          </Section>}
+          </Section>
           {s.revisions.length > 1 && <Section title={tr("版本")} hint={tr("{0} 个", [s.revisions.length])}>
             <Panel role="list">
               {(allRevisions ? s.revisions : s.revisions.slice(0, REVISIONS_SHOWN)).map((r) => <PanelRow key={r.revision} role="listitem">

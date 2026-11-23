@@ -11,9 +11,9 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
-import { cn, TEXT_LINK, ICON_LINK } from "@/lib/utils"
+import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
@@ -261,9 +261,10 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
     const links: React.ReactNode[] = []
     if (m.homepage) {
       const host = (() => { try { return new URL(m.homepage).host } catch { return m.homepage } })()
-      links.push(<a key="homepage" href={m.homepage} target="_blank" rel="noopener" className={cn("w-fit [overflow-wrap:anywhere]", TEXT_LINK)}>{host}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>)
+      const split = Math.max(host.lastIndexOf("."), 0)
+      links.push(<a key="homepage" href={m.homepage} target="_blank" rel="noopener" className={WRAP_LINK}><span>{host.slice(0, split)}</span><span className="whitespace-nowrap">{host.slice(split)}<ArrowUpRight /></span></a>)
     }
-    if (m.auth?.guide_url) links.push(<a key="guide" href={m.auth.guide_url} target="_blank" rel="noopener" className={cn("w-fit", TEXT_LINK)}>{tr("接入说明")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>)
+    if (m.auth?.guide_url) links.push(<a key="guide" href={m.auth.guide_url} target="_blank" rel="noopener" className={WRAP_LINK}><span className="whitespace-nowrap">{tr("接入说明")}<ArrowUpRight /></span></a>)
     return links.length ? <Prop label={tr("更多信息")}>{links}</Prop> : null
   })()
   const headMoreItems = installed ? <>
@@ -281,12 +282,12 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       ? <HeadMore>{headMoreItems}</HeadMore>
       : <Button variant="secondary" onClick={() => toast(tr("正在连接 {0}", [m.name]))}>{tr("连接")}</Button>
   const connectionRows: React.ReactNode[] = []
-  if (installed && m.connected) connectionRows.push(<PanelRow key="account" className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+  if (installed && m.connected) connectionRows.push(<PanelRow key="account" className={cn(CONNECTION_ROW, "items-start")}>
     <span className="text-muted-foreground">{tr("账号")}</span><span className="min-w-0 break-all">{m.credential ?? ""}</span>
   </PanelRow>)
   groups.forEach((group) => {
     const expanded = expandedToolGroups[group.id] ?? false
-    connectionRows.push(<PanelRow key={`tools-${group.id}`} className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+    connectionRows.push(<PanelRow key={`tools-${group.id}`} className={cn(CONNECTION_ROW, "items-start")}>
       <span className="text-muted-foreground">{tr("{0}工具", [group.label])}</span>
       <div className="min-w-0">
         <MeasuredClamp clampClassName="line-clamp-3" expanded={expanded} after={(truncated) => installed
@@ -298,7 +299,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       </div>
     </PanelRow>)
   })
-  connectionRows.push(<PanelRow key="login" className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+  connectionRows.push(<PanelRow key="login" className={cn(CONNECTION_ROW, "items-start")}>
     <span className="text-muted-foreground">{tr("登录|连接信息")}</span>
     <span>{tr(m.auth && m.needs_credential ? "需要|登录" : "不需要|登录")}</span>
   </PanelRow>)
@@ -307,7 +308,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       <DetailHead
         media={BRAND_ICONS[m.id] ? <LogoBrand icon={BRAND_ICONS[m.id]} size="lg" /> : <Server className="size-5" />}
         title={m.name}
-        meta={<span>{tr("{0} 个工具", [m.tools])}</span>}
+        meta={<><span>{m.source}</span>{m.desc && !/^https?:\/\//i.test(m.desc) && <span>{m.desc}</span>}</>}
         status={installed ? m.connected ? { tone: "ok", label: tr("已连接") } : { tone: "warn", label: tr("未连接") } : undefined}
         actions={installed ? <HeadMore>{headMoreItems}</HeadMore> : <Button onClick={onInstall}>{tr("添加")}</Button>}
       />

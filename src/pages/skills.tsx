@@ -202,7 +202,7 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<span className="block min-w-0 truncate">{s.title && s.title !== s.name && <><span className="font-mono">{s.name}</span> · </>}{personal ? tr("个人技能") : tr("团队技能")} · {s.what}</span>}
+        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{s.what}</span></>}
         status={{ tone: s.on ? "ok" : "idle", label: s.on ? tr("已启用") : tr("已停用") }}
         actions={<HeadMore>
           <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
@@ -235,18 +235,18 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
         </Facts>
       }>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.what}</p>
-        {files.length > 0 && <Section title={tr("补充资料")}>
+        <Section title={tr("技能|技能详情")}>
           <Panel role="list">
-            {files.map((f) => <PanelRow key={f.key} role="listitem" className="p-0">
-              <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(f.name); setTab("files") }}>
+            <PanelRow role="listitem" className="p-0">
+              <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(undefined); setTab("files") }}>
                 <FileText className="size-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 truncate font-mono text-xs">{f.name}</span>
-                {f.name.endsWith(".py") && <FactTag className="bg-background">{tr("沙箱脚本")}</FactTag>}
+                <span className="max-w-[40%] shrink-0 truncate">{s.name}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.what}</span>
                 <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
               </button>
-            </PanelRow>)}
+            </PanelRow>
           </Panel>
-        </Section>}
+        </Section>
       </DetailGrid>}
     </div>
   )
