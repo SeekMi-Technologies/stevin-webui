@@ -596,7 +596,7 @@ function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, si
           ? <div className="flex min-w-0 items-center gap-2">
               <span className="min-w-0 flex-1 break-all">{row.value}</span>
               <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={tr("复制")} onClick={async () => {
-                try { await navigator.clipboard.writeText(row.copyValue!); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
+                try { await navigator.clipboard.writeText(row.copyValue!); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
               }}><Copy /></Button>
             </div>
           : typeof row.value === "string" ? <span className="min-w-0 break-all">{row.value}</span> : row.value}

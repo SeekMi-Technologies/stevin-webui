@@ -318,7 +318,7 @@ function DemoPluginConnectionInfo({ i, status, connected, appId, granted, caps, 
               <div className="flex min-w-0 items-center gap-2">
                 <span className="min-w-0 flex-1 break-all">{appId}</span>
                 <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={tr("复制")} onClick={async () => {
-                  try { await navigator.clipboard.writeText(appId); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
+                  try { await navigator.clipboard.writeText(appId); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
                 }}><Copy /></Button>
               </div>
             </PanelRow>}
