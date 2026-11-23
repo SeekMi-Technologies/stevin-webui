@@ -5,7 +5,7 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, Code, Copy, Eye, Package, Plug, RefreshCw, RotateCw, Search, Unplug, X, type LucideIcon } from "lucide-react"
+import { ArrowUpRight, Code, Copy, Eye, Globe, Package, Plug, RefreshCw, RotateCw, Search, Unplug, X, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
@@ -44,6 +44,7 @@ const ABOUT: Record<string, [string, string]> = {
   github: ["GitHub", "处理 issue、PR，查阅仓库内容。"],
   code_exec: ["代码执行", "让 Stevin 编写并运行一小段 Python 程序，对已有的数据做计算。"],
   code_packages: ["安装软件包", "程序需要某个库时，让 Stevin 在代码沙箱里安装 Python 软件包。"],
+  stevin_tools: ["Stevin 自带工具", "Stevin 自带的工具，不需要连接账号：搜索公开网页、读取网页内容。默认开启；不需要的可以单独关闭，比如你已经接入了自己的搜索。"],
 }
 const localized = (p: Provider): Provider => {
   const presentation = p.id === "slack" ? { ...p, logo: slackLogo } : p
@@ -74,7 +75,7 @@ const FIELD: Record<string, { label: string; placeholder?: string; secret?: bool
 }
 const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.includes("secret") }
 const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
-const BUILTIN_ICON: Record<string, LucideIcon> = { code_exec: Code, code_packages: Package }
+const BUILTIN_ICON: Record<string, LucideIcon> = { code_exec: Code, code_packages: Package, stevin_tools: Globe }
 const logoFallback = (p: Provider) => {
   const Icon = BUILTIN_ICON[p.id]
   return Icon ? <Icon /> : p.title.slice(0, 1)
@@ -104,12 +105,12 @@ function useConnect(id: string) {
 // What kind of thing a plugin is: a place people talk to Stevin, tools it can call, or something
 // built in.
 function kindOf(p: Provider): string {
-  if (p.id === "code_exec" || p.id === "code_packages") return tr("内置")
+  if (p.id in BUILTIN_ICON) return tr("内置")
   return p.kind === "channel" ? tr("聊天渠道") : p.kind === "toolkit" ? tr("工具") : ""
 }
 // The grey line under a plugin's name in a list: its kind and how much it can do.
 function metaOf(p: Provider): string {
-  return [kindOf(p), p.id !== "code_exec" && p.id !== "code_packages" && p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
+  return [kindOf(p), !(p.id in BUILTIN_ICON) && p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
 }
 
 export function LiveIntegrationsPage({ sub }: { sub?: string }) {
@@ -193,7 +194,7 @@ function LiveIntegration({ id }: { id: string }) {
   })
   const [disconnecting, setDisconnecting] = React.useState(false)
   const [tab, setTab] = React.useState<"overview" | "tools" | "capabilities">("overview")
-  const hasTools = !!query.data?.connected && !!query.data.has_tool_catalog && can("tools:read")
+  const hasTools = !!query.data?.connected && (!!query.data.has_tool_catalog || !!query.data.tool_choice) && can("tools:read")
   const tools = useQuery({ queryKey: ["integrations", "tools", id], queryFn: () => api<ToolSurface>(`/api/${id}/tools`), staleTime: 60_000, enabled: hasTools })
   // Core's page probes the live granted scopes once on load; the poll then reads what it stored.
   const probed = React.useRef(false)
@@ -546,7 +547,8 @@ const TOOLS_SHOWN = 50
 function Tools({ p, write }: { p: Provider; write: boolean }) {
   const queries = useQueryClient()
   const key = ["integrations", "tools", p.id]
-  const query = useQuery({ queryKey: key, queryFn: () => api<ToolSurface>(`/api/${p.id}/tools`), staleTime: 60_000 })
+  const load = () => api<ToolSurface>(`/api/${p.id}/tools`)
+  const query = useQuery({ queryKey: key, queryFn: load, staleTime: 60_000 })
   const [draft, setDraft] = React.useState<Set<string> | null>(null)
   const [q, setQ] = React.useState("")
   const [filter, setFilter] = React.useState("on")
@@ -559,7 +561,13 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const found = finding || !!q
   const unfind = () => { setQ(""); setFinding(false) }
   const save = useMutation({
-    mutationFn: (tools: string[] | null) => api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } }),
+    // The list may be a minute old and a save sends the whole selection, so the switches this
+    // person moved are laid over what is saved now: a tool someone else just turned off stays off.
+    mutationFn: async (moved: Record<string, boolean> | null) => {
+      const now = moved && await queries.fetchQuery({ queryKey: key, queryFn: load, staleTime: 0 })
+      const tools = now && moved ? now.tools.filter((t) => moved[t.slug] ?? t.enabled).map((t) => t.slug) : null
+      return api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } })
+    },
     onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast(tr("已保存")) },
     onError: (e) => toast.error(errorText(e)),
   })
@@ -569,7 +577,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const changed = draft ? all.filter((t) => draft.has(t.slug) !== saved.has(t.slug)).length : 0
   const needle = q.trim().toLowerCase()
   // The tabs sort by what is saved, so a row stays put while it is being switched.
-  const shown = all.filter((t) => (filter === "all" || (filter === "on") === saved.has(t.slug) || (draft?.has(t.slug) ?? false) !== saved.has(t.slug))
+  const shown = all.filter((t) => (filter === "all" || (filter === "on") === saved.has(t.slug) || (!!draft && draft.has(t.slug) !== saved.has(t.slug)))
     && (!needle || t.slug.toLowerCase().includes(needle) || t.description.toLowerCase().includes(needle)))
   const toggle = (slug: string) => { const next = new Set(on); if (next.has(slug)) next.delete(slug); else next.add(slug); setDraft(next.size === saved.size && [...next].every((x) => saved.has(x)) ? null : next) }
   // GITHUB_CREATE_AN_ISSUE reads as "Create an issue"; the slug itself stays underneath.
@@ -618,7 +626,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
           {draft && <div className="sticky bottom-4 z-10 flex items-center gap-2 rounded-xl border bg-popover py-2 pr-2 pl-4">
             <span className="min-w-0 text-sm">{draft.size === 0 ? tr("至少保留一个工具") : tr("{0} 项更改未保存", [changed])}</span>
             <Button size="sm" variant="secondary" className="ml-auto" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>
-            <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate([...draft])}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
+            <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate(Object.fromEntries(all.filter((t) => draft.has(t.slug) !== saved.has(t.slug)).map((t) => [t.slug, draft.has(t.slug)])))}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
           </div>}
         </>}
     </div>
