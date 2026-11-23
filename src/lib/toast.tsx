@@ -20,7 +20,7 @@ const createToast = (
   defaultDuration?: number,
 ) => (message: ToastMessage, options?: ToastOptions) => {
   const { link, ...sonnerOptions } = options ?? {}
-  const id = link ? sonnerOptions.id ?? crypto.randomUUID() : sonnerOptions.id
+  let id = sonnerOptions.id
   const description = link ? (() => {
     const desc = typeof sonnerOptions.description === "function"
       ? sonnerOptions.description()
@@ -32,7 +32,7 @@ const createToast = (
         <button
           type="button"
           className={cn(ICON_LINK, "shrink-0 text-[13px] rounded-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border")}
-          onClick={() => { link.onClick(); sonner.dismiss(id) }}
+          onClick={() => { link.onClick(); if (id !== undefined) sonner.dismiss(id) }}
         >
           {link.label}<ArrowUpRight aria-hidden />
         </button>
@@ -40,12 +40,12 @@ const createToast = (
     )
   })() : withTooltip(sonnerOptions.description)
 
-  return method(withTooltip(message), {
+  id = method(withTooltip(message), {
     ...sonnerOptions,
-    id,
     duration: sonnerOptions.duration ?? defaultDuration,
     description,
   })
+  return id
 }
 
 const createPromiseToast = <T,>(promise: Promise<T> | (() => Promise<T>), options?: PromiseOptions<T>) => {
