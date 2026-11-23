@@ -537,7 +537,8 @@ const TOOLS_SHOWN = 50
 function Tools({ p, write }: { p: Provider; write: boolean }) {
   const queries = useQueryClient()
   const key = ["integrations", "tools", p.id]
-  const query = useQuery({ queryKey: key, queryFn: () => api<ToolSurface>(`/api/${p.id}/tools`), staleTime: 60_000 })
+  const load = () => api<ToolSurface>(`/api/${p.id}/tools`)
+  const query = useQuery({ queryKey: key, queryFn: load, staleTime: 60_000 })
   const [draft, setDraft] = React.useState<Set<string> | null>(null)
   const [q, setQ] = React.useState("")
   const [filter, setFilter] = React.useState("on")
@@ -550,7 +551,13 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const found = finding || !!q
   const unfind = () => { setQ(""); setFinding(false) }
   const save = useMutation({
-    mutationFn: (tools: string[] | null) => api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } }),
+    // The list may be a minute old and a save sends the whole selection, so the switches this
+    // person moved are laid over what is saved now: a tool someone else just turned off stays off.
+    mutationFn: async (moved: Record<string, boolean> | null) => {
+      const now = moved && await queries.fetchQuery({ queryKey: key, queryFn: load, staleTime: 0 })
+      const tools = now && moved ? now.tools.filter((t) => moved[t.slug] ?? t.enabled).map((t) => t.slug) : null
+      return api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } })
+    },
     onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast(tr("已保存")) },
     onError: (e) => toast.error(errorText(e)),
   })
@@ -611,7 +618,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
             {draft && <div className="flex items-center gap-2 border-t bg-muted/30 px-5 py-3">
               <span className="text-sm">{draft.size === 0 ? tr("至少保留一个工具") : tr("{0} 项更改未保存", [changed])}</span>
               <Button size="sm" variant="ghost" className="ml-auto" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>
-              <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate([...draft])}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
+              <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate(Object.fromEntries(all.filter((t) => draft.has(t.slug) !== saved.has(t.slug)).map((t) => [t.slug, draft.has(t.slug)])))}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
             </div>}
           </div>
         </>}
