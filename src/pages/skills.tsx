@@ -194,12 +194,15 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
     setEdit(null)
     toast.success(tr("已保存"), { description: s.title || s.name })
   }
+  const personal = s.team === undefined
+    ? s.section === "mine" || s.section === "others"
+    : !s.team
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<>{s.title && <span className="font-mono">{s.name}</span>}{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{files.length > 0 && <span>{tr("{0} 份补充资料", [files.length])}</span>}</>}
+        meta={<span className="block min-w-0 truncate">{s.title && s.title !== s.name && <><span className="font-mono">{s.name}</span> · </>}{personal ? tr("个人技能") : tr("团队技能")} · {s.what}</span>}
         status={{ tone: s.on ? "ok" : "idle", label: s.on ? tr("已启用") : tr("已停用") }}
         actions={<HeadMore>
           <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
@@ -223,17 +226,16 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
-          <Prop label={tr("标识")}><span className="break-all">{s.id}</span></Prop>
+          <Prop label={tr("来源")}>{personal && s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("本工作区")}</Prop>
           <Prop label={tr("权限")}>
             {s.access.length ? <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <FactTag key={a}><ShieldCheck />{a}</FactTag>)}</div>
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
-          <Prop label={tr("范围|技能")}><span>{s.team ? tr("团队技能") : tr("本工作区")}</span></Prop>
           <Prop label={tr("更新于")}><span className="tabular-nums">{dayOf(new Date(2026, 9, 14 + (s.id.length % 10)), false)}</span></Prop>
         </Facts>
       }>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.what}</p>
-        {files.length > 0 && <Section title={tr("补充资料")} hint={tr("{0} 份，按需读取", [files.length])}>
+        {files.length > 0 && <Section title={tr("补充资料")}>
           <Panel role="list">
             {files.map((f) => <PanelRow key={f.key} role="listitem" className="p-0">
               <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(f.name); setTab("files") }}>

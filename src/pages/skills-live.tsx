@@ -28,7 +28,7 @@ import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
 import { When } from "@/components/when"
-import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
+import { cn, ICON_LINK, MUTED_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -36,6 +36,17 @@ import { ScrollBox } from "@/components/scroll-box"
 
 const skillQuery = (id: { publisher: string; name: string }, owner: string) => ({ queryKey: ["skills", "one", id.publisher, id.name, owner, lang], queryFn: () => api<SkillDetail>(`${skillApi(id, owner)}${owner ? "&" : "?"}lang=${lang}`) })
 const ownerParam = () => new URLSearchParams(window.location.search).get("owner") ?? ""
+const githubSource = (url: string) => {
+  try {
+    const parsed = new URL(url)
+    if (parsed.hostname !== "github.com") return null
+    const [owner, repo, ...path] = parsed.pathname.split("/").filter(Boolean)
+    if (!owner || !repo) return null
+    return { repo: `${owner}/${repo}`, url: path.length ? url : `https://github.com/${owner}/${repo}` }
+  } catch {
+    return null
+  }
+}
 
 // A write core answers with 428 needs the person to confirm what it ships (.py helpers that run
 // in every member's sandbox): ask, then send it again with confirm_code.
@@ -155,7 +166,7 @@ function LiveSkillList() {
             </ListSection>
           )}
           {renderSection("others", tr("成员的技能"))}
-          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", TEXT_LINK)} href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
+          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", MUTED_LINK)} href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
         </div>
       )}
     </div>
@@ -169,6 +180,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   const owner = ownerParam()
   const id = { publisher, name }
   const detail = useQuery(skillQuery(id, owner))
+  const skillsIndex = useQuery(skillsListQuery(lang))
   const refresh = () => queries.invalidateQueries({ queryKey: ["skills"] })
   const consent = useConsent()
   const [edit, setEdit] = React.useState<{ content: string; refs: { key: number; name: string; text: string }[] } | null>(null)
@@ -200,7 +212,11 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   )
   if (!s) return <DetailSkeleton />
   const personal = s.publisher === "person"
+  const personalOwner = s.owner || owner
   const current = s.revisions.find((r) => r.active)
+  const github = githubSource(s.url)
+  const repo = skillsIndex.data?.repo.replace(/^github\.com\//, "") || github?.repo
+  const repositoryUrl = github?.url || (repo ? `https://github.com/${repo}` : undefined)
   // Another member's personal skill (?owner=): core reads, edits and publishes it for an
   // administrator, but its switch, rollback, unpin and delete only address the caller's own —
   // offering them here would act on the administrator's skill of the same name.
@@ -223,7 +239,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<>{s.title && <span className="font-mono">{s.name}</span>}{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}</>}
+        meta={<span className="block min-w-0 truncate">{s.title && s.title !== s.name && <><span className="font-mono">{s.name}</span> · </>}{personal ? tr("个人技能") : tr("团队技能")} · {s.blurb}</span>}
         status={{ tone: s.enabled ? "ok" : "idle", label: tr(s.enabled ? "已启用" : "已停用") }}
         actions={s.writable ? <>
           <HeadMore>
@@ -257,18 +273,22 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
-          <Prop label={tr("标识")}><span className="break-all">{s.publisher}/{s.name}</span></Prop>
+          <Prop label={tr("来源")}>{personal
+            ? personalOwner ? <span>{tr("{0} 的个人技能", [personalOwner])}</span> : <span>{tr("本工作区")}</span>
+            : repositoryUrl && repo
+              ? <a className={ICON_LINK} href={repositoryUrl} target="_blank" rel="noopener">github.com/{repo}<ArrowUpRight /></a>
+              : <span>{tr("本工作区")}</span>}
+          </Prop>
           <Prop label={tr("权限")}>
             {s.scopes.length ? <div className="flex flex-wrap gap-1.5">{s.scopes.map((a) => <FactTag key={a} className="font-mono"><ShieldCheck />{a}</FactTag>)}</div>
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
-          <Prop label={tr("范围|技能")}><span>{personal ? tr("个人技能") : tr("团队技能")}</span></Prop>
-          {current && <Prop label={tr("当前版本")}><span>{current.revision.slice(0, 10)}</span><When value={current.created} none={current.created} className="text-xs text-muted-foreground tabular-nums" /></Prop>}
+          {current && <Prop label={tr("版本")}><span className="whitespace-nowrap"><span className="font-mono">{current.revision.slice(0, 10)}</span> <span className="text-xs text-muted-foreground">(<When value={current.created} none={current.created} dateOnly className="text-muted-foreground tabular-nums" />)</span></span></Prop>}
           {s.required_by.length > 0 && <Prop label={tr("被这些依赖")}><div className="flex flex-wrap gap-1.5">{s.required_by.map((n) => <FactTag key={n}>{n}</FactTag>)}</div></Prop>}
         </Facts>
       }>
           {s.blurb && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.blurb}</p>}
-          {s.ref_files.length > 0 && <Section title={tr("补充资料")} hint={tr("{0} 份，按需读取", [s.ref_files.length])}>
+          {s.ref_files.length > 0 && <Section title={tr("补充资料")}>
             <Panel role="list">
               {s.ref_files.map((f) => <PanelRow key={f.name} role="listitem" className="p-0">
                 <button type="button" className="group/file flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(f.name); setTab("files") }}>
