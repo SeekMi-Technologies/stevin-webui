@@ -21,6 +21,7 @@ import { StatusIcon, type Tone } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -163,7 +164,7 @@ function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
 
 // Every item has its · in a fixed 12-wide box; the row starts 12 to the left inside a clipped box
 // so the first separator (and one at the start of a wrapped line) falls outside.
-const Meta = ({ children, className }: { children: React.ReactNode; className?: string }) => (
+export const Meta = ({ children, className }: { children: React.ReactNode; className?: string }) => (
   <div className="overflow-hidden">
     <div className={cn("-ml-3 flex min-w-0 flex-wrap items-center text-xs text-muted-foreground [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']", className)}>{children}</div>
   </div>
@@ -269,6 +270,64 @@ export function Panel({ className, asChild, ...props }: React.ComponentProps<"di
 export function PanelRow({ className, asChild, ...props }: React.ComponentProps<"div"> & { asChild?: boolean }) {
   const Comp = asChild ? Slot.Root : "div"
   return <Comp className={cn("flex min-h-12 min-w-0 items-center gap-3 border-t py-2 first:border-t-0", className)} {...props} />
+}
+
+export function ConnectionInfo({ name, status, actions, hint, hasRows, children }: {
+  name: React.ReactNode
+  status: { tone: Tone; label: React.ReactNode }
+  actions?: React.ReactNode
+  hint?: React.ReactNode
+  hasRows: boolean
+  children?: React.ReactNode
+}) {
+  const [open, setOpen] = React.useState(true)
+  return (
+    <Section title={tr("连接信息")} hint={hint}>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <Panel>
+          <PanelRow data-connection-info-header="" className="gap-3 py-3">
+            <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                {status.tone === "ok" && <Check className="size-4" />}
+                {status.label}
+              </span>
+              {actions}
+              {hasRows && <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open}>
+                  {open ? <ChevronUp /> : <ChevronDown />}
+                </Button>
+              </CollapsibleTrigger>}
+            </div>
+          </PanelRow>
+          {hasRows && <CollapsibleContent>{children}</CollapsibleContent>}
+        </Panel>
+      </Collapsible>
+    </Section>
+  )
+}
+
+export function MeasuredClamp({ children, clampClassName, expanded = false, after }: {
+  children: React.ReactNode
+  clampClassName: string
+  expanded?: boolean
+  after?: (truncated: boolean) => React.ReactNode
+}) {
+  const ref = React.useRef<HTMLSpanElement>(null)
+  const [truncated, setTruncated] = React.useState(false)
+  React.useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const measure = () => setTruncated(node.scrollHeight > node.clientHeight)
+    measure()
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure)
+    observer?.observe(node)
+    return () => observer?.disconnect()
+  }, [children, clampClassName, expanded])
+  return <>
+    <span ref={ref} className={cn("block w-full min-w-0", !expanded && clampClassName)}>{children}</span>
+    {after?.(truncated)}
+  </>
 }
 
 // What a page has to say about its state (connected, waiting on you, failed): the same pale block
