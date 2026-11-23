@@ -1,10 +1,10 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
-import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, TablePager, useListTools, usePaged, RowMenu } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CirclePlus, Copy, Ellipsis, Fingerprint, CircleHelp, KeyRound, Mail, MessagesSquare, Phone, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X } from "lucide-react"
+import { ChevronDown, CirclePlus, Copy, Fingerprint, CircleHelp, KeyRound, Mail, MessagesSquare, Phone, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -301,6 +301,9 @@ export function PeoplePage() {
   const [acct, setAcct] = useUrlState<string>("account", "all", ["all", "yes", "no"])
   const ACCT_FILTERS = [{ value: "yes", label: tr("已开账号") }, { value: "no", label: tr("未开账号") }]
   const [disabling, setDisabling] = useState<Person | null>(null)
+  // A new role is asked about first, from ⋯ and from the member dialog alike.
+  const [roling, setRoling] = useState<{ person: Person; next: Role } | null>(null)
+  const askRole = (p: Person, next: Role) => { if (next !== p.role) setRoling({ person: p, next }) }
   const [revoking, setRevoking] = useState<Person | null>(null)
   // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.
   const confirmCols = useIsMobile() ? 3 : 4
@@ -342,11 +345,16 @@ export function PeoplePage() {
   const [viewOpen, setViewOpen] = useState(false)
   const openMember = (p: Person) => { setViewing(keyOf(p)); setViewOpen(true) }
   const viewed = viewing === null ? undefined : items.find((p) => keyOf(p) === viewing)
-  const more = (p: Person) => (
-    <div className="flex justify-end">
-      <Button variant="ghost" size="icon-sm" aria-label={tr("查看 {0}", [p.name || p.email])} onClick={() => openMember(p)}><Ellipsis /></Button>
-    </div>
-  )
+  // ⋯ keeps every action the dialog has, under 查看详情: the role as a submenu, then the account's.
+  const more = (p: Person) => {
+    const acts = actionsOf(p)
+    return <RowMenu items={[
+      { label: tr("查看详情"), icon: Eye, onSelect: () => openMember(p) },
+      ...(p.email ? [{ label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } }] : []),
+      ...(canSetRole(p) && !PENDING(p) ? ["separator" as const, { label: tr("修改角色"), icon: UserCog, sub: { value: p.role, options: ROLES.filter((r) => r !== "owner").map((r) => ({ value: r, label: ROLE_LABEL[r] })), onValueChange: (v: string) => askRole(p, v as Role) } }] : []),
+      ...(acts.length ? ["separator" as const, ...acts] : []),
+    ]} />
+  }
   const actionsOf = (p: Person): MemberAction[] => {
     if (PENDING(p)) return canEdit ? [
       { label: tr("重发邀请"), icon: Mail, onSelect: () => live
@@ -554,7 +562,19 @@ export function PeoplePage() {
       {/* Opening an account on a roster row (or re-addressing an unused invitation): core mails
           a sign-in link to this address; no password is made. */}
       <MemberDialog open={viewOpen} person={viewed} pending={!!viewed && PENDING(viewed)} withAccounts={withAccounts} actions={viewed ? actionsOf(viewed) : []}
-        onRole={viewed && canSetRole(viewed) && !PENDING(viewed) ? (next) => setRoleOf(viewed, next) : undefined} onClose={() => setViewOpen(false)} />
+        onRole={viewed && canSetRole(viewed) && !PENDING(viewed) ? (next) => askRole(viewed, next) : undefined} onClose={() => setViewOpen(false)} />
+      <AlertDialog open={!!roling} onOpenChange={(o) => !o && setRoling(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{roling && tr("把 {0} 改为{1}？", [roling.person.name || roling.person.email, ROLE_LABEL[roling.next]])}</AlertDialogTitle>
+            <AlertDialogDescription>{roling && tr("从{0}改为{1}后，立即按「权限」页里{1}的权限生效。", [ROLE_LABEL[roling.person.role], ROLE_LABEL[roling.next]])}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setRoleOf(roling!.person, roling!.next); setRoling(null) }}>{tr("修改角色")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!whatsApp} onOpenChange={(o) => !o && setWhatsApp(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

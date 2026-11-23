@@ -915,6 +915,8 @@ export const en: Record<string, string> = {
   "结果": "Result",
   "拒绝": "Decline",
   "批准": "Approve",
+  "把 {0} 改为{1}？": "Change {0} to {1}?",
+  "从{0}改为{1}后，立即按「权限」页里{1}的权限生效。": "From {0} to {1}. What {1} may do on the Permissions page applies right away.",
   "已复制结果": "Result copied",
   "复制结果": "Copy result",
   "Stevin 会在后台完成，需要审批的动作会先停下来问你。": "Stevin works on it in the background and stops to ask you before any action that needs approval.",
