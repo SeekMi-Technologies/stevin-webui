@@ -8,7 +8,7 @@ import { useState } from "react"
 import { ArrowUpRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
@@ -403,7 +403,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     const index = seed.findIndex((a) => a.id === id)
     if (index >= 0) seed.splice(index, 1)
     setItems((all) => all.filter((a) => a.id !== id))
-    toast(tr("已删除这条自动化"))
+    toast.success(tr("已删除这条自动化"))
   }
   // As skills and MCP: 已添加 (yours) and 可添加 (templates the workspace can add).
   const [view, setView] = useUrlState("view", "added")
@@ -420,7 +420,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     seed.unshift(a)
     setItems((all) => [a, ...all])
     navigate(`automations/${a.id}`)
-    toast(tr("自动化已创建"), { description: a.name })
+    toast.success(tr("自动化已创建"), { description: a.name })
   }
   // 复制一份: the same automation, off, never run, opened at once.
   const duplicate = (src: Automation) => {
@@ -428,7 +428,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     seed.unshift(a)
     setItems((all) => [a, ...all])
     navigate(`automations/${a.id}`)
-    toast(tr("副本已创建，默认停用"), { description: a.name })
+    toast.success(tr("副本已创建，默认停用"), { description: a.name })
   }
   // 添加 a template: it joins yours switched off, so its triggers and recipients get a look first.
   const add = (t: (typeof automationCatalog)[number]) => {
@@ -437,7 +437,10 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     seed.unshift(a)
     setItems((all) => [a, ...all])
     setAdded((k) => [...k, key])
-    toast(tr("已添加 {0}", [a.name]), { description: tr("默认停用。请检查触发条件后再启用。"), action: { label: tr("查看"), onClick: () => openDetail("automations", a.id) } })
+    toast.success(tr("已添加 {0}", [a.name]), {
+      description: tr("默认停用，请先检查触发条件"),
+      link: { label: tr("查看"), onClick: () => openDetail("automations", a.id) },
+    })
   }
   if (sub === "new") return <NewAutomation onCreate={create} />
   if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { remove(shown.id); navigate("automations") }} onDuplicate={() => duplicate(shown)} />
@@ -487,7 +490,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
               </ItemFacts>}
               menu={<RowMenu items={[
                 { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("automations", a.id) },
-                { label: tr("立即运行"), icon: Play, onSelect: () => toast(tr("已开始运行：{0}", [a.name])) },
+                { label: tr("立即运行"), icon: Play, onSelect: () => toast.success(tr("已开始运行：{0}", [a.name])) },
                 { label: a.enabled ? tr("停用") : tr("启用"), icon: a.enabled ? CirclePause : CirclePlay, onSelect: () => toggle(a.id, !a.enabled) },
                 "separator",
                 { label: tr("删除"), icon: Trash2, destructive: true, onSelect: () => setDeleting(a) },
@@ -557,12 +560,12 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   // The tile shows the first trigger's kind (while editing, the form's).
   const first = edit ? edit.triggers[0]?.trigger : a.trigger
   const Icon = first ? TRIGGER_ICON[first] : Zap
-  const run = () => toast(tr("已开始运行：{0}", [a.name]))
+  const run = () => toast.success(tr("已开始运行：{0}", [a.name]))
   const saveEdit = () => {
     if (!edit || missing) return
     guard.commit(() => onSave({ name: edit.name.trim(), goal: edit.goal.trim(), ...fromTriggers(edit.triggers), ...settingsFrom(edit), model: edit.model, limit: edit.limit }))
     setEdit(null)
-    toast(tr("已保存"), { description: edit.name.trim() })
+    toast.success(tr("已保存"), { description: edit.name.trim() })
   }
   const [tab, setTab] = useState<"overview" | "runs">("overview")
   const [chart, setChart] = useState("runs")
@@ -602,7 +605,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
               <DropdownMenuItem onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onToggle(!a.enabled)}>{a.enabled ? <CirclePause /> : <CirclePlay />}{a.enabled ? tr("停用") : tr("启用")}</DropdownMenuItem>
-              {ts.some((t) => t.trigger === "webhook") && <DropdownMenuItem onSelect={() => toast(tr("已轮换密钥"))}><KeyRound />{tr("轮换密钥")}</DropdownMenuItem>}
+              {ts.some((t) => t.trigger === "webhook") && <DropdownMenuItem onSelect={() => toast.success(tr("已轮换密钥"))}><KeyRound />{tr("轮换密钥")}</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}><Trash2 />{tr("删除")}</DropdownMenuItem>
           </HeadMore>

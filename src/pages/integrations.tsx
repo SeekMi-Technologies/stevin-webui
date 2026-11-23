@@ -2,7 +2,7 @@ import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, ListIcons, Li
 import { cn, ICON_LINK } from "@/lib/utils"
 import { useState } from "react"
 import { ArrowUpRight, BookOpen, ChartColumn, CirclePause, CirclePlay, Code, Eye, GitBranch, MessageSquare, Package, RefreshCw, Unplug } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -63,7 +63,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { set(disconnecting!.id, "off"); toast(tr("已断开 {0}", [disconnecting!.name])); setDisconnecting(null) }}>{tr("断开连接")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={() => { set(disconnecting!.id, "off"); toast.success(tr("已断开 {0}", [disconnecting!.name])); setDisconnecting(null) }}>{tr("断开连接")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -93,7 +93,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
               </FieldGroup>
               <DialogFooter>
                 <Button variant="secondary" onClick={() => setConnecting(null)}>{tr("取消")}</Button>
-                <Button onClick={() => { set(connecting.id, "connected"); setConnecting(null); toast(tr("{0} 已连接", [connecting.name])) }}>{tr("连接")}</Button>
+                <Button onClick={() => { set(connecting.id, "connected"); setConnecting(null); toast.success(tr("{0} 已连接", [connecting.name])) }}>{tr("连接")}</Button>
               </DialogFooter>
             </>
           )}
@@ -107,7 +107,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
   const available = tools.rows.filter((i) => !yours(i))
   const [expanded, setExpanded] = useState({ connected: false, available: false })
   const navCounts = demoCustomizeCounts("integrations", items.length)
-  if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast(tr("{0} 已连接", [shown.name])) }} onConnect={() => isBuiltin(shown) ? set(shown.id, "connected") : setConnecting(shown)} onDisconnect={() => isBuiltin(shown) ? set(shown.id, "off") : setDisconnecting(shown)} />{dialogs}</>
+  if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast.success(tr("{0} 已连接", [shown.name])) }} onConnect={() => isBuiltin(shown) ? set(shown.id, "connected") : setConnecting(shown)} onDisconnect={() => isBuiltin(shown) ? set(shown.id, "off") : setDisconnecting(shown)} />{dialogs}</>
 
   return (
     <div className="flex flex-col gap-4">

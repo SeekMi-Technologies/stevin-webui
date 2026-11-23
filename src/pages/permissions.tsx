@@ -4,7 +4,7 @@ import { InlineEmpty, ListToolbar, PageEmpty } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -314,7 +314,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         setSaving(false)
         // Show what core now holds: a refused cell goes back to its saved value.
         guard.commit(() => { setBefore(perms); setSeen(null) })
-        if (failed.length) toast.error(tr("有 {0} 处没有保存", [failed.length]), { description: failed.join("\n") })
+        if (failed.length) toast.error(tr("有 {0} 处没有保存", [failed.length]), { description: failed.join("、") })
         else setSaved(true)
       })()
       return

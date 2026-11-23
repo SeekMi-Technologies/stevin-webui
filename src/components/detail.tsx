@@ -1,4 +1,4 @@
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 // A second-level page (an automation, a file, an integration, an MCP server, a skill), as the
 // console draws one, composed from shadcn's Card only:
 //

@@ -6,7 +6,7 @@ import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, Code, Copy, Eye, Globe, Package, Plug, RefreshCw, RotateCw, Search, Unplug, X, type LucideIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
 import { DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
@@ -188,7 +188,7 @@ function LiveIntegration({ id }: { id: string }) {
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
   const post = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown; done?: string }) => api(`/api/${id}/${path}`, { method: "POST", body }),
-    onSuccess: (_, { done }) => { if (done) toast(done) },
+    onSuccess: (_, { done }) => { if (done) toast.success(done) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
   })
@@ -275,7 +275,7 @@ function LiveIntegration({ id }: { id: string }) {
         )}
         {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
         {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
-        {p.connected && p.settings_form && write && <SettingsForm p={p} busy={connect.isPending} onSave={(body) => connect.mutate({ body }, { onSuccess: () => toast(tr("已保存")) })} />}
+        {p.connected && p.settings_form && write && <SettingsForm p={p} busy={connect.isPending} onSave={(body) => connect.mutate({ body }, { onSuccess: () => toast.success(tr("已保存")) })} />}
         {p.connected && p.default_repo && <DefaultRepo p={p} write={write} />}
       </DetailGrid></TabPane>
       <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
@@ -314,7 +314,7 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
     <img src={`/api/${p.id}/qr?u=${encodeURIComponent(s.url ?? "")}`} alt={tr("验证链接二维码")} width={168} height={168} className="rounded-lg border bg-white" />
   </>
   const actions = copy ? <>
-    <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
+    <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
     {onNewLink && <Button size="sm" variant="outline" onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>}
   </> : p.id === "slack" ? onNewLink && (
     <Button size="sm" variant="outline" onClick={onNewLink}>
@@ -427,7 +427,7 @@ function SsoBanner({ p, write, busy, onSetup }: { p: Provider; write: boolean; b
     {sso.grant_url && <a className={ICON_LINK} href={sso.grant_url} target="_blank" rel="noopener">{tr("授予登录权限")}<ArrowUpRight data-icon="inline-end" /></a>}
     <a className={ICON_LINK} href={sso.console_url} target="_blank" rel="noopener">{tr("打开开放平台")}<ArrowUpRight data-icon="inline-end" /></a>
   </>
-  const copyRedirect = redirect && <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(sso.redirect_url); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制")}</Button>
+  const copyRedirect = redirect && <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(sso.redirect_url); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制")}</Button>
   const panelActions = (copyRedirect || actions) && <>{copyRedirect}{actions}</>
   return (
     <InfoPanel section={tr("登录")} tone={ready ? "ok" : sso.state === "pending" ? "bad" : "info"} title={title} body={body} actions={panelActions}>
@@ -511,7 +511,7 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
   const names = (repos.data?.repos ?? []).map((r) => typeof r === "string" ? r : r.full_name)
   const save = useMutation({
     mutationFn: (repo: string | null) => api(`/api/${p.id}/default-repo`, { method: "PUT", body: { repo } }),
-    onSuccess: () => { setEditing(false); toast(tr("已保存")) },
+    onSuccess: () => { setEditing(false); toast.success(tr("已保存")) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
   })
@@ -568,7 +568,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
       const tools = now && moved ? now.tools.filter((t) => moved[t.slug] ?? t.enabled).map((t) => t.slug) : null
       return api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } })
     },
-    onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast(tr("已保存")) },
+    onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast.success(tr("已保存")) },
     onError: (e) => toast.error(errorText(e)),
   })
   const all = React.useMemo(() => query.data?.tools ?? [], [query.data])

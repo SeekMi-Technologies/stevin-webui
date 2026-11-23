@@ -2,7 +2,7 @@ import { PageEmpty } from "@/components/page-table"
 import { VoiceLens } from "@/components/voice-lens"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, Phone } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
@@ -179,7 +179,7 @@ function DemoLivePage() {
   }
   const end = () => { moved.current = true; setEnded(secs); setState("idle") }
   const answer = (ok: boolean) => {
-    toast(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
+    toast.success(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
     const next = asks.filter((_, i) => i !== at)
     setAsks(next)
     setAt((a) => Math.min(a, Math.max(0, next.length - 1)))

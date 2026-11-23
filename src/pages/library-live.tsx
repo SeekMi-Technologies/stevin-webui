@@ -6,7 +6,7 @@ import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
@@ -151,7 +151,7 @@ function LiveArtifact({ id }: { id: string }) {
   const file = isFile(a)
   const turns = file || a.sections.length ? null : turnsOf(a.body)
   const name = nameOf(a)
-  const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
+  const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast.success(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
   // A chapter is in 逐字稿: go there first, then to its lines.
   const jump = (sid: string) => { setTab("text"); setActive(sid) }
   const text = file ? Boolean(a.body) : true

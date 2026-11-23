@@ -5,7 +5,7 @@
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, ChevronDown, ChevronRight, Eye, Info, Plug, PlugZap, Plus, Power, RefreshCw, Server, Trash2 } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
@@ -95,7 +95,7 @@ function LiveMcpList() {
   const showCatalogError = !availableRows.length && catalogFailed && !tools.searching
   const install = useMutation({
     mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
-    onSuccess: (_, r) => { toast(tr("已安装 {0}", [r.title]), { description: tr("连接账号并审核工具后才会开放。") }); openDetail("mcps", r.id) },
+    onSuccess: (_, r) => { toast.success(tr("已安装 {0}", [r.title]), { description: tr("连接账号并审核工具后才会开放。") }); openDetail("mcps", r.id) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
@@ -104,7 +104,7 @@ function LiveMcpList() {
   const [forgetting, setForgetting] = React.useState<Row | null>(null)
   const forget = useMutation({
     mutationFn: (id: string) => api(`/api/resources/custom/${encodeURIComponent(id)}`, { method: "DELETE" }),
-    onSuccess: () => toast(tr("已删除注册")),
+    onSuccess: () => toast.success(tr("已删除注册")),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
@@ -186,7 +186,7 @@ function useUninstall() {
   const queries = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api<{ removed?: boolean; held_by?: unknown }>(path(id), { method: "DELETE" }),
-    onSuccess: () => toast(tr("已移除")),
+    onSuccess: () => toast.success(tr("已移除")),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
@@ -231,7 +231,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   }
   const register = useMutation({
     mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
-    onSuccess: (r) => { reset(false); toast(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); navigate(`mcps/${r.resource_id}`) },
+    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); navigate(`mcps/${r.resource_id}`) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
@@ -302,7 +302,11 @@ function LiveMcp({ id }: { id: string }) {
   const refresh = () => queries.invalidateQueries({ queryKey: ["mcps"] })
   const act = useMutation({
     mutationFn: ({ verb, method = "POST", body }: { verb: string; method?: "POST" | "DELETE"; body?: unknown; done?: string }) => api<{ status?: string; detail?: string }>(verb ? `${path(id)}/${verb}` : "/api/resources", { method, body }),
-    onSuccess: (r, { done }) => { if (r?.status === "failed" || r?.status === "invalid") toast.error(r.detail || tr("连接失败")); else if (done) toast(done, { description: r?.detail || undefined }) },
+    onSuccess: (r, { done, verb }) => {
+      if (r?.status === "failed" || r?.status === "invalid") toast.error(r.detail || tr("连接失败"))
+      else if (done && verb === "test") toast(done, { description: r?.detail || undefined })
+      else if (done) toast.success(done, { description: r?.detail || undefined })
+    },
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
   })
@@ -331,7 +335,7 @@ function LiveMcp({ id }: { id: string }) {
         s = await api<McpSession>(`${path(id)}/connect`)
       }
       if (!alive.current) return
-      if (s.state === "connected") { setSession(null); toast(tr("已连接")) } else setSession(s)
+      if (s.state === "connected") { setSession(null); toast.success(tr("已连接")) } else setSession(s)
       void refresh()
     } catch (e) {
       if (!alive.current) return

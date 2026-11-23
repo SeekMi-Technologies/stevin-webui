@@ -6,7 +6,7 @@ import { ArrowUpRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileTex
 import { TopBar } from "@/components/top-bar"
 import { Switch } from "@/components/ui/switch"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { people, skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
@@ -53,10 +53,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
     seed.unshift(skill)
     setItems((all) => [skill, ...all])
     navigate(`skills/${k.id}`)
-    toast(tr("技能已创建"), { description: k.name })
+    toast.success(tr("技能已创建"), { description: k.name })
   }
   if (sub === "new") return <NewSkill taken={items.map((k) => k.id)} onCreate={create} />
-  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const id = `${shown.id}-copy-${n}`; const copy = { ...shown, id, name: id, title: shown.title ? tr("{0}（副本）", [shown.title]) : undefined, on: false, section: "mine" as const, owner: undefined, team: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast(tr("副本已创建，默认停用"), { description: copy.title || copy.name }) }} />
+  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const id = `${shown.id}-copy-${n}`; const copy = { ...shown, id, name: id, title: shown.title ? tr("{0}（副本）", [shown.title]) : undefined, on: false, section: "mine" as const, owner: undefined, team: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast.success(tr("副本已创建，默认停用"), { description: copy.title || copy.name }) }} />
 
   const renderSection = (section: "team" | "mine" | "others", title: string, rows: Skill[]) => rows.length > 0 && (
     <ListSection id={section} title={title} count={rows.length} action={rows.length > 8 && !tools.searching
@@ -192,7 +192,7 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
     const kept = edit.refs.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), text: r.text }))
     guard.commit(() => onSave({ doc: edit.doc, refs: kept.length, files: kept }))
     setEdit(null)
-    toast(tr("已保存"), { description: s.title || s.name })
+    toast.success(tr("已保存"), { description: s.title || s.name })
   }
   return (
     <div className="flex flex-col gap-8">

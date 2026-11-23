@@ -5,7 +5,7 @@ import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearc
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, CirclePlus, Copy, Fingerprint, CircleHelp, KeyRound, Mail, MessagesSquare, Phone, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
 import feishuLogo from "@/assets/providers/feishu.png"
@@ -213,7 +213,7 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
               <span className="shrink-0 text-muted-foreground">{tr("邮箱")}</span>
               <span className="flex min-w-0 items-center gap-1">
                 <span className="truncate" title={m.email}>{m.email}</span>
-                <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0" aria-label={tr("复制邮箱")} onClick={() => { void navigator.clipboard?.writeText(m.email); toast(tr("已复制")) }}><Copy /></Button>
+                <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0" aria-label={tr("复制邮箱")} onClick={() => { void navigator.clipboard?.writeText(m.email); toast.success(tr("已复制")) }}><Copy /></Button>
               </span>
             </PanelRow>}
             {m.dept && <PanelRow className={row}>
@@ -283,17 +283,25 @@ export function PeoplePage() {
   const write = useMutation({
     mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT" | "DELETE"; body?: unknown; done?: string; detail?: string }) => api<Record<string, unknown>>(path, { method, body }),
     onSuccess: (result, { done, detail }) => {
-      if (result && result.email_sent === false) toast.warning(tr("已保存，但邮件没有发出去。对方可以在登录页用邮箱验证码登录。"), { description: detail })
+      if (result && result.email_sent === false) {
+        const description = detail
+          ? tr("{0} 可以在登录页用邮箱验证码登录", [detail])
+          : tr("对方可以在登录页用邮箱验证码登录")
+        toast.warning(tr("已保存，但邮件没有发出去"), { description })
+      }
       // A pairing code is DM'd, never shown here: say who got it (core's delivered / owner_notified).
-      else if (result && "owner_notified" in result) toast(result.delivered ? tr("配对码已通过飞书发给本人") : tr("本人没有收到，配对码只发给了所有者"), { description: detail })
-      else if (done) toast(done, { description: detail })
+      else if (result && "owner_notified" in result) {
+        if (result.delivered) toast.success(tr("配对码已通过飞书发给本人"), { description: detail })
+        else toast.warning(tr("本人没有收到，配对码只发给了所有者"), { description: detail })
+      }
+      else if (done) toast.success(done, { description: detail })
     },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
   })
   const sync = useMutation({
     mutationFn: () => api<{ synced: number }>("/api/people/sync", { method: "POST" }),
-    onSuccess: (r) => toast(tr("已同步通讯录（{0} 人）", [r.synced])),
+    onSuccess: (r) => toast.success(tr("已同步通讯录（{0} 人）", [r.synced])),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
   })
@@ -338,11 +346,11 @@ export function PeoplePage() {
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
   const setRoleOf = (p: Person, next: Role) => {
     if (live) { write.mutate({ path: `/api/people/${p.id}/role`, method: "PUT", body: { role: next }, done: tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[next]]) }); return }
-    update(p.email, { role: next }); toast(tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[next]]))
+    update(p.email, { role: next }); toast.success(tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[next]]))
   }
   const setStatusOf = (p: Person, next: "active" | "disabled") => {
     if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: next }, done: next === "active" ? tr("已启用 {0}", [p.name]) : tr("已停用 {0}", [p.name]) }); return }
-    update(p.email, { account: next }); if (next === "disabled") toast(tr("已停用 {0}", [p.name]))
+    update(p.email, { account: next }); if (next === "disabled") toast.success(tr("已停用 {0}", [p.name]))
   }
 
   // A member's dialog: who they are (role, account, when they joined, the channels they are bound
@@ -358,7 +366,7 @@ export function PeoplePage() {
     const acts = actionsOf(p)
     return <div data-member-menu={keyOf(p)} className="contents"><RowMenu items={[
       { label: tr("查看详情"), icon: Eye, onSelect: () => openMember(p) },
-      ...(p.email ? [{ label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast(tr("已复制")) } }] : []),
+      ...(p.email ? [{ label: tr("复制邮箱"), icon: Copy, onSelect: () => { void navigator.clipboard?.writeText(p.email); toast.success(tr("已复制")) } }] : []),
       ...(canSetRole(p) && !PENDING(p) ? ["separator" as const, { label: tr("修改角色"), icon: UserCog, sub: { value: p.role, options: ROLES.filter((r) => r !== "owner").map((r) => ({ value: r, label: ROLE_LABEL[r] })), onValueChange: (v: string) => askRole(p, v as Role, "row") } }] : []),
       ...(acts.length ? ["separator" as const, ...acts] : []),
     ]} /></div>
@@ -367,13 +375,13 @@ export function PeoplePage() {
     if (PENDING(p)) return canEdit ? [
       { label: tr("重发邀请"), icon: Mail, onSelect: () => live
         ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
-        : toast(tr("已重新发送邀请"), { description: p.email }) },
+        : toast.success(tr("已重新发送邀请"), { description: p.email }) },
       { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
     ] : []
     if (!live) return p.account === "none"
-      ? [{ label: tr("开账号"), icon: UserPlus, onSelect: () => { update(p.email, { account: "active" }); toast(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
+      ? [{ label: tr("开账号"), icon: UserPlus, onSelect: () => { update(p.email, { account: "active" }); toast.success(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
       : [
-          { label: tr("重发密码"), icon: KeyRound, onSelect: () => toast(tr("已重发密码")) },
+          { label: tr("重发密码"), icon: KeyRound, onSelect: () => toast.success(tr("已重发密码")) },
           ...(p.account === "active"
             ? p.role === "owner" ? [] : [{ label: tr("停用"), icon: UserX, destructive: true, onSelect: () => setDisabling(p) }]
             : [{ label: tr("启用"), icon: UserCheck, onSelect: () => update(p.email, { account: "active" }) }]),
@@ -408,9 +416,9 @@ export function PeoplePage() {
         // Saved but not mailed: the account exists, the person signs in with a code instead.
         const unsent = results.flatMap((r, i) => r.status === "fulfilled" && r.value.email_sent === false ? [list[i].email] : [])
         const sent = results.length - failed.length - unsent.length
-        if (sent) toast(tr("已发出 {0} 封邀请", [sent]))
-        if (unsent.length) toast.warning(tr("已保存，但邮件没有发出去。对方可以在登录页用邮箱验证码登录。"), { description: unsent.join("、") })
-        if (failed.length) toast.error(tr("有 {0} 个邀请没有成功", [failed.length]), { description: failed.join("\n") })
+        if (sent) toast.success(tr("已发出 {0} 封邀请", [sent]))
+        if (unsent.length) toast.warning(tr("已保存，但邮件没有发出去"), { description: tr("{0} 可以在登录页用邮箱验证码登录", [unsent.join("、")]) })
+        if (failed.length) toast.error(tr("有 {0} 个邀请没有成功", [failed.length]), { description: failed.join("、") })
         void queries.invalidateQueries({ queryKey: ["people"] })
       })
       setAcct("all"); setRole("all")
@@ -418,7 +426,7 @@ export function PeoplePage() {
     }
     setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0, created: new Date().toISOString() })), ...all])
     setAcct("all"); setRole("all")
-    toast(tr("已发出 {0} 封邀请", [list.length]), { description: list.map((x) => x.email).join("、") })
+    toast.success(tr("已发出 {0} 封邀请", [list.length]), { description: list.map((x) => x.email).join("、") })
   }
 
   return (
@@ -500,7 +508,7 @@ export function PeoplePage() {
                           setRevoking(null)
                           // Core has no "uninvite": the account is closed instead, so the link stops working.
                           if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤销 {0} 的邀请", [p.email]) }); return }
-                          setItems((all) => all.filter((x) => x.email !== p.email)); toast(tr("已撤销 {0} 的邀请", [p.email]))
+                          setItems((all) => all.filter((x) => x.email !== p.email)); toast.success(tr("已撤销 {0} 的邀请", [p.email]))
                         }}>{tr("撤销")}</Button>
                       </div>
                     </TableCell>
@@ -633,7 +641,7 @@ function SlackAccessRequests() {
     ),
     onSuccess: ({ email_sent }) => {
       if (email_sent) toast.success(tr("已发送 Slack 成员邀请"))
-      else toast.warning(tr("邀请已保存，但邮件未送达。对方可以用 Slack 登录继续验证。"))
+      else toast.warning(tr("已保存，但邮件未送达"), { description: tr("对方可以用 Slack 登录继续验证") })
       select(null)
       void queries.invalidateQueries({ queryKey: ["people"] })
     },

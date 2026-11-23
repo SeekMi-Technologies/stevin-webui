@@ -9,7 +9,7 @@ import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessagesSquare, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadIcon, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
@@ -157,7 +157,7 @@ function RunDialog({ a, onOpenChange }: { a: { id: string; title: string; trigge
   const [context, setContext] = React.useState("")
   const run = useMutation({
     mutationFn: () => api(`${path(a!.id)}/run`, { method: "POST", body: context.trim() ? { context: context.trim() } : {} }),
-    onSuccess: () => { toast(tr("已开始运行"), { description: a!.title }); setContext(""); onOpenChange(false) },
+    onSuccess: () => { toast.success(tr("已开始运行"), { description: a!.title }); setContext(""); onOpenChange(false) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -188,7 +188,7 @@ function CancelDialog({ a, onOpenChange, onDone }: { a: { id: string; title: str
   const queries = useQueryClient()
   const cancel = useMutation({
     mutationFn: () => api(`${path(a!.id)}/cancel`, { method: "POST" }),
-    onSuccess: () => { toast(tr("已删除 {0}", [a!.title])); onOpenChange(false); onDone?.() },
+    onSuccess: () => { toast.success(tr("已删除 {0}", [a!.title])); onOpenChange(false); onDone?.() },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -239,7 +239,7 @@ function LiveAutomation({ id }: { id: string }) {
   const paged = usePaged(events.data?.rows ?? [])
   const act = useMutation({
     mutationFn: ({ verb }: { verb: string; done?: string }) => api<{ secret?: string }>(`${path(id)}/${verb}`, { method: "POST" }),
-    onSuccess: (r, { done }) => { if (done) toast(done); if (r?.secret) setShowKey(true) },
+    onSuccess: (r, { done }) => { if (done) toast.success(done); if (r?.secret) setShowKey(true) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -249,7 +249,7 @@ function LiveAutomation({ id }: { id: string }) {
   )
   if (!a) return <DetailSkeleton />
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
-  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
+  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
   const rows = paged.rows
   const limit = maxRuns(a.rate_limit)
   const stats = events.data?.stats
@@ -459,7 +459,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
       if (models?.can_choose_model) body.model = model === DEFAULT_MODEL ? null : model
       return initial ? api<{ id: string }>(path(initial.id), { method: "PATCH", body }) : api<{ id: string }>("/api/automations", { method: "POST", body })
     },
-    onSuccess: (r) => guard.commit(() => { toast(initial ? tr("已保存") : tr("自动化已创建"), { description: title.trim() }); navigate(`automations/${r.id}`) }),
+    onSuccess: (r) => guard.commit(() => { toast.success(initial ? tr("已保存") : tr("自动化已创建"), { description: title.trim() }); navigate(`automations/${r.id}`) }),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })

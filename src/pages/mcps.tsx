@@ -2,7 +2,7 @@ import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
 import { ArrowUpRight, ChevronDown, ChevronRight, Eye, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
@@ -43,7 +43,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   const [installed, setInstalled] = useState(() => [...mcpInstalled])
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
-  const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast(tr("已安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") }) }
+  const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast.success(tr("已安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") }) }
   const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
   type Row = (typeof mcpInstalled)[number] & { installed: boolean }
   const rows: Row[] = [...installed.map((m) => ({ ...m, installed: true })), ...catalog.map((m) => ({ ...m, source: tr("托管"), enabled: 0, connected: false, installed: false }))]
@@ -66,7 +66,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { setInstalled((a) => a.filter((x) => x.id !== removing!.id)); toast(tr("已卸载 {0}", [removing!.name])); setRemoving(null); navigate("mcps") }}>{tr("卸载")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={() => { setInstalled((a) => a.filter((x) => x.id !== removing!.id)); toast.success(tr("已卸载 {0}", [removing!.name])); setRemoving(null); navigate("mcps") }}>{tr("卸载")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -122,7 +122,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { setInstalled((a) => a.filter((x) => x.id !== removing!.id)); toast(tr("已卸载 {0}", [removing!.name])); setRemoving(null) }}>{tr("卸载")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={() => { setInstalled((a) => a.filter((x) => x.id !== removing!.id)); toast.success(tr("已卸载 {0}", [removing!.name])); setRemoving(null) }}>{tr("卸载")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -132,7 +132,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
         setInstalled((a) => [...a, m])
         setCustom(false)
         navigate(`mcps/${m.id}`)
-        toast(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
+        toast.success(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
       }} />
     </div>
   )

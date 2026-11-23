@@ -5,7 +5,7 @@
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, ChevronRight, Code, CirclePause, CirclePlay, Eye, FileText, History, Lightbulb, Plus, Power, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
@@ -90,13 +90,13 @@ function LiveSkillList() {
   const counts = useCustomizeCounts()
   const toggle = useMutation({
     mutationFn: (s: SkillRow) => api(`${skillApi(s)}/enabled`, { method: "PUT", body: { enabled: !s.enabled } }),
-    onSuccess: (_, s) => toast(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
+    onSuccess: (_, s) => toast.success(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
   })
   const sync = useMutation({
     mutationFn: () => api<{ sha: string }>("/api/skills/sync", { method: "POST" }),
-    onSuccess: () => toast(tr("已同步，技能都是最新的")),
+    onSuccess: () => toast.success(tr("已同步，技能都是最新的")),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
   })
@@ -185,7 +185,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   const guard = useDraftGuard(dirty)
   const act = useMutation({
     mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT" | "DELETE"; body?: unknown; done?: string }) => api(path, { method, body }),
-    onSuccess: (_, { done }) => { if (done) toast(done) },
+    onSuccess: (_, { done }) => { if (done) toast.success(done) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
   })
@@ -210,12 +210,12 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
     const refs = Object.fromEntries(edit.refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
     consent.guard(
       (confirm) => api<SkillRow>(skillApi(s, owner), { method: "PUT", body: { content: edit.content, refs, confirm_code: confirm } }),
-      () => { guard.commit(() => setEdit(null)); toast(tr("已保存"), { description: tr("已存为新版本并立即生效。") }); void refresh() },
+      () => { guard.commit(() => setEdit(null)); toast.success(tr("已保存"), { description: tr("已存为新版本并立即生效。") }); void refresh() },
     )
   }
   const publish = () => consent.guard(
     (confirm) => api<SkillRow>(`${skillApi(s)}/publish${owner ? `?owner=${encodeURIComponent(owner)}` : ""}`, { method: "POST", body: { confirm_code: confirm } }),
-    (row) => { toast(tr("已发布为团队技能"), { description: row.name }); void refresh(); navigate(`skills/${skillPath(row)}`) },
+    (row) => { toast.success(tr("已发布为团队技能"), { description: row.name }); void refresh(); navigate(`skills/${skillPath(row)}`) },
   )
 
   return (
@@ -441,7 +441,7 @@ function LiveNewSkill() {
     const files = Object.fromEntries(refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
     consent.guard(
       (confirm) => api<SkillRow>("/api/skills", { method: "POST", body: { content, refs: files, team, confirm_code: confirm } }),
-      (row) => guard.commit(() => { toast(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`) }),
+      (row) => guard.commit(() => { toast.success(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`) }),
     )
   }
   return (

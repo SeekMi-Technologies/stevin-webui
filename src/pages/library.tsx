@@ -1,7 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { useUrlState } from "@/lib/url-state"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
@@ -123,7 +123,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
     guard.commit(() => Object.assign(l, { name: kept, summary: edit.summary.trim() || SUMMARY }))
     setEdit(null)
     announceSaved()
-    toast(tr("已保存"), { description: kept })
+    toast.success(tr("已保存"), { description: kept })
   }
   return (
     <div className="flex flex-col gap-8">
@@ -138,7 +138,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <HeadMore>
             <DropdownMenuItem onSelect={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })}><Pencil />{tr("编辑")}</DropdownMenuItem>
             {!isRec && <DropdownMenuItem onSelect={() => toast(tr("开始下载 {0}", [l.name]))}><Download />{tr("下载")}</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => toast(tr("已复制链接"))}><Link2 />{tr("复制链接")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => toast.success(tr("已复制链接"))}><Link2 />{tr("复制链接")}</DropdownMenuItem>
           </HeadMore>
         )}
       />

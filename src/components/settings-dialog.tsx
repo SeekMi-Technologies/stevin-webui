@@ -10,7 +10,7 @@ import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Building2, Copy, CreditCard, Gauge, Check, LogOut, AudioLines, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
@@ -262,11 +262,11 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
     const invalid = validate?.(draft)
     if (invalid) { setError(invalid); return }
     const saved = onSave(type === "password" ? draft : draft.trim())
-    if (!saved) { finish(); toast(tr("已保存")); return }
+    if (!saved) { finish(); toast.success(tr("已保存")); return }
     // A save that goes to core keeps the row open until core answers, and shows its refusal.
     setSaving(true)
     // The row stays locked until core answers, so a later edit can't be cleared by this one.
-    saved.then(() => { if (activeRef.current === id) finish(); toast(tr("已保存")) }, (e: unknown) => setError(errorText(e))).finally(() => setSaving(false))
+    saved.then(() => { if (activeRef.current === id) finish(); toast.success(tr("已保存")) }, (e: unknown) => setError(errorText(e))).finally(() => setSaving(false))
   }}>
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -290,12 +290,12 @@ function ConfirmSetting<T extends string | boolean>({ label, description, value,
   const [pending, setPending] = React.useState<{ value: T } | null>(null)
   return <>
     <SettingRow label={label} description={description} inline={typeof value === "boolean"}>
-      {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); if (!quiet) toast(tr("已保存")) } else setPending({ value: next }) }) })}
+      {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); if (!quiet) toast.success(tr("已保存")) } else setPending({ value: next }) }) })}
     </SettingRow>
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>{tr("确认修改{0}？", [label])}</AlertDialogTitle><AlertDialogDescription>{pending && tr("将「{0}」从「{1}」改为「{2}」。", [label, display(value), display(pending.value)])}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>{tr("取消")}</AlertDialogCancel><AlertDialogAction onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>{tr("取消")}</AlertDialogCancel><AlertDialogAction onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </>
@@ -367,14 +367,14 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     mutationFn: (body: { email?: string; password?: string }) => api("/api/account/credentials", { method: "POST", body }),
     onSuccess: (_, body) => {
       // A new password signs every session out, this one too.
-      if (body.password) { session.close(); toast(tr("密码已修改，请重新登录")); window.setTimeout(() => window.location.assign("/login"), 800); return }
+      if (body.password) { session.close(); toast.success(tr("密码已修改，请重新登录")); window.setTimeout(() => window.location.assign("/login"), 800); return }
       void queries.invalidateQueries({ queryKey: ["account"] })
       void queries.invalidateQueries({ queryKey: ["me"] })
     },
   })
   const model = useMutation({
     mutationFn: ({ kind, value }: { kind: ModelKind; value: string }) => api(MODEL_ENDPOINT[kind], { method: "PUT", body: { model: value === DEFAULT_MODEL ? null : value } }),
-    onSuccess: () => { toast(tr("已保存")); void queries.invalidateQueries({ queryKey: ["account"] }) },
+    onSuccess: () => { toast.success(tr("已保存")); void queries.invalidateQueries({ queryKey: ["account"] }) },
     onError: (e) => toast.error(errorText(e)),
   })
   if (error) return <p className="text-sm text-destructive">{errorText(error)}</p>
@@ -479,12 +479,12 @@ function PhoneRow() {
   const pending = retype ? null : challenge ?? status.data?.pending_challenge_id ?? null
   const check = useMutation({
     mutationFn: () => api("/api/account/phone/check", { method: "POST", body: { challenge_id: pending, code: code.trim() } }),
-    onSuccess: () => { setChallenge(null); setPhone(""); setCode(""); toast(tr("电话号码已绑定")); void refresh() },
+    onSuccess: () => { setChallenge(null); setPhone(""); setCode(""); toast.success(tr("电话号码已绑定")); void refresh() },
     onError: (e) => toast.error(phoneError(e)),
   })
   const unbind = useMutation({
     mutationFn: () => api("/api/account/phone/unbind", { method: "POST", body: {} }),
-    onSuccess: () => { setChallenge(null); toast(tr("已解绑")); void refresh() },
+    onSuccess: () => { setChallenge(null); toast.success(tr("已解绑")); void refresh() },
     onError: (e) => toast.error(phoneError(e)),
   })
   const s = status.data
@@ -517,7 +517,7 @@ function MicPermission() {
   }, [])
   const ask = async () => {
     try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); setState("granted") }
-    catch { setState("denied"); toast.error(tr("没能打开麦克风。请在浏览器里允许使用麦克风。")) }
+    catch { setState("denied"); toast.error(tr("没能打开麦克风"), { description: tr("请在浏览器里允许使用麦克风") }) }
   }
   return (
     <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始通话时浏览器会询问，也可以现在先允许。")}>
@@ -537,7 +537,7 @@ function LiveQr({ url }: { url: string }) {
           <span className="text-sm">{tr("实时对话")}</span>
           <span className="truncate text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
         </div>
-        <Button variant="secondary" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
+        <Button variant="secondary" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast.success(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
       </div>
     </Block>
   )
