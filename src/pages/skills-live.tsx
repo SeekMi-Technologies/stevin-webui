@@ -4,42 +4,37 @@
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronRight, CirclePause, CirclePlay, ExternalLink, Eye, FilePlus, History, Lightbulb, Plus, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload, X } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Code, CirclePause, CirclePlay, Eye, FileText, History, Lightbulb, Plus, Power, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
-import { Block, DetailGrid, DetailHead, EditActions, HeadEdit, HeadMore, Prop, SidePanel, useListed } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
-import { byName, IconTip, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
-import { SETTING_ROWS, SettingRow } from "@/components/settings"
-import { StatusBadge } from "@/components/status"
+import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { Card, CardContent } from "@/components/ui/card"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { FieldGroup } from "@/components/ui/field"
+import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Item, ItemActions, ItemContent, ItemGroup } from "@/components/ui/item"
 import { Switch } from "@/components/ui/switch"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Textarea } from "@/components/ui/textarea"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
-import { stamp } from "@/lib/tasks"
-import { cn } from "@/lib/utils"
-import { useSession } from "@/session"
-import { ListSkeleton, LoadError } from "@/components/page-table"
+import { When } from "@/components/when"
+import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
+import { useSession, warm } from "@/session"
+import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
 
+const skillQuery = (id: { publisher: string; name: string }, owner: string) => ({ queryKey: ["skills", "one", id.publisher, id.name, owner, lang], queryFn: () => api<SkillDetail>(`${skillApi(id, owner)}${owner ? "&" : "?"}lang=${lang}`) })
 const ownerParam = () => new URLSearchParams(window.location.search).get("owner") ?? ""
 
 // A write core answers with 428 needs the person to confirm what it ships (.py helpers that run
@@ -119,9 +114,8 @@ function LiveSkillList() {
       {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
         const meta = s.title ? `${s.name} · ${s.blurb}` : s.blurb
         return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
-          meta={section === "others" ? `${s.owner} · ${meta}` : meta}
-          status={s.enabled ? <StatusBadge tone="ok">{tr("已启用")}</StatusBadge> : <StatusBadge tone="idle">{tr("已停用")}</StatusBadge>}
-          onOpen={() => open(s)} menu={<RowMenu items={[
+          {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${s.owner} · ${meta}` : meta)}
+          onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
             ...(section !== "others" && mayWrite(s) ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
           ]} />} />
@@ -146,9 +140,9 @@ function LiveSkillList() {
             </IconTip>
           )}
         </ListIcons>
-        {can("skills:write") && <Button onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
+        {can("skills:write") && <Button aria-label={tr("新建技能")} onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>}
       </ListToolbar>
-      {!data ? <ListSkeleton /> : !allRows.length && !tools.searching ? (
+      {!data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
         <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
           {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
         </PageEmpty>
@@ -157,53 +151,48 @@ function LiveSkillList() {
           {renderSection("team", tr("团队技能"))}
           {sectionRows("mine").length ? renderSection("mine", tr("我的技能")) : !tools.searching && (
             <ListSection id="mine" title={tr("我的技能")} count={0}>
-              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} {can("skills:write") && <Button variant="link" size="sm" className="h-auto p-0 text-inherit" onClick={() => navigate("skills/new")}>{tr("新建技能")}</Button>}</p>
+              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} {can("skills:write") && <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowUpRight /></button>}</p>
             </ListSection>
           )}
           {renderSection("others", tr("成员的技能"))}
-          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-medium text-info underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
+          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", TEXT_LINK)} href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
         </div>
       )}
     </div>
   )
 }
 
-function FoldCard({ title, note, children, defaultOpen = false }: { title: React.ReactNode; note?: string; children: React.ReactNode; defaultOpen?: boolean }) {
-  return (
-    <Collapsible asChild defaultOpen={defaultOpen}>
-      <Card className="gap-0 overflow-hidden py-0">
-        <CollapsibleTrigger className="group/fold flex h-11 w-full items-center gap-2 px-5 text-left text-sm font-medium hover:bg-muted/40 data-[state=open]:border-b">
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
-          {title}
-          {note && <span className="ml-auto truncate text-xs font-normal text-muted-foreground">{note}</span>}
-        </CollapsibleTrigger>
-        <CollapsibleContent><CardContent className="px-5 py-4">{children}</CardContent></CollapsibleContent>
-      </Card>
-    </Collapsible>
-  )
-}
-
-const when = (iso: string) => stamp(iso)?.toLocaleString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) ?? iso
+const REVISIONS_SHOWN = 5
 
 function LiveSkill({ publisher, name, startEditing }: { publisher: string; name: string; startEditing: boolean }) {
   const queries = useQueryClient()
   const owner = ownerParam()
   const id = { publisher, name }
-  const detail = useQuery({ queryKey: ["skills", "one", publisher, name, owner, lang], queryFn: () => api<SkillDetail>(`${skillApi(id, owner)}${owner ? "&" : "?"}lang=${lang}`) })
+  const detail = useQuery(skillQuery(id, owner))
   const refresh = () => queries.invalidateQueries({ queryKey: ["skills"] })
   const consent = useConsent()
   const [edit, setEdit] = React.useState<{ content: string; refs: { key: number; name: string; text: string }[] } | null>(null)
   const [removing, setRemoving] = React.useState(false)
+  const [allRevisions, setAllRevisions] = React.useState(false)
+  const [tab, setTab] = React.useState<"overview" | "files">(startEditing ? "files" : "overview")
+  // Which reference file the 文件 tab opens on: the one whose row was chosen in 概况.
+  const [opened, setOpened] = React.useState<string>()
   const s = detail.data
-  const startEdit = React.useCallback((d: SkillDetail) => setEdit({ content: d.content ?? "", refs: d.ref_files.map((f, i) => ({ key: i, name: f.name, text: f.text })) }), [])
-  const [autoEdited, setAutoEdited] = React.useState(false)
-  if (startEditing && s && !autoEdited) { setAutoEdited(true); if (s.writable && s.content) startEdit(s) }
-  const guard = useDraftGuard(!!edit && !!s && (edit.content !== (s.content ?? "") || JSON.stringify(edit.refs.map((r) => [r.name, r.text])) !== JSON.stringify(s.ref_files.map((f) => [f.name, f.text]))))
+  // The files as they are saved, in the editor's shape; `edit` is that with the member's changes.
+  const saved = React.useMemo(() => ({ content: s?.content ?? "", refs: (s?.ref_files ?? []).map((f, i) => ({ key: i, name: f.name, text: f.text })) }), [s])
+  const draft = edit ?? saved
+  const dirty = !!edit && (edit.content !== saved.content || JSON.stringify(edit.refs.map((r) => [r.name, r.text])) !== JSON.stringify(saved.refs.map((r) => [r.name, r.text])))
+  const guard = useDraftGuard(dirty)
   const act = useMutation({
     mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT" | "DELETE"; body?: unknown; done?: string }) => api(path, { method, body }),
     onSuccess: (_, { done }) => { if (done) toast(done) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
+  })
+  // Another version replaces the files (切回这个版本, 跟随仓库最新版本). A draft written against the
+  // old ones would save over them whole, so it is given up first: asked when it has changes.
+  const replaceFiles = (to: Parameters<typeof act.mutate>[0]) => guard.discard(() => { setEdit(null); act.mutate(to) }, {
+    title: tr("放弃未保存的修改？"), description: tr("切换版本会换掉这个技能的文件，「文件」页里还没保存的修改将被丢弃。"), cancel: tr("继续编辑"), confirm: tr("放弃修改并切换"),
   })
 
   if (detail.error && !s) return (
@@ -234,73 +223,85 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<>{s.title && <span className="font-mono text-xs">{s.name}</span>}{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}{!s.enabled && <span>{tr("已停用")}</span>}</>}
-        toggle={edit || !s.writable || foreign ? undefined : { checked: s.enabled, onCheckedChange: (on) => act.mutate({ path: `${skillApi(s)}/enabled`, method: "PUT", body: { enabled: on }, done: on ? tr("已启用 {0}", [s.name]) : tr("已停用 {0}", [s.name]) }), label: tr("启用或关闭 {0}", [s.name]) }}
-        actions={edit ? <EditActions onCancel={() => guard.discard(() => setEdit(null))} onSave={save} /> : s.writable ? <>
-          {s.content ? <HeadEdit onClick={() => startEdit(s)} /> : null}
+        meta={<>{s.title && <span className="font-mono">{s.name}</span>}{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}</>}
+        status={{ tone: s.enabled ? "ok" : "idle", label: tr(s.enabled ? "已启用" : "已停用") }}
+        actions={s.writable ? <>
           <HeadMore>
             {personal && s.can_team && <DropdownMenuItem onSelect={publish}><Share2 />{tr("发布为团队技能")}</DropdownMenuItem>}
-            {s.pinned && s.can_team && !foreign && <DropdownMenuItem onSelect={() => act.mutate({ path: `${skillApi(s)}/unpin`, done: tr("已取消固定，跟随仓库最新版本") })}><RotateCw />{tr("跟随仓库最新版本")}</DropdownMenuItem>}
-            {(personal || s.can_team) && !foreign && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("删除")}</DropdownMenuItem></>}
+            {s.pinned && s.can_team && !foreign && <DropdownMenuItem onSelect={() => replaceFiles({ path: `${skillApi(s)}/unpin`, done: tr("已取消固定，跟随仓库最新版本") })}><RotateCw />{tr("跟随仓库最新版本")}</DropdownMenuItem>}
+            {/* No switch on the page: taking it off is removing it. One that was switched off before can still be put back on. */}
+            {!s.enabled && !foreign && <DropdownMenuItem onSelect={() => act.mutate({ path: `${skillApi(s)}/enabled`, method: "PUT", body: { enabled: true }, done: tr("已启用 {0}", [s.name]) })}><Power />{tr("启用")}</DropdownMenuItem>}
+            {(personal || s.can_team) && !foreign && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("移除")}</DropdownMenuItem></>}
           </HeadMore>
         </> : undefined}
       />
-      {!s.enabled && !edit && <Alert><AlertTitle>{tr("本工作区已停用")}</AlertTitle><AlertDescription>{tr("具有技能管理权限的成员启用后，Stevin 才会使用此技能。")}</AlertDescription></Alert>}
-      {s.writable && !s.content && !edit && <p className="text-xs text-muted-foreground">{tr("这里还不能编辑：需要更新服务端。")}</p>}
-      <DetailGrid aside={
-        <SidePanel>
+      {!s.enabled && <InfoPanel title={tr("本工作区已停用")} body={tr("具有技能管理权限的成员启用后，Stevin 才会使用此技能。")} />}
+      {/* 概况 is what the skill is and what it may touch; 文件 is what Stevin reads, and where it is edited: no separate edit state. */}
+      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件"), count: 1 + draft.refs.length }]} />
+      {tab === "files" ? (
+        s.writable && s.content ? (
+          <div className="flex flex-col gap-3">
+            <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} bottomOffset={dirty ? 88 : 0} />
+            {dirty && <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 sm:gap-4 sm:px-5">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("有未保存的修改")}</p>
+                <p className="truncate text-xs text-muted-foreground max-sm:hidden">{tr("保存后成为新版本并立即生效。")}</p>
+              </div>
+              <Button variant="secondary" onClick={() => guard.discard(() => setEdit(null))}>{tr("放弃修改")}</Button>
+              <Button onClick={save}>{tr("保存")}</Button>
+            </div>}
+          </div>
+        ) : <div className="flex flex-col gap-3">
+          <p className="text-xs text-muted-foreground">{tr("这里还不能编辑：需要更新服务端。")}</p>
+          <FilesEditor key={opened ?? ""} main={s.content ?? s.body} mainLabel="SKILL.md" refs={saved.refs} open={opened} startReading />
+        </div>
+      ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
+        <Facts>
           <Prop label={tr("标识")}><span className="break-all">{s.publisher}/{s.name}</span></Prop>
           <Prop label={tr("权限")}>
-            {s.scopes.length ? <div className="flex flex-wrap gap-1.5">{s.scopes.map((a) => <Badge key={a} variant="outline" className="bg-background font-mono font-normal"><ShieldCheck />{a}</Badge>)}</div>
+            {s.scopes.length ? <div className="flex flex-wrap gap-1.5">{s.scopes.map((a) => <FactTag key={a} className="font-mono"><ShieldCheck />{a}</FactTag>)}</div>
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
           <Prop label={tr("范围|技能")}><span>{personal ? tr("个人技能") : tr("团队技能")}</span></Prop>
-          {current && <Prop label={tr("当前版本")}><span>{current.revision.slice(0, 10)}</span><span className="text-xs text-muted-foreground tabular-nums">{when(current.created)}</span></Prop>}
-          {s.required_by.length > 0 && <Prop label={tr("被这些依赖")}><span className="text-xs">{s.required_by.join("、")}</span></Prop>}
-        </SidePanel>
+          {current && <Prop label={tr("当前版本")}><span>{current.revision.slice(0, 10)}</span><When value={current.created} none={current.created} className="text-xs text-muted-foreground tabular-nums" /></Prop>}
+          {s.required_by.length > 0 && <Prop label={tr("被这些依赖")}><div className="flex flex-wrap gap-1.5">{s.required_by.map((n) => <FactTag key={n}>{n}</FactTag>)}</div></Prop>}
+        </Facts>
       }>
-        {edit ? <>
-          <Block title="SKILL.md" hint={tr("保存后成为新版本并立即生效。")} action={<span className="pr-3 text-xs text-muted-foreground tabular-nums">{tr("{0} 行", [edit.content.split("\n").length])}</span>}>
-            <CardContent className="flex flex-col gap-2 border-t px-5 py-4">
-              <Textarea value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} aria-label="SKILL.md" spellCheck={false} className="h-[max(20rem,calc(100svh-26rem))] [field-sizing:fixed] bg-sidebar font-mono text-xs leading-relaxed md:text-xs dark:bg-sidebar" />
-              <p className="text-xs text-muted-foreground">{tr("开头的 name 和 description 决定 Stevin 何时使用它。")}</p>
-            </CardContent>
-          </Block>
-          <RefsEditor refs={edit.refs} onChange={(refs) => setEdit({ ...edit, refs })} />
-        </> : <>
-          {s.blurb && <Block title={tr("做什么")}><CardContent className="border-t px-5 py-4 text-sm leading-6">{s.blurb}</CardContent></Block>}
-          <FoldCard title={tr("完整说明")} note={tr("Stevin 用这个技能时读到的全文")} defaultOpen>
-            <Markdown text={s.body} />
-          </FoldCard>
-          {s.ref_files.length > 0 && <FoldCard title={tr("补充资料")} note={tr("{0} 份，按需读取", [s.ref_files.length])}>
-            <div className="flex flex-col gap-3">
-              {s.ref_files.map((f) => <Collapsible key={f.name}>
-                <CollapsibleTrigger className="flex w-full items-center gap-2 font-mono text-xs hover:underline">{f.name}{f.name.endsWith(".py") && <Badge variant="secondary" className="font-sans font-normal">{tr("沙箱脚本")}</Badge>}</CollapsibleTrigger>
-                <CollapsibleContent><ScrollBox className="mt-2 max-h-80 rounded-lg bg-sidebar"><pre className="p-3 pr-4 font-mono text-xs [overflow-wrap:anywhere] whitespace-pre-wrap">{f.text}</pre></ScrollBox></CollapsibleContent>
-              </Collapsible>)}
-            </div>
-          </FoldCard>}
-          {s.revisions.length > 1 && <FoldCard title={<span className="flex items-center gap-2"><History className="size-4" />{tr("版本")}</span>} note={tr("{0} 个", [s.revisions.length])}>
-            <ul className="flex flex-col divide-y">
-              {s.revisions.map((r) => <li key={r.revision} className="flex min-h-10 items-center gap-3 py-1.5 text-sm">
+          {s.blurb && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.blurb}</p>}
+          {s.ref_files.length > 0 && <Section title={tr("补充资料")} hint={tr("{0} 份，按需读取", [s.ref_files.length])}>
+            <Panel role="list">
+              {s.ref_files.map((f) => <PanelRow key={f.name} role="listitem" className="p-0">
+                <button type="button" className="group/file flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(f.name); setTab("files") }}>
+                  <FileText className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 truncate font-mono text-xs">{f.name}</span>
+                  {f.name.endsWith(".py") && <FactTag className="bg-background">{tr("沙箱脚本")}</FactTag>}
+                  <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                </button>
+              </PanelRow>)}
+            </Panel>
+          </Section>}
+          {s.revisions.length > 1 && <Section title={tr("版本")} hint={tr("{0} 个", [s.revisions.length])}>
+            <Panel role="list">
+              {(allRevisions ? s.revisions : s.revisions.slice(0, REVISIONS_SHOWN)).map((r) => <PanelRow key={r.revision} role="listitem">
+                <History className="size-4 shrink-0 text-muted-foreground" />
                 <span className="font-mono text-xs">{r.revision.slice(0, 10)}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{when(r.created)}</span>
-                {r.active ? <Badge variant="secondary" className="ml-auto font-normal">{tr("当前")}</Badge>
-                  : s.writable && !foreign && <Button size="sm" variant="ghost" className="ml-auto" disabled={act.isPending} onClick={() => act.mutate({ path: `${skillApi(s)}/revisions/${encodeURIComponent(r.revision)}/activate`, done: tr("已切回这个版本") })}>{tr("切回这个版本")}</Button>}
-              </li>)}
-            </ul>
-          </FoldCard>}
-        </>}
-      </DetailGrid>
+                <When value={r.created} none={r.created} className="text-xs text-muted-foreground tabular-nums" />
+                {r.active ? <FactTag className="ml-auto bg-background">{tr("当前")}</FactTag>
+                  : s.writable && !foreign && <Button size="sm" variant="ghost" className="-mr-2 ml-auto" disabled={act.isPending} onClick={() => replaceFiles({ path: `${skillApi(s)}/revisions/${encodeURIComponent(r.revision)}/activate`, done: tr("已切回这个版本") })}>{tr("切回这个版本")}</Button>}
+              </PanelRow>)}
+            </Panel>
+            {s.revisions.length > REVISIONS_SHOWN && <Button variant="secondary" size="sm" className="self-start" aria-expanded={allRevisions} onClick={() => setAllRevisions((v) => !v)}>{allRevisions ? tr("收起") : tr("显示全部 {0} 个", [s.revisions.length])}</Button>}
+          </Section>}
+      </DetailGrid>}
       <AlertDialog open={removing} onOpenChange={setRemoving}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("删除 {0}？", [s.name])}</AlertDialogTitle>
+            <AlertDialogTitle>{tr("移除 {0}？", [s.name])}</AlertDialogTitle>
             <AlertDialogDescription>{s.required_by.length ? tr("有自动化或插件依赖它：{0}。", [s.required_by.join("、")]) : tr("Stevin 之后不会再用它。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => act.mutate({ path: skillApi(s), method: "DELETE", done: tr("已删除 {0}", [s.name]) }, { onSuccess: () => navigate("skills") })}>{tr("删除")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={() => act.mutate({ path: skillApi(s), method: "DELETE", done: tr("已移除 {0}", [s.name]) }, { onSuccess: () => navigate("skills") })}>{tr("移除")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -309,42 +310,109 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   )
 }
 
-type Ref = { key: number; name: string; text: string }
-// Reference files: a name (a path inside the skill) and its text; uploads are read as text.
-// .py files become helpers in the sandbox.
-function RefsEditor({ refs, onChange }: { refs: Ref[]; onChange: (refs: Ref[]) => void }) {
+export type Ref = { key: number; name: string; text: string }
+// The frame's height: down to 24 above the window's foot, whatever is over it, so the page
+// itself doesn't scroll and nothing is left empty under the frame. From md up; on a phone the
+// file takes what the window has left under the head, the tabs and the list of files (and over
+// the save bar, when there is one).
+function useFill(min = 384, bottomOffset = 0) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const [height, setHeight] = React.useState<number>()
+  React.useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const scroller = el.closest<HTMLElement>("[data-slot=scroll-area-viewport]")
+    const fit = () => setHeight(Math.max(min, Math.floor(window.innerHeight - el.getBoundingClientRect().top - (scroller?.scrollTop ?? 0) - 24 - bottomOffset)))
+    fit()
+    const seen = new ResizeObserver(fit)
+    if (el.parentElement) seen.observe(el.parentElement)
+    window.addEventListener("resize", fit)
+    return () => { seen.disconnect(); window.removeEventListener("resize", fit) }
+  }, [min, bottomOffset])
+  return [ref, { "--fill": height ? `${height}px` : "26rem", "--mobile-fill": `max(14rem, calc(100dvh - 25rem - ${bottomOffset}px))` } as React.CSSProperties] as const
+}
+
+// The skill's files in one frame: the list at the left (SKILL.md first, then the reference
+// files: a path inside the skill and its text; uploads are read as text; .py files become
+// helpers in the sandbox), the chosen file at the right, as text or, for Markdown, as it
+// reads. Without onMain/onRefs it only shows them. On a phone the list goes over the file.
+export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0 }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number }) {
   const upload = React.useRef<HTMLInputElement>(null)
+  const [frame, fill] = useFill(384, bottomOffset)
+  const [at, setAt] = React.useState<number | null>(() => refs.find((r) => r.name === open)?.key ?? null)
+  const [reading, setReading] = React.useState(startReading)
   const next = () => Math.max(0, ...refs.map((r) => r.key)) + 1
+  const file = refs.find((r) => r.key === at)
+  const text = file ? file.text : main
+  const set = (patch: Partial<Ref>) => onRefs?.(refs.map((r) => r.key === file!.key ? { ...r, ...patch } : r))
+  const markdown = !file || /\.(md|markdown)$/i.test(file.name)
+  const row = (chosen: boolean) => cn("flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left font-mono text-xs outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-info-border max-md:w-auto max-md:shrink-0", chosen && "bg-muted")
   return (
-    <Block title={tr("补充资料")} hint={tr("技能里让 Stevin 打开的文件；.py 文件会成为沙箱里的辅助脚本。")}>
-      <CardContent className="flex flex-col gap-3 border-t px-5 py-4">
-        {refs.length > 0 && <ItemGroup className="gap-2">
-          {refs.map((f) => <Item key={f.key} variant="outline" size="sm" className="flex-col items-stretch gap-2 py-2">
-            <div className="flex items-center gap-2">
-              <ItemContent className="min-w-0"><Input value={f.name} onChange={(e) => onChange(refs.map((x) => x.key === f.key ? { ...x, name: e.target.value } : x))} placeholder="references/notes.md" aria-label={tr("文件名")} autoFocus={!f.name} className="h-8 font-mono text-xs md:text-xs" /></ItemContent>
-              <ItemActions>
-                {f.name.endsWith(".py") && <Badge variant="secondary" className="font-normal">{tr("沙箱脚本")}</Badge>}
-                <Button variant="ghost" size="icon-sm" aria-label={tr("移除 {0}", [f.name || tr("这个文件")])} onClick={() => onChange(refs.filter((x) => x.key !== f.key))} className="text-muted-foreground hover:text-destructive"><X /></Button>
-              </ItemActions>
-            </div>
-            <Textarea value={f.text} onChange={(e) => onChange(refs.map((x) => x.key === f.key ? { ...x, text: e.target.value } : x))} aria-label={tr("{0} 的内容", [f.name || tr("这个文件")])} spellCheck={false} className="min-h-24 font-mono text-xs md:text-xs" />
-          </Item>)}
-        </ItemGroup>}
-        <div className={cn("flex flex-wrap items-center gap-2", !refs.length && "flex-col justify-center rounded-lg border border-dashed py-6")}>
-          {!refs.length && <p className="text-muted-foreground">{tr("尚未添加补充资料。")}</p>}
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => onChange([...refs, { key: next(), name: "", text: "" }])}><FilePlus data-icon="inline-start" />{tr("添加文件")}</Button>
-            <Button variant="outline" size="sm" onClick={() => upload.current?.click()}><Upload data-icon="inline-start" />{tr("上传文件…")}</Button>
+    // -mb-12: the page's own 72 under its last block would leave the frame short of the foot. With
+    // the save bar up the 48 comes off the height instead: under the margin the bar covers the last lines.
+    <div ref={frame} style={fill} className={cn("flex min-w-0 overflow-hidden rounded-xl border max-md:flex-col", bottomOffset ? "md:h-[calc(var(--fill)-3rem)]" : "md:-mb-12 md:h-(--fill)")}>
+      <div className="flex shrink-0 flex-col md:w-60 md:border-r max-md:border-b">
+        <ScrollBox className="min-h-0 md:flex-1">
+          <div role="tablist" aria-label={tr("文件")} aria-orientation="vertical" className="flex flex-col gap-0.5 p-2 max-md:flex-row max-md:overflow-x-auto">
+            <button type="button" role="tab" aria-selected={!file} className={row(!file)} onClick={() => setAt(null)}><FileText className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">SKILL.md</span></button>
+            {refs.map((r) => (
+              <button key={r.key} type="button" role="tab" aria-selected={r.key === at} title={r.name || undefined} className={row(r.key === at)} onClick={() => setAt(r.key)}>
+                <FileText className="size-4 shrink-0 text-muted-foreground" /><span className={cn("truncate", !r.name && "font-sans text-muted-foreground")}>{r.name || tr("未命名")}</span>
+              </button>
+            ))}
           </div>
+        </ScrollBox>
+        {onRefs && <div className="flex items-center gap-1 border-t p-2">
+          <Button variant="ghost" size="sm" className="min-w-0 flex-1 justify-start" onClick={() => { const key = next(); onRefs([...refs, { key, name: "", text: "" }]); setAt(key); setReading(false) }}><Plus data-icon="inline-start" />{tr("添加文件")}</Button>
+          <IconTip label={tr("上传文件…")}><Button variant="ghost" size="icon-sm" aria-label={tr("上传文件…")} onClick={() => upload.current?.click()}><Upload /></Button></IconTip>
           <input ref={upload} type="file" multiple hidden onChange={async (e) => {
             const files = [...(e.target.files ?? [])]
             e.target.value = ""
-            const read = await Promise.all(files.map(async (file, i) => ({ key: next() + i, name: `references/${file.name}`, text: await file.text() })))
-            onChange([...refs, ...read])
+            if (!files.length) return
+            const read = await Promise.all(files.map(async (f, i) => ({ key: next() + i, name: `references/${f.name}`, text: await f.text() })))
+            onRefs([...refs, ...read]); setAt(read[0].key)
           }} />
+        </div>}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
+          {file && onRefs ? <Input key={file.key} value={file.name} onChange={(e) => set({ name: e.target.value })} placeholder="references/notes.md" aria-label={tr("文件名")} autoFocus={!file.name} className="h-8 max-w-sm min-w-0 font-mono text-xs md:text-xs" />
+            : <span className="truncate font-mono text-xs text-muted-foreground">{file ? file.name : mainLabel}</span>}
+          {file?.name.endsWith(".py") && <FactTag>{tr("沙箱脚本")}</FactTag>}
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums"><span className="max-sm:hidden">{tr("{0} 行", [text.split("\n").length])}</span></span>
+          {markdown && (
+            <ToggleGroup type="single" size="sm" spacing={0.5} value={reading ? "read" : "edit"} onValueChange={(v) => { if (v) setReading(v === "read") }} aria-label={tr("显示方式")} className="shrink-0 rounded-lg bg-muted p-0.5">
+              {([{ value: "read", label: tr("预览"), icon: Eye }, { value: "edit", label: onMain ? tr("编辑") : tr("源文件"), icon: Code }] as const).map(({ value, label, icon: Icon }) => (
+                <ToggleGroupItem key={value} value={value} title={label} aria-label={label} className="h-7 w-8 min-w-0 rounded-md px-0 text-muted-foreground hover:bg-transparent data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs"><Icon /></ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          )}
+          {file && onRefs && <IconTip label={tr("移除 {0}", [file.name || tr("这个文件")])}><Button variant="ghost" size="icon-sm" aria-label={tr("移除 {0}", [file.name || tr("这个文件")])} className="text-muted-foreground hover:text-destructive" onClick={() => { onRefs(refs.filter((r) => r.key !== file.key)); setAt(null) }}><Trash2 /></Button></IconTip>}
         </div>
-      </CardContent>
-    </Block>
+        {markdown && reading
+          ? <ScrollBox className="min-h-0 flex-1 max-md:flex-none max-md:h-(--mobile-fill)"><Markdown text={text.replace(/^---\n[\s\S]*?\n---\n?/, "")} className="px-4 pb-4" /></ScrollBox>
+          : <ScrollBox className="min-h-0 flex-1 max-md:flex-none max-md:h-(--mobile-fill)">
+            <div className="relative min-h-full min-w-0">
+              <div aria-hidden="true" className="grid grid-cols-[2.5rem_minmax(0,1fr)] font-mono text-xs leading-relaxed">
+                {text.split("\n").map((line, index) => {
+                  const heading = /^#{1,6} /.test(line)
+                  const delimiter = line.trim() === "---"
+                  return (
+                    <React.Fragment key={index}>
+                      <span className="select-none border-r px-2 text-right tabular-nums text-muted-foreground">{index + 1}</span>
+                      <span className={cn("min-w-0 whitespace-pre-wrap break-words px-4", heading && "text-info", delimiter && "text-muted-foreground")}>
+                        {!line ? "\u200b" : line.startsWith(">") ? <><span className="text-muted-foreground">&gt;</span>{line.slice(1)}</> : line}
+                      </span>
+                    </React.Fragment>
+                  )
+                })}
+              </div>
+              <Textarea key={file?.key ?? "main"} value={text} readOnly={!onMain} onChange={(e) => file ? set({ text: e.target.value }) : onMain?.(e.target.value)} aria-label={file ? tr("{0} 的内容", [file.name || tr("这个文件")]) : mainLabel} spellCheck={false}
+                className="absolute inset-y-0 right-0 left-10 h-full min-h-0 w-auto resize-none overflow-hidden whitespace-pre-wrap break-words rounded-none border-0 bg-transparent px-4 pt-0 pb-4 font-mono text-xs leading-relaxed text-transparent caret-foreground [field-sizing:fixed] md:text-xs dark:bg-transparent" />
+            </div>
+          </ScrollBox>}
+      </div>
+    </div>
   )
 }
 
@@ -377,7 +445,7 @@ function LiveNewSkill() {
     )
   }
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <DetailHead
         media={<Lightbulb />}
         title={n}
@@ -385,24 +453,24 @@ function LiveNewSkill() {
         meta={<span>{tr("小写字母、数字和 -")}</span>}
       />
       <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => navigate("skills"))} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
-      <DetailGrid aside={admin ? (
-        <SidePanel>
-          <h3 className="text-xs text-muted-foreground">{tr("详情")}</h3>
-          <FieldGroup className={SETTING_ROWS}>
-            <SettingRow inline label={tr("团队技能")} htmlFor="k-team" description={tr("启用后，工作区所有成员均可使用；未启用时仅你可使用。")}>
-              <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
-            </SettingRow>
-          </FieldGroup>
-        </SidePanel>
-      ) : undefined}>
-        <Block title={tr("做什么")} hint={tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}>
-          <CardContent className="border-t px-5 py-4"><Textarea value={what} onChange={(e) => setWhat(e.target.value)} aria-label={tr("做什么")} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-20 bg-sidebar dark:bg-sidebar" /></CardContent>
-        </Block>
-        <Block title={tr("完整说明")} hint={tr("Stevin 用这个技能时读到的全文，Markdown。")}>
-          <CardContent className="border-t px-5 py-4"><Textarea value={body} onChange={(e) => setBody(e.target.value)} aria-label={tr("完整说明")} spellCheck={false} className="min-h-64 bg-sidebar font-mono text-xs leading-relaxed md:text-xs dark:bg-sidebar" /></CardContent>
-        </Block>
-        <RefsEditor refs={refs} onChange={setRefs} />
-      </DetailGrid>
+      {/* What it is for (and, for an administrator, whose it is) on one line, as fields; then its files. */}
+      <FieldGroup className="gap-6">
+        <Field className="min-w-0" data-invalid={tried && !what.trim() || undefined}>
+          <FieldLabel htmlFor="k-what">{tr("做什么")}</FieldLabel>
+          <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-16" />
+          {tried && !what.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
+        </Field>
+        {admin && (
+          <Field orientation="horizontal">
+            <FieldContent>
+              <FieldLabel htmlFor="k-team">{tr("团队技能")}</FieldLabel>
+              <FieldDescription>{tr("启用后，工作区所有成员均可使用；未启用时仅你可使用。")}</FieldDescription>
+            </FieldContent>
+            <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
+          </Field>
+        )}
+      </FieldGroup>
+      <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} />
       {consent.dialog}
     </div>
   )

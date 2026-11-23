@@ -1,21 +1,18 @@
-import { byName, ItemCard, ItemGrid, ItemRow, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
-import { cn, TEXT_LINK } from "@/lib/utils"
+import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
+import { cn, ICON_LINK } from "@/lib/utils"
 import { useState } from "react"
-import { BookOpen, ChartColumn, ChevronRight, CirclePause, CirclePlay, Code, Eye, ExternalLink, GitBranch, MessageSquare, Package, Plug, RefreshCw, TriangleAlert, Unplug } from "lucide-react"
+import { ArrowUpRight, BookOpen, ChartColumn, CirclePause, CirclePlay, Code, Eye, GitBranch, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
-import { DetailGrid, DetailHead, HeadMore, openDetail, PageBlock, Prop, SidePanel } from "@/components/detail"
-import { Card, CardContent } from "@/components/ui/card"
+import { DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Badge } from "@/components/ui/badge"
 import { integrations as seed, type Integration } from "@/data"
 import { tr } from "@/i18n"
 import { CustomizeNav, demoCustomizeCounts } from "@/components/customize"
@@ -80,7 +77,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
                 <DialogDescription>{connecting.desc}</DialogDescription>
               </DialogHeader>
               {connecting.id === "lark" && (
-                <Alert><AlertDescription>{tr("这个工作区已经连了飞书。飞书和 Lark 只能留一个——要换的话请先断开飞书。")}</AlertDescription></Alert>
+                <Alert><AlertDescription>{tr("已经连了{0}，{1} 和{0}只能连一个。先断开{0}才能添加。", [items.find((i) => i.id === "feishu")?.name ?? tr("飞书"), connecting.name])}</AlertDescription></Alert>
               )}
               <FieldGroup>
                 <Field>
@@ -92,7 +89,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
                   <Input id="c-secret" type="password" placeholder={tr("来自开发者后台")} autoComplete="new-password" />
                   <FieldDescription>{tr("只保存在服务器上，永远不会回传到浏览器。")}</FieldDescription>
                 </Field>
-                <Button variant="link" className="w-fit px-0">{tr("还没有应用？创建一个")}<ExternalLink data-icon="inline-end" /></Button>
+                <Button variant="link" className="w-fit px-0">{tr("还没有应用？创建一个")}<ArrowUpRight data-icon="inline-end" /></Button>
               </FieldGroup>
               <DialogFooter>
                 <Button variant="secondary" onClick={() => setConnecting(null)}>{tr("取消")}</Button>
@@ -127,10 +124,11 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>
             {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((i) => {
               const state = stateOf(i)
-              const meta = i.status === "error" ? i.issue?.summary : i.status === "deprecated" ? i.desc : isBuiltin(i) ? tr("内置")
+              const issue = i.status === "error" && i.issue?.summary
+              const meta = isBuiltin(i) ? tr("内置")
                 : [i.caps ? tr("{0} 项能力", [i.caps]) : "", i.lastUsed ? tr("最近使用 {0}", [i.lastUsed]) : ""].filter(Boolean).join(" · ")
-              return <ItemRow key={i.id} media={<IntegrationLogo i={i} />} title={i.name} meta={meta} metaTone={i.status === "error" ? "danger" : undefined}
-                status={<StatusBadge tone={state.tone}>{state.label}</StatusBadge>} onOpen={() => openDetail("integrations", i.id)}
+              return <ItemRow key={i.id} media={<IntegrationLogo i={i} />} title={i.name} {...stated(state, meta, issue)}
+                onOpen={() => openDetail("integrations", i.id)}
                 menu={<RowMenu items={[
                   { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", i.id) },
                   ...(isBuiltin(i) ? [{ label: i.status === "off" ? tr("启用") : tr("停用"), icon: i.status === "off" ? CirclePlay : CirclePause, onSelect: () => set(i.id, i.status === "off" ? "connected" : "off") }] : [{ label: tr("重新连接"), icon: RefreshCw, onSelect: () => setConnecting(i) }, "separator" as const, { label: tr("断开连接"), icon: Unplug, destructive: true, onSelect: () => setDisconnecting(i) }]),
@@ -159,24 +157,28 @@ const CAPS: Record<string, [string, string][]> = {
   github: [[tr("读取仓库"), tr("代码、提交和分支")], [tr("处理 issue"), tr("评论、打标签、关闭")], [tr("处理 pull request"), tr("评审和评论")], [tr("读取 Actions"), tr("查看工作流运行结果")]],
   langfuse: [[tr("读取运行记录"), tr("trace 和 observation")], [tr("写入评估分数"), tr("给运行打分")]],
 }
-const capsOf = (i: Integration): [string, string][] => (CAPS[i.id] ?? [[i.name, i.desc]]).slice(0, i.caps)
+const capsOf = (i: Integration): [string, string][] => (CAPS[i.id === "lark" ? "feishu" : i.id] ?? [[i.name, i.desc]]).slice(0, i.caps)
 
 // An integration's own page (/plugins/feishu), as the console's: its tile, name and state,
 // what it is; not connected, the page is where you connect it; connected, what it lets
 // Stevin do (each capability granted or waiting for a grant), and Disconnect behind ⋯.
 function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Integration; onConnect: () => void; onConnected: () => void; onDisconnect: () => void }) {
   const [confirmLark, setConfirmLark] = useState(false)
+  const [tab, setTab] = useState<"overview" | "caps">("overview")
   const s = stateOf(i)
   const caps = capsOf(i)
   const granted = caps.length - (i.status === "error" ? 1 : 0)
+  const appId = !isBuiltin(i) && i.status !== "off" ? i.appId : undefined
+  const hasFacts = !!appId || (i.status === "connected" && !!i.lastUsed)
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={<LogoImg src={i.logo} size="lg" fallback={logoFallback(i, "lg")} />}
         title={i.name}
-        // The same head as every second-level page: its state, capabilities and App ID in the
-        // meta line; 重新连接 when the connection fails, then ⋯.
-        meta={<><StatusBadge tone={s.tone}>{s.label}</StatusBadge><span>{tr("{0} 项能力", [i.caps])}</span></>}
+        // The same head as the live page: its state as a grey pill at the right; 重新连接 when
+        // the connection fails, then ⋯ (a built-in one has its switch).
+        meta={<><span>{tr("Stevin 官方")}</span><span>{i.icon === "code" || i.icon === "package" ? tr("内置") : i.icon === "message" ? tr("聊天渠道") : tr("工具")}</span></>}
+        status={{ tone: s.tone, label: s.label }}
         toggle={isBuiltin(i) ? { checked: i.status !== "off", onCheckedChange: (on) => on ? onConnected() : onDisconnect(), label: tr("启用") } : undefined}
         actions={isBuiltin(i) || i.status === "off" ? undefined : <>
           {i.status === "error" && <Button variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>}
@@ -187,96 +189,76 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
           </HeadMore>
         </>}
       />
-      {/* As an automation's page: the main column holds 能力 (or, not connected yet, the form),
-          the grey panel at the right what the integration is (简介, its App ID, 能力). */}
-      <DetailGrid aside={
-        <SidePanel>
-          <Prop label={tr("简介")}><span>{i.desc}</span></Prop>
-          {!isBuiltin(i) && i.status !== "off" && i.appId && <Prop label="App ID"><span className="font-mono text-xs">{i.appId}</span></Prop>}
-          {i.status === "connected" && i.lastUsed && <Prop label={tr("上次使用")}><span>{i.lastUsed}</span></Prop>}
-        </SidePanel>
+      {/* 概况 is what the plugin is and how its connection stands (or, not connected yet, the
+          form); 能力 is what Stevin can do through it, one line each. */}
+      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("插件")}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "caps", label: tr("能力"), count: caps.length }]} />
+      {tab === "caps" ? (
+        <Section title={tr("能力")} hint={isBuiltin(i) ? s.label : tr("{0}/{1} 已授权", [granted, caps.length])}>
+          <Panel role="list">
+            {caps.map(([t, d], n) => {
+              const missing = i.status === "error" && n === caps.length - 1
+              return (
+                <PanelRow key={t} role="listitem">
+                  <span className="shrink-0">{t}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{d}</span>
+                  <span className="shrink-0">{missing ? <Button size="sm" variant="outline">{tr("去授权")}<ArrowUpRight data-icon="inline-end" /></Button> : <StatusBadge tone={isBuiltin(i) ? s.tone : "ok"}>{isBuiltin(i) ? s.label : tr("已授权")}</StatusBadge>}</span>
+                </PanelRow>
+              )
+            })}
+          </Panel>
+          {!isBuiltin(i) && <p className="text-xs text-muted-foreground">{tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}</p>}
+        </Section>
+      ) : (
+      <DetailGrid className="gap-x-12 gap-y-8" aside={hasFacts &&
+        <Facts>
+          {appId && <Prop label="App ID"><span className="break-all">{appId}</span></Prop>}
+          {i.status === "connected" && i.lastUsed && <Prop label={tr("上次使用")}><span className="tabular-nums">{i.lastUsed}</span></Prop>}
+        </Facts>
       }>
-      {i.status === "off" && !isBuiltin(i) ? (
-        <PageBlock title={tr("连接 {0}", [i.name])} description={tr("填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {0} 项能力。", [i.caps])}>
-          {i.id === "lark" && <Alert className="border-warning/30 bg-warning-soft/30 [&>svg]:text-warning">
-            <TriangleAlert />
-            <AlertDescription>{tr("连接 Lark 会替换当前的飞书工作区，整个组织的对话将改走 Lark。")}</AlertDescription>
-          </Alert>}
-          <Card>
-            <CardContent>
-              <FieldGroup className="max-w-md">
-                <Field>
-                  <FieldLabel htmlFor="d-id">App ID</FieldLabel>
-                  <Input id="d-id" placeholder="cli_…" autoComplete="off" />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="d-secret">App Secret</FieldLabel>
-                  <Input id="d-secret" type="password" placeholder={tr("来自开发者后台")} autoComplete="new-password" />
-                  <FieldDescription>{tr("只保存在服务器上，永远不会回传到浏览器。")}</FieldDescription>
-                </Field>
-                <div className="flex items-center gap-3">
-                  <Button onClick={() => i.id === "lark" ? setConfirmLark(true) : onConnected()}>{tr("连接")}</Button>
-                  <Button variant="link" className="px-0">{tr("还没有应用？创建一个")}<ExternalLink data-icon="inline-end" /></Button>
-                </div>
-              </FieldGroup>
-            </CardContent>
-          </Card>
-        </PageBlock>
-      ) : <>
-        {i.status === "deprecated" && <Alert><AlertDescription>{tr("这个插件已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])}</AlertDescription></Alert>}
-        {i.status === "error" && (
-          <Alert variant="destructive" className="border-destructive/30 bg-destructive/5 px-3 py-3 dark:bg-destructive/10">
-            <TriangleAlert />
-            <AlertTitle>{tr("连接异常")}{i.issue && <>{" "}<span className="ml-2 text-xs font-normal text-muted-foreground">{tr("{0} 起", [i.issue.since])}</span></>}</AlertTitle>
-            <AlertDescription className="!text-foreground/80">{i.issue?.summary ?? tr("最近一次检查失败，重新连接后再试。")}</AlertDescription>
-            <div className="col-start-2 mt-2 flex flex-wrap gap-2">
-              <Button size="sm" variant="outline">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button>
-              <Button size="sm" variant="ghost" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>
-            </div>
-          </Alert>
-        )}
-        {/* 能力 as an MCP tool group (and a permissions group): a 48-tall grey row (⌄, 能力, the count,
-            how many are granted at the right), folded until clicked; what it means is the first
-            line when open, then one 48-tall line per capability. */}
-        <Collapsible asChild defaultOpen>
-          <Card className="gap-0 py-0">
-            <CollapsibleTrigger className="group/caps flex h-12 w-full items-center gap-2 bg-muted/30 px-5 text-left text-sm font-medium hover:bg-muted/60">
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/caps:rotate-90" />
-              {tr("能力")}
-              <Badge variant="outline" className="rounded-full font-normal tabular-nums">{caps.length}</Badge>
-              <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{isBuiltin(i) ? s.label : tr("{0}/{1} 已授权", [granted, caps.length])}</span>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <p className="border-t py-2.5 pr-5 pl-11 text-xs text-muted-foreground">{isBuiltin(i) ? i.desc : tr("Stevin 通过 {0} 能做的事。缺授权的那项要到 {0} 的管理后台开通。", [i.name])}</p>
-              {caps.map(([t, d], n) => {
-                const missing = i.status === "error" && n === caps.length - 1
-                return (
-                  <div key={t} className="flex h-12 items-center gap-3 border-t pr-5 pl-11 text-sm">
-                    <span className="shrink-0">{t}</span>
-                    <span className="min-w-0 truncate text-muted-foreground">{d}</span>
-                    <span className="ml-auto shrink-0">{missing ? <Button size="sm">{tr("去授权")}<ExternalLink data-icon="inline-end" /></Button> : <StatusBadge tone={isBuiltin(i) ? s.tone : "ok"}>{isBuiltin(i) ? s.label : tr("已授权")}</StatusBadge>}</span>
-                  </div>
-                )
-              })}
-            </CollapsibleContent>
-          </Card>
-        </Collapsible>
-        {i.status === "connected" && i.recentCalls && (
-          <PageBlock title={tr("最近调用")} count={i.recentCalls.length}>
-            <Card>
-              <CardContent className="divide-y">
+        <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{i.desc}</p>
+        {i.status === "off" && !isBuiltin(i) ? (
+          <Section title={tr("连接 {0}", [i.name])} hint={tr("填上开发者后台里的应用凭据，连接后 Stevin 就能用它的 {0} 项能力。", [i.caps])}>
+            {i.id === "lark" && <InfoPanel tone="warn" title={tr("连接 Lark 会替换当前的飞书工作区")} body={tr("连接后，整个组织的对话将改走 Lark。")} />}
+            <FieldGroup className="max-w-md">
+              <Field>
+                <FieldLabel htmlFor="d-id">App ID</FieldLabel>
+                <Input id="d-id" placeholder="cli_…" autoComplete="off" />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="d-secret">App Secret</FieldLabel>
+                <Input id="d-secret" type="password" placeholder={tr("来自开发者后台")} autoComplete="new-password" />
+                <FieldDescription>{tr("只保存在服务器上，永远不会回传到浏览器。")}</FieldDescription>
+              </Field>
+              <div className="flex flex-wrap items-center gap-4">
+                <Button onClick={() => i.id === "lark" ? setConfirmLark(true) : onConnected()}>{tr("连接")}</Button>
+                <a href="/" className={ICON_LINK} onClick={(e) => e.preventDefault()}>{tr("还没有应用？创建一个")}<ArrowUpRight /></a>
+              </div>
+            </FieldGroup>
+          </Section>
+        ) : <>
+          {i.status === "deprecated" && <InfoPanel title={tr("这个插件已弃用")} body={tr("这个插件已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。", [i.name])} />}
+          {i.status === "error" && <InfoPanel section={tr("连接")} tone="bad" title={<>{tr("连接异常")}{i.issue && <span className="ml-2 text-xs font-normal text-muted-foreground">{tr("{0} 起", [i.issue.since])}</span>}</>}
+            body={i.issue?.summary ?? tr("最近一次检查失败，重新连接后再试。")}
+            actions={<>
+              <Button size="sm" variant="outline" onClick={onConnect}><RefreshCw data-icon="inline-start" />{tr("重新连接")}</Button>
+              <a href="/" className={ICON_LINK} onClick={(e) => e.preventDefault()}>{tr("去授权")}<ArrowUpRight /></a>
+            </>} />}
+          {i.status === "connected" && i.recentCalls && (
+            <Section title={tr("最近调用")} hint={tr("{0} 次", [i.recentCalls.length])}>
+              <Panel role="list">
                 {i.recentCalls.slice(0, 3).map((call) => (
-                  <div key={`${call.time}-${call.taskId ?? call.title}`} className="flex items-center justify-between gap-4 py-3">
-                    {call.taskId ? <a href={`/activity/${call.taskId}`} className={cn("min-w-0 truncate", TEXT_LINK)}>{call.title}</a> : <span className="min-w-0 truncate">{call.title}</span>}
-                    <time className="shrink-0 text-xs text-muted-foreground">{call.time}</time>
-                  </div>
+                  <PanelRow key={`${call.time}-${call.taskId ?? call.title}`} role="listitem" className="justify-between gap-4">
+                    {call.taskId ? <a href={`/activity/${call.taskId}`} className={cn(ICON_LINK, "min-w-0")}><span className="truncate">{call.title}</span><ArrowUpRight /></a> : <span className="min-w-0 truncate">{call.title}</span>}
+                    <time className="shrink-0 text-xs text-muted-foreground tabular-nums">{call.time}</time>
+                  </PanelRow>
                 ))}
-              </CardContent>
-            </Card>
-          </PageBlock>
-        )}
-      </>}
+              </Panel>
+            </Section>
+          )}
+        </>}
       </DetailGrid>
+      )}
       <AlertDialog open={confirmLark} onOpenChange={setConfirmLark}>
         <AlertDialogContent>
           <AlertDialogHeader>

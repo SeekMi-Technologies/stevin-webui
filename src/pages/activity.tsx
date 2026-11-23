@@ -20,7 +20,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { HeadStep, Prop } from "@/components/detail"
+import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, LIST_BAR, LIST_COUNT, ListActions, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
@@ -28,16 +28,18 @@ import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
 import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { Spinner } from "@/components/ui/spinner"
-import { tr } from "@/i18n"
+import { lang, tr } from "@/i18n"
+import { Written } from "@/components/when"
 import { useNavigationGuard } from "@/components/draft-guard"
-import { cn, TEXT_LINK } from "@/lib/utils"
+import { brief, dayTime } from "@/lib/time"
+import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { ScrollBox } from "@/components/scroll-box"
 import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
-import { useSession } from "@/session"
+import { useSession, warm } from "@/session"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 
 const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
@@ -52,12 +54,18 @@ const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...
 const currentUser = people.find((member) => member.role === "owner") ?? people[0]
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
+// The status column: as wide as the longest status in each language (已完成, Needs approval), so
+// every status starts on one line and the column sits against the ⋯.
+const STATUS_W = lang === "en" ? "w-34" : "w-20"
 const LIVE_PAGE = PAGE_SIZE
 
 // Neighbouring finished runs of one automation, as one row: a routine firing every few minutes
 // would otherwise fill the page with its own name. Anything still asking for attention (running,
 // awaiting approval, failed) stays a row of its own. 
 // Unfolded, a run of them shows its latest few; the rest are in the automation's own run log.
+// A run under its unfolded group: set in by 16 with its rule starting where its title does, on the
+// page like every other row (no tint of its own). The link to the rest starts at the titles too.
+const NESTED = "[&>td:first-child]:pl-6 bg-[length:calc(100%-4.75rem)_1px]! max-sm:bg-[length:calc(100%-3.5rem)_1px]!"
 const SHOWN_RUNS = 5
 const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
   const last = out[out.length - 1]
@@ -117,16 +125,44 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
   }
 }
 
-// What stands in for a task's body while core answers: the goal's lines, then a result block.
-function TaskSkeleton() {
+function Part({ title, tone, children }: { title: React.ReactNode; tone?: "warning" | "destructive"; children: React.ReactNode }) {
   return (
-    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2"><Skeleton className="h-3 w-10" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div>
-      <div className="overflow-hidden rounded-xl border">
-        <div className="flex h-10 items-center bg-muted/50 px-4"><Skeleton className="h-3 w-10" /></div>
-        <div className="flex flex-col gap-2.5 border-t px-4 py-3.5"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-2/3" /></div>
+    <section className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-h-6 items-center gap-2">
+        <h3 className={cn("flex items-center gap-2 text-sm font-medium", tone === "warning" && "text-warning", tone === "destructive" && "text-destructive")}>{title}</h3>
       </div>
-    </div>
+      {children}
+    </section>
+  )
+}
+
+const taskQuery = (id: string) => ({ queryKey: ["tasks", "detail", id], queryFn: () => api<CoreTaskDetail>(`/api/tasks/${encodeURIComponent(id)}`) })
+
+function TaskSkeleton({ wholeBody = false }: { wholeBody?: boolean }) {
+  return (
+    wholeBody ? (
+      <SkeletonGroup aria-label={tr("加载中")} className="flex min-h-0 flex-1 flex-col">
+        <div className="mx-6 flex h-10 shrink-0 items-end gap-5 max-sm:mx-4">
+          <Skeleton className="mb-2 h-4 w-12" />
+          <Skeleton className="mb-2 h-4 w-10" />
+        </div>
+        <div className="grid min-w-0 flex-1 content-start items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>
+            <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-5 max-md:grid max-md:grid-cols-2 max-md:gap-x-10 max-md:border-t max-md:pt-5">
+            {Array.from({ length: 5 }, (_, i) => <div key={i} className="flex flex-col gap-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32 max-w-full" /></div>)}
+          </div>
+        </div>
+      </SkeletonGroup>
+    ) : (
+      <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-2/3" />
+      </SkeletonGroup>
+    )
   )
 }
 
@@ -161,7 +197,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const feed = useTaskFeed(filter, live)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
-  const [showGoal, setShowGoal] = useState(false)
+  // The tab of the task dialog, kept per task: another task opens on 概况.
+  const [part, setPart] = useState<{ of: string; tab: "overview" | "goal" | "steps" } | null>(null)
   const [creating, setCreating] = useState(false)
   const [goalMissing, setGoalMissing] = useState(false)
   // Closing 新建任务 with something written asks first, as leaving an automation's editor does.
@@ -222,14 +259,13 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const at = openKey ? ids.indexOf(openKey) : -1
   const stepTo = (by: 1 | -1) => {
     const to = ids[at + by]
-    if (to) return () => { setTurned(null); showTask(to, true); setShowAllAffected(false); setShowGoal(false) }
+    if (to) return () => { setTurned(null); showTask(to, true); setShowAllAffected(false) }
     const turn = live ? (by > 0 ? feed.next : feed.previous) : undefined
-    return turn && (() => { setTurned({ from: openKey!, by }); setShowAllAffected(false); setShowGoal(false); turn() })
+    return turn && (() => { setTurned({ from: openKey!, by }); setShowAllAffected(false); turn() })
   }
   // Live, a task's body (goal, result, what waits for approval) is read when it is opened.
   const detail = useQuery({
-    queryKey: ["tasks", "detail", openKey],
-    queryFn: () => api<CoreTaskDetail>(`/api/tasks/${encodeURIComponent(openKey!)}`),
+    ...taskQuery(openKey!),
     enabled: live && !!openKey,
     refetchInterval: (q) => ["queued", "in_progress"].includes(q.state.data?.status ?? "") ? 3000 : false,
   })
@@ -250,9 +286,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const done = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
 
-  const longGoal = (taskOpen?.goal?.length ?? 0) > 200 || (taskOpen?.goal?.split("\n").length ?? 0) > 4
+  const tab = part && part.of === openKey && (part.tab !== "steps" || taskOpen?.steps.length) && (part.tab !== "goal" || taskOpen?.goal) ? part.tab : "overview"
   const closeTask = () => {
-    setTurned(null); setShowAllAffected(false); setShowGoal(false)
+    setTurned(null); setShowAllAffected(false)
     if (!sub) return
     if (opened.current) history.back()
     else navigate("activity", { search: location.search })
@@ -396,30 +432,27 @@ export function ActivityPage({ sub }: { sub?: string }) {
         ) : !tools.rows.length ? (tools.searching ? <NoMatch onClear={() => tools.setQ("")} /> :
           <PageEmpty icon={<ListTodo />} title={tr("此分类下没有任务")} description={tr("切换分类查看其他任务。")} />
         ) : (
-        <ListTable>
+        // No column heads, as on every other list: the heads stay for screen readers. On a phone the
+        // row leads with a 16px status mark instead of the 36px tile, so the rule starts under the title.
+        <ListTable bare className="max-sm:[&_tbody_tr]:bg-[length:calc(100%-2.75rem)_1px]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("任务")}</TableHead>
-              <TableHead className="hidden w-28 md:table-cell">{tr("来源")}</TableHead>
-              <TableHead className="hidden w-36 sm:table-cell">{tr("状态")}</TableHead>
-              <TableHead className="hidden w-24 sm:table-cell">{tr("时间")}</TableHead>
+              <TableHead className={cn("hidden sm:table-cell", STATUS_W)}>{tr("状态")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {(() => {
-              // A run's source opens the automation that fired it.
-              const source = (t: Task) => t.automation
-                ? <a href={`/automations/${t.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TEXT_LINK)}>{t.source}<ArrowUpRight className="size-3.5" /></a>
-                : t.source
+              // The time is in the small line under the title, as a file's size is in the library; the
+              // status is the one fact on the right. Every status starts on one line (STATUS_W), so their
+              // icons read down as a column. Where a task came from is in the task itself.
               const row = (t: Task, nested = false) => {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
                 return (
-                  <OpenableTableRow key={t.id} className={cn(t.status === "review" && "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]", nested && "bg-muted/30 [&>td:first-child]:pl-6")} onOpen={() => { setShowAllAffected(false); setOpen(t) }}>
-                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! sm:hidden">{t.day === tr("今天") ? t.time : t.day} · {STATUS_LABEL[t.status]}</span>} /></TableCell>
-                    <TableCell className="hidden md:table-cell">{source(t)}</TableCell>
-                    <TableCell className="hidden sm:table-cell"><TaskBadge status={t.status} /></TableCell>
-                    <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{t.day === tr("今天") ? t.time : t.day}</TableCell>
+                  <OpenableTableRow key={t.id} className={cn(t.status === "review" && "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]", nested && NESTED)} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
+                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! tabular-nums" title={`${t.day} ${t.time}`}>{brief(`${t.day} ${t.time}`)}<span className="sm:hidden"> · {STATUS_LABEL[t.status]}</span></span>} /></TableCell>
+                    <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status={t.status} /></TableCell>
                     <TableCell>
                       <RowMenu items={[
                         { label: tr("查看详情"), icon: Eye, onSelect: () => { setShowAllAffected(false); setOpen(t) } },
@@ -438,25 +471,26 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 return (
                   <Fragment key={key}>
                     <OpenableTableRow aria-expanded={open} onOpen={() => setUnfolded((was) => { const now = new Set(was); if (!now.delete(key)) now.add(key); return now })}>
-                      <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Zap /></LogoTile><TaskStatusIcon status="done" className="hidden size-4 max-sm:block" /></>} title={head.title} sub={<span className="text-muted-foreground!">{tr("连续 {0} 次运行", [g.length])}<span className="sm:hidden"> · {head.day === tr("今天") ? head.time : head.day}</span></span>} /></TableCell>
-                      <TableCell className="hidden md:table-cell">{source(head)}</TableCell>
-                      <TableCell className="hidden sm:table-cell"><span className="flex items-center gap-1.5"><TaskBadge status="done" /><span className="text-xs text-muted-foreground tabular-nums">×{g.length}</span></span></TableCell>
-                      <TableCell className="hidden sm:table-cell text-muted-foreground! tabular-nums">{head.day === tr("今天") ? head.time : head.day}</TableCell>
+                      <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Zap /></LogoTile><TaskStatusIcon status="done" className="hidden size-4 max-sm:block" /></>} title={head.title} sub={<span className="text-muted-foreground!">{tr("连续 {0} 次运行", [g.length])}<span className="tabular-nums" title={`${head.day} ${head.time}`}> · {brief(`${head.day} ${head.time}`)}</span></span>} /></TableCell>
+                      {/* How many runs it folds is in the line under its title. */}
+                      <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status="done" /></TableCell>
                       <TableCell><span className="flex size-8 items-center justify-center text-muted-foreground"><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></span></TableCell>
                     </OpenableTableRow>
                     {open && g.slice(0, SHOWN_RUNS).map((t) => row(t, true))}
                     {open && g.length > SHOWN_RUNS && (
-                      <TableRow className="bg-muted/30 hover:bg-muted/30">
-                        <TableCell colSpan={5} className="pl-6!">
-                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
+                      <TableRow className={cn(NESTED, "h-10! hover:bg-transparent")}>
+                        {/* Two columns on a phone, three above: the cell spans two and the third is the status's, which a phone hides. */}
+                        <TableCell colSpan={2} className="py-0 sm:pl-18! max-sm:pl-13!">
+                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
                         </TableCell>
+                        <TableCell aria-hidden="true" className="hidden py-0 sm:table-cell" />
                       </TableRow>
                     )}
                   </Fragment>
                 )
               })
             })()}
-            <FillerRows paged={paged} cols={5} />
+            <FillerRows paged={paged} cols={3} />
           </TableBody>
         </ListTable>
         )}
@@ -478,10 +512,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <DialogDescription className="sr-only">{tr("任务")}</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
-            <div className="px-6 pt-1 pb-5">
-              {detail.error ? <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} />
-                : <TaskSkeleton />}
-            </div>
+            {detail.error
+              ? <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-5"><LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} /></div>
+              : <TaskSkeleton wholeBody />}
           </>}
           {taskOpen && <>
             <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
@@ -493,110 +526,102 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
               </div>
             </div>
-            {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
-                and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
-                the grey panel at the right with what the task is. */}
-            {/* The body sits in one frame, so what scrolls ends at the frame's edge and not at the
-                buttons: its sections on the left, one under another, and the task's facts in a
-                column on the right. On a phone the facts go under the sections and the frame scrolls. */}
-            <div className="mx-6 flex min-h-0 flex-1 overflow-hidden rounded-xl border max-md:block max-md:overflow-y-auto max-sm:mx-4">
-              <ScrollBox className="min-w-0 md:min-h-0 md:flex-1">
-                <div className="flex min-w-0 flex-col divide-y">
+            {/* The body reads as a second-level page: the task's parts as tabs on a line (概况 is
+                what came of it, with what waits for you first), under it the chosen part and, in
+                a column at the right, the task's facts, straight on the dialog. What scrolls
+                runs between that line and the one over the buttons; the facts stay in view. On
+                a phone the facts go under the part. */}
+            {taskOpen.goal || taskOpen.steps.length > 0 ? (
+              <DetailTabs className="mx-6 shrink-0 max-sm:mx-4" value={tab} onValueChange={(v) => setPart({ of: openKey!, tab: v })} label={tr("任务")}
+                tabs={[{ id: "overview" as const, label: tr("概况") }, ...(taskOpen.goal ? [{ id: "goal" as const, label: tr("目标") }] : []), ...(taskOpen.steps.length ? [{ id: "steps" as const, label: tr("步骤"), count: taskOpen.steps.length }] : [])]} />
+            ) : <div className="mx-6 shrink-0 border-b max-sm:mx-4" />}
+            <ScrollBox className="min-h-0 flex-1">
+              <div className="grid items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
+                <div className="flex min-w-0 flex-col gap-6">
+                  {tab === "overview" && <>
                   {taskOpen.approval && (
-                    <div>
-                      <div className={cn("flex h-10 items-center gap-2 px-4 text-sm", taskOpen.destructive ? "bg-destructive/10 text-destructive" : "bg-warning-soft text-warning")}>
-                        <Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}
-                      </div>
-                      <div className="flex flex-col gap-1.5 px-4 py-3.5 text-sm">
+                    <Part tone={taskOpen.destructive ? "destructive" : "warning"} title={<><Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</>}>
+                      <div className="flex flex-col gap-1.5 text-sm">
                         {taskOpen.approvalNote && <p className="whitespace-pre-wrap">{taskOpen.approvalNote}</p>}
                         <p className={cn("whitespace-pre-wrap", live ? "font-mono text-xs leading-relaxed text-muted-foreground" : !!taskOpen.approvalNote && "text-muted-foreground")}>{taskOpen.approval}</p>
                       </div>
                       {taskOpen.affected && (
-                        <div className="border-t px-4 py-2">
-                          <ul className="divide-y text-sm tabular-nums">
-                            {(showAllAffected ? taskOpen.affected : taskOpen.affected.slice(0, 5)).map((item) => <li key={item} className="py-1.5">{item}</li>)}
-                          </ul>
+                        <div className="flex flex-col items-start gap-2">
+                          <Panel role="list" className="w-full tabular-nums">
+                            {(showAllAffected ? taskOpen.affected : taskOpen.affected.slice(0, 5)).map((item) => <PanelRow key={item} role="listitem" className="min-h-10">{item}</PanelRow>)}
+                          </Panel>
                           {!showAllAffected && taskOpen.affected.length > 5 && (
-                            <Button variant="ghost" size="sm" className="mt-1 h-auto px-0 text-muted-foreground" onClick={() => setShowAllAffected(true)}>
+                            <Button variant="secondary" size="sm" onClick={() => setShowAllAffected(true)}>
                               {tr("展开其余 {0} 个", [taskOpen.affected.length - 5])}
                             </Button>
                           )}
                         </div>
                       )}
-                    </div>
+                    </Part>
                   )}
                   {live && openKey && detail.error && !detail.data && (
-                    <div className="p-4"><Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert></div>
+                    <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
-                  {/* What came of it reads first; the goal, often an automation's whole instructions, folds to a few lines. */}
                   {/* The list row is all there is until the task's own answer arrives. */}
-                  {live && detail.isPending && <div className="p-4"><TaskSkeleton /></div>}
+                  {live && detail.isPending && <TaskSkeleton />}
                   {live && detail.data && (taskOpen.status === "running" || taskOpen.status === "queued") && (
                     <div role="status">
-                      <div className="flex h-10 items-center gap-2 bg-muted/50 px-4 text-sm">
+                      <Part title={<>
                         {taskOpen.status === "running" ? <Spinner aria-hidden="true" className={cn(BESIDE_TEXT, "text-info-border")} /> : <Clock className={cn(BESIDE_TEXT, "text-muted-foreground")} aria-hidden="true" />}
                         {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，轮到后自动开始")}
-                      </div>
-                      <p className="border-t px-4 py-3.5 text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
+                      </>}>
+                        <p className="text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
+                      </Part>
                     </div>
                   )}
-                  {taskOpen.result && (
-                    <div>
-                      <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
-                      <Markdown text={taskOpen.result} breaks className="border-t px-4 py-3.5" />
-                    </div>
-                  )}
+                  {taskOpen.result && (taskOpen.approval || taskOpen.error ? <Part title={tr("结果")}><Markdown text={taskOpen.result} breaks /></Part> : <Markdown text={taskOpen.result} breaks />)}
                   {taskOpen.error && (
-                    <div>
-                      <div className="flex h-10 items-center gap-2 bg-destructive/10 px-4 text-sm text-destructive"><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("没有完成")}</div>
-                      {taskOpen.errorNote && <p className="border-t px-4 py-3.5 text-sm">{taskOpen.errorNote}</p>}
-                      <pre className={cn("px-4 text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote ? "pb-3.5 text-muted-foreground" : "border-t py-3.5")}>{taskOpen.error}</pre>
-                    </div>
+                    <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("没有完成")}</>}>
+                      {taskOpen.errorNote && <p className="text-sm">{taskOpen.errorNote}</p>}
+                      <pre className={cn("text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote && "text-muted-foreground")}>{taskOpen.error}</pre>
+                    </Part>
                   )}
-                  {taskOpen.goal && (
-                    <div>
-                      <div className="flex h-10 items-center bg-muted/50 pr-1.5 pl-4 text-sm">{tr("目标")}
-                        {longGoal && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
-                      </div>
-                      <div className="relative border-t">
-                        <Markdown text={taskOpen.goal} breaks className={longGoal && !showGoal ? "max-h-28 overflow-hidden px-4 py-3.5" : "px-4 py-3.5"} />
-                        {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />}
-                      </div>
-                    </div>
-                  )}
-                  {taskOpen.steps.length > 0 && <div>
-                    <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
-                    <ol className="divide-y border-t">
-                      {taskOpen.steps.map((st, i) => (
-                        <li key={i} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
-                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{i + 1}</span>{st}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>}
                   {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (
-                    <p className="p-4 text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
+                    <p className="text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
+                  )}
+                  </>}
+                  {tab === "goal" && taskOpen.goal && <Markdown text={taskOpen.goal} breaks />}
+                  {tab === "steps" && (
+                    <Panel asChild>
+                      <ol>
+                        {taskOpen.steps.map((st, i) => (
+                          <PanelRow asChild key={i}>
+                            <li><span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-background text-xs tabular-nums">{i + 1}</span>{st}</li>
+                          </PanelRow>
+                        ))}
+                      </ol>
+                    </Panel>
                   )}
                 </div>
-              </ScrollBox>
-              <div className="flex shrink-0 flex-col gap-5 bg-sidebar p-5 max-md:grid max-md:grid-cols-2 max-md:gap-4 max-md:border-t md:w-60 md:overflow-y-auto md:border-l">
+                <div className="flex min-w-0 flex-col gap-5 text-sm max-md:grid max-md:grid-cols-2 max-md:gap-x-10 max-md:border-t max-md:pt-5 md:sticky md:top-5">
                   <Prop label={tr("状态")}><TaskBadge status={taskOpen.status} /></Prop>
                   {taskOpen.automation ? (
-                    <Prop label={tr("来源")}><span>{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span></Prop>
+                    <Prop label={tr("来源")}>
+                      {/* The list has no source column: the automation that fired the task is opened from here. */}
+                      <a href={`/automations/${taskOpen.automation}`} className={cn(ICON_LINK, "rounded-sm focus-visible:outline-1 focus-visible:outline-info-border")}>
+                        <span className="truncate">{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span><ArrowUpRight />
+                      </a>
+                    </Prop>
                   ) : <>
                     {taskOpen.requester && <Prop label={tr("发起人")}><span>{taskOpen.requester}</span></Prop>}
                     <Prop label={tr("来源")}><span>{taskOpen.source}</span></Prop>
                   </>}
-                  <Prop label={tr("时间")}><span className="tabular-nums">{taskOpen.day} {taskOpen.time}</span></Prop>
+                  <Prop label={tr("时间")}><Written text={`${taskOpen.day} ${taskOpen.time}`} /></Prop>
                   <Prop label={tr("用时")}><span className="tabular-nums">{taskOpen.duration}</span></Prop>
                   <Prop label={tr("模型")}><span>{taskOpen.model}</span></Prop>
+                </div>
               </div>
-            </div>
+            </ScrollBox>
             {/* On a phone the actions share the width, and wrap to a second row rather than run off the side. */}
-            <div className="flex shrink-0 items-center justify-end gap-2 px-6 py-4 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
+            <div className="mx-6 flex shrink-0 items-center justify-end gap-2 border-t py-4 max-sm:mx-4 max-sm:flex-wrap max-sm:[&>button]:flex-1">
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
-                <Button variant="ghost" className="mr-auto max-sm:w-full max-sm:justify-start" asChild>
+                <Button variant="ghost" className="mr-auto -ml-2.5 max-sm:w-full max-sm:justify-start" asChild>
                   <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
                 </Button>
               )}
@@ -641,7 +666,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               if (live) { creation.mutate({ title: taskTitle, goal }); return }
               const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
               // Into the demo's data too: the shell opens /activity/<id> only for a task it knows.
-              const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }), duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
+              const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: dayTime(new Date().toISOString())?.time ?? "", duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
               seed.unshift(task)
               setItems((all) => all.includes(task) ? [...all] : [task, ...all])
               setCreating(false)

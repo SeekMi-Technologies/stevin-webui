@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Eye, EyeOff, Mail, Monitor, Moon, Sun, TriangleAlert } from "lucide-react"
+import { ArrowUpRight, Eye, EyeOff, Mail, Monitor, Moon, Sun, TriangleAlert } from "lucide-react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { toast } from "sonner"
 
@@ -93,9 +93,9 @@ function AuthShell({ children }: { children: ReactNode }) {
             </ToggleGroup>
           </div>
           <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:relative [&_a]:whitespace-nowrap [&_a]:text-info [&_a]:underline [&_a]:decoration-info/35 [&_a]:underline-offset-4 [&_a]:after:absolute [&_a]:after:-inset-x-1 [&_a]:after:-inset-y-2 [&_a:hover]:decoration-info">
-            <a href={marketingUrl("/signin")}>{tr("换个工作区")}</a>
+            <a href={marketingUrl("/signin")}>{tr("换个工作区")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>
             <span aria-hidden="true">·</span>
-            <a href={marketingUrl("/get-started")}>{tr("创建工作区")}</a>
+            <a href={marketingUrl("/get-started")}>{tr("创建工作区")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>
           </p>
         </footer>
       </div>

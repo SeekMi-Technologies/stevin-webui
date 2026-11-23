@@ -35,6 +35,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
+import { Written } from "@/components/when"
 import { lazyPage } from "@/lib/lazy-page"
 import { logout } from "@/lib/auth-api"
 import { api, ApiError, errorText } from "@/lib/api"
@@ -79,7 +80,7 @@ type SettingsData = {
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 export const EditContext = React.createContext<EditSession | null>(null)
-const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-foreground [overflow-wrap:anywhere]">{children}</span>
+const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 
 // The usage charts are read when their section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
@@ -229,7 +230,7 @@ function SettingsSkeleton() {
       {[3, 2].map((rows, b) => (
         <section key={b} className="flex flex-col gap-3">
           <div className="flex flex-col gap-2"><Skeleton className="h-4 w-20" /><Skeleton className="h-3 w-48" /></div>
-          <div className={SETTING_ROWS}>{Array.from({ length: rows }, (_, i) => <SettingRowSkeleton key={i} />)}</div>
+          <div className="flex flex-col *:min-h-14 *:py-2.5">{Array.from({ length: rows }, (_, i) => <SettingRowSkeleton key={i} />)}</div>
         </section>
       ))}
     </div>
@@ -306,7 +307,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <Block title={tr("个人资料")}>
       <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1)}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
-      {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), tr("2026年3月12日")], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
+      {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
     </Block>
     <Block title={tr("登录凭据")}>
       <TextSetting id="s-email" label={tr("工作邮箱")} value={data.email} type="email" onSave={(email) => setData((d) => ({ ...d, email }))} validate={(v) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tr("请输入有效的邮箱地址。") : undefined} />

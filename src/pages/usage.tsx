@@ -1,22 +1,22 @@
-import { ChevronRight, ExternalLink } from "lucide-react"
+import { ArrowUpRight } from "lucide-react"
 import type React from "react"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Panel } from "@/components/detail"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { byModel, daily, demoPlans } from "@/data"
-import { lang, tr } from "@/i18n"
+import { tr } from "@/i18n"
 import { toast } from "sonner"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, errorText } from "@/lib/api"
 import { useUsage, type Plans, planLabel } from "@/lib/billing"
 import { openSettings } from "@/lib/settings-route"
+import { dayOf } from "@/lib/time"
 import type { Account } from "@/lib/account"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -24,20 +24,27 @@ import { Skeleton } from "@/components/ui/skeleton"
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
 const included = 10000
 
-// A folding card, as the skill and MCP pages' groups: a 48-tall grey row (⌄, the title, a note
-// at the right), the whole row the trigger; folded until opened.
-function Fold({ title, note, className, defaultOpen, children }: { title: string; note?: string; className?: string; defaultOpen?: boolean; children: React.ReactNode }) {
+// A part of 套餐 or 用量与限额, as a second-level page draws its parts: the heading on the page
+// (a quiet note at its right), what it holds on a pale block under it.
+function Part({ title, note, className, children }: { title: string; note?: string; className?: string; children: React.ReactNode }) {
   return (
-    <Collapsible asChild defaultOpen={defaultOpen}>
-      <Card className="gap-0 py-0">
-        <CollapsibleTrigger className="group/fold flex h-12 w-full items-center gap-2 bg-muted/30 px-4 text-left text-sm font-medium hover:bg-muted/60 data-[state=open]:border-b">
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/fold:rotate-90" />
-          {title}
-          {note && <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums dark:text-text-secondary">{note}</span>}
-        </CollapsibleTrigger>
-        <CollapsibleContent><CardContent className={cn("py-4", className)}>{children}</CardContent></CollapsibleContent>
-      </Card>
-    </Collapsible>
+    <section className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <h4 className="text-sm font-medium">{title}</h4>
+        {note && <span className="text-xs text-muted-foreground tabular-nums">{note}</span>}
+      </div>
+      <Panel className={cn("py-4", className)}>{children}</Panel>
+    </section>
+  )
+}
+
+// What a pale block is about: its name (a badge beside it) and something at its right.
+function PanelHead({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <span className="flex items-center gap-2 text-sm font-medium">{children}</span>
+      {action}
+    </div>
   )
 }
 
@@ -67,7 +74,8 @@ export function PlanPage() {
   return live ? <LivePlan /> : <DemoPlan />
 }
 
-const day = (iso: string, year = false) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) })
+// A billing day has no time of day: the date alone.
+const day = (iso: string) => dayOf(new Date(`${iso.slice(0, 10)}T00:00:00`), false)
 
 // Core's period: what is used of what is included, each day, each model.
 function LiveUsage() {
@@ -92,12 +100,8 @@ function LiveUsage() {
   const top = u.by_model[0]
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">{tr("本计费周期")}<Badge variant="info">{planLabel(u.plan_name)}</Badge></CardTitle>
-          <CardAction className="text-xs text-muted-foreground">{day(u.period_start)} – {day(u.period_end)}</CardAction>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+      <Panel className="flex flex-col gap-3 py-4">
+        <PanelHead action={<span className="text-xs text-muted-foreground">{day(u.period_start)} – {day(u.period_end)}</span>}>{tr("本计费周期")}<Badge variant="info">{planLabel(u.plan_name)}</Badge></PanelHead>
           <div className="flex items-baseline justify-between">
             <span className="text-sm">{tr("已含额度")}</span>
             <span className="text-sm tabular-nums">{u.used_credits.toLocaleString()} / {u.included_credits.toLocaleString()} credits</span>
@@ -108,13 +112,12 @@ function LiveUsage() {
             <Button variant="outline" size="sm" onClick={() => openSettings("plan")}>{tr("更换套餐")}</Button>
           </div>
           {pct >= 100 && <p className="text-xs text-destructive">{tr("本期额度已用完，新的任务会被拒绝，直到升级或下个周期。")}</p>}
-        </CardContent>
-      </Card>
+      </Panel>
       <div className="flex flex-col gap-6">
-        <Fold title={tr("本期每日用量")} note={tr("今日 {0} credits", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])} defaultOpen>
+        <Part title={tr("本期每日用量")} note={tr("今日 {0} credits", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])}>
           <DailyChart days={days} />
-        </Fold>
-        {u.by_model.length > 0 && <Fold title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4" defaultOpen>
+        </Part>
+        {u.by_model.length > 0 && <Part title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
           {u.by_model.map((m) => (
             <div key={m.model} className="flex flex-col gap-1.5">
               <div className="flex justify-between text-sm">
@@ -124,7 +127,7 @@ function LiveUsage() {
               <Progress aria-label={tr("模型 {0} 用量占比", [named(m.model)])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
             </div>
           ))}
-        </Fold>}
+        </Part>}
       </div>
     </div>
   )
@@ -148,17 +151,14 @@ function LivePlan() {
   const billing = !!plans.data?.billing_enabled && can("billing:write")
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">{planLabel(u.plan_name)}<Badge variant="secondary">{tr("当前套餐")}</Badge></CardTitle>
-          <CardAction>
-            {billing && plans.data?.manageable && <Button variant="outline" size="sm" disabled={pay.isPending} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>}
-          </CardAction>
-        </CardHeader>
-        <CardContent><p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [u.included_credits.toLocaleString()])}</p></CardContent>
-      </Card>
-      {plans.data && plans.data.plans.length > 0 && <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-medium">{tr("全部套餐")}</h3>
+      <Panel className="flex flex-col gap-1 py-4">
+        <PanelHead action={<>
+            {billing && plans.data?.manageable && <Button variant="outline" size="sm" disabled={pay.isPending} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
+        </>}>{planLabel(u.plan_name)}<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
+        <p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [u.included_credits.toLocaleString()])}</p>
+      </Panel>
+      {plans.data && plans.data.plans.length > 0 && <div className="flex flex-col gap-2">
+        <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
         <PlanCards
           plans={plans.data.plans}
           onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name }) : undefined}
@@ -174,13 +174,11 @@ function PlanCards({ plans, onPick, disabled }: { plans: Plans["plans"]; onPick?
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {plans.map((p) => (
-        <Card key={p.name} className={cn("gap-3", p.state === "current" && "ring-2 ring-info-border")}>
-          <CardHeader><CardTitle className="flex items-center gap-2">{planLabel(p.name)}{p.state === "current" && <Badge variant="secondary">{tr("当前套餐")}</Badge>}</CardTitle></CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <span className="text-sm text-muted-foreground tabular-nums">{tr("每月 {0} credits", [p.credits_h])}</span>
-            {onPick && p.action && <Button size="sm" variant={p.state === "upgrade" ? "default" : "outline"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
-          </CardContent>
-        </Card>
+        <Panel key={p.name} className={cn("flex flex-col gap-1 py-4", p.state === "current" && "ring-1 ring-info-border ring-inset")}>
+          <PanelHead>{planLabel(p.name)}{p.state === "current" && <Badge variant="secondary">{tr("当前套餐")}</Badge>}</PanelHead>
+          <span className="text-sm text-muted-foreground tabular-nums">{tr("每月 {0} credits", [p.credits_h])}</span>
+          {onPick && p.action && <Button size="sm" className="mt-2" variant={p.state === "upgrade" ? "default" : "outline"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
+        </Panel>
       ))}
     </div>
   )
@@ -197,14 +195,8 @@ function DemoUsage() {
   const todayCredits = days[days.length - 1]?.credits ?? 0
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">{tr("本计费周期")}<Badge variant="info">{tr("Pro 套餐")}</Badge></CardTitle>
-          <CardAction className="text-xs text-muted-foreground">
-            {tr("2026年10月1日 – 10月31日")}
-          </CardAction>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+      <Panel className="flex flex-col gap-3 py-4">
+        <PanelHead action={<span className="text-xs text-muted-foreground">{tr("10月1日 – 10月31日")}</span>}>{tr("本计费周期")}<Badge variant="info">{tr("Pro 套餐")}</Badge></PanelHead>
           <div className="flex items-baseline justify-between">
             <span className="text-sm">{tr("已含额度")}</span>
             <span className="text-sm tabular-nums">{used.toLocaleString()} / {included.toLocaleString()} credits</span>
@@ -214,14 +206,13 @@ function DemoUsage() {
             <p className="text-xs text-muted-foreground">{tr("已用 {0}% · 11月1日重置", [pct])}</p>
             <Button variant="outline" size="sm" onClick={() => openSettings("plan")}>{tr("更换套餐")}</Button>
           </div>
-        </CardContent>
-      </Card>
+      </Panel>
 
       <div className="flex flex-col gap-6">
-        <Fold title={tr("本期每日用量")} note={tr("今日 {0} credits", [todayCredits.toLocaleString()])} defaultOpen>
+        <Part title={tr("本期每日用量")} note={tr("今日 {0} credits", [todayCredits.toLocaleString()])}>
           <DailyChart days={days} />
-        </Fold>
-        <Fold title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="flex flex-col gap-4" defaultOpen>
+        </Part>
+        <Part title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="flex flex-col gap-4">
             {models.map((m) => {
               const share = used ? Math.round((m.credits / used) * 100) : 0
               return (
@@ -234,7 +225,7 @@ function DemoUsage() {
                 </div>
               )
             })}
-        </Fold>
+        </Part>
       </div>
 
     </div>
@@ -244,14 +235,12 @@ function DemoUsage() {
 function DemoPlan() {
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">Pro<Badge variant="secondary">{tr("当前套餐")}</Badge></CardTitle>
-          <CardAction>
+      <Panel className="flex flex-col gap-1 py-4">
+        <PanelHead action={
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="outline" size="sm">{tr("管理订阅")}<ExternalLink data-icon="inline-end" /></Button>
+                  <Button variant="outline" size="sm">{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
                 </TooltipTrigger>
                 <TooltipContent>{tr("支付方式、账单、取消订阅")}</TooltipContent>
               </Tooltip>
@@ -262,12 +251,11 @@ function DemoPlan() {
                 <TooltipContent>{tr("升级后立即生效，账单日不变。")}</TooltipContent>
               </Tooltip>
             </div>
-          </CardAction>
-        </CardHeader>
-        <CardContent><p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [included.toLocaleString()])}</p></CardContent>
-      </Card>
-      <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-medium">{tr("全部套餐")}</h3>
+        }>Pro<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
+        <p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [included.toLocaleString()])}</p>
+      </Panel>
+      <div className="flex flex-col gap-2">
+        <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
         <PlanCards plans={demoPlans} onPick={() => toast(tr("升级在支付页完成"))} />
       </div>
     </div>

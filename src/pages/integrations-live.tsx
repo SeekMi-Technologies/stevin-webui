@@ -5,17 +5,15 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Code, Copy, ExternalLink, Eye, Globe, Info, Package, Plug, RefreshCw, RotateCw, Search, TriangleAlert, Unplug, CircleCheck, X, type LucideIcon } from "lucide-react"
+import { ArrowUpRight, Code, Copy, Eye, Globe, Package, Plug, RefreshCw, RotateCw, Search, Unplug, X, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
-import { Block, DetailGrid, DetailHead, HeadMore, openDetail, useListed, Prop, SidePanel } from "@/components/detail"
-import { byName, ItemCard, ItemGrid, ItemRow, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
+import { DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
+import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { CardContent } from "@/components/ui/card"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -23,18 +21,17 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { brand, cn } from "@/lib/utils"
+import { brand, cn, ICON_LINK } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
 import { urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
 import { stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
-import { useSession } from "@/session"
+import { useSession, warm } from "@/session"
 import slackLogo from "@/assets/providers/slack.png"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ListSkeleton, LoadError } from "@/components/page-table"
+import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
-import { ScrollBox } from "@/components/scroll-box"
 
 const POLL = 2500
 // Core's catalog describes its integrations in English only; the ones it ships are said here in
@@ -55,6 +52,14 @@ const localized = (p: Provider): Provider => {
     ? { ...presentation, title: ABOUT[p.id][0], description: ABOUT[p.id][1] }
     : { ...presentation, title: brand(p.title), description: brand(p.description) }
 }
+const blockedProviderTitle = (blockedBy: string, providers: Provider[] = []): string => {
+  const key = blockedBy.trim().toLowerCase()
+  const match = providers.find((p) => [p.id, p.title, localized(p).title].some((name) => name.toLowerCase() === key))
+  return match ? localized(match).title : blockedBy
+}
+const blockedReasonFor = (p: Provider, providers?: Provider[]): string => p.blocked_by
+  ? tr("已经连了{0}，{1} 和{0}只能连一个。先断开{0}才能添加。", [blockedProviderTitle(p.blocked_by, providers), p.title])
+  : ""
 const label = (zh: string) => tr(zh)
 const yours = (p: Provider) => p.connected || (!!p.session && p.session.state !== "error" && p.session.state !== "done")
 
@@ -97,17 +102,24 @@ function useConnect(id: string) {
   })
 }
 
-// The grey line under a plugin's name: what kind of thing it is and how much it can do.
-function metaOf(p: Provider): string {
+// What kind of thing a plugin is: a place people talk to Stevin, tools it can call, or something
+// built in.
+function kindOf(p: Provider): string {
   if (p.id in BUILTIN_ICON) return tr("内置")
-  const kind = p.kind === "channel" ? tr("聊天渠道") : p.kind === "toolkit" ? tr("工具") : ""
-  return [kind, p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
+  return p.kind === "channel" ? tr("聊天渠道") : p.kind === "toolkit" ? tr("工具") : ""
+}
+// The grey line under a plugin's name in a list: its kind and how much it can do.
+function metaOf(p: Provider): string {
+  return [kindOf(p), !(p.id in BUILTIN_ICON) && p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
 }
 
 export function LiveIntegrationsPage({ sub }: { sub?: string }) {
   if (sub) return <LiveIntegration id={sub} />
   return <LiveIntegrationList />
 }
+
+// One plugin, as its page reads it and as a row under the pointer asks for it ahead.
+const integrationQuery = (id: string) => ({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`) })
 
 function LiveIntegrationList() {
   const { can, me } = useSession()
@@ -132,7 +144,7 @@ function LiveIntegrationList() {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
         </ListIcons>
       </ListToolbar>
-      {!list.data ? <ListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
+      {!list.data ? <SectionedListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
         <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
       ) : !connected.length && !available.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
         <div className="flex flex-col gap-6">
@@ -141,20 +153,22 @@ function LiveIntegrationList() {
             {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((p) => {
               const s = stateOf(p, label)
               const issue = p.session?.state === "error" ? p.session.detail : p.sso?.error || p.publish?.error
-              const meta = issue || [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
-              return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} meta={meta} metaTone={issue ? "danger" : undefined}
-                status={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>} onOpen={() => openDetail("integrations", p.id)}
+              const meta = [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
+              return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} {...stated(s, meta, issue)}
+                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
                 menu={<RowMenu items={[{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} />} />
             })}
           </ListSection>}
           {available.length > 0 && <ListSection id="available" title={tr("可接入")} count={available.length} action={available.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [available.length])}</Button> : undefined}>
             <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((p) => {
-              const canConnect = write && p.connectable && !p.blocked_by && (p.id !== "slack" || me.user.role === "owner")
+              const canAdd = write && p.connectable && (p.id !== "slack" || me.user.role === "owner")
+              const actionLabel = tr("连接 {0}", [p.title])
+              const disabledReason = p.blocked_by ? blockedReasonFor(p, items) : undefined
               return <ItemCard key={p.id} media={<Logo p={p} />} title={p.title} desc={p.description}
                 meta={metaOf(p)}
-                onOpen={() => openDetail("integrations", p.id)}
-                action={canConnect ? { label: tr("连接 {0}", [p.title]), onClick: () => openDetail("integrations", p.id) } : undefined} />
+                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
+                action={canAdd ? { label: actionLabel, onClick: p.blocked_by ? () => {} : () => openDetail("integrations", p.id), disabledReason } : undefined} />
             })}</ItemGrid>
           </ListSection>}
         </div>
@@ -168,7 +182,8 @@ function LiveIntegration({ id }: { id: string }) {
   const queries = useQueryClient()
   const write = can("integrations:write") && (id !== "slack" || me.user.role === "owner")
   const [slackResult, setSlackResult] = useUrlState("slack_install", "")
-  const query = useQuery({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`), refetchInterval: POLL })
+  const query = useQuery({ ...integrationQuery(id), refetchInterval: POLL })
+  const blockerList = useQuery({ ...integrationsListQuery, enabled: !!query.data?.blocked_by, staleTime: 60_000 })
   const connect = useConnect(id)
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
   const post = useMutation({
@@ -178,6 +193,9 @@ function LiveIntegration({ id }: { id: string }) {
     onSettled: refresh,
   })
   const [disconnecting, setDisconnecting] = React.useState(false)
+  const [tab, setTab] = React.useState<"overview" | "tools" | "capabilities">("overview")
+  const hasTools = !!query.data?.connected && (!!query.data.has_tool_catalog || !!query.data.tool_choice) && can("tools:read")
+  const tools = useQuery({ queryKey: ["integrations", "tools", id], queryFn: () => api<ToolSurface>(`/api/${id}/tools`), staleTime: 60_000, enabled: hasTools })
   // Core's page probes the live granted scopes once on load; the poll then reads what it stored.
   const probed = React.useRef(false)
   const p = query.data && localized(query.data)
@@ -194,13 +212,18 @@ function LiveIntegration({ id }: { id: string }) {
   const s = stateOf(p, label)
   const canConnect = write && p.connectable && !p.blocked_by
   const slack = id === "slack"
+  const hasCapabilities = p.connected && p.permissions !== null
+  const pane = hasCapabilities && tab === "capabilities" ? "capabilities" : hasTools && tab === "tools" ? "tools" : "overview"
 
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={<LogoImg src={p.logo} size="lg" fallback={logoFallback(p)} />}
         title={p.title}
-        meta={<StatusBadge tone={s.tone}>{s.label}</StatusBadge>}
+        // Who it is from, then its kind, under the name. Every
+        // plugin ships with Stevin; what a workspace adds itself is an MCP.
+        meta={<><span>{tr("Stevin 官方")}</span>{kindOf(p) && <span>{kindOf(p)}</span>}</>}
+        status={{ tone: s.tone, label: s.label }}
         actions={write && p.connectable && (p.connected || (slack && p.status === "installed")) && p.disconnectable !== false ? <HeadMore>
           {/* Reconnect re-runs the flow with no arguments, which only a flow that asks for
               nothing can do; a paste-key provider rotates its keys by disconnecting first.
@@ -209,53 +232,52 @@ function LiveIntegration({ id }: { id: string }) {
           <DropdownMenuItem variant="destructive" onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
         </HeadMore> : undefined}
       />
-      <DetailGrid aside={
-        <SidePanel>
-          <Prop label={tr("简介")}><span>{p.description}</span></Prop>
+      {(hasTools || hasCapabilities) && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(value) => { if (value === "overview" || value === "capabilities" || value === "tools") setTab(value) }} label={tr("插件")} tabs={[
+        { id: "overview", label: tr("概况") },
+        ...(hasCapabilities ? [{ id: "capabilities", label: tr("能力"), count: p.permissions?.length }] : []),
+        ...(hasTools ? [{ id: "tools", label: tr("工具"), count: tools.data ? tools.data.tools.filter((t) => t.enabled).length : undefined }] : []),
+      ]} />}
+      {hasCapabilities && <TabPane active={pane === "capabilities"}><Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} /></TabPane>}
+      {hasTools && <TabPane active={pane === "tools"}><Tools p={p} write={can("tools:write")} /></TabPane>}
+      <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={Object.keys(p.info).length > 0 || hasTools ? (
+        <Facts>
           {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="break-all">{v}</span></Prop>)}
-        </SidePanel>
-      }>
+          {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn(ICON_LINK, "rounded-sm text-left outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => setTab("tools")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}<ArrowUpRight /></button></Prop>}
+        </Facts>
+      ) : undefined}>
+        <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{p.description}</p>
         {id === "slack" && slackResult === "expired" && !p.connected && (
-          <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("Slack 授权链接已失效，请重新开始。")}</AlertTitle></Alert>
+          <InfoPanel section={tr("连接状态")} tone="bad" title={tr("Slack 授权链接已失效，请重新开始。")} />
         )}
         {id === "slack" && slackResult === "taken" && !p.connected && (
-          <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("这个 Slack 工作区已连接到另一个 Stevin 组织。")}</AlertTitle><AlertDescription>{tr("请先在那个组织的 Slack 插件页卸载 Stevin，再回来添加。")}</AlertDescription></Alert>
+          <InfoPanel section={tr("连接状态")} tone="bad" title={tr("这个 Slack 工作区已连接到另一个 Stevin 组织。")} body={tr("请先在那个组织的 Slack 插件页卸载 Stevin，再回来添加。")} />
         )}
         {id === "slack" && slackResult === "cancelled" && !p.connected && (
-          <Alert><Info /><AlertTitle>{tr("已取消 Slack 授权，可以重新连接。")}</AlertTitle></Alert>
+          <InfoPanel section={tr("连接状态")} title={tr("已取消 Slack 授权，可以重新连接。")} />
         )}
         {!(id === "slack" && slackResult === "cancelled") && <SessionBanner p={p} onNewLink={write ? () => {
           if (id === "slack") setSlackResult("")
           connect.mutate({ restart: true })
         } : undefined} />}
-        {!p.connected && <ConnectBlock p={p} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => {
+        {!p.connected && <ConnectBlock p={p} blockedProviders={blockerList.data?.integrations} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => {
           if (id === "slack") setSlackResult("")
           connect.mutate({ body })
         }} />}
         {slack && p.connected && p.reauthorize && (
-          <Alert>
-            <TriangleAlert />
-            <AlertTitle>{tr("Slack 授权需要更新")}</AlertTitle>
-            <AlertDescription>{tr("Stevin 需要的 Slack 权限有变化。重新授权后新功能才会生效，不需要卸载。")}</AlertDescription>
-            {write && <Button size="sm" variant="outline" className="col-start-2 mt-2 w-fit" disabled={connect.isPending} onClick={() => { setSlackResult(""); connect.mutate({ restart: true }) }}>
+          <InfoPanel section={tr("连接状态")} tone="warn" title={tr("Slack 授权需要更新")} body={tr("Stevin 需要的 Slack 权限有变化。重新授权后新功能才会生效，不需要卸载。")}
+            actions={write && <Button size="sm" variant="outline" disabled={connect.isPending} onClick={() => { setSlackResult(""); connect.mutate({ restart: true }) }}>
               <RefreshCw data-icon="inline-start" />{tr("重新授权 Slack")}
-            </Button>}
-          </Alert>
+            </Button>} />
         )}
         {id === "slack" && p.connected && p.running && (
-          <Alert>
-            <CircleCheck />
-            <AlertTitle>{tr("Slack 工作区已连接")}</AlertTitle>
-            <AlertDescription>{tr("Stevin 已在 Slack 私信你。可以直接私聊它，或在频道中提及它。")}</AlertDescription>
-          </Alert>
+          <InfoPanel section={tr("连接状态")} tone="ok"
+            title={tr("Slack 工作区已连接")} body={tr("Stevin 已在 Slack 私信你。可以直接私聊它，或在频道中提及它。")} />
         )}
         {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
         {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
-        {p.connected && p.permissions && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
         {p.connected && p.settings_form && write && <SettingsForm p={p} busy={connect.isPending} onSave={(body) => connect.mutate({ body }, { onSuccess: () => toast(tr("已保存")) })} />}
         {p.connected && p.default_repo && <DefaultRepo p={p} write={write} />}
-        {p.connected && (p.has_tool_catalog || !!p.tool_choice) && can("tools:read") && <Tools p={p} write={can("tools:write")} />}
-      </DetailGrid>
+      </DetailGrid></TabPane>
       <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -279,41 +301,38 @@ function LiveIntegration({ id }: { id: string }) {
 function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }) {
   const s = p.session
   if (!s || p.connected) return null
-  if (s.state === "committing") return <Alert><Info /><AlertTitle>{tr("正在验证 Slack 安装…")}</AlertTitle></Alert>
-  if (s.state === "starting") return <Alert><Info /><AlertTitle>{tr("正在获取验证链接…")}</AlertTitle></Alert>
-  if (s.state === "error") return <Alert variant="destructive"><TriangleAlert /><AlertTitle>{tr("连接失败")}</AlertTitle>{s.detail && <AlertDescription>{s.detail}</AlertDescription>}</Alert>
+  if (s.state === "committing") return <InfoPanel section={tr("连接状态")} title={tr("正在验证 Slack 安装…")} />
+  if (s.state === "starting") return <InfoPanel section={tr("连接状态")} title={tr("正在获取验证链接…")} />
+  if (s.state === "error") return <InfoPanel section={tr("连接状态")} tone="bad" title={tr("连接失败")} body={s.detail} />
   if (s.state !== "pending" || (!s.url && p.id !== "slack")) return null
   const copy = p.link_mode === "copy"
+  const body = copy ? tr("把链接复制到地址栏打开，或用 Lark 扫码，确认一次；这里会自动更新。")
+    : p.id === "slack" ? <>{s.detail && <span className="block">{s.detail}</span>}{tr("卡住了可以重新开始，任何 Owner 都可以接管，之前的授权链接会失效。")}</>
+    : tr("请在对应应用中确认；这里会自动更新。")
+  const children = copy && <>
+    <Input readOnly value={s.url ?? ""} onFocus={(e) => e.currentTarget.select()} className="w-full font-mono text-xs" aria-label={tr("验证链接")} />
+    <img src={`/api/${p.id}/qr?u=${encodeURIComponent(s.url ?? "")}`} alt={tr("验证链接二维码")} width={168} height={168} className="rounded-lg border bg-white" />
+  </>
+  const actions = copy ? <>
+    <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
+    {onNewLink && <Button size="sm" variant="outline" onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>}
+  </> : p.id === "slack" ? onNewLink && (
+    <Button size="sm" variant="outline" onClick={onNewLink}>
+      <RefreshCw data-icon="inline-start" />{tr("重新开始 Slack 授权")}
+    </Button>
+  ) : s.url && <a className={ICON_LINK} href={s.url} target="_blank" rel="noopener">{tr("打开验证链接")}<ArrowUpRight /></a>
   return (
-    <Alert>
-      <Info />
-      <AlertTitle>{p.id === "slack" ? tr("等待在 Slack 中确认") : tr("等待你在应用中确认")}</AlertTitle>
-      <AlertDescription>{copy ? tr("把链接复制到地址栏打开，或用 Lark 扫码，确认一次；这里会自动更新。")
-        : p.id === "slack" ? <>{s.detail && <span className="block">{s.detail}</span>}{tr("卡住了可以重新开始，任何 Owner 都可以接管，之前的授权链接会失效。")}</>
-        : tr("请在对应应用中确认；这里会自动更新。")}</AlertDescription>
-      <div className="col-start-2 mt-2 flex flex-col gap-3">
-        {copy ? <>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input readOnly value={s.url ?? ""} onFocus={(e) => e.currentTarget.select()} className="min-w-60 flex-1 font-mono text-xs" aria-label={tr("验证链接")} />
-            <Button size="sm" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
-            {/* The code is one-shot: a spent link (opened signed out) needs a fresh one. */}
-            {onNewLink && <Button size="sm" variant="outline" onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>}
-          </div>
-          <img src={`/api/${p.id}/qr?u=${encodeURIComponent(s.url ?? "")}`} alt={tr("验证链接二维码")} width={168} height={168} className="rounded-lg border bg-white" />
-        </> : p.id === "slack" ? onNewLink && (
-          <Button size="sm" variant="outline" className="w-fit" onClick={onNewLink}>
-            <RefreshCw data-icon="inline-start" />{tr("重新开始 Slack 授权")}
-          </Button>
-        ) : <Button size="sm" className="w-fit" asChild><a href={s.url ?? undefined} target="_blank" rel="noopener"><ExternalLink data-icon="inline-start" />{tr("打开验证链接")}</a></Button>}
-      </div>
-    </Alert>
+    <InfoPanel section={tr("连接状态")}
+      title={p.id === "slack" ? tr("等待在 Slack 中确认") : tr("等待你在应用中确认")} body={body}
+      actions={actions}>{children}</InfoPanel>
   )
 }
 
-function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; canConnect: boolean; write: boolean; busy: boolean; onConnect: (body?: Record<string, string>) => void }) {
+function ConnectBlock({ p, blockedProviders, canConnect, write, busy, onConnect }: { p: Provider; blockedProviders?: Provider[]; canConnect: boolean; write: boolean; busy: boolean; onConnect: (body?: Record<string, string>) => void }) {
   const [values, setValues] = React.useState<Record<string, string>>(() => ({ ...(p.form_defaults ?? {}) }))
   const [missing, setMissing] = React.useState(false)
   const pending = p.session?.state === "pending" || p.session?.state === "starting" || p.session?.state === "committing"
+  const blockedReason = blockedReasonFor(p, blockedProviders)
   const form = p.form?.length ? (
     <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => {
       e.preventDefault()
@@ -336,11 +355,17 @@ function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; 
     </form>
   ) : null
   return (
-    <Block title={tr("连接 {0}", [p.title])}>
-        <CardContent className="flex flex-col gap-4 border-t px-5 py-4">
-          {p.blocked_by ? <p className="text-sm">{tr("这个工作区已经连了{0}。飞书和 Lark 是同一个位置的两个版本，只能留一个 —— 要换的话请先断开{0}。", [p.blocked_by])}</p>
-            : <p className="text-sm text-muted-foreground">{p.description}</p>}
-          {!write && !p.blocked_by && <p className="text-sm text-muted-foreground">{tr("只有有插件管理权限的人才能连接。")}</p>}
+    <Section title={tr("连接 {0}", [p.title])}>
+        <div className="flex flex-col gap-4">
+          {p.blocked_by && write && <div className="flex flex-col items-start gap-2">
+            <IconTip label={blockedReason}>
+              <Button type="button" aria-label={tr("连接 {0}", [p.title])} aria-disabled="true" data-disabled="">
+                {tr("连接 {0}", [p.title])}
+              </Button>
+            </IconTip>
+            <p className="text-sm text-muted-foreground">{blockedReason}</p>
+          </div>}
+          {!write && <p className="text-sm text-muted-foreground">{tr("只有有插件管理权限的人才能连接。")}</p>}
           {canConnect && (p.link_mode === "copy" ? <>
             {/* Lark: one-step creation whose link is copied or scanned; the paste form folds
                 underneath for an app that already exists. */}
@@ -352,16 +377,16 @@ function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; 
             {form && <Collapsible>
               <CollapsibleTrigger asChild><Button variant="link" className="w-fit px-0">{tr("已经有应用？填写 App ID 和 Secret")}</Button></CollapsibleTrigger>
               <CollapsibleContent className="pt-2">
-                {p.app_link_url && <p className="mb-3 text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="text-info underline decoration-info/35 underline-offset-4 hover:decoration-info" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
+                {p.app_link_url && <p className="mb-3 text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className={cn(ICON_LINK, "align-bottom text-xs")} href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用")}<ArrowUpRight /></a></p>}
                 {form}
               </CollapsibleContent>
             </Collapsible>}
           </> : form ? <>
-            {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="text-info underline decoration-info/35 underline-offset-4 hover:decoration-info" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
+            {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className={cn(ICON_LINK, "align-bottom text-xs")} href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用")}<ArrowUpRight /></a></p>}
             {form}
           </> : <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}><Plug data-icon="inline-start" />{busy || pending ? tr("连接中…") : p.id === "slack" ? tr(p.status === "installed" ? "重试 Slack 连接" : "添加到 Slack") : p.kind === "toolkit" ? tr("启用") : tr("连接")}</Button>)}
-        </CardContent>
-    </Block>
+        </div>
+    </Section>
   )
 }
 
@@ -377,17 +402,12 @@ function PublishBanner({ p, write, busy, onPublish }: { p: Provider; write: bool
   const pub = p.publish!
   const copy = PUBLISH[pub.state] ?? PUBLISH.unpublished
   const live = pub.state === "live"
-  return (
-    <Alert variant={pub.state === "failed" ? "destructive" : "default"}>
-      {live ? <CircleCheck /> : pub.state === "failed" ? <TriangleAlert /> : <Info />}
-      <AlertTitle>{copy.title}</AlertTitle>
-      <AlertDescription>{copy.body(pub.version ?? "", pub.error ?? "")}</AlertDescription>
-      {write && !live && <div className="col-start-2 mt-2 flex flex-wrap gap-2">
-        <Button size="sm" disabled={busy} onClick={onPublish}>{busy ? tr("发布中…") : pub.state === "review_pending" || pub.state === "unverified" ? tr("重新检查") : pub.state === "failed" ? tr("重试") : tr("发布给全部成员")}</Button>
-        {pub.state !== "unpublished" && <Button size="sm" variant="outline" asChild><a href={pub.console_url} target="_blank" rel="noopener">{tr("打开开放平台")}<ExternalLink data-icon="inline-end" /></a></Button>}
-      </div>}
-    </Alert>
-  )
+  const actions = write && !live && <>
+    <Button size="sm" variant="outline" disabled={busy} onClick={onPublish}>{busy ? tr("发布中…") : pub.state === "review_pending" || pub.state === "unverified" ? tr("重新检查") : pub.state === "failed" ? tr("重试") : tr("发布给全部成员")}</Button>
+    {pub.state !== "unpublished" && <a className={ICON_LINK} href={pub.console_url} target="_blank" rel="noopener">{tr("打开开放平台")}<ArrowUpRight data-icon="inline-end" /></a>}
+  </>
+  const body = copy.body(pub.version ?? "", pub.error ?? "")
+  return <InfoPanel section={tr("发布")} tone={live ? "ok" : pub.state === "unpublished" ? "info" : pub.state === "failed" ? "bad" : "warn"} title={copy.title} body={body} actions={actions} />
 }
 
 function SsoBanner({ p, write, busy, onSetup }: { p: Provider; write: boolean; busy: boolean; onSetup: (confirm: boolean) => void }) {
@@ -401,21 +421,18 @@ function SsoBanner({ p, write, busy, onSetup }: { p: Provider; write: boolean; b
   }
   const [title, body] = COPY[sso.state] ?? COPY.setup
   const ready = sso.state === "ready"
+  const redirect = (sso.manual_redirect || sso.state === "manual") && <code className="rounded bg-panel px-2 py-1 text-xs [overflow-wrap:anywhere]">{sso.redirect_url}</code>
+  const actions = write && !ready && <>
+    <Button size="sm" variant="outline" disabled={busy} onClick={() => onSetup(sso.state === "manual")}>{busy ? tr("检查中…") : sso.state === "manual" ? tr("我已添加重定向 URL") : sso.state === "setup" ? tr("开通登录") : tr("重试")}</Button>
+    {sso.grant_url && <a className={ICON_LINK} href={sso.grant_url} target="_blank" rel="noopener">{tr("授予登录权限")}<ArrowUpRight data-icon="inline-end" /></a>}
+    <a className={ICON_LINK} href={sso.console_url} target="_blank" rel="noopener">{tr("打开开放平台")}<ArrowUpRight data-icon="inline-end" /></a>
+  </>
+  const copyRedirect = redirect && <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(sso.redirect_url); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制")}</Button>
+  const panelActions = (copyRedirect || actions) && <>{copyRedirect}{actions}</>
   return (
-    <Alert variant={sso.state === "pending" ? "destructive" : "default"}>
-      {ready ? <CircleCheck /> : sso.state === "pending" ? <TriangleAlert /> : <Info />}
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{body}</AlertDescription>
-      {(sso.manual_redirect || sso.state === "manual") && <div className="col-start-2 mt-2 flex flex-wrap items-center gap-2">
-        <code className="rounded bg-muted px-2 py-1 text-xs [overflow-wrap:anywhere]">{sso.redirect_url}</code>
-        <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(sso.redirect_url); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制")}</Button>
-      </div>}
-      {write && !ready && <div className="col-start-2 mt-2 flex flex-wrap gap-2">
-        <Button size="sm" disabled={busy} onClick={() => onSetup(sso.state === "manual")}>{busy ? tr("检查中…") : sso.state === "manual" ? tr("我已添加重定向 URL") : sso.state === "setup" ? tr("开通登录") : tr("重试")}</Button>
-        {sso.grant_url && <Button size="sm" variant="outline" asChild><a href={sso.grant_url} target="_blank" rel="noopener">{tr("授予登录权限")}<ExternalLink data-icon="inline-end" /></a></Button>}
-        <Button size="sm" variant="outline" asChild><a href={sso.console_url} target="_blank" rel="noopener">{tr("打开开放平台")}<ExternalLink data-icon="inline-end" /></a></Button>
-      </div>}
-    </Alert>
+    <InfoPanel section={tr("登录")} tone={ready ? "ok" : sso.state === "pending" ? "bad" : "info"} title={title} body={body} actions={panelActions}>
+      {redirect}
+    </InfoPanel>
   )
 }
 
@@ -435,39 +452,34 @@ const capability = (f: { key: string; title: string; enables: string }) => (lang
 // A channel's capabilities are the tenant's scopes, granted in its admin console: each row
 // offers a grant link, never a switch. Grant URLs come from core.
 function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; busy: boolean; onRecheck: () => void }) {
-  const rows = p.permissions!
+  const rows = p.permissions ?? []
   const missing = rows.filter((f) => f.state !== "granted")
   return (
-    <Block title={tr("能力")} hint={tr("{0} 项 · 只能使用已在 {1} 管理后台批准的权限", [rows.length, p.title])}>
-      {p.grant_all_urls.length > 0 && (
-        <Alert className="rounded-none border-x-0 border-b-0">
-          <TriangleAlert />
-          <AlertTitle>{tr("待批准权限：{0} 项", [missing.length])}</AlertTitle>
-          <AlertDescription>{tr("每个链接都会打开 {0} 管理后台。权限批准后立即生效。", [p.title])}</AlertDescription>
-          <div className="col-start-2 mt-2 flex flex-wrap gap-2">
-            {p.grant_all_urls.map((g, i) => (
-              <Button key={g.url} size="sm" asChild><a href={g.url} target="_blank" rel="noopener">
-                {p.grant_all_urls.length === 1 ? tr("一次批准全部") : g.titles.length === 1 ? tr("批准「{0}」", [g.titles[0]]) : tr("批准第 {0} 组（{1} 项）", [i + 1, g.titles.length])}<ExternalLink data-icon="inline-end" />
-              </a></Button>
-            ))}
-            {write && <Button size="sm" variant="ghost" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("已在后台授权？重新检测")}</Button>}
-          </div>
-        </Alert>
-      )}
-      <div className="flex flex-col border-t">
-        {rows.map((f) => (
-          <div key={f.key} className="flex min-h-12 items-center gap-3 border-t px-5 py-2 text-sm first:border-t-0">
-            <div className="flex min-w-0 flex-col">
-              <span>{capability(f)[0]}</span>
-              <span className="text-xs text-muted-foreground">{capability(f)[1]}</span>
-            </div>
-            <span className="ml-auto shrink-0">{f.state === "granted" ? <StatusBadge tone="ok">{tr("已授权")}</StatusBadge> : f.grant_url
-              ? <Button size="sm" variant="outline" asChild title={(f.missing.length ? f.missing : f.scopes).join(", ")}><a href={f.grant_url} target="_blank" rel="noopener">{tr("去授权")}<ExternalLink data-icon="inline-end" /></a></Button>
-              : <StatusBadge tone="warn">{tr("待授权")}</StatusBadge>}</span>
-          </div>
-        ))}
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">{tr("{0} 项 · 只能使用已在 {1} 管理后台批准的权限", [rows.length, p.title])}</p>
+        {write && <Button size="sm" variant="ghost" className="ml-auto" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("已在后台授权？重新检测")}</Button>}
       </div>
-    </Block>
+      {p.grant_all_urls.length > 0 && (
+        <InfoPanel tone="warn" title={tr("待批准权限：{0} 项", [missing.length])} body={tr("每个链接都会打开 {0} 管理后台。权限批准后立即生效。", [p.title])}
+          actions={p.grant_all_urls.map((g, i) => (
+            <Button key={g.url} size="sm" variant="outline" asChild><a href={g.url} target="_blank" rel="noopener">
+              {p.grant_all_urls.length === 1 ? tr("一次批准全部") : g.titles.length === 1 ? tr("批准「{0}」", [g.titles[0]]) : tr("批准第 {0} 组（{1} 项）", [i + 1, g.titles.length])}<ArrowUpRight data-icon="inline-end" />
+            </a></Button>
+          ))} />
+      )}
+      <Panel role="list">
+        {rows.map((f) => (
+          <PanelRow key={f.key} role="listitem" className="gap-4 py-3 max-sm:flex-wrap">
+            <span className="w-48 shrink-0 truncate max-sm:w-[calc(100%-3rem)]">{capability(f)[0]}</span>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground max-sm:order-3 max-sm:basis-full">{capability(f)[1]}</span>
+            <span className="ml-auto shrink-0 max-sm:order-2">{f.state === "granted" ? <StatusBadge tone="ok">{tr("已授权")}</StatusBadge> : f.grant_url
+              ? <Button size="sm" variant="outline" className="bg-background" asChild title={(f.missing.length ? f.missing : f.scopes).join(", ")}><a href={f.grant_url} target="_blank" rel="noopener">{tr("去授权")}<ArrowUpRight data-icon="inline-end" /></a></Button>
+              : <StatusBadge tone="warn">{tr("待授权")}</StatusBadge>}</span>
+          </PanelRow>
+        ))}
+      </Panel>
+    </div>
   )
 }
 
@@ -476,8 +488,7 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
 function SettingsForm({ p, busy, onSave }: { p: Provider; busy: boolean; onSave: (body: Record<string, string>) => void }) {
   const [values, setValues] = React.useState(p.settings_values)
   return (
-    <Block title={tr("设置")}>
-      <CardContent className="border-t px-5 py-4">
+    <Section title={tr("设置")}>
         <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSave(Object.fromEntries(p.settings_form!.map((k) => [k, (values[k] ?? "").trim()]))) }}>
           <FieldGroup>
             {p.settings_form!.map((k) => <Field key={k}>
@@ -487,8 +498,7 @@ function SettingsForm({ p, busy, onSave }: { p: Provider; busy: boolean; onSave:
           </FieldGroup>
           <Button type="submit" className="w-fit" disabled={busy}>{busy ? tr("保存中…") : tr("保存")}</Button>
         </form>
-      </CardContent>
-    </Block>
+    </Section>
   )
 }
 
@@ -506,10 +516,10 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
     onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
   })
   return (
-    <Block title={tr("默认仓库")} hint={tr("没有指明仓库时，Stevin 用这一个。")}>
-      <CardContent className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
+    <Section title={tr("默认仓库")} hint={tr("没有指明仓库时，Stevin 用这一个。")}>
+      <Panel className="flex min-h-14 flex-wrap items-center gap-2 py-2.5">
         {editing ? <>
-          <Input list={`repos-${p.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name" className="max-w-xs font-mono text-sm" aria-label={tr("默认仓库")} autoFocus />
+          <Input list={`repos-${p.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name" className="max-w-xs bg-background font-mono text-sm dark:bg-background" aria-label={tr("默认仓库")} autoFocus />
           <datalist id={`repos-${p.id}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>
           <Button disabled={save.isPending || !draft.trim()} onClick={() => save.mutate(draft.trim())}>{tr("保存")}</Button>
           <Button variant="ghost" onClick={() => setEditing(false)}>{tr("取消")}</Button>
@@ -520,12 +530,12 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
             {current.repo && <span className="text-xs text-muted-foreground">{current.source === "env" ? tr("来自环境变量") : tr("在此设置")}</span>}
           </div>
           {write && <span className="ml-auto flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => { setDraft(current.repo ?? ""); setEditing(true) }}>{current.repo ? tr("更改") : tr("设置")}</Button>
+            <Button size="sm" variant="outline" className="bg-background" onClick={() => { setDraft(current.repo ?? ""); setEditing(true) }}>{current.repo ? tr("更改") : tr("设置")}</Button>
             {current.repo && current.source !== "env" && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>{tr("清除")}</Button>}
           </span>}
         </>}
-      </CardContent>
-    </Block>
+      </Panel>
+    </Section>
   )
 }
 
@@ -574,13 +584,12 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const prefix = `${p.id.toUpperCase()}_`
   const nameOf = (slug: string) => { const words = (slug.startsWith(prefix) ? slug.slice(prefix.length) : slug).replace(/_/g, " ").toLowerCase(); return words.charAt(0).toUpperCase() + words.slice(1) }
   return (
-    <Block title={tr("工具")} hint={tr("Stevin 可以调用这个插件的哪些工具。")}
-      action={write && query.data?.source === "custom" && !draft ? <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}><RotateCw />{tr("恢复默认")}</Button> : undefined}>
-      {query.isLoading ? <div role="status" aria-busy="true" aria-label={tr("正在加载工具…")} className="flex flex-col gap-4 border-t px-5 py-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-44" /><Skeleton className="h-3 w-80 max-w-full" /></div><Skeleton className="h-5 w-9 rounded-full" /></div>)}</div>
-        : query.isError ? <span className="border-t px-5 py-4 text-sm text-muted-foreground">{errorText(query.error)}</span>
+    <div className="flex min-w-0 flex-col gap-3">
+      {query.isLoading ? <Panel role="status" aria-busy="true" aria-label={tr("正在加载工具…")} className="flex flex-col gap-4 py-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-44 bg-background" /><Skeleton className="h-3 w-80 max-w-full bg-background" /></div><Skeleton className="h-5 w-9 rounded-full bg-background" /></div>)}</Panel>
+        : query.isError ? <span className="text-sm text-muted-foreground">{errorText(query.error)}</span>
         : <>
-          <div className="@container border-t">
-          <div className="flex flex-wrap items-center gap-2 px-5 py-3 @max-[34rem]:min-h-15 @max-[34rem]:flex-nowrap">
+          <div className="@container">
+          <div className="flex flex-wrap items-center gap-2 @max-[34rem]:flex-nowrap">
             <Tabs value={filter} onValueChange={setFilter} className={cn("min-w-0", found && "@max-[34rem]:hidden")}>
               <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <TabsTrigger value="on" aria-controls={undefined} className="gap-1.5 px-3">{tr("已启用")}<span className={COUNT}>{on.size}</span></TabsTrigger>
@@ -591,7 +600,8 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
             <IconTip label={tr("搜索工具")}>
               <Button variant="ghost" size="icon" aria-label={tr("搜索工具")} className={cn("ml-auto @[34rem]:hidden", found && "hidden")} onClick={() => { setFinding(true); setTimeout(() => field.current?.focus()) }}><Search /></Button>
             </IconTip>
-            <InputGroup className={cn("ml-auto w-56 @max-[34rem]:w-full", !found && "@max-[34rem]:hidden")}>
+            {write && query.data?.source === "custom" && !draft && <Button size="sm" variant="ghost" className="@[34rem]:ml-auto" disabled={save.isPending} onClick={() => save.mutate(null)}><RotateCw data-icon="inline-start" />{tr("恢复默认")}</Button>}
+            <InputGroup className={cn("w-56 @max-[34rem]:w-full", !(write && query.data?.source === "custom" && !draft) && "ml-auto", !found && "@max-[34rem]:hidden")}>
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput ref={field} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索工具")} aria-label={tr("搜索工具")}
                 onKeyDown={(e) => { if (e.key === "Escape" && found) { e.stopPropagation(); unfind() } }} onBlur={() => { if (!q) setFinding(false) }} />
@@ -599,29 +609,26 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
             </InputGroup>
           </div>
           </div>
-          <div className="border-t">
-            <ScrollBox className="max-h-[26rem]">
-            <div className="flex flex-col divide-y">
+          {shown.length === 0 ? <InlineEmpty>{needle ? tr("没有匹配的工具") : filter === "on" ? tr("还没有启用任何工具") : tr("暂无工具")}</InlineEmpty> : (
+            <Panel>
               {shown.slice(0, TOOLS_SHOWN).map((t) => (
-                <label key={t.slug} className="flex cursor-pointer items-center gap-4 px-5 py-3 hover:bg-muted/40">
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex items-baseline gap-2 overflow-hidden"><span className="max-w-full shrink-0 truncate text-sm font-medium">{nameOf(t.slug)}</span><span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">{t.slug}</span></span>
-                    <span className="line-clamp-2 text-xs text-muted-foreground">{t.description}</span>
-                  </div>
-                  <Switch checked={on.has(t.slug)} disabled={!write || save.isPending} onCheckedChange={() => toggle(t.slug)} aria-label={t.slug} />
-                </label>
+                <PanelRow key={t.slug} asChild className="cursor-pointer gap-4 py-3 max-sm:flex-wrap">
+                  <label>
+                    <span className="w-48 shrink-0 truncate max-sm:w-[calc(100%-3rem)]">{nameOf(t.slug)}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground max-sm:order-3 max-sm:basis-full">{t.slug}{t.description && ` · ${t.description}`}</span>
+                    <Switch className="max-sm:ml-auto max-sm:order-2" checked={on.has(t.slug)} disabled={!write || save.isPending} onCheckedChange={() => toggle(t.slug)} aria-label={t.slug} />
+                  </label>
+                </PanelRow>
               ))}
-              {shown.length === 0 && <InlineEmpty embedded>{needle ? tr("没有匹配的工具") : filter === "on" ? tr("还没有启用任何工具") : tr("暂无工具")}</InlineEmpty>}
-              {shown.length > TOOLS_SHOWN && <span className="px-5 py-3 text-xs text-muted-foreground">{tr("还有 {0} 个，搜索以缩小范围", [shown.length - TOOLS_SHOWN])}</span>}
-            </div>
-            </ScrollBox>
-            {draft && <div className="flex items-center gap-2 border-t bg-muted/30 px-5 py-3">
-              <span className="text-sm">{draft.size === 0 ? tr("至少保留一个工具") : tr("{0} 项更改未保存", [changed])}</span>
-              <Button size="sm" variant="ghost" className="ml-auto" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>
-              <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate(Object.fromEntries(all.filter((t) => draft.has(t.slug) !== saved.has(t.slug)).map((t) => [t.slug, draft.has(t.slug)])))}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
-            </div>}
-          </div>
+            </Panel>
+          )}
+          {shown.length > TOOLS_SHOWN && <span className="text-xs text-muted-foreground">{tr("还有 {0} 个，搜索以缩小范围", [shown.length - TOOLS_SHOWN])}</span>}
+          {draft && <div className="sticky bottom-4 z-10 flex items-center gap-2 rounded-xl border bg-popover py-2 pr-2 pl-4">
+            <span className="min-w-0 text-sm">{draft.size === 0 ? tr("至少保留一个工具") : tr("{0} 项更改未保存", [changed])}</span>
+            <Button size="sm" variant="secondary" className="ml-auto" disabled={save.isPending} onClick={() => setDraft(null)}>{tr("取消")}</Button>
+            <Button size="sm" disabled={draft.size === 0 || save.isPending} onClick={() => save.mutate(Object.fromEntries(all.filter((t) => draft.has(t.slug) !== saved.has(t.slug)).map((t) => [t.slug, draft.has(t.slug)])))}>{save.isPending ? tr("保存中…") : tr("保存")}</Button>
+          </div>}
         </>}
-    </Block>
+    </div>
   )
 }
