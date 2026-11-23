@@ -161,7 +161,7 @@ function LiveSkillList() {
             </ListSection>
           )}
           {renderSection("others", tr("成员的技能"))}
-          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-medium text-foreground/80 underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
+          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className="font-medium text-info underline-offset-4 hover:underline" href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ExternalLink className="ml-0.5 inline size-3" /></a></p>}
         </div>
       )}
     </div>

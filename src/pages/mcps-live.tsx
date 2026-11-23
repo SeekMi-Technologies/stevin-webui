@@ -244,25 +244,23 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
             <DialogDescription>
               {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <span className="whitespace-nowrap">{tr("「")}<button type="button" className="inline bg-transparent p-0 font-normal text-inherit underline underline-offset-4 hover:bg-transparent" onClick={() => close(true)}>{tr("可接入")}</button>{tr("」")}</span>
+            <span className="whitespace-nowrap">{tr("「")}<button type="button" className="inline bg-transparent p-0 font-normal text-info underline decoration-info/35 underline-offset-4 hover:bg-transparent hover:decoration-info" onClick={() => close(true)}>{tr("可接入")}</button>{tr("」")}</span>
             {tr("里安装。")}
           </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
           <Field data-invalid={urlBad || undefined}>
             <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} className="font-mono" />
-            <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>
-            {urlBad && <FieldError>{tr("要以 https:// 开头的完整地址。")}</FieldError>}
+            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} aria-describedby={urlBad ? "m-url-error" : undefined} className="font-mono" />
+            {urlBad ? <FieldError id="m-url-error" className="text-xs">{tr("要以 https:// 开头的完整地址。")}</FieldError> : <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>}
           </Field>
           <Field data-invalid={idBad || undefined}>
             <FieldLabel htmlFor="m-id">{tr("名称")}</FieldLabel>
-            <Input id="m-id" value={i} onChange={(e) => { const value = e.target.value; setId(value); setManualName(!!value) }} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} className="font-mono" />
-            <FieldDescription className="flex justify-between gap-3">
-              <span>{tr("按地址自动填好，可以改。显示在 MCP 列表里，也是每个工具名的前缀；小写字母、数字和 -。")}</span>
-              <span className="shrink-0 tabular-nums">{i.length}/24</span>
-            </FieldDescription>
-            {idBad && <FieldError>{tr("只能用小写字母、数字和 -。")}</FieldError>}
+            <Input id="m-id" value={i} onChange={(e) => { const value = e.target.value; setId(value); setManualName(!!value) }} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} aria-describedby={idBad ? "m-id-error" : undefined} className="font-mono" />
+            <div className="flex items-baseline justify-between gap-3">
+              {idBad ? <FieldError id="m-id-error" className="text-xs">{tr("只能用小写字母、数字和 -。")}</FieldError> : <FieldDescription>{tr("按地址自动填好，可以改。显示在 MCP 列表里，也是每个工具名的前缀；小写字母、数字和 -。")}</FieldDescription>}
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{i.length}/24</span>
+            </div>
           </Field>
           <Collapsible>
             <div className="flex items-center justify-between gap-3">
@@ -289,7 +287,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
         </FieldGroup>
         <Alert><Info /><AlertDescription>{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</AlertDescription></Alert>
         <DialogFooter>
-          <Button variant="outline" onClick={() => close()}>{tr("取消")}</Button>
+          <Button variant="secondary" onClick={() => close()}>{tr("取消")}</Button>
           <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
         </DialogFooter>
       </DialogContent>
@@ -368,7 +366,7 @@ function LiveMcp({ id }: { id: string }) {
         <SidePanel>
           {m.summary && <Prop label={tr("简介")}><span>{m.summary}</span></Prop>}
           <Prop label={tr("来源")}><span>{SOURCE_LABEL[m.source] ?? m.source}</span></Prop>
-          {m.homepage && <Prop label={tr("主页")}><a href={m.homepage} target="_blank" rel="noopener" className="w-fit underline-offset-4 hover:underline [overflow-wrap:anywhere]">{m.homepage.replace(/^https?:\/\//, "")}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>}
+          {m.homepage && <Prop label={tr("主页")}><a href={m.homepage} target="_blank" rel="noopener" className="w-fit text-info underline-offset-4 hover:underline [overflow-wrap:anywhere]">{m.homepage.replace(/^https?:\/\//, "")}<ExternalLink className="ml-1 inline size-3.5 text-muted-foreground" /></a></Prop>}
           {m.detail && m.status !== "failed" && m.status !== "invalid" && <Prop label={tr("状态说明")}><span className="text-xs text-muted-foreground">{m.detail}</span></Prop>}
         </SidePanel>
       }>
@@ -427,7 +425,7 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
               </Field>)}
             </FieldGroup>
           })}
-          {m.auth?.guide_url && <a className="w-fit text-sm underline-offset-4 hover:underline" href={m.auth.guide_url} target="_blank" rel="noopener">{tr("去哪里拿这些？")}<ExternalLink className="ml-1 inline size-3.5" /></a>}
+          {m.auth?.guide_url && <a className="w-fit text-sm text-info underline-offset-4 hover:underline" href={m.auth.guide_url} target="_blank" rel="noopener">{tr("去哪里拿这些？")}<ExternalLink className="ml-1 inline size-3.5" /></a>}
           <Button type="submit" className="w-fit" disabled={busy}><Plug data-icon="inline-start" />{busy ? tr("连接中…") : tr("连接")}</Button>
         </form>
       </CardContent>

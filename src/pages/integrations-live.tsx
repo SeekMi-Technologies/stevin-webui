@@ -352,12 +352,12 @@ function ConnectBlock({ p, canConnect, write, busy, onConnect }: { p: Provider; 
             {form && <Collapsible>
               <CollapsibleTrigger asChild><Button variant="link" className="w-fit px-0">{tr("已经有应用？填写 App ID 和 Secret")}</Button></CollapsibleTrigger>
               <CollapsibleContent className="pt-2">
-                {p.app_link_url && <p className="mb-3 text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="underline" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
+                {p.app_link_url && <p className="mb-3 text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="text-info underline decoration-info/35 underline-offset-4 hover:decoration-info" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
                 {form}
               </CollapsibleContent>
             </Collapsible>}
           </> : form ? <>
-            {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="underline" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
+            {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className="text-info underline decoration-info/35 underline-offset-4 hover:decoration-info" href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用 →")}</a></p>}
             {form}
           </> : <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}><Plug data-icon="inline-start" />{busy || pending ? tr("连接中…") : p.id === "slack" ? tr(p.status === "installed" ? "重试 Slack 连接" : "添加到 Slack") : p.kind === "toolkit" ? tr("启用") : tr("连接")}</Button>)}
         </CardContent>

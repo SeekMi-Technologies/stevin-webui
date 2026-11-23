@@ -20,7 +20,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { HeadStep, Prop, SidePanel } from "@/components/detail"
+import { HeadStep, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byName, LIST_BAR, LIST_COUNT, ListActions, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
@@ -30,7 +30,7 @@ import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, t
 import { Spinner } from "@/components/ui/spinner"
 import { tr } from "@/i18n"
 import { useNavigationGuard } from "@/components/draft-guard"
-import { cn } from "@/lib/utils"
+import { cn, TEXT_LINK } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -410,7 +410,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {(() => {
               // A run's source opens the automation that fired it.
               const source = (t: Task) => t.automation
-                ? <a href={`/automations/${t.automation}`} className="inline-flex items-center gap-0.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">{t.source}<ArrowUpRight className="size-3.5 text-muted-foreground" /></a>
+                ? <a href={`/automations/${t.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TEXT_LINK)}>{t.source}<ArrowUpRight className="size-3.5" /></a>
                 : t.source
               const row = (t: Task, nested = false) => {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
@@ -448,7 +448,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     {open && g.length > SHOWN_RUNS && (
                       <TableRow className="bg-muted/30 hover:bg-muted/30">
                         <TableCell colSpan={5} className="pl-6!">
-                          <a href={`/automations/${head.automation}`} className="inline-flex items-center gap-0.5 rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring">{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
+                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
                         </TableCell>
                       </TableRow>
                     )}
@@ -464,9 +464,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {live ? <ServerPager index={feed.index} pages={feed.pages} unread={feed.unread} go={feed.go} before={feed.before} shown={all.length} total={count(filter)} matched={tools.searching ? tools.rows.length : undefined} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
       </div>
 
-      {/* A task opens as the settings dialog does: a large dialog with a title bar (title, number,
-          ✕), the body, its actions in a bar along the bottom. On a phone it fills the screen and
-          the grey panel goes under the main column. */}
+      {/* A task opens as every tall dialog does: a 56 px title bar (title, number, ✕), the body
+          in a frame, its actions in a row under it. On a phone it fills the screen. */}
       <Dialog open={!!openKey} onOpenChange={(o) => { if (!o) closeTask() }}>
         <DialogContent showCloseButton={false}
           // The dialog itself takes the focus on open: on 上一条, its tooltip would cover the title.
@@ -474,18 +473,18 @@ export function ActivityPage({ sub }: { sub?: string }) {
           // One size for every task, so 上一条 / 下一条 and ✕ stay under the pointer while stepping.
           className="flex h-[min(90vh,48rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {!taskOpen && <>
-            <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
+            <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
               <DialogTitle className="text-base font-medium">{tr("任务")}</DialogTitle>
               <DialogDescription className="sr-only">{tr("任务")}</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
-            <div className="p-6">
+            <div className="px-6 pt-1 pb-5">
               {detail.error ? <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} />
                 : <TaskSkeleton />}
             </div>
           </>}
           {taskOpen && <>
-            <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
+            <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
               <DialogTitle className="min-w-0 truncate text-base font-medium">{taskOpen.title}</DialogTitle>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums max-sm:hidden">#{String(taskOpen.id).slice(0, 8)}</span>
               <DialogDescription className="sr-only">{taskOpen.goal}</DialogDescription>
@@ -497,11 +496,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {/* The body reads as a second-level page: the main column (approval, goal, then 步骤
                 and 结果 drawn as the permissions table: a 40-tall grey header row, 48-tall lines),
                 the grey panel at the right with what the task is. */}
-            <ScrollBox className="min-h-0 flex-1">
-              <div className="grid items-start gap-6 p-6 max-sm:p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
-                <div className="flex min-w-0 flex-col gap-6">
+            {/* The body sits in one frame, so what scrolls ends at the frame's edge and not at the
+                buttons: its sections on the left, one under another, and the task's facts in a
+                column on the right. On a phone the facts go under the sections and the frame scrolls. */}
+            <div className="mx-6 flex min-h-0 flex-1 overflow-hidden rounded-xl border max-md:block max-md:overflow-y-auto max-sm:mx-4">
+              <ScrollBox className="min-w-0 md:min-h-0 md:flex-1">
+                <div className="flex min-w-0 flex-col divide-y">
                   {taskOpen.approval && (
-                    <div className={cn("overflow-hidden rounded-xl border", taskOpen.destructive ? "border-destructive/30" : "border-warning/25")}>
+                    <div>
                       <div className={cn("flex h-10 items-center gap-2 px-4 text-sm", taskOpen.destructive ? "bg-destructive/10 text-destructive" : "bg-warning-soft text-warning")}>
                         <Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}
                       </div>
@@ -524,13 +526,13 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     </div>
                   )}
                   {live && openKey && detail.error && !detail.data && (
-                    <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
+                    <div className="p-4"><Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert></div>
                   )}
                   {/* What came of it reads first; the goal, often an automation's whole instructions, folds to a few lines. */}
                   {/* The list row is all there is until the task's own answer arrives. */}
-                  {live && detail.isPending && <TaskSkeleton />}
+                  {live && detail.isPending && <div className="p-4"><TaskSkeleton /></div>}
                   {live && detail.data && (taskOpen.status === "running" || taskOpen.status === "queued") && (
-                    <div role="status" className="overflow-hidden rounded-xl border">
+                    <div role="status">
                       <div className="flex h-10 items-center gap-2 bg-muted/50 px-4 text-sm">
                         {taskOpen.status === "running" ? <Spinner aria-hidden="true" className={cn(BESIDE_TEXT, "text-info-border")} /> : <Clock className={cn(BESIDE_TEXT, "text-muted-foreground")} aria-hidden="true" />}
                         {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，轮到后自动开始")}
@@ -539,20 +541,20 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     </div>
                   )}
                   {taskOpen.result && (
-                    <div className="overflow-hidden rounded-xl border">
+                    <div>
                       <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("结果")}</div>
                       <Markdown text={taskOpen.result} breaks className="border-t px-4 py-3.5" />
                     </div>
                   )}
                   {taskOpen.error && (
-                    <div className="overflow-hidden rounded-xl border border-destructive/30">
+                    <div>
                       <div className="flex h-10 items-center gap-2 bg-destructive/10 px-4 text-sm text-destructive"><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("没有完成")}</div>
                       {taskOpen.errorNote && <p className="border-t px-4 py-3.5 text-sm">{taskOpen.errorNote}</p>}
                       <pre className={cn("px-4 text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote ? "pb-3.5 text-muted-foreground" : "border-t py-3.5")}>{taskOpen.error}</pre>
                     </div>
                   )}
                   {taskOpen.goal && (
-                    <div className="overflow-hidden rounded-xl border">
+                    <div>
                       <div className="flex h-10 items-center bg-muted/50 pr-1.5 pl-4 text-sm">{tr("目标")}
                         {longGoal && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
                       </div>
@@ -562,7 +564,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                       </div>
                     </div>
                   )}
-                  {taskOpen.steps.length > 0 && <div className="overflow-hidden rounded-xl border">
+                  {taskOpen.steps.length > 0 && <div>
                     <div className="flex h-10 items-center bg-muted/50 px-4 text-sm">{tr("步骤")}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{tr("{0} 步", [taskOpen.steps.length])}</span></div>
                     <ol className="divide-y border-t">
                       {taskOpen.steps.map((st, i) => (
@@ -573,10 +575,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     </ol>
                   </div>}
                   {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (
-                    <p className="text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
+                    <p className="p-4 text-sm text-muted-foreground">{tr("等待有审批权限的人处理。")}</p>
                   )}
                 </div>
-                <SidePanel className="max-md:grid max-md:grid-cols-2 max-md:gap-4">
+              </ScrollBox>
+              <div className="flex shrink-0 flex-col gap-5 bg-sidebar p-5 max-md:grid max-md:grid-cols-2 max-md:gap-4 max-md:border-t md:w-60 md:overflow-y-auto md:border-l">
                   <Prop label={tr("状态")}><TaskBadge status={taskOpen.status} /></Prop>
                   {taskOpen.automation ? (
                     <Prop label={tr("来源")}><span>{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span></Prop>
@@ -587,11 +590,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   <Prop label={tr("时间")}><span className="tabular-nums">{taskOpen.day} {taskOpen.time}</span></Prop>
                   <Prop label={tr("用时")}><span className="tabular-nums">{taskOpen.duration}</span></Prop>
                   <Prop label={tr("模型")}><span>{taskOpen.model}</span></Prop>
-                </SidePanel>
               </div>
-            </ScrollBox>
+            </div>
             {/* On a phone the actions share the width, and wrap to a second row rather than run off the side. */}
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
+            <div className="flex shrink-0 items-center justify-end gap-2 px-6 py-4 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto max-sm:w-full max-sm:justify-start" asChild>
@@ -600,14 +602,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
               )}
               {taskOpen.status === "review" ? (
                 <>
-                  {(!live || taskOpen.canReject) && <Button variant="outline" disabled={decision.isPending} onClick={() => decide(taskOpen, false)}>{tr("拒绝")}</Button>}
-                  {live && taskOpen.canApprove && taskOpen.rememberLabel && <Button variant="outline" disabled={decision.isPending} onClick={() => decide(taskOpen, true, true)}>{tr("批准并始终允许 {0}", [taskOpen.rememberLabel])}</Button>}
+                  {(!live || taskOpen.canReject) && <Button variant="secondary" disabled={decision.isPending} onClick={() => decide(taskOpen, false)}>{tr("拒绝")}</Button>}
+                  {live && taskOpen.canApprove && taskOpen.rememberLabel && <Button variant="secondary" disabled={decision.isPending} onClick={() => decide(taskOpen, true, true)}>{tr("批准并始终允许 {0}", [taskOpen.rememberLabel])}</Button>}
                   {(!live || taskOpen.canApprove) && <Button variant={taskOpen.destructive ? "destructive" : "default"} disabled={decision.isPending} onClick={() => decide(taskOpen, true)}>{taskOpen.approveLabel ?? tr("批准")}</Button>}
                 </>
               ) : (
                 <>
-                  {taskOpen.result && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  {mayCreate && <Button variant="outline" onClick={() => { closeTask(); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
+                  {taskOpen.result && <Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
+                  {mayCreate && <Button variant="secondary" onClick={() => { closeTask(); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
                 </>
               )}
             </div>
@@ -619,7 +621,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       <Dialog open={creating} onOpenChange={(o) => o ? setCreating(true) : closeCreate()}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
-          <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
+          <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
             <DialogTitle className="text-base font-medium">{tr("新建任务")}</DialogTitle>
             <DialogDescription className="sr-only">{tr("Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</DialogDescription>
             <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
@@ -627,7 +629,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           <ScrollBox className="min-h-0 flex-1">
           <form
             id="create"
-            className="flex flex-col px-6 py-6 max-sm:px-4"
+            className="flex flex-col px-6 pt-1 pb-5 max-sm:px-4"
             noValidate
             onSubmit={(e) => {
               e.preventDefault()
@@ -668,7 +670,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <div className="flex flex-col gap-2">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="outline" className="w-fit"><BookOpen data-icon="inline-start" />{tr("引用资料")}</Button>
+                    <Button type="button" variant="secondary" className="w-fit"><BookOpen data-icon="inline-start" />{tr("引用资料")}</Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="max-h-72 w-72 overflow-y-auto">
                     {library.slice(0, 8).map((item) => (
@@ -705,8 +707,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </FieldGroup>
           </form>
           </ScrollBox>
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4">
-            <Button variant="outline" onClick={closeCreate}>{tr("取消")}</Button>
+          <div className="flex shrink-0 items-center justify-end gap-2 px-6 pt-1 pb-5 max-sm:px-4">
+            <Button variant="secondary" onClick={closeCreate}>{tr("取消")}</Button>
             <Button type="submit" form="create" disabled={creation.isPending}>{tr("运行")}</Button>
           </div>
         </DialogContent>

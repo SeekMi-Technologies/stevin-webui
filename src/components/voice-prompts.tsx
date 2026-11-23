@@ -117,7 +117,7 @@ type Head = (action: React.ReactNode) => React.ReactNode
 function PromptEditor({ audience, head }: { audience: Audience; head: Head }) {
   const view = useQuery({ queryKey: ["voice-prompt", audience], queryFn: () => api<PromptView>(`/api/voice/prompts/${audience}`) })
   if (view.error && !view.data) {
-    return <>{head(null)}<div className="flex items-center gap-3 py-4 text-sm"><span className="text-destructive">{errorText(view.error)}</span><Button variant="outline" onClick={() => void view.refetch()}>{tr("重试")}</Button></div></>
+    return <>{head(null)}<div className="flex items-center gap-3 py-4 text-sm"><span className="text-destructive">{errorText(view.error)}</span><Button variant="secondary" onClick={() => void view.refetch()}>{tr("重试")}</Button></div></>
   }
   if (!view.data) return <>{head(null)}<div className="flex justify-center py-8" aria-busy="true"><Spinner /></div></>
   // A new revision remounts the form (fresh draft) — also what a 409 refetch produces.
@@ -125,26 +125,27 @@ function PromptEditor({ audience, head }: { audience: Audience; head: Head }) {
 }
 
 // A dialog drawn as Activity's task card and 新建任务 are: a 56 px head with the title (its hint
-// beside it) and ✕, a body that scrolls under ScrollBox's floating bar, and the actions in a bar
-// along the bottom. On a phone it fills the screen. It opens over the settings dialog
+// beside it) and ✕, a body that scrolls under ScrollBox's floating bar, and the actions in a row
+// under it, no rules between them. On a phone it fills the screen. It opens over the settings dialog
 // (min(85vh, 720px) tall) and stays inside it.
 function PromptDialogContent({ title, description, children, actions, fillBody = false, pending = false }: { title: string; description?: string; children: React.ReactNode; actions?: React.ReactNode; fillBody?: boolean; pending?: boolean }) {
   return <DialogContent showCloseButton={false}
     // The field being edited takes the focus on open, else the text itself (not ✕, which would show its ring).
     onOpenAutoFocus={(e) => { e.preventDefault(); const box = e.currentTarget as HTMLElement; (box.querySelector<HTMLElement>("textarea, input") ?? box.querySelector<HTMLElement>("[data-prompt-body]") ?? box).focus() }}
     className="flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
-    <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-6">
+    <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
       <DialogTitle className="shrink-0 text-base font-medium">{title}</DialogTitle>
       <DialogDescription className="min-w-0 truncate text-xs text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
       <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto shrink-0" disabled={pending} aria-label={tr("关闭")}><X /></Button></DialogClose>
     </div>
-    {fillBody ? <div className="flex min-h-0 flex-1 flex-col p-6 text-sm leading-6 max-sm:p-4">{children}</div>
-      : <ScrollBox className="min-h-0 flex-1">
+    {fillBody ? <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 pb-5 text-sm leading-6 max-sm:px-4">{children}</div>
+      // Text that scrolls sits in a frame, so it ends at the frame's edge and not at the buttons.
+      : <ScrollBox className="mx-6 min-h-0 flex-1 rounded-xl border has-[[data-prompt-body]:focus-visible]:border-info-border max-sm:mx-4">
         {/* Focusable, so the keyboard scrolls text that has nothing else to focus. */}
-        <div tabIndex={0} aria-label={title} data-prompt-body className="p-6 text-sm leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:p-4">{children}</div>
+        <div tabIndex={0} aria-label={title} data-prompt-body className="p-4 text-sm leading-6 outline-none">{children}</div>
       </ScrollBox>}
-    <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
-      {actions ?? <DialogClose asChild><Button variant="outline">{tr("关闭")}</Button></DialogClose>}
+    <div className="flex shrink-0 items-center justify-end gap-2 px-6 py-4 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
+      {actions ?? <DialogClose asChild><Button variant="secondary">{tr("关闭")}</Button></DialogClose>}
     </div>
   </DialogContent>
 }
@@ -202,7 +203,7 @@ function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, cus
     <PromptDialogContent title={editLabel} description={hint} fillBody={fillBody} pending={pending} actions={<>
       {renderNote?.(buffer)}
       {renderActions?.(buffer, setBuffer)}
-      <Button variant="outline" disabled={pending} onClick={() => setEditing(false)}>{tr("取消")}</Button>
+      <Button variant="secondary" disabled={pending} onClick={() => setEditing(false)}>{tr("取消")}</Button>
       <Button disabled={pending || JSON.stringify(buffer) === JSON.stringify(value)} onClick={() => void onSave(buffer).then(() => setEditing(false), () => undefined)}>{pending && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
     </>}>{renderEditor(buffer, setBuffer)}</PromptDialogContent>
   </Dialog>
@@ -249,7 +250,7 @@ function HandoffSetting({ value, defaults, owner, pending, onSave }: { value: Ha
           <Button variant="ghost" size="icon-sm" aria-label={tr("删除这条规则")} onClick={() => setDraft({ ...draft, handoff_rules: draft.handoff_rules.filter((_, position) => position !== index) })}><X /></Button>
         </div>
       ))}
-      <div><Button variant="outline" disabled={draft.handoff_rules.length >= 100} onClick={() => setDraft({ ...draft, handoff_rules: [...draft.handoff_rules, ""] })}><Plus data-icon="inline-start" />{tr("添加规则")}</Button></div>
+      <div><Button variant="secondary" disabled={draft.handoff_rules.length >= 100} onClick={() => setDraft({ ...draft, handoff_rules: [...draft.handoff_rules, ""] })}><Plus data-icon="inline-start" />{tr("添加规则")}</Button></div>
     </fieldset>}
   />
 }
@@ -293,7 +294,7 @@ function PromptForm({ audience, head, view, reload }: { audience: Audience; head
       <PromptTextSetting label={tr("后端规则")} hint={tr("交给后台处理任务时遵循的工作区规则。")} value={draft.backend_rules} defaultValue="" hasDefault={false} pending={save.isPending} onSave={(backend_rules) => save.mutateAsync({ backend_rules })} />
       <div><Dialog>
         <PromptSettingRow label={tr("平台规则")} description={tr("通话中始终遵循的基础规则，由平台维护。") }>
-          <DialogTrigger asChild><Button variant="outline"><LockKeyhole />{tr("查看规则")}</Button></DialogTrigger>
+          <DialogTrigger asChild><Button variant="secondary"><LockKeyhole />{tr("查看规则")}</Button></DialogTrigger>
         </PromptSettingRow>
         <PromptDialogContent title={tr("平台规则")} description={`${audienceLabel(audience)} · ${tr("只读")}`}>
           <div className="divide-y">
@@ -320,7 +321,7 @@ function Preview({ audience, onReset, resetDisabled }: { audience: Audience; onR
   })
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); setCopied(false) }}>
-      <DialogTrigger asChild><Button variant="outline" className="shrink-0"><FileText />{tr("预览完整提示词")}</Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant="secondary" className="shrink-0"><FileText />{tr("预览完整提示词")}</Button></DialogTrigger>
       <PromptDialogContent title={tr("预览完整提示词")} description={`${audienceLabel(audience)} · ${tr("已保存版本")}`}
         actions={<>
           <AlertDialog>
@@ -336,11 +337,11 @@ function Preview({ audience, onReset, resetDisabled }: { audience: Audience; onR
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-          <Button variant="outline" disabled={!q.data || !!q.error} onClick={() => void copy(q.data?.instructions ?? "")}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{copied ? tr("已复制") : tr("复制")}</Button>
+          <Button variant="secondary" disabled={!q.data || !!q.error} onClick={() => void copy(q.data?.instructions ?? "")}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{copied ? tr("已复制") : tr("复制")}</Button>
         </>}>
         <div aria-busy={q.isPending}>
           {q.isPending ? <div className="flex justify-center p-4"><Spinner /></div>
-            : q.error ? <div className="flex items-center justify-between gap-3"><p className="text-xs text-destructive">{errorText(q.error)}</p><Button variant="outline" onClick={() => void q.refetch()}>{tr("重试")}</Button></div>
+            : q.error ? <div className="flex items-center justify-between gap-3"><p className="text-xs text-destructive">{errorText(q.error)}</p><Button variant="secondary" onClick={() => void q.refetch()}>{tr("重试")}</Button></div>
             : <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{q.data?.instructions}</div>}
         </div>
       </PromptDialogContent>

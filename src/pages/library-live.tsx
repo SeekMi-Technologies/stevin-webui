@@ -18,7 +18,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { stamp } from "@/lib/tasks"
-import { cn } from "@/lib/utils"
+import { cn, TEXT_LINK } from "@/lib/utils"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
@@ -166,7 +166,7 @@ function LiveArtifact({ id }: { id: string }) {
           {file && a.versions && a.versions.length > 1 && <Prop label={tr("版本")}>
             {a.versions.map((v) => v.id === a.id
               ? <span key={v.id} className="flex items-center gap-2">v{v.version} · {when(v.created)}<Badge variant="secondary" className="ml-auto bg-background">{tr("当前")}</Badge></span>
-              : <a key={v.id} href={`/library/${v.id}`} className="text-muted-foreground hover:underline">v{v.version} · {when(v.created)}</a>)}
+              : <a key={v.id} href={`/library/${v.id}`} className={TEXT_LINK}>v{v.version} · {when(v.created)}</a>)}
           </Prop>}
           {!file && a.sections.length > 1 && <Prop label={tr("章节")}>
             {a.sections.map((s, i) => (

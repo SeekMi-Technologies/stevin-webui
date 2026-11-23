@@ -170,15 +170,21 @@ function RunDialog({ a, onOpenChange }: { a: { id: string; title: string; trigge
   })
   return (
     <Dialog open={!!a} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{tr("立即运行 {0}", [a?.title])}</DialogTitle>
-          <DialogDescription>{a && eventDriven(a) ? tr("这次运行没有真正的事件。可以写下它本该带来的内容（比如哪个 issue、改了什么），Stevin 会据此处理；留空也行。") : tr("按平时的方式运行一次，结果照常发送。")}</DialogDescription>
+          <DialogTitle>{tr("立即运行")}</DialogTitle>
+          <DialogDescription>{tr("运行一次「{0}」，结果照常发送。", [a?.title])}</DialogDescription>
         </DialogHeader>
-        {a && eventDriven(a) && <Textarea value={context} onChange={(e) => setContext(e.target.value)} maxLength={4000} placeholder={tr("例如：acme/web 的 issue #42 刚被打上 bug 标签")} aria-label={tr("这次运行的内容")} className="min-h-24" />}
+        {a && eventDriven(a) && (
+          <Field>
+            <FieldLabel htmlFor="run-context">{tr("这次运行的内容")}</FieldLabel>
+            <Textarea id="run-context" value={context} onChange={(e) => setContext(e.target.value)} maxLength={4000} placeholder={tr("例如：acme/web 的 issue #42 刚被打上 bug 标签")} className="min-h-24" />
+            <FieldDescription className="text-xs">{tr("这次运行没有真正的事件。可以写下它本该带来的内容（比如哪个 issue、改了什么），Stevin 会据此处理；留空也行。")}</FieldDescription>
+          </Field>
+        )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>{tr("取消")}</Button>
-          <Button disabled={run.isPending} onClick={() => run.mutate()}><Play data-icon="inline-start" />{tr("运行")}</Button>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>{tr("取消")}</Button>
+          <Button disabled={run.isPending} onClick={() => run.mutate()}>{tr("运行")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
