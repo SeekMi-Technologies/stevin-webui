@@ -35,7 +35,7 @@ import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
-import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
@@ -75,6 +75,11 @@ export function LiveAutomationsPage({ sub }: { sub?: string }) {
   if (sub?.endsWith("/edit")) return <EditAutomation id={sub.slice(0, -5)} />
   if (sub) return <LiveAutomation key={sub} id={sub} />
   return <LiveAutomationList />
+}
+
+// The tools an automation may narrow, in the person's words; a name this page does not know shows as itself.
+function builtinLabel(name: string) {
+  return name === "search_web" ? tr("搜索网页") : name === "fetch_web" ? tr("读取网页") : name
 }
 
 function LiveAutomationList() {
@@ -325,6 +330,10 @@ function LiveAutomation({ id }: { id: string }) {
               : a.mcp_scope.length === 0 ? <span className="text-muted-foreground">{tr("不使用 MCP")}</span>
               : <div className="flex flex-wrap gap-1.5">{a.mcp_scope_resources.map((r) => <FactTag key={r.resource_id}>{r.logo ? <img src={r.logo} alt="" className="size-3.5" /> : <Server />}{r.title}</FactTag>)}</div>}
           </Prop>
+          {a.builtin_scope != null && <Prop label={tr("可用的 Stevin Tools")}>
+            {a.builtin_scope.length === 0 ? <span className="text-muted-foreground">{tr("不使用 Stevin Tools")}</span>
+              : <div className="flex flex-wrap gap-1.5">{a.builtin_scope.map((name) => <FactTag key={name}>{builtinLabel(name)}</FactTag>)}</div>}
+          </Prop>}
           {limit ? <Prop label={tr("频率上限")}><span>{tr("每小时最多 {0} 次", [limit])}</span></Prop> : null}
           <Prop label={tr("创建于")}><When value={a.created} /></Prop>
         </Facts>
@@ -435,17 +444,18 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const queries = useQueryClient()
   const access = useQuery({ ...automationsListQuery, enabled: !initial })
   const models: ModelAccess | undefined = initial ?? access.data
-  const mcps = useQuery({ queryKey: ["automations", "mcp-options"], queryFn: () => api<{ resources: McpOption[] }>("/api/automations/mcp-options") })
+  const mcps = useQuery({ queryKey: ["automations", "mcp-options"], queryFn: () => api<{ resources: McpOption[]; builtin_tools?: BuiltinOption[] }>("/api/automations/mcp-options") })
   const [title, setTitle] = React.useState(initial?.title ?? "")
   const [goal, setGoal] = React.useState(initial?.goal ?? "")
   const [triggers, setTriggers] = React.useState<Draft[]>(() => initial ? initial.triggers.map(draftOf) : [blankSchedule()])
   const [model, setModel] = React.useState(initial?.model_override ?? DEFAULT_MODEL)
   const [scope, setScope] = React.useState<string[] | null>(initial ? initial.mcp_scope : null)
+  const [builtins, setBuiltins] = React.useState<string[] | null>(initial?.builtin_scope ?? null)
   const [filter, setFilter] = React.useState(initial?.webhook_filter ?? "")
   const [maxPerHour, setMaxPerHour] = React.useState(() => String(maxRuns(initial?.rate_limit) ?? ""))
   const [tried, setTried] = React.useState(false)
   // Every field the save sends, so changing only a trigger, the model or the scope is guarded too.
-  const snapshot = () => JSON.stringify({ title, goal, t: triggers.map(toCore), model, scope, filter, maxPerHour })
+  const snapshot = () => JSON.stringify({ title, goal, t: triggers.map(toCore), model, scope, builtins, filter, maxPerHour })
   const [start] = React.useState(snapshot)
   const guard = useDraftGuard(snapshot() !== start)
   const reason = !title.trim() ? tr("请输入自动化名称") : !goal.trim() ? tr("请描述需要完成的工作") : !triggers.length ? tr("至少添加一个触发条件")
@@ -456,6 +466,8 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const save = useMutation({
     mutationFn: () => {
       const body: Record<string, unknown> = { title: title.trim(), instructions: goal.trim(), triggers: triggers.map(toCore), mcp_scope: scope, webhook_filter: filter.trim(), max_runs_per_hour: Number(maxPerHour) || 0 }
+      // Sent only when the core offers the choice, so an older core is not handed a field it does not know.
+      if (builtinOptions.length) body.builtin_scope = builtins
       if (models?.can_choose_model) body.model = model === DEFAULT_MODEL ? null : model
       return initial ? api<{ id: string }>(path(initial.id), { method: "PATCH", body }) : api<{ id: string }>("/api/automations", { method: "POST", body })
     },
@@ -466,6 +478,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const set = (key: number, patch: Partial<Draft>) => setTriggers((all) => all.map((t) => t.key === key ? { ...t, ...patch } as Draft : t))
   const hasCustom = triggers.some((t) => t.type === "custom")
   const options = mcps.data?.resources ?? []
+  const builtinOptions = mcps.data?.builtin_tools ?? []
   return (
     <div className="flex flex-col gap-6">
       <DetailHead media={React.createElement(KIND_ICON[triggers[0]?.type ?? ""] ?? Zap, { className: "text-muted-foreground" })} title={title || tr("新建自动化")}
@@ -492,6 +505,16 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
               </label>) : <span className="text-xs text-muted-foreground">{tr("还没接入任何 MCP。")}</span>}
             </div>}
           </Field>
+          {builtinOptions.length > 0 && <Field>
+            <FieldLabel>{tr("可用的 Stevin Tools")}</FieldLabel>
+            <MenuSelect value={builtins === null ? "all" : "some"} onValueChange={(v) => setBuiltins(v === "all" ? null : builtins ?? [])} label={tr("可用的 Stevin Tools")} className="w-full" options={[{ value: "all", label: tr("组织开启的全部") }, { value: "some", label: tr("只用选中的") }]} />
+            {builtins !== null && <div className="flex flex-col gap-2 pt-1">
+              {builtinOptions.map((o) => <label key={o.name} className="flex items-center gap-2 text-sm">
+                <Checkbox checked={builtins.includes(o.name)} onCheckedChange={(v) => setBuiltins(v ? [...builtins, o.name] : builtins.filter((x) => x !== o.name))} />{builtinLabel(o.name)}
+              </label>)}
+              <span className="text-xs text-muted-foreground">{tr("组织关掉的工具，在这里选了也不会带上。")}</span>
+            </div>}
+          </Field>}
           <Field>
             <FieldLabel htmlFor="a-max">{tr("每小时最多运行")}</FieldLabel>
             <Input id="a-max" inputMode="numeric" value={maxPerHour} onChange={(e) => setMaxPerHour(e.target.value.replace(/\D/g, ""))} placeholder={tr("不限")} />
