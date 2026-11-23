@@ -560,7 +560,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
   const changed = draft ? all.filter((t) => draft.has(t.slug) !== saved.has(t.slug)).length : 0
   const needle = q.trim().toLowerCase()
   // The tabs sort by what is saved, so a row stays put while it is being switched.
-  const shown = all.filter((t) => (filter === "all" || (filter === "on") === saved.has(t.slug) || (draft?.has(t.slug) ?? false) !== saved.has(t.slug))
+  const shown = all.filter((t) => (filter === "all" || (filter === "on") === saved.has(t.slug) || (!!draft && draft.has(t.slug) !== saved.has(t.slug)))
     && (!needle || t.slug.toLowerCase().includes(needle) || t.description.toLowerCase().includes(needle)))
   const toggle = (slug: string) => { const next = new Set(on); if (next.has(slug)) next.delete(slug); else next.add(slug); setDraft(next.size === saved.size && [...next].every((x) => saved.has(x)) ? null : next) }
   // GITHUB_CREATE_AN_ISSUE reads as "Create an issue"; the slug itself stays underneath.
