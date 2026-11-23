@@ -648,7 +648,7 @@ export function InlineEmpty({ children, className, embedded = false }: {
 }) {
   return (
     <Empty className={cn("flex-none gap-2 px-4 py-5", embedded ? "rounded-none border-0" : "rounded-lg border", className)}>
-      <EmptyDescription>{children}</EmptyDescription>
+      <EmptyDescription className="[overflow-wrap:anywhere]">{children}</EmptyDescription>
     </Empty>
   )
 }
