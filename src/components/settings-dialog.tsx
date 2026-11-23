@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -150,6 +150,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
             <InputGroup className="max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
+              {q && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("清除搜索")} onClick={() => { setQ(""); searchInput.current?.focus() }}><X /></InputGroupButton></InputGroupAddon>}
             </InputGroup>
             <div className="flex flex-col gap-2 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
@@ -165,7 +166,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                   </div>
                 </React.Fragment>
               ))}
-              {!groups.length && <NoMatch inCard searchOnly className="pt-[clamp(3rem,10svh,6rem)]" onClear={() => { setQ(""); searchInput.current?.focus() }} />}
+              {!groups.length && <NoMatch className="pt-8">{tr("没有与「{0}」匹配的设置", [q.trim()])}</NoMatch>}
             </div>
           </nav>
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>

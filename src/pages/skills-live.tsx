@@ -143,10 +143,10 @@ function LiveSkillList() {
         {can("skills:write") && <Button aria-label={tr("新建技能")} onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>}
       </ListToolbar>
       {!data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
-        <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
+        <PageEmpty title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
           {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
         </PageEmpty>
-      ) : tools.searching && !tools.rows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+      ) : tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {renderSection("team", tr("团队技能"))}
           {sectionRows("mine").length ? renderSection("mine", tr("我的技能")) : !tools.searching && (

@@ -5,7 +5,7 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2 } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
@@ -88,9 +88,9 @@ function LiveLibraryList() {
       </ListToolbar>
       <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owners.find(([id]) => id === owner)?.[1] ?? owner}`, onClear: () => setOwner("all") }]} />
       {!list.data ? <ListSkeleton /> : all.length === 0 ? (
-        <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+        <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : rows.length === 0 && !tools.searching && owner === "all" ? (
-        <PageEmpty icon={<Library />} title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
+        <PageEmpty title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
           description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
         <ItemList filler={paged.filler}>
@@ -106,7 +106,7 @@ function LiveLibraryList() {
               ]} />} />
           ))}
         </ItemList>
-      ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}
+      ) : <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的资料", [tools.q.trim()]) : tr("没有符合筛选条件的资料")}</NoMatch>}
       <TablePager paged={paged} />
     </div>
   )

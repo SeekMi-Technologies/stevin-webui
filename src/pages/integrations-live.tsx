@@ -145,8 +145,8 @@ function LiveIntegrationList() {
         </ListIcons>
       </ListToolbar>
       {!list.data ? <SectionedListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
-        <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
-      ) : !connected.length && !available.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+        <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
+      ) : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>
@@ -609,7 +609,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
             </InputGroup>
           </div>
           </div>
-          {shown.length === 0 ? <InlineEmpty>{needle ? tr("没有匹配的工具") : filter === "on" ? tr("还没有启用任何工具") : tr("暂无工具")}</InlineEmpty> : (
+          {shown.length === 0 ? <InlineEmpty>{needle ? tr("没有与「{0}」匹配的工具", [q.trim()]) : filter === "on" ? tr("还没有启用任何工具") : tr("暂无工具")}</InlineEmpty> : (
             <Panel>
               {shown.slice(0, TOOLS_SHOWN).map((t) => (
                 <PanelRow key={t.slug} asChild className="cursor-pointer gap-4 py-3 max-sm:flex-wrap">

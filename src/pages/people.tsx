@@ -4,7 +4,7 @@ import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CirclePlus, Copy, Ellipsis, Fingerprint, CircleHelp, KeyRound, Mail, MessagesSquare, Phone, RefreshCw, Unlink, UserCheck, UserPlus, Users, UserX, X } from "lucide-react"
+import { ChevronDown, CirclePlus, Copy, Ellipsis, Fingerprint, CircleHelp, KeyRound, Mail, MessagesSquare, Phone, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -541,8 +541,8 @@ export function PeoplePage() {
               <FillerRows paged={paged} cols={4} />
             </TableBody>
           </ListTable>
-        ) : tools.searching || acct !== "all" ? <NoMatch onClear={() => { setAcct("all"); tools.setQ("") }} /> : (
-          <PageEmpty icon={<Users />} title={role === "all" ? tr("还没有成员") : tr("此分类下没有成员")}
+        ) : tools.searching || acct !== "all" ? <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的成员", [tools.q.trim()]) : tr("没有符合筛选条件的成员")}</NoMatch> : (
+          <PageEmpty title={role === "all" ? tr("还没有成员") : tr("此分类下没有成员")}
             description={canEdit ? tr("邀请成员加入工作区。") : tr("成员加入后会显示在这里。")}>
             {canEdit && <Button variant="secondary" onClick={() => setInviting(true)}><UserPlus data-icon="inline-start" />{tr("邀请|成员")}</Button>}
           </PageEmpty>

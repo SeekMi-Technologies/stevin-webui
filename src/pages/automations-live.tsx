@@ -16,7 +16,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
-import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -109,11 +109,11 @@ function LiveAutomationList() {
         {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建自动化")}</span></Button>}
       </ListToolbar>
       {!list.data ? <ListSkeleton /> : items.length === 0 ? (
-        <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
+        <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
         </PageEmpty>
       ) : !rows.length && !tools.searching ? (
-        <PageEmpty icon={<Zap />} title={tr("此分类下没有自动化")} description={tr("切换分类查看其他自动化。")} />
+        <PageEmpty title={tr("此分类下没有自动化")} description={tr("切换分类查看其他自动化。")} />
       ) : tools.rows.length ? (
         <ItemList filler={paged.filler}>
           {paged.rows.map((a) => {
@@ -142,7 +142,7 @@ function LiveAutomationList() {
             )
           })}
         </ItemList>
-      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
+      ) : (tools.searching ? <NoMatch>{tr("没有与「{0}」匹配的自动化", [tools.q.trim()])}</NoMatch> : <SegmentEmpty />)}
       <TablePager paged={paged} />
       <RunDialog a={running} onOpenChange={(o) => !o && setRunning(null)} />
       <CancelDialog a={cancelling} onOpenChange={(o) => !o && setCancelling(null)} />

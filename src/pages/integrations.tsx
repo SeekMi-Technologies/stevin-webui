@@ -1,7 +1,7 @@
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { useState } from "react"
-import { ArrowUpRight, BookOpen, ChartColumn, CirclePause, CirclePlay, Code, Eye, GitBranch, MessageSquare, Package, Plug, RefreshCw, Unplug } from "lucide-react"
+import { ArrowUpRight, BookOpen, ChartColumn, CirclePause, CirclePlay, Code, Eye, GitBranch, MessageSquare, Package, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -117,8 +117,8 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
         </ListIcons>
       </ListToolbar>
-      {!items.length ? <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
-        : !connected.length && !available.length ? <NoMatch onClear={() => tools.setQ("")} />
+      {!items.length ? <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
+        : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch>
         : <div className="flex flex-col gap-6">
           {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>

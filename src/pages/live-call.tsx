@@ -246,7 +246,7 @@ export function LiveCallPage() {
             <div className="relative flex min-h-0 w-full flex-1 flex-col">
             <ScrollArea ref={scroller} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
               {/* With nothing said yet the controls belong to the empty state, not alone at the foot. */}
-              {!record.length ? <PageEmpty icon={<BookOpen />} description={tr("通话中说过的话会出现在这里。")}>{controls}</PageEmpty> : (
+              {!record.length ? <PageEmpty description={tr("通话中说过的话会出现在这里。")}>{controls}</PageEmpty> : (
                 <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                   {record.map((r) => r.job ? <WorkItem key={`j-${r.job.id}`} job={r.job} onDecide={call.decide} /> : r.line ? (
                     <Item key={r.line.key} size="sm" className="p-0">

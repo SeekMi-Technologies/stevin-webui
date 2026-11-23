@@ -3,7 +3,7 @@ import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
-import { byName, InlineEmpty, ItemCard, ItemFacts, ItemGrid, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { byName, InlineEmpty, ItemCard, ItemFacts, ItemGrid, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { useState } from "react"
 import { ArrowUpRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -268,7 +268,7 @@ function AutomationForm({ d, set, strict, owner, onEnabled }: { d: Draft; set: (
                 <span className="shrink-0 text-xs text-muted-foreground">{t.kind}</span>
                 </Field>
               </FieldLabel>
-            )) : <p className="px-4 py-6 text-center text-muted-foreground">{tr("未找到与「{0}」匹配的插件或 MCP。", [q.trim()])}</p>}
+            )) : <p className="px-4 py-6 text-center text-muted-foreground">{tr("没有与「{0}」匹配的插件或 MCP", [q.trim()])}</p>}
           </div>
       </Section>
       <Section title={tr("完成后通知")} action={
@@ -443,7 +443,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
   if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { remove(shown.id); navigate("automations") }} onDuplicate={() => duplicate(shown)} />
 
   const empty = (
-    <PageEmpty icon={<Zap />} title={tr("创建第一个自动化")} description={tr("选择模板，设置时间或触发条件，再启用自动化。")}>
+    <PageEmpty title={tr("创建第一个自动化")} description={tr("选择模板，设置时间或触发条件，再启用自动化。")}>
       <Button variant="secondary" onClick={() => setView("available")}>{tr("查看可添加的自动化")}</Button>
     </PageEmpty>
   )
@@ -462,7 +462,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
         </ListIcons>
         <Button aria-label={tr("新建自动化")} onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建自动化")}</span></Button>
       </ListToolbar>
-      {view === "added" && !items.length ? empty : !paged.rows.length ? <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} /> : (
+      {view === "added" && !items.length ? empty : !paged.rows.length ? (tools.searching ? <NoMatch>{tr("没有与「{0}」匹配的自动化", [tools.q.trim()])}</NoMatch> : <SegmentEmpty />) : (
       view === "available" ? (
         // What can be added, as 自定义's 可接入: two columns of cards, + at each one's right.
         <ItemGrid>{paged.rows.map((r) => {

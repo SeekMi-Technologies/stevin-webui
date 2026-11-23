@@ -4,7 +4,7 @@
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronDown, ChevronRight, Eye, Info, Plug, PlugZap, Plus, Power, RefreshCw, Server, Trash2, TriangleAlert } from "lucide-react"
+import { ArrowUpRight, ChevronDown, ChevronRight, Eye, Info, Plug, PlugZap, Plus, Power, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
@@ -126,12 +126,12 @@ function LiveMcpList() {
       )}
       {!installed.data || (!mine.length && catalogLoading) || searchLoading ? <SectionedListSkeleton rows={3} />
         : showCatalogError && !installedRows.length ? (
-        <PageEmpty icon={<TriangleAlert />} title={tr("MCP 目录加载失败")} description={tr("请重试加载可接入的 MCP。")}>
+        <PageEmpty title={tr("MCP 目录加载失败")} description={tr("请重试加载可接入的 MCP。")}>
           <Button variant="secondary" onClick={retryCatalog}><RefreshCw data-icon="inline-start" />{tr("重试")}</Button>
         </PageEmpty>
       ) : !installedRows.length && !availableRows.length && !tools.searching ? (
         <McpListEmpty discover={offered.length > 0} onDiscover={offered.length ? () => scrollToAvailable() : undefined} onAdd={write ? () => setCustom(true) : undefined} />
-      ) : !installedRows.length && !availableRows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+      ) : !installedRows.length && !availableRows.length ? <NoMatch>{tr("没有与「{0}」匹配的 MCP", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {installedRows.length > 0 && <ListSection title={tr("已接入")} count={installedRows.length} action={installedRows.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, installed: !v.installed }))}>{expanded.installed ? tr("收起") : tr("显示全部 {0} 个", [installedRows.length])}</Button> : undefined}>

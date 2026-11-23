@@ -90,7 +90,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
         </ListIcons>
         <Button aria-label={tr("新建技能")} onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>
       </ListToolbar>
-      {tools.searching && !tools.rows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+      {tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {renderSection("team", tr("团队技能"), teamRows)}
           {mineRows.length ? renderSection("mine", tr("我的技能"), mineRows) : !tools.searching && (

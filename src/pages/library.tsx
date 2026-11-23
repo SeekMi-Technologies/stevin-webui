@@ -4,7 +4,7 @@ import { useUrlState } from "@/lib/url-state"
 import { toast } from "sonner"
 import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2, Pause, Pencil, Play } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -54,7 +54,7 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
 
       {/* Nothing saved yet (a first login): the segments stay, all at 0, the empty state under. */}
       {all.length === 0 ? (
-        <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+        <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
           <ItemList filler={paged.filler}>
             {paged.rows.map((l) => (
@@ -68,9 +68,9 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
             ))}
           </ItemList>
         ) : !tools.searching && owner === "all" ? (
-          <PageEmpty icon={<Library />} title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
+          <PageEmpty title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
             description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
-        ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}
+        ) : <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的资料", [tools.q.trim()]) : tr("没有符合筛选条件的资料")}</NoMatch>}
       <TablePager paged={paged} />
 
     </div>

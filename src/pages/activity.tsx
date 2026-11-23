@@ -5,7 +5,7 @@ import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
@@ -423,14 +423,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
         ) : live && !feed.data ? (
           <ListSkeleton />
         ) : total === 0 ? (
-          <PageEmpty icon={<ListTodo />} title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
+          <PageEmpty title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
             {mayCreate && <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>}
             <Button variant="secondary" asChild><a href="/live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
-        ) : !tools.rows.length ? (tools.searching ? <NoMatch onClear={() => tools.setQ("")} /> :
-          <PageEmpty icon={<ListTodo />} title={tr("此分类下没有任务")} description={tr("切换分类查看其他任务。")} />
+        ) : !tools.rows.length ? (tools.searching ? <NoMatch>{live ? tr("这一页没有与「{0}」匹配的任务", [tools.q.trim()]) : tr("没有与「{0}」匹配的任务", [tools.q.trim()])}</NoMatch> :
+          <PageEmpty title={tr("此分类下没有任务")} description={tr("切换分类查看其他任务。")} />
         ) : (
         // No column heads, as on every other list: the heads stay for screen readers. On a phone the
         // row leads with a 16px status mark instead of the 36px tile, so the rule starts under the title.

@@ -382,7 +382,7 @@ function DemoLivePage() {
             <ScrollArea ref={record} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
               {/* Each line a shadcn Item: who and when, then what was said (yours in a grey
                   bubble at the right, Stevin's as plain text at the left). */}
-              {!lines.length ? <PageEmpty icon={<BookOpen />} description={tr("通话中说过的话会出现在这里。")} /> : (
+              {!lines.length ? <PageEmpty description={tr("通话中说过的话会出现在这里。")} /> : (
                 <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                   {lines.map((l, i) =>
                     l.who === "work" ? (

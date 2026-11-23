@@ -1,7 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { InlineEmpty, ListToolbar, PageEmpty } from "@/components/page-table"
-import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock, ShieldCheck } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -378,7 +378,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       </Collapsible>
 
       {onlyCustom && !custom && !dirty ? (
-        <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
+        <PageEmpty compact title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
       ) : (
       // No block around it, as the lists: lines the page's width. The roles stay under the top
       // bar while the page scrolls, so a column can be told from the next one far down.

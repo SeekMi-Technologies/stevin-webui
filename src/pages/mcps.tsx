@@ -85,7 +85,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
       </ListToolbar>
       {!connected.length && !available.length && !tools.searching ? (
         <McpListEmpty discover={false} onAdd={() => setCustom(true)} />
-      ) : !connected.length && !available.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+      ) : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的 MCP", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>

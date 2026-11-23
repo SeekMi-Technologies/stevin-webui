@@ -1,3 +1,4 @@
+import { STEVIN_BLADES } from "@/components/brand"
 import { MenuSelect } from "@/components/menu-select"
 // The console's two table forms, composed from shadcn's own Table, DropdownMenu and Button
 // (nothing here is a new primitive; it only fixes how the pages use them):
@@ -14,7 +15,7 @@ import { useUrlState } from "@/lib/url-state"
 import { TopBar } from "@/components/top-bar"
 import * as React from "react"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
-import { ArrowUpDown, ChevronLeft, ChevronRight, Ellipsis, FileQuestion, Inbox, ListFilter, Plus, RotateCw, Search, TriangleAlert, WifiOff, X } from "lucide-react"
+import { ArrowUpDown, ChevronLeft, ChevronRight, Ellipsis, ListFilter, Plus, RotateCw, Search, X } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -26,7 +27,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
-import { ApiError, errorText } from "@/lib/api"
+import { errorText } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 import type { SimpleIcon } from "simple-icons"
@@ -536,10 +537,12 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
   )
 }
 
-// The icon buttons sit together, as Claude's (no gap between their hover boxes); the page's
-// own buttons follow after the toolbar's usual gap.
+// The icon buttons sit together (no gap between their hover boxes); the page's own buttons follow
+// after the toolbar's usual gap.
+// On a phone the open search field needs the room: it keeps the two icons after it (filter, sort)
+// and the rest wait until it closes, as the page's own button does.
 export function ListIcons({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-w-0 items-center gap-0.5">{children}</div>
+  return <div className="flex min-w-0 items-center gap-0.5 max-sm:has-[[data-slot=input-group]]:[&>*:nth-child(n+4)]:hidden">{children}</div>
 }
 
 // A menu of choices behind an icon (the filter funnel, the sort arrows); a dot on the filter
@@ -590,37 +593,35 @@ export function FilterSelect({ value, onValueChange, all, options, label }: {
   )
 }
 
-// A page with nothing in it yet (a first login), shadcn's Empty as Claude's projects page draws
-// it: no box and no fill; a small line drawing on top (three outlined tiles and a fourth lifted
-// out, holding the page's icon), the title in grey, a line on what will be here, and the
-// way in as a quiet grey button. `compact` for a filter that leaves nothing, or a preview that
-// can't be shown.
-function EmptyArt({ icon }: { icon: React.ReactNode }) {
-  const tile = "absolute rounded-[4px] border-2 border-foreground"
-  // Keep the artwork the same size in list and filter empty states.
+// A page with nothing in it yet (a first login), on shadcn's Empty: no box and no fill; Stevin's
+// mark with one blade still to come, the title in grey, a line on what will be here, and the way
+// in as a quiet grey button. `compact` for a segment with nothing in it, or a preview that can't
+// be shown.
+//
+// The drawing is the mark's own three outlines, in place and at the mark's proportions: two
+// filled in a pale grey, the third left as a dashed outline. It is the same on every page; the
+// title says which page this is.
+function EmptyArt() {
   return (
-    <div aria-hidden="true" className="relative h-[6.5rem] w-[6.75rem]">
-      <span className={cn(tile, "top-0 left-0 size-10 -rotate-2")} />
-      <span className={cn(tile, "top-0 left-[2.375rem] size-10 rotate-1")} />
-      <span className={cn(tile, "top-[2.375rem] left-0 size-10 rotate-1")} />
-      <LogoTile size="lg" className="absolute top-[3.25rem] left-[3.5rem] -rotate-6 shadow-[3px_3px_0_0_var(--foreground)]">{icon}</LogoTile>
-    </div>
+    <svg aria-hidden="true" viewBox="-3 -3 198 180" fill="none" className="h-20 w-[5.5rem] overflow-visible">
+      {STEVIN_BLADES.map((d, i) => i === 1
+        ? <path key={i} d={d} stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeDasharray="3.5 3.5" strokeLinecap="round" className="text-muted-foreground/60" />
+        : <path key={i} d={d} fill="currentColor" className="text-foreground/[.13]" />)}
+    </svg>
   )
 }
 
-export function PageEmpty({ icon, title, description, children, compact, inCard, className }: {
-  icon: React.ReactNode
+export function PageEmpty({ title, description, children, compact, className }: {
   title?: string
   description: string
   children?: React.ReactNode
   compact?: boolean
-  inCard?: boolean
   className?: string
 }) {
   return (
-    <Empty className={cn("border-0 bg-transparent", inCard ? "py-8" : "justify-start pt-[clamp(4rem,18svh,11rem)]", className)}>
+    <Empty className={cn("justify-start border-0 bg-transparent pt-[clamp(4rem,18svh,11rem)]", className)}>
       <EmptyHeader className="max-w-md gap-3">
-        <EmptyMedia className="mb-4"><EmptyArt icon={icon} /></EmptyMedia>
+        <EmptyMedia className="mb-4"><EmptyArt /></EmptyMedia>
         {title && <EmptyTitle className={cn("font-normal text-muted-foreground", compact ? "text-base" : "text-lg")}>{title}</EmptyTitle>}
         <EmptyDescription className="text-sm">{description}</EmptyDescription>
       </EmptyHeader>
@@ -632,9 +633,8 @@ export function PageEmpty({ icon, title, description, children, compact, inCard,
 // A list or a detail page that could not be read: the empty state's shape, saying what went wrong
 // in plain words, with the way to try again.
 export function LoadError({ title, error, retry }: { title: string; error: unknown; retry?: () => void }) {
-  const status = error instanceof ApiError ? error.status : 0
   return (
-    <PageEmpty icon={!status ? <WifiOff /> : status === 404 ? <FileQuestion /> : <TriangleAlert />} title={title} description={errorText(error)}>
+    <PageEmpty title={title} description={errorText(error)}>
       {retry && <Button variant="secondary" onClick={retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>}
     </PageEmpty>
   )
@@ -653,20 +653,15 @@ export function InlineEmpty({ children, className, embedded = false }: {
   )
 }
 
-// What a list shows when a segment or a filter leaves nothing in it.
-// With nothing to clear, the segment itself is empty: no search or filter to blame.
-export function NoMatch({ onClear, inCard, searchOnly, className }: {
-  onClear?: () => void
-  inCard?: boolean
-  searchOnly?: boolean
-  className?: string
-}) {
-  const description = onClear ? tr(searchOnly ? "换个关键词试试。" : "换个关键词，或调整筛选条件。") : tr("换一个分类看看。")
-  return (
-    <PageEmpty compact inCard={inCard} className={className} icon={<Inbox />} title={onClear ? tr("没有匹配结果") : tr("这个分类下还没有内容")} description={description}>
-      {onClear && <Button variant="secondary" onClick={onClear}>{tr(searchOnly ? "清除搜索" : "清除筛选")}</Button>}
-    </PageEmpty>
-  )
+// A search or a filter that leaves a list empty: one grey line where the rows would start, saying
+// what was looked for. The field's ✕ and the filter chips above undo it, so there is no artwork
+// and no button; `role="status"` reads the line out as the last row goes.
+export function NoMatch({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <p role="status" className={cn("mx-auto max-w-md px-4 pt-[clamp(3rem,14svh,8rem)] pb-8 text-center text-sm text-muted-foreground [overflow-wrap:anywhere]", className)}>{children}</p>
+}
+// A segment with nothing in it and nothing to blame: no search, no filter.
+export function SegmentEmpty() {
+  return <PageEmpty compact title={tr("这个分类下还没有内容")} description={tr("换一个分类看看。")} />
 }
 
 
