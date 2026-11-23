@@ -1,7 +1,7 @@
 import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
-import { ArrowUpRight, ChevronDown, ChevronRight, Eye, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowUpRight, ChevronDown, Eye, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -11,18 +11,18 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
+import { ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { cn, TEXT_LINK, ICON_LINK } from "@/lib/utils"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { mcpCatalog, mcpInstalled } from "@/data"
-import { tr } from "@/i18n"
+import { demoMcpTools, mcpCatalog, mcpInstalled, type DemoMcpTool } from "@/data"
+import { lang, tr } from "@/i18n"
 import { CustomizeNav, demoCustomizeCounts, scrollToAvailable } from "@/components/customize"
 import { BRAND_ICONS } from "@/components/brand-icon"
-import { navigate, pathOf } from "@/lib/router"
+import { navigate } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { mcpNameFromUrl } from "@/lib/mcps"
 import { LiveMcpsPage } from "@/pages/mcps-live"
@@ -227,21 +227,10 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
 }
 
 type Mcp = (typeof mcpInstalled)[number]
-type Tool = { name: string; label: string; desc: string; access: "read" | "write" | "delete"; confirm: boolean }
+type Tool = DemoMcpTool
 
-// A server's tools, made up from its name and count (demo data): about half read, the rest
-// write, and a delete or two, which always asks first.
-const VERBS: [Tool["access"], string, string][] = [
-  ["read", "search", tr("搜索")], ["read", "get", tr("读取")], ["read", "list", tr("列出")], ["write", "create", tr("创建")],
-  ["write", "update", tr("更新")], ["read", "query", tr("查询")], ["write", "comment", tr("评论")], ["delete", "delete", tr("删除")],
-]
-const NOUNS = ["issue", "project", "page", "comment", "user", "cycle", "label", "event", "release", "document"]
 function toolsOf(m: Mcp): Tool[] {
-  return Array.from({ length: m.tools }, (_, i) => {
-    const [access, verb, zh] = VERBS[i % VERBS.length]
-    const noun = NOUNS[Math.floor(i / VERBS.length) % NOUNS.length]
-    return { name: `${verb}_${noun}`, label: `${zh} ${noun}`, desc: tr("{0}{1}里的 {2}。", [zh, m.name, noun]), access, confirm: access !== "read" }
-  })
+  return demoMcpTools[m.id] ?? []
 }
 const ACCESS = [
   { id: "read", label: tr("只读"), hint: tr("只读不写，Stevin 直接调用。"), dot: "bg-chart-2" },
@@ -251,33 +240,80 @@ const ACCESS = [
 
 // A server's own page (#mcps/linear), as the live one: its tile and name, its state as a grey
 // pill and ⋯ (测试连接, 移除) in the head. 概况 is what it is, the account it is connected as and
-// the tools by what a call costs; 工具 is each tool, allowed or not, a group at a time.
+// the tools by what a call costs; 权限 is each tool, allowed or not, a group at a time.
 function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: boolean; onInstall: () => void; onRemove: () => void }) {
-  const [tab, setTab] = useState<"overview" | "tools">("overview")
+  const [tab, setTab] = useState<"overview" | "permissions">("overview")
   const [filter, setFilter] = useState("all")
+  const [expandedToolGroups, setExpandedToolGroups] = useState<Record<string, boolean>>({})
   const tools = toolsOf(m)
+  const groups = ACCESS.map((group) => ({ ...group, tools: tools.filter((tool) => tool.access === group.id) })).filter((group) => group.tools.length > 0)
   const [allowed, setAllowed] = useState(() => new Set(tools.slice(0, m.enabled).map((t) => t.name)))
   const flip = (name: string, v: boolean) => setAllowed((a) => { const n = new Set(a); if (v) n.add(name); else n.delete(name); return n })
   const shown = tools.filter((t) => (filter === "all" || (filter === "on") === allowed.has(t.name)))
+  const listSeparator = lang === "zh" ? "、" : ", "
+  const authFields = (m.auth?.fields ?? []).filter((field) => field.stage !== "header")
+  const authorization = !m.auth || !m.needs_credential
+    ? tr("不需要")
+    : authFields.length
+      ? tr("填写 {0}", [authFields.map((field) => field.label).join(listSeparator)])
+      : tr("需要登录授权")
+  const moreInfo = (() => {
+    const links: React.ReactNode[] = []
+    if (m.homepage) {
+      const host = (() => { try { return new URL(m.homepage).host } catch { return m.homepage } })()
+      links.push(<a key="homepage" href={m.homepage} target="_blank" rel="noopener" className={cn("w-fit [overflow-wrap:anywhere]", TEXT_LINK)}>{host}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>)
+    }
+    if (m.auth?.guide_url) links.push(<a key="guide" href={m.auth.guide_url} target="_blank" rel="noopener" className={cn("w-fit", TEXT_LINK)}>{tr("接入说明")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>)
+    return links.length ? <Prop label={tr("更多信息")}>{links}</Prop> : null
+  })()
+  const headMoreItems = installed ? <>
+    {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => toast(tr("正在重新连接 {0}", [m.name]))}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>}
+    <DropdownMenuItem onSelect={() => toast(tr("{0} 连接正常", [m.name]))}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
+    <DropdownMenuSeparator />
+    <DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2 />{tr("移除")}</DropdownMenuItem>
+  </> : null
+  const connectionStatus = !installed ? { tone: "idle" as const, label: tr("未连接") }
+    : m.connected ? { tone: "ok" as const, label: tr("已连接") }
+    : { tone: "warn" as const, label: tr("未连接") }
+  const connectionAction = !installed
+    ? <Button variant="secondary" onClick={onInstall}>{tr("连接")}</Button>
+    : m.connected
+      ? <HeadMore>{headMoreItems}</HeadMore>
+      : <Button variant="secondary" onClick={() => toast(tr("正在连接 {0}", [m.name]))}>{tr("连接")}</Button>
+  const connectionRows: React.ReactNode[] = []
+  if (installed && m.connected) connectionRows.push(<PanelRow key="account" className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+    <span className="text-muted-foreground">{tr("账号")}</span><span className="min-w-0 break-all">{m.credential ?? ""}</span>
+  </PanelRow>)
+  groups.forEach((group) => {
+    const expanded = expandedToolGroups[group.id] ?? false
+    connectionRows.push(<PanelRow key={`tools-${group.id}`} className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+      <span className="text-muted-foreground">{tr("{0}工具", [group.label])}</span>
+      <div className="min-w-0">
+        <MeasuredClamp clampClassName="line-clamp-3" expanded={expanded} after={(truncated) => installed
+          ? truncated && <button type="button" className={cn("mt-1 rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("显示全部 {0} 个", [group.tools.length])}</button>
+          : expanded ? <button type="button" className={cn("mt-1 rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setExpandedToolGroups((current) => ({ ...current, [group.id]: false }))}>{tr("收起")}</button>
+          : truncated && <button type="button" className={cn("mt-1 rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setExpandedToolGroups((current) => ({ ...current, [group.id]: true }))}>{tr("显示全部 {0} 个", [group.tools.length])}</button>}>
+          {group.tools.map((tool) => tool.label).join(listSeparator)}
+        </MeasuredClamp>
+      </div>
+    </PanelRow>)
+  })
+  connectionRows.push(<PanelRow key="login" className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-[6rem_minmax(0,1fr)]">
+    <span className="text-muted-foreground">{tr("登录|连接信息")}</span>
+    <span>{tr(m.auth && m.needs_credential ? "需要|登录" : "不需要|登录")}</span>
+  </PanelRow>)
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={BRAND_ICONS[m.id] ? <LogoBrand icon={BRAND_ICONS[m.id]} size="lg" /> : <Server className="size-5" />}
         title={m.name}
         meta={<span>{tr("{0} 个工具", [m.tools])}</span>}
-        status={!installed ? { tone: "idle", label: tr("未安装") } : m.connected ? { tone: "ok", label: tr("已连接") } : { tone: "warn", label: tr("未连接") }}
-        actions={installed ? <>
-          {!m.connected && <Button variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>}
-          <HeadMore>
-            {m.connected && <DropdownMenuItem onSelect={() => toast(tr("正在重新连接 {0}", [m.name]))}><RefreshCw />{tr("重新连接")}</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => toast(tr("{0} 连接正常", [m.name]))}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2 />{tr("移除")}</DropdownMenuItem>
-          </HeadMore>
-        </> : <Button onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")}</Button>}
+        status={installed ? m.connected ? { tone: "ok", label: tr("已连接") } : { tone: "warn", label: tr("未连接") } : undefined}
+        actions={installed ? <HeadMore>{headMoreItems}</HeadMore> : <Button onClick={onInstall}>{tr("添加")}</Button>}
       />
-      {installed && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label="MCP" tabs={[{ id: "overview", label: tr("概况") }, { id: "tools", label: tr("工具"), count: tools.length }]} />}
-      {installed && tab === "tools" ? (
+      <DetailTabs className="-mt-3 -mb-2" value={installed ? tab : "overview"} onValueChange={setTab} label="MCP"
+        tabs={installed ? [{ id: "overview" as const, label: tr("概况") }, { id: "permissions" as const, label: tr("权限") }] : [{ id: "overview" as const, label: tr("概况") }]} />
+      {installed && tab === "permissions" ? (
         // The filter, then a part per kind (只读, 写入, 删除): its name and how many are allowed
         // outside the block, the whole group at once at the right (全部允许 / 全部拒绝, 自定义
         // when mixed; never on 删除); in the block each tool a row: name and what it does,
@@ -328,39 +364,19 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       ) : (
       <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
-          {installed && <Prop label={tr("账号")}>{m.connected ? <span>lin@stevin.ai</span> : <span className="text-muted-foreground">{tr("还没连接")}</span>}</Prop>}
           <Prop label={tr("来源")}><FactTag className="w-fit">{installed ? m.source : tr("托管")}</FactTag></Prop>
-          <Prop label={tr("主页")}><a href={pathOf("mcps")} className={cn("w-fit", TEXT_LINK)}>{m.name}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></Prop>
+          <Prop label={tr("授权")}>{authorization}</Prop>
+          {moreInfo}
         </Facts>
       }>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.desc}</p>
-        {!installed ? (
-          <Section title={tr("安装后")}>
-            <p className="text-sm leading-6 text-muted-foreground">{tr("安装只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。")}</p>
-            <Button className="w-fit" onClick={onInstall}><Plus data-icon="inline-start" />{tr("安装")} {m.name}</Button>
-          </Section>
-        ) : <>
+        {installed && <>
           {!m.connected && <InfoPanel section={tr("连接状态")} tone="warn" title={tr("还没连接")} body={tr("连接账号后，审核并启用需要的工具。")}
             actions={<Button size="sm" variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>} />}
-          {tools.length > 0 && <Section title={tr("工具")} hint={tr("已允许 {0} / {1}", [allowed.size, tools.length])}>
-            <Panel role="list">
-              {ACCESS.map((g) => {
-                const all = tools.filter((t) => t.access === g.id)
-                if (!all.length) return null
-                return <PanelRow key={g.id} role="listitem" className="p-0">
-                  <button type="button" className="grid min-h-14 w-full min-w-0 grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 text-left outline-none focus-visible:underline max-sm:grid-cols-[minmax(0,1fr)_auto]" onClick={() => setTab("tools")}>
-                    <span className="text-muted-foreground max-sm:col-start-1 max-sm:row-start-1">{tr("{0}工具", [g.label])}</span>
-                    <span className="line-clamp-2 min-w-0 max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-2">{all.map((t) => t.label).join(", ")}</span>
-                    <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums max-sm:col-start-2 max-sm:row-start-1">
-                      {all.filter((t) => allowed.has(t.name)).length}/{all.length}
-                      <ChevronRight className="size-4" />
-                    </span>
-                  </button>
-                </PanelRow>
-              })}
-            </Panel>
-          </Section>}
         </>}
+      <ConnectionInfo name={m.name} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!installed ? tr("添加只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。") : undefined}>
+          {connectionRows}
+        </ConnectionInfo>
       </DetailGrid>
       )}
     </div>
