@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, Languages, LayoutGrid, Library, Lightbulb, ListChecks, Lock, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -55,7 +55,7 @@ const NAV = [
   {
     id: "workspace", label: tr("工作区"), icon: LayoutGrid,
     items: [
-      { id: "activity", label: tr("活动"), icon: Activity, page: ActivityPage },
+      { id: "activity", label: tr("活动"), icon: ListChecks, page: ActivityPage },
       { id: "live", label: tr("实时对话"), icon: AudioLines, page: LivePage },
       { id: "automations", label: tr("自动化"), icon: Zap, page: AutomationsPage },
       { id: "library", label: tr("资料库"), icon: Library, page: LibraryPage },

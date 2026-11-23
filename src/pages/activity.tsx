@@ -450,8 +450,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const row = (t: Task, nested = false) => {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
                 return (
-                  <OpenableTableRow key={t.id} className={cn(t.status === "review" && "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]", nested && NESTED)} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
-                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! tabular-nums" title={`${t.day} ${t.time}`}>{brief(`${t.day} ${t.time}`)}<span className="sm:hidden"> · {STATUS_LABEL[t.status]}</span></span>} /></TableCell>
+                  <OpenableTableRow key={t.id} className={cn(nested && NESTED)} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
+                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! tabular-nums" title={`${t.day} ${t.time}`}>{brief(`${t.day} ${t.time}`)}<span className={cn("sm:hidden", t.status === "review" && "text-warning")}> · {STATUS_LABEL[t.status]}</span></span>} /></TableCell>
                     <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status={t.status} /></TableCell>
                     <TableCell>
                       <RowMenu items={[
@@ -717,7 +717,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               </div></>}
               <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
                 <CollapsibleTrigger asChild>
-                  <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit justify-start gap-2 px-0">
+                  <Button type="button" variant="ghost" size="sm" className="w-fit justify-start gap-2">
                     <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", moreOpen && "rotate-90")} />
                     {tr("更多选项")}
                   </Button>
