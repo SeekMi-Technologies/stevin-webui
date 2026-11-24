@@ -144,7 +144,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
       />
       {/* The same parts as the live page: 概况 is what the recording is, 逐字稿 its lines. */}
       {isRec && !edit && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("资料")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: tr("逐字稿"), count: transcriptPreview.length }]} />}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: tr("逐字稿") }]} />}
       {isRec && tab === "text" && !edit ? (
         <div className="max-w-3xl">
               <div className="flex items-center gap-3 rounded-xl bg-panel px-3 py-2">

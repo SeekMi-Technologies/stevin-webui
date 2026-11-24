@@ -421,12 +421,11 @@ export function Prop({ label, children }: { label: string; children: React.React
 }
 
 // The parts of a second-level page (or of the task dialog) as tabs: shadcn's Tabs in its line
-// variant, on a hairline as wide as the page, the chosen one underlined on that line. A count
-// follows the label after a dot (文件 · 10).
+// variant, on a hairline as wide as the page, the chosen one underlined on that line. No counts.
 export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className }: {
   value: T
   onValueChange: (value: T) => void
-  tabs: { id: T; label: string; count?: number }[]
+  tabs: { id: T; label: string }[]
   label: string
   className?: string
 }) {
@@ -435,7 +434,7 @@ export function DetailTabs<T extends string>({ value, onValueChange, tabs, label
       <TabsList variant="line" aria-label={label} className="max-w-full justify-start gap-5 overflow-x-auto overflow-y-clip p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-10 [&::-webkit-scrollbar]:hidden">
         {tabs.map((t) => (
           <TabsTrigger key={t.id} value={t.id} aria-controls={undefined} className="h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium">
-            {t.label}{t.count != null && <span className="font-normal text-muted-foreground tabular-nums">· {t.count}</span>}
+            {t.label}
           </TabsTrigger>
         ))}
       </TabsList>

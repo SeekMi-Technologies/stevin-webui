@@ -274,7 +274,7 @@ function LiveAutomation({ id }: { id: string }) {
       />
       {/* 概况 is what it does, when, and how it has gone; 运行记录 is every run. */}
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录"), count: paged.total || undefined }]} />
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]} />
       {tab === "runs" ? (
         <div className="flex flex-col gap-3">
           {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p>

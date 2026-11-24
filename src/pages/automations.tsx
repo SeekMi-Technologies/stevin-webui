@@ -622,7 +622,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       {/* The same parts as the live page: 概况 is what it does, when, and how it has gone;
           运行记录 is every run. */}
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录"), count: runs.length || undefined }]} />
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]} />
       {tab === "runs" ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">

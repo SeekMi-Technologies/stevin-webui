@@ -533,7 +533,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 a phone the facts go under the part. */}
             {taskOpen.goal || taskOpen.steps.length > 0 ? (
               <DetailTabs className="mx-6 shrink-0 max-sm:mx-4" value={tab} onValueChange={(v) => setPart({ of: openKey!, tab: v })} label={tr("任务")}
-                tabs={[{ id: "overview" as const, label: tr("概况") }, ...(taskOpen.goal ? [{ id: "goal" as const, label: tr("目标") }] : []), ...(taskOpen.steps.length ? [{ id: "steps" as const, label: tr("步骤"), count: taskOpen.steps.length }] : [])]} />
+                tabs={[{ id: "overview" as const, label: tr("概况") }, ...(taskOpen.goal ? [{ id: "goal" as const, label: tr("目标") }] : []), ...(taskOpen.steps.length ? [{ id: "steps" as const, label: tr("步骤") }] : [])]} />
             ) : <div className="mx-6 shrink-0 border-b max-sm:mx-4" />}
             <ScrollBox className="min-h-0 flex-1">
               <div className="grid items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">

@@ -8,7 +8,7 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, Copy, CreditCard, Gauge, Check, LogOut, AudioLines, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { Briefcase, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Pencil, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
 
@@ -48,18 +48,18 @@ import { Skeleton } from "@/components/ui/skeleton"
 const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
   [
     { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
-    { id: "workspace", label: tr("工作区"), icon: Building2, find: [tr("工作区名称"), tr("工作区地址")] },
+    { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址")] },
     { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
     { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
   ],
   [
-    { id: "appearance", label: tr("外观"), icon: Palette, find: [tr("主题"), tr("语言")] },
-    { id: "models", label: tr("默认模型"), icon: Sparkles, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
-    { id: "identities", label: tr("聊天身份"), icon: MessageSquare, find: [tr("飞书"), "WhatsApp", tr("电话")] },
+    { id: "appearance", label: tr("外观"), icon: Sun, find: [tr("主题"), tr("语言")] },
+    { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
+    { id: "identities", label: tr("聊天身份"), icon: MessageCircle, find: [tr("飞书"), "WhatsApp", tr("电话")] },
   ],
   [
     { id: "voice", label: tr("通话设置"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
-    { id: "voice-prompts", label: tr("语音提示词"), icon: AudioLines, find: [tr("人设"), tr("转交规则")] },
+    { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")] },
   ],
 ]
 
@@ -159,8 +159,8 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                   <div className="flex flex-col gap-0.5 max-md:contents">
                     {g.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
-                        className={cn("h-8 justify-start gap-2 px-2.5! font-normal max-md:gap-1.5", section === s.id && "bg-accent")}>
-                        <s.icon data-icon="inline-start" />{s.label}
+                        className={cn("h-8 justify-start gap-2 px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-accent font-medium text-foreground")}>
+                        <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-[18px]" />{s.label}
                       </Button>
                     ))}
                   </div>

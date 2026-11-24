@@ -170,7 +170,7 @@ function LiveArtifact({ id }: { id: string }) {
       />
       {/* 概况 is what it is; 逐字稿 / 内容 is the text itself, on the page as it reads. */}
       {text && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("资料")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: file ? tr("内容") : tr("逐字稿"), count: file ? undefined : turns?.length || a.sections.length || undefined }]} />}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: file ? tr("内容") : tr("逐字稿") }]} />}
       {shown === "text" ? (
         file
           ? <div className="overflow-hidden rounded-xl border"><pre className="p-4 font-mono text-xs leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap">{a.body}</pre></div>
