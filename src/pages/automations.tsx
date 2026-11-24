@@ -34,7 +34,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Textarea } from "@/components/ui/textarea"
 import { InputGroupInput } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
-import { Bell, Bot, MessagesSquare, Search, User, X } from "lucide-react"
+import { Bell, Bot, MessageCircle, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
 import { brief, dayOf } from "@/lib/time"
 import { navigate } from "@/lib/router"
@@ -285,7 +285,7 @@ function AutomationForm({ d, set, strict, owner, onEnabled }: { d: Draft; set: (
                       <DropdownMenuLabel className="text-xs text-muted-foreground">{title}</DropdownMenuLabel>
                       {left.map((x) => (
                         <DropdownMenuItem key={x} onSelect={() => set({ notify: [...d.notify, { key: ++lastKey, to: x, when: "always" }] })}>
-                          {i ? <MessagesSquare /> : <User />}{x === owner ? tr("{0}（创建人）", [x]) : x}
+                          {i ? <MessageCircle /> : <User />}{x === owner ? tr("{0}（创建人）", [x]) : x}
                         </DropdownMenuItem>
                       ))}
                     </DropdownMenuGroup>
@@ -299,7 +299,7 @@ function AutomationForm({ d, set, strict, owner, onEnabled }: { d: Draft; set: (
             <Panel role="list">
               {d.notify.map((n) => (
                 <PanelRow key={n.key} role="listitem">
-                  {GROUPS.includes(n.to) ? <MessagesSquare className="size-4 shrink-0 text-muted-foreground" /> : <Bell className="size-4 shrink-0 text-muted-foreground" />}
+                  {GROUPS.includes(n.to) ? <MessageCircle className="size-4 shrink-0 text-muted-foreground" /> : <Bell className="size-4 shrink-0 text-muted-foreground" />}
                   <span className="min-w-0 flex-1 truncate">{n.to}</span>
                   <span className="-mr-1.5 flex shrink-0 items-center gap-1">
                     <MenuSelect size="sm" value={n.when} onValueChange={(v) => set({ notify: d.notify.map((x) => (x.key === n.key ? { ...x, when: v as Notify["when"] } : x)) })} label={tr("什么时候通知")} align="end" options={NOTIFY_WHEN} />
@@ -668,7 +668,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                             <span className="truncate max-sm:sr-only">{t.trigger === "schedule" ? tr("按时间触发") : t.trigger === "webhook" ? tr("收到 Webhook 请求") : t.rule}</span>
                           </span>
                         </TableCell>
-                        <TableCell className="py-0!"><RowMenu items={r.result === "skipped" ? [] : [{ label: tr("查看对话"), icon: MessagesSquare, href: "/" }]} /></TableCell>
+                        <TableCell className="py-0!"><RowMenu items={r.result === "skipped" ? [] : [{ label: tr("查看对话"), icon: MessageCircle, href: "/" }]} /></TableCell>
                       </TableRow>
                     )
                   })}
@@ -695,7 +695,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           </Prop>
           <Prop label={tr("完成后通知")}>
             {st.notify.length ? st.notify.map((n) => (
-              <Who key={n.to} name={n.to} icon={GROUPS.includes(n.to) ? <MessagesSquare /> : undefined} note={n.when === "failed" ? tr("只在失败时") : undefined} />
+              <Who key={n.to} name={n.to} icon={GROUPS.includes(n.to) ? <MessageCircle /> : undefined} note={n.when === "failed" ? tr("只在失败时") : undefined} />
             )) : <span className="text-muted-foreground">{tr("不通知")}</span>}
           </Prop>
         </Facts>

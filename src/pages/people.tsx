@@ -4,7 +4,7 @@ import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, TablePager, useListTools, usePaged, RowMenu } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CirclePlus, Copy, Fingerprint, CircleHelp, KeyRound, Mail, MessagesSquare, Phone, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
+import { ChevronDown, CirclePlus, Copy, Fingerprint, CircleHelp, KeyRound, Mail, MessageCircle, Phone, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -48,7 +48,7 @@ const ChannelMark = ({ id }: { id: string }) =>
   id === "feishu" ? <span aria-hidden className="size-4 bg-current" style={outlineOf(feishuLogo)} />
   : id === "slack" ? <span aria-hidden className="size-4 bg-current" style={outlineOf(slackLogo)} />
   : id === "whatsapp" ? <BrandIcon icon={BRAND_ICONS.whatsapp} className="size-4" />
-  : id === "phone" ? <Phone className="size-4" /> : <MessagesSquare className="size-4" />
+  : id === "phone" ? <Phone className="size-4" /> : <MessageCircle className="size-4" />
 const WhatsAppIcon = ({ className }: { className?: string }) => <BrandIcon icon={BRAND_ICONS.whatsapp} className={className} />
 
 // Core's row as the page draws it (core has no separate "invited": an account is active from the

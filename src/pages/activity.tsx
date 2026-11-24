@@ -5,7 +5,7 @@ import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowUpRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
@@ -49,7 +49,7 @@ const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] 
   { id: "failed", label: tr("失败"), match: (t: Task) => t.status === "failed" },
   { id: "done", label: tr("已完成"), match: (t: Task) => t.status === "done" },
 ]
-const SOURCE_ICON: Record<string, typeof Zap> = { [ORIGIN_LABEL.agent]: MessagesSquare, [tr("飞书")]: MessagesSquare, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: AudioLines, [tr("GitHub")]: GitBranch }
+const SOURCE_ICON: Record<string, typeof Zap> = { [ORIGIN_LABEL.agent]: MessageCircle, [tr("飞书")]: MessageCircle, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: Mic, [tr("GitHub")]: GitBranch }
 const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"].map((model) => ({ value: model, label: model }))]
 const currentUser = people.find((member) => member.role === "owner") ?? people[0]
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
@@ -426,7 +426,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           <PageEmpty title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
             {mayCreate && <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>}
-            <Button variant="secondary" asChild><a href="/live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+            <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
         ) : !tools.rows.length ? (tools.searching ? <NoMatch>{live ? tr("这一页没有与「{0}」匹配的任务", [tools.q.trim()]) : tr("没有与「{0}」匹配的任务", [tools.q.trim()])}</NoMatch> :

@@ -7,7 +7,7 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessagesSquare, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
+import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCircle, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "@/lib/toast"
 
@@ -304,7 +304,7 @@ function LiveAutomation({ id }: { id: string }) {
                         {/* An event that was skipped can be run again; any other run opens its conversation. */}
                         <TableCell className="py-0!">
                           <RowMenu items={r.retryable && a.can_write ? [{ label: tr("重试"), icon: RotateCw, disabled: act.isPending, onSelect: () => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") }) }]
-                            : r.task_id ? [{ label: tr("查看对话"), icon: MessagesSquare, href: `/activity/${r.task_id}` }] : []} />
+                            : r.task_id ? [{ label: tr("查看对话"), icon: MessageCircle, href: `/activity/${r.task_id}` }] : []} />
                         </TableCell>
                       </TableRow>
                     )

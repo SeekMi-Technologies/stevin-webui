@@ -1,7 +1,7 @@
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, ListIcons, ListSearch, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { useState, type ReactNode } from "react"
-import { ArrowUpRight, BookOpen, ChartColumn, CirclePause, CirclePlay, Code, Copy, Eye, GitBranch, MessageSquare, Package, RefreshCw, Unplug } from "lucide-react"
+import { ArrowUpRight, BookOpen, ChartColumn, CirclePause, CirclePlay, Code, Copy, Eye, GitBranch, MessageCircle, Package, RefreshCw, Unplug } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -22,7 +22,7 @@ import { LiveIntegrationsPage } from "@/pages/integrations-live"
 import { authorizationOf } from "@/lib/integrations"
 import { useSession } from "@/session"
 
-const ICON = { message: MessageSquare, git: GitBranch, chart: ChartColumn, book: BookOpen, code: Code, package: Package }
+const ICON = { message: MessageCircle, git: GitBranch, chart: ChartColumn, book: BookOpen, code: Code, package: Package }
 const LIST_SEPARATOR = lang === "zh" ? "、" : ", "
 const STATUS = {
   connected: { tone: "ok", label: tr("已连接") },

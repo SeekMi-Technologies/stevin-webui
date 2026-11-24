@@ -5,7 +5,7 @@ import { PageEmpty } from "@/components/page-table"
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowDown, AudioLines, BookOpen, Check, Circle, Headphones, Mic, Phone, TriangleAlert, X } from "lucide-react"
+import { ArrowDown, Mic, BookOpen, Check, Circle, Headphones, Phone, TriangleAlert, X } from "lucide-react"
 
 import { HeadMore } from "@/components/detail"
 import { VoiceLens } from "@/components/voice-lens"
@@ -159,7 +159,7 @@ export function LiveCallPage() {
   }, [call.lines, call.jobs, view])
 
   if (config.data && !config.data.live_ready) return (
-    <Alert><AudioLines /><AlertTitle>{tr("实时对话还没准备好")}</AlertTitle><AlertDescription>{tr("这个工作区的语音服务还没配置好。请联系管理员。")}</AlertDescription></Alert>
+    <Alert><Mic /><AlertTitle>{tr("实时对话还没准备好")}</AlertTitle><AlertDescription>{tr("这个工作区的语音服务还没配置好。请联系管理员。")}</AlertDescription></Alert>
   )
   const controls = live || call.state === "ending" ? (
     <CallControls
@@ -187,7 +187,7 @@ export function LiveCallPage() {
       <div className="flex shrink-0 items-center gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v); setAway(false) }}>
           <TabsList className="max-sm:group-data-horizontal/tabs:h-10">
-            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><AudioLines />{tr("语音")}</TabsTrigger>
+            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><Mic />{tr("语音")}</TabsTrigger>
             <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen />{tr("文字记录")}</TabsTrigger>
           </TabsList>
         </Tabs>

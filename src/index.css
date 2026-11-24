@@ -203,6 +203,10 @@
 }
 
 @layer base {
+  /* Every lucide icon at the sidebar's weight. */
+  svg.lucide {
+    stroke-width: 1.75;
+  }
   * {
     @apply border-border outline-ring/50;
     /* Any scroller that is not a ScrollArea (the sidebar list, the palette, a wide table):

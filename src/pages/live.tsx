@@ -1,7 +1,7 @@
 import { PageEmpty } from "@/components/page-table"
 import { VoiceLens } from "@/components/voice-lens"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, Phone } from "lucide-react"
+import { ArrowDown, Mic, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Phone } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -307,7 +307,7 @@ function DemoLivePage() {
       <div className="flex shrink-0 items-center gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
           <TabsList className="max-sm:group-data-horizontal/tabs:h-10">
-            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><AudioLines />{tr("语音")}</TabsTrigger>
+            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><Mic />{tr("语音")}</TabsTrigger>
             <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen />{tr("文字记录")}</TabsTrigger>
           </TabsList>
         </Tabs>
