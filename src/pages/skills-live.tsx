@@ -253,7 +253,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       />
       {!s.enabled && <InfoPanel title={tr("本工作区已停用")} body={tr("具有技能管理权限的成员启用后，Stevin 才会使用此技能。")} />}
       {/* 概况 is what the skill is and what it may touch; 文件 is what Stevin reads, and where it is edited: no separate edit state. */}
-      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件"), count: 1 + draft.refs.length }]} />
+      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件") }]} />
       {tab === "files" ? (
         s.writable && s.content ? (
           <div className="flex flex-col gap-3">
