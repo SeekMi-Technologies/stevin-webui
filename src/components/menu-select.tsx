@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
 
-export type MenuOption = { value: string; label: React.ReactNode; icon?: React.ReactNode; disabled?: boolean }
+export type MenuOption = { value: string; label: React.ReactNode; icon?: React.ReactNode; disabled?: boolean; selected?: React.ReactNode }
 type Props = {
   value: string; onValueChange: (v: string) => void; options: MenuOption[]; label: string
   size?: "default" | "sm"; align?: "start" | "end"; disabled?: boolean
@@ -17,8 +17,9 @@ type Props = {
 }
 export function MenuSelect({ value, onValueChange, options, label, size = "default", align = "start", disabled, className, contentClassName, id }: Props) {
   if (options.length > 10) return <SearchableChoice {...{ value, onValueChange, options, label, size, align, disabled, className, contentClassName, id }} />
+  const current = options.find((o) => o.value === value)
   return <Select value={value} onValueChange={onValueChange} disabled={disabled}>
-    <SelectTrigger id={id} size={size} aria-label={label} className={cn("font-normal", className)}><SelectValue placeholder={label} /></SelectTrigger>
+    <SelectTrigger id={id} size={size} aria-label={label} className={cn("font-normal", className)}><SelectValue placeholder={label}>{current?.selected ?? current?.label}</SelectValue></SelectTrigger>
     <SelectContent align={align} position="popper" className={cn("max-h-72", contentClassName)}>
       <SelectGroup>{options.map((option) => <SelectItem key={option.value} value={option.value} disabled={option.disabled}>{option.icon}{option.label}</SelectItem>)}</SelectGroup>
     </SelectContent>
@@ -29,7 +30,7 @@ function SearchableChoice({ value, onValueChange, options, label, size, align, d
   const current = options.find((o) => o.value === value)
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><Button id={id} variant="secondary" size={size} role="combobox" aria-expanded={open} aria-label={label} disabled={disabled} className={cn("justify-between font-normal text-foreground", className)}>
-      <span className="flex min-w-0 items-center gap-2 truncate">{current?.icon}{current?.label ?? label}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 items-center gap-2 truncate">{current?.icon}{current?.selected ?? current?.label ?? label}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" />
     </Button></PopoverTrigger>
     <PopoverContent align={align} className={cn("w-64 min-w-(--radix-popover-trigger-width) p-0", contentClassName)}>
       <Command>

@@ -40,7 +40,7 @@ import { lazyPage } from "@/lib/lazy-page"
 import { logout } from "@/lib/auth-api"
 import { api, ApiError, errorText } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
-import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel } from "@/lib/timezones"
+import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -48,8 +48,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 // `find` is what a section holds, so the search reaches a setting by its own name.
 const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
   [
-    { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("你的时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
-    { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("默认时区")] },
+    { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
+    { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")] },
     { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
     { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
   ],
@@ -283,14 +283,14 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
   </form>
 }
 
-function ConfirmSetting<T extends string | boolean>({ label, description, value, display, onSave, children, immediate = false, quiet = false }: {
-  label: string; description?: string; value: T; display: (v: T) => string; onSave: (v: T) => void; immediate?: boolean; quiet?: boolean
+function ConfirmSetting<T extends string | boolean>({ label, description, hint, value, display, onSave, children, immediate = false, quiet = false }: {
+  label: string; description?: string; hint?: string; value: T; display: (v: T) => string; onSave: (v: T) => void; immediate?: boolean; quiet?: boolean
   children: (value: T, select: (v: T) => void) => React.ReactNode
 }) {
   const session = React.useContext(EditContext)!
   const [pending, setPending] = React.useState<{ value: T } | null>(null)
   return <>
-    <SettingRow label={label} description={description} inline={typeof value === "boolean"}>
+    <SettingRow label={label} description={description} hint={hint} inline={typeof value === "boolean"}>
       {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); if (!quiet) toast.success(tr("已保存")) } else setPending({ value: next }) }) })}
     </SettingRow>
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
@@ -310,7 +310,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1)}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
       {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
-      <ZoneSetting label={tr("你的时区")} description={tr("Stevin 按这个时区理解你说的「明天」「下午 3 点」。没选时用工作区的默认时区。")} value={data.zone} fallback={tr("跟随工作区：{0}", [zoneLabel(data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone)])} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
+      <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
     </Block>
     <Block title={tr("登录凭据")}>
       <TextSetting id="s-email" label={tr("工作邮箱")} value={data.email} type="email" onSave={(email) => setData((d) => ({ ...d, email }))} validate={(v) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tr("请输入有效的邮箱地址。") : undefined} />
@@ -323,7 +323,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   if (id === "workspace") return <Block title={tr("工作区")} description={tr("名称和地址的修改对整个工作区生效。")}>
     <TextSetting id="s-org" label={tr("工作区名称")} value={data.org} onSave={(org) => setData((d) => ({ ...d, org }))} validate={(v) => !v.trim() ? tr("请输入工作区名称。") : undefined} />
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
-    <ZoneSetting label={tr("默认时区")} description={tr("没选自己时区的成员按这个时区。")} value={data.orgZone} fallback={tr("部署默认：{0}", [zoneLabel("America/Los_Angeles")])} onSave={(orgZone) => setData((d) => ({ ...d, orgZone }))} />
+    <ZoneSetting hint={tr("成员没选自己的时区时用这个。")} value={data.orgZone} tag={tr("部署默认|时区")} zone={"America/Los_Angeles"} onSave={(orgZone) => setData((d) => ({ ...d, orgZone }))} />
   </Block>
   if (id === "plan") return <section className="flex flex-col gap-3"><BlockHead title={tr("套餐")} description={tr("对整个工作区生效。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><PlanPage /></React.Suspense></section>
   if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense></section>
@@ -353,12 +353,15 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   return null
 }
 
-// A timezone picker: DEFAULT_ZONE means "not chosen", shown as `fallback`.
-function ZoneSetting({ label, description, value, fallback, onSave }: { label: string; description: string; value: string; fallback: string; onSave: (v: string) => void }) {
-  const options = React.useMemo(() => [{ value: DEFAULT_ZONE, label: fallback }, ...zoneChoices(value === DEFAULT_ZONE ? null : value)], [fallback, value])
-  const display = (v: string) => options.find((o) => o.value === v)?.label ?? v
-  return <ConfirmSetting immediate quiet label={label} description={description} value={value} display={display} onSave={onSave}>
-    {(v, select) => <MenuSelect value={v} onValueChange={select} label={label} className={SETTING_CONTROL} options={options} />}
+// A timezone picker: DEFAULT_ZONE means "not chosen", shown as the configured fallback.
+function ZoneSetting({ hint, value, tag, zone, onSave }: { hint: string; value: string; tag: string; zone: string; onSave: (v: string) => void }) {
+  const options = React.useMemo(() => [
+    { value: DEFAULT_ZONE, label: <span className="whitespace-nowrap">{zoneLabel(zone)}<span className="ml-2 text-xs text-muted-foreground">{tag}</span></span>, selected: zoneName(zone) },
+    ...zoneChoices(value === DEFAULT_ZONE ? null : value).map((o) => ({ ...o, selected: zoneName(o.value) })),
+  ], [tag, zone, value])
+  const display = (v: string) => zoneName(v === DEFAULT_ZONE ? zone : v)
+  return <ConfirmSetting immediate quiet label={tr("时区")} hint={hint} value={value} display={display} onSave={onSave}>
+    {(v, select) => <MenuSelect value={v} onValueChange={select} label={tr("时区")} className={SETTING_CONTROL} align="end" contentClassName="w-auto max-w-[calc(100vw-2rem)]" options={options} />}
   </ConfirmSetting>
 }
 
@@ -406,7 +409,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <SettingRow inline label={tr("你的名字")}><ValueText>{name || "—"}</ValueText></SettingRow>
       <SettingRow inline label={tr("角色")}><Badge variant="secondary">{role}</Badge></SettingRow>
-      <ZoneSetting label={tr("你的时区")} description={tr("Stevin 按这个时区理解你说的「明天」「下午 3 点」。没选时用工作区的默认时区。")} value={me.user.timezone || DEFAULT_ZONE} fallback={tr("跟随工作区：{0}", [zoneLabel(orgZone)])} onSave={(value) => zone.mutate({ scope: "personal", value })} />
+      <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={me.user.timezone || DEFAULT_ZONE} tag={tr("跟随工作区|时区")} zone={orgZone} onSave={(value) => zone.mutate({ scope: "personal", value })} />
     </Block>
     <Block title={tr("登录凭据")} description={account.must_change_password ? tr("首次登录请先设置自己的密码。") : undefined}>
       <TextSetting id="s-email" label={tr("工作邮箱")} value={person?.email ?? ""} type="email" onSave={(email) => credentials.mutateAsync({ email })} validate={(v) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tr("请输入有效的邮箱地址。") : undefined} />
@@ -420,8 +423,8 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     <SettingRow inline label={tr("工作区名称")}><ValueText>{me.org_name || "—"}</ValueText></SettingRow>
     <SettingRow inline label={tr("工作区地址")}><ValueText>{window.location.host}</ValueText></SettingRow>
     {can("models:write")
-      ? <ZoneSetting label={tr("默认时区")} description={tr("没选自己时区的成员按这个时区。")} value={me.org_timezone || DEFAULT_ZONE} fallback={tr("部署默认：{0}", [zoneLabel(me.default_timezone || "America/Los_Angeles")])} onSave={(value) => zone.mutate({ scope: "org", value })} />
-      : <SettingRow inline label={tr("默认时区")} description={tr("没选自己时区的成员按这个时区。")}><ValueText>{zoneLabel(orgZone)}</ValueText></SettingRow>}
+      ? <ZoneSetting hint={tr("成员没选自己的时区时用这个。")} value={me.org_timezone || DEFAULT_ZONE} tag={tr("部署默认|时区")} zone={me.default_timezone || "America/Los_Angeles"} onSave={(value) => zone.mutate({ scope: "org", value })} />
+      : <SettingRow inline label={tr("时区")} hint={tr("成员没选自己的时区时用这个。")}><ValueText>{zoneName(orgZone)}</ValueText></SettingRow>}
   </Block>
   if (id === "models") {
     const m = account.models
