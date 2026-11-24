@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowUpRight, Eye, EyeOff, Mail, Monitor, Moon, Sun, TriangleAlert } from "lucide-react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import feishuLogo from "@/assets/providers/feishu.png"
 import googleLogo from "@/assets/providers/google.png"

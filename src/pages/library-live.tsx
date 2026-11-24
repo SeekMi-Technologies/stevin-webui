@@ -5,8 +5,8 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2 } from "lucide-react"
-import { toast } from "sonner"
+import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
+import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
@@ -88,9 +88,9 @@ function LiveLibraryList() {
       </ListToolbar>
       <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owners.find(([id]) => id === owner)?.[1] ?? owner}`, onClear: () => setOwner("all") }]} />
       {!list.data ? <ListSkeleton /> : all.length === 0 ? (
-        <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+        <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : rows.length === 0 && !tools.searching && owner === "all" ? (
-        <PageEmpty icon={<Library />} title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
+        <PageEmpty title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
           description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
         <ItemList filler={paged.filler}>
@@ -106,7 +106,7 @@ function LiveLibraryList() {
               ]} />} />
           ))}
         </ItemList>
-      ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}
+      ) : <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的资料", [tools.q.trim()]) : tr("没有符合筛选条件的资料")}</NoMatch>}
       <TablePager paged={paged} />
     </div>
   )
@@ -151,7 +151,7 @@ function LiveArtifact({ id }: { id: string }) {
   const file = isFile(a)
   const turns = file || a.sections.length ? null : turnsOf(a.body)
   const name = nameOf(a)
-  const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
+  const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast.success(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
   // A chapter is in 逐字稿: go there first, then to its lines.
   const jump = (sid: string) => { setTab("text"); setActive(sid) }
   const text = file ? Boolean(a.body) : true
@@ -170,7 +170,7 @@ function LiveArtifact({ id }: { id: string }) {
       />
       {/* 概况 is what it is; 逐字稿 / 内容 is the text itself, on the page as it reads. */}
       {text && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("资料")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: file ? tr("内容") : tr("逐字稿"), count: file ? undefined : turns?.length || a.sections.length || undefined }]} />}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: file ? tr("内容") : tr("逐字稿") }]} />}
       {shown === "text" ? (
         file
           ? <div className="overflow-hidden rounded-xl border"><pre className="p-4 font-mono text-xs leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap">{a.body}</pre></div>

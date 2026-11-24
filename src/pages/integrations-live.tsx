@@ -5,11 +5,11 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, Code, Copy, Eye, Globe, Package, Plug, RefreshCw, RotateCw, Search, Unplug, X, type LucideIcon } from "lucide-react"
-import { toast } from "sonner"
+import { ArrowUpRight, Code, Copy, Eye, Globe, Package, RefreshCw, RotateCw, Search, Unplug, X, type LucideIcon } from "lucide-react"
+import { toast } from "@/lib/toast"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
-import { DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -21,36 +21,113 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { brand, cn, ICON_LINK } from "@/lib/utils"
+import { brand, cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
 import { urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
-import { stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
+import { authorizationOf, stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
 import { useSession, warm } from "@/session"
 import slackLogo from "@/assets/providers/slack.png"
 import { Skeleton } from "@/components/ui/skeleton"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
+import { PluginDescription } from "@/components/plugin-description"
 
 const POLL = 2500
+const LIST_SEPARATOR = lang === "zh" ? "、" : ", "
 // Core's catalog describes its integrations in English only; the ones it ships are said here in
 // the page's language, anything else as core wrote it.
-const ABOUT: Record<string, [string, string]> = {
-  feishu: ["飞书", "聊天渠道：Stevin 以机器人的身份加入你的飞书工作区（中国）。"],
-  lark: ["Lark", "聊天渠道：Stevin 以机器人的身份加入你的 Lark 工作区（国际版）。同一时间只能连接一个工作区，连接 Lark 会替换飞书。"],
-  slack: ["Slack", "将 Stevin 托管的应用安装到你的 Slack 工作区。"],
-  whatsapp: ["WhatsApp", "聊天渠道：用你们自己的 WhatsApp 号码，扫码即可接入。任何人私聊这个号码都能和 Stevin 对话；不支持群聊。"],
-  github: ["GitHub", "处理 issue、PR，查阅仓库内容。"],
+const ABOUT: Record<string, { title?: string; short?: string; description: string }> = {
+  feishu: { title: "飞书", short: "在飞书里和 Stevin 对话、交办工作", description: "连接飞书，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在群里 @ 它，它会读取对话的上下文并直接回复，帮你更快推进工作。" },
+  lark: { short: "在 Lark 里和 Stevin 对话、交办工作", description: "连接 Lark，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在群里 @ 它，它会读取对话的上下文并直接回复，帮你更快推进工作。同一时间只能连接飞书或 Lark 中的一个。" },
+  slack: { title: "Slack", short: "在 Slack 里和 Stevin 对话、交办工作", description: "连接 Slack，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在频道中提及它，它会读取对话的上下文并直接回复，帮你更快推进工作。" },
+  whatsapp: { short: "在 WhatsApp 里和 Stevin 对话", description: "用你们自己的 WhatsApp 号码接入 Stevin。任何人私聊这个号码都能和 Stevin 对话，它会读取对话的上下文并直接回复；不支持群聊。" },
+  github: { short: "处理 issue 和 PR，查阅仓库内容", description: "连接 GitHub 账号，让 Stevin 在各处都能用到你的仓库。" },
+}
+const SHORT: Record<string, string> = Object.fromEntries(Object.entries(ABOUT).flatMap(([id, copy]) => copy.short ? [[id, copy.short]] : []))
+const LEGACY_ABOUT: Record<string, [string, string]> = {
   code_exec: ["代码执行", "让 Stevin 编写并运行一小段 Python 程序，对已有的数据做计算。"],
   code_packages: ["安装软件包", "程序需要某个库时，让 Stevin 在代码沙箱里安装 Python 软件包。"],
   stevin_tools: ["Stevin 自带工具", "Stevin 自带的工具，不需要连接账号：搜索公开网页、读取网页内容。默认开启；不需要的可以单独关闭，比如你已经接入了自己的搜索。"],
 }
 const localized = (p: Provider): Provider => {
   const presentation = p.id === "slack" ? { ...p, logo: slackLogo } : p
-  return lang === "zh" && ABOUT[p.id]
-    ? { ...presentation, title: ABOUT[p.id][0], description: ABOUT[p.id][1] }
+  const about = ABOUT[p.id]
+  if (about) return {
+    ...presentation,
+    title: lang === "zh" && about.title ? about.title : brand(p.title),
+    description: tr(about.description),
+  }
+  return lang === "zh" && LEGACY_ABOUT[p.id]
+    ? { ...presentation, title: LEGACY_ABOUT[p.id][0], description: LEGACY_ABOUT[p.id][1] }
     : { ...presentation, title: brand(p.title), description: brand(p.description) }
+}
+type SlackNote = { title: string; body?: string; tone: "bad" | "info"; uninstall?: boolean }
+const slackNote = (detail: string | null | undefined, result: string): SlackNote | null => {
+  if (result === "cancelled") return {
+    title: tr("已取消 Slack 授权"),
+    body: tr("没有任何改动，可以随时重新连接。"),
+    tone: "info",
+  }
+  if (detail === "Slack authorization expired. Try again." || (!detail && result === "expired")) return {
+    title: tr("Slack 授权链接已失效"),
+    body: tr("授权没有在有效时间内完成，请重新开始。"),
+    tone: "bad",
+  }
+  if (detail === "Slack authorization was not completed. Try again." || (!detail && result === "failed")) return {
+    title: tr("Slack 授权没有完成"),
+    body: tr("请重新开始授权。"),
+    tone: "bad",
+  }
+  if (detail === "This Slack workspace is already connected to another Stevin organization. Uninstall Slack there first."
+    || (!detail && result === "taken")) return {
+    title: tr("这个 Slack 工作区已连接到另一个 Stevin 组织"),
+    body: tr("请先在那个组织的 Slack 插件页卸载 Stevin，再回来添加。"),
+    tone: "bad",
+  }
+  if (detail === "Reconnect the Slack workspace this organization already installed.") return {
+    title: tr("授权的不是原来的 Slack 工作区"),
+    body: tr("请用这个组织已经安装的那个 Slack 工作区重新授权。"),
+    tone: "bad",
+  }
+  if (detail === "Could not complete Slack installation.") return {
+    title: tr("没能完成 Slack 安装"),
+    body: tr("请重新开始授权。"),
+    tone: "bad",
+  }
+  if (detail === "Slack installation saved. Retry connecting the channel.") return {
+    title: tr("Slack 已安装，但还没有连上"),
+    body: tr("点「添加」再试一次。"),
+    tone: "bad",
+  }
+  if (detail === "Slack no longer accepts this installation. Connect Slack again.") return {
+    title: tr("Slack 不再接受这次安装"),
+    body: tr("点「添加」重新授权。"),
+    tone: "bad",
+  }
+  if (detail === "Slack no longer accepts this installation. Uninstall Slack, then add it again.") return {
+    title: tr("Slack 不再接受这次安装"),
+    body: tr("请先卸载 Slack 应用，再重新添加。"),
+    tone: "bad",
+    uninstall: true,
+  }
+  if (detail === "Another Owner restarted the Slack authorization.") return {
+    title: tr("另一位所有者重新发起了 Slack 授权"),
+    body: tr("之前的授权链接已失效。"),
+    tone: "bad",
+  }
+  if (detail) return { title: tr("连接失败"), body: detail, tone: "bad" }
+  return null
+}
+const slackPendingSummary = (detail: string | null): string | null => {
+  const match = detail?.match(/^(.+) started this Slack authorization at (\d{2}):(\d{2}) UTC\.$/)
+  if (!match) return null
+  const startedBy = match[1] === "An Owner" ? tr("一位所有者") : match[1]
+  const date = new Date()
+  date.setUTCHours(Number(match[2]), Number(match[3]), 0, 0)
+  const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date)
+  return tr("{0} 在 {1} 发起了这次授权。", [startedBy, time])
 }
 const blockedProviderTitle = (blockedBy: string, providers: Provider[] = []): string => {
   const key = blockedBy.trim().toLowerCase()
@@ -110,6 +187,7 @@ function kindOf(p: Provider): string {
 }
 // The grey line under a plugin's name in a list: its kind and how much it can do.
 function metaOf(p: Provider): string {
+  if (p.id !== "slack" && SHORT[p.id]) return tr(SHORT[p.id])
   return [kindOf(p), !(p.id in BUILTIN_ICON) && p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
 }
 
@@ -145,14 +223,16 @@ function LiveIntegrationList() {
         </ListIcons>
       </ListToolbar>
       {!list.data ? <SectionedListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
-        <PageEmpty icon={<Plug />} title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
-      ) : !connected.length && !available.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+        <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
+      ) : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>
             {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((p) => {
               const s = stateOf(p, label)
-              const issue = p.session?.state === "error" ? p.session.detail : p.sso?.error || p.publish?.error
+              const issue = p.session?.state === "error"
+                ? p.id === "slack" ? slackNote(p.session.detail, "")?.title : p.session.detail
+                : p.sso?.error || p.publish?.error
               const meta = [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
               return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} {...stated(s, meta, issue)}
                 onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
@@ -165,8 +245,8 @@ function LiveIntegrationList() {
               const canAdd = write && p.connectable && (p.id !== "slack" || me.user.role === "owner")
               const actionLabel = tr("连接 {0}", [p.title])
               const disabledReason = p.blocked_by ? blockedReasonFor(p, items) : undefined
-              return <ItemCard key={p.id} media={<Logo p={p} />} title={p.title} desc={p.description}
-                meta={metaOf(p)}
+              return <ItemCard key={p.id} media={<Logo p={p} />} title={p.title} desc={SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
+                meta={p.id !== "slack" && SHORT[p.id] ? undefined : metaOf(p)}
                 onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
                 action={canAdd ? { label: actionLabel, onClick: p.blocked_by ? () => {} : () => openDetail("integrations", p.id), disabledReason } : undefined} />
             })}</ItemGrid>
@@ -188,14 +268,16 @@ function LiveIntegration({ id }: { id: string }) {
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
   const post = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown; done?: string }) => api(`/api/${id}/${path}`, { method: "POST", body }),
-    onSuccess: (_, { done }) => { if (done) toast(done) },
+    onSuccess: (_, { done }) => { if (done) toast.success(done) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
   })
   const [disconnecting, setDisconnecting] = React.useState(false)
-  const [tab, setTab] = React.useState<"overview" | "tools" | "capabilities">("overview")
-  const hasTools = !!query.data?.connected && (!!query.data.has_tool_catalog || !!query.data.tool_choice) && can("tools:read")
-  const tools = useQuery({ queryKey: ["integrations", "tools", id], queryFn: () => api<ToolSurface>(`/api/${id}/tools`), staleTime: 60_000, enabled: hasTools })
+  const [tab, setTab] = React.useState<"overview" | "permissions">("overview")
+  const hasToolSurface = !!query.data?.has_tool_catalog || !!query.data?.tool_choice
+  const canReadTools = hasToolSurface && can("tools:read")
+  const tools = useQuery({ queryKey: ["integrations", "tools", id], queryFn: () => api<ToolSurface>(`/api/${id}/tools`), staleTime: 60_000, enabled: canReadTools, retry: query.data?.connected ? undefined : false })
+  const hasTools = !!query.data?.connected && canReadTools
   // Core's page probes the live granted scopes once on load; the poll then reads what it stored.
   const probed = React.useRef(false)
   const p = query.data && localized(query.data)
@@ -209,11 +291,66 @@ function LiveIntegration({ id }: { id: string }) {
     <LoadError title={query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个插件") : tr("插件加载失败")} error={query.error} />
   )
   if (!p) return <DetailSkeleton />
-  const s = stateOf(p, label)
-  const canConnect = write && p.connectable && !p.blocked_by
   const slack = id === "slack"
+  const s = slack && slackResult === "cancelled" && !p.connected
+    ? { tone: "idle" as const, label: label("未连接") }
+    : stateOf(p, label)
+  const slackNotice = slack && !p.connected && (p.session?.state === "error" || ["expired", "taken", "cancelled", "failed"].includes(slackResult))
+    ? slackNote(p.session?.state === "error" ? p.session.detail : undefined, slackResult)
+    : null
+  const canConnect = write && p.connectable && !p.blocked_by
+  const pending = p.session?.state === "pending" || p.session?.state === "starting" || p.session?.state === "committing"
+  const blockedReason = blockedReasonFor(p, blockerList.data?.integrations)
+  const connectionPermissionReason = slack
+    ? tr("只有所有者可以把 Stevin 添加到 Slack。")
+    : tr("只有有插件管理权限的人才能连接。")
+  const headConnect = !p.connected && p.connectable && !p.blocked_by
+  const headBlocked = !p.connected && ((!write && p.connectable) || (write && !!p.blocked_by))
+  const scrollToConnect = () => {
+    const section = document.getElementById("connect")
+    section?.scrollIntoView({ behavior: "smooth", block: "center" })
+    requestAnimationFrame(() => section?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)")?.focus())
+  }
+  const startConnect = () => {
+    if (slack) setSlackResult("")
+    connect.mutate({})
+  }
+  const connecting = connect.isPending || pending
+  const runConnectAction = p.form?.length || p.link_mode === "copy" ? scrollToConnect : startConnect
+  const renderConnectButton = (location: "head" | "connection") => {
+    const inCard = location === "connection"
+    const variant = inCard ? "secondary" : "default"
+    const buttonLabel = inCard ? tr("连接") : tr("添加")
+    if (headBlocked) return <IconTip label={!write ? connectionPermissionReason : blockedReason}>
+      <Button type="button" size={inCard ? undefined : "default"} variant={variant} aria-label={buttonLabel} aria-disabled="true" data-disabled="">
+        {buttonLabel}
+      </Button>
+    </IconTip>
+    if (!headConnect) return null
+    return <Button type="button" size={inCard ? undefined : "default"} variant={variant} disabled={connecting} onClick={runConnectAction}>
+      {buttonLabel}
+    </Button>
+  }
+  const headMoreItems = write && p.connectable && p.connected && p.disconnectable !== false ? <>
+    {!p.form && <><DropdownMenuItem onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
+    <DropdownMenuItem variant="destructive" onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
+  </> : null
+  const formFields = p.id === "feishu" || p.id === "lark"
+    ? ["App ID", "App Secret"]
+    : p.form?.map((key) => fieldOf(key).label)
+  const authorization = authorizationOf(
+    formFields?.length
+      ? { type: "form", fields: formFields }
+      : slack
+        ? { type: "link", providerId: "slack" }
+        : p.id in BUILTIN_ICON || !p.connectable
+          ? { type: "none" }
+          : { type: "link" },
+    LIST_SEPARATOR,
+  )
   const hasCapabilities = p.connected && p.permissions !== null
-  const pane = hasCapabilities && tab === "capabilities" ? "capabilities" : hasTools && tab === "tools" ? "tools" : "overview"
+  const hasPermissions = hasCapabilities || hasTools
+  const pane = tab === "permissions" && hasPermissions ? "permissions" : "overview"
 
   return (
     <div className="flex flex-col gap-8">
@@ -222,44 +359,35 @@ function LiveIntegration({ id }: { id: string }) {
         title={p.title}
         // Who it is from, then its kind, under the name. Every
         // plugin ships with Stevin; what a workspace adds itself is an MCP.
-        meta={<><span>{tr("Stevin 官方")}</span>{kindOf(p) && <span>{kindOf(p)}</span>}</>}
-        status={{ tone: s.tone, label: s.label }}
-        actions={write && p.connectable && (p.connected || (slack && p.status === "installed")) && p.disconnectable !== false ? <HeadMore>
-          {/* Reconnect re-runs the flow with no arguments, which only a flow that asks for
-              nothing can do; a paste-key provider rotates its keys by disconnecting first.
-              For Slack it re-authorizes the installed workspace (new token, new scopes). */}
-          {!p.form && <><DropdownMenuItem onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
-          <DropdownMenuItem variant="destructive" onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
-        </HeadMore> : undefined}
+        meta={<><span>{tr("Stevin 官方")}</span><span>{SHORT[p.id] ? tr(SHORT[p.id]) : kindOf(p)}</span></>}
+        status={s.tone === "idle" && (headConnect || headBlocked) ? undefined : { tone: s.tone, label: s.label }}
+        actions={renderConnectButton("head") ?? (headMoreItems ? <HeadMore>{headMoreItems}</HeadMore> : undefined)}
       />
-      {(hasTools || hasCapabilities) && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(value) => { if (value === "overview" || value === "capabilities" || value === "tools") setTab(value) }} label={tr("插件")} tabs={[
+      <DetailTabs className="-mt-3 -mb-2" value={pane} onValueChange={setTab} label={tr("插件")} tabs={[
         { id: "overview", label: tr("概况") },
-        ...(hasCapabilities ? [{ id: "capabilities", label: tr("能力"), count: p.permissions?.length }] : []),
-        ...(hasTools ? [{ id: "tools", label: tr("工具"), count: tools.data ? tools.data.tools.filter((t) => t.enabled).length : undefined }] : []),
-      ]} />}
-      {hasCapabilities && <TabPane active={pane === "capabilities"}><Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} /></TabPane>}
-      {hasTools && <TabPane active={pane === "tools"}><Tools p={p} write={can("tools:write")} /></TabPane>}
-      <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={Object.keys(p.info).length > 0 || hasTools ? (
+        ...(hasPermissions ? [{ id: "permissions" as const, label: tr("权限") }] : []),
+      ]} />
+      <TabPane active={pane === "permissions"}>
+        {hasCapabilities && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
+        {hasTools && <Section title={tr("工具")} hint={tools.data ? tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length]) : undefined}><Tools p={p} write={can("tools:write")} /></Section>}
+      </TabPane>
+      <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
         <Facts>
-          {Object.entries(p.info).map(([k, v]) => <Prop key={k} label={INFO_LABEL[k] ?? k}><span className="break-all">{v}</span></Prop>)}
-          {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn(ICON_LINK, "rounded-sm text-left outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => setTab("tools")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}<ArrowUpRight /></button></Prop>}
+          <Prop label={tr("开发者")}>{["slack", "feishu", "lark", "whatsapp"].includes(p.id)
+            ? <Meta className="flex-nowrap whitespace-nowrap text-sm text-foreground"><span>Stevin</span><span className="text-muted-foreground">{tr("内置集成")}</span></Meta>
+            : "Stevin"}</Prop>
+          {kindOf(p) && <Prop label={tr("类型")}><FactTag className="w-fit">{kindOf(p)}</FactTag></Prop>}
+          <Prop label={tr("授权")}>{authorization.label}</Prop>
+          {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}</button></Prop>}
         </Facts>
-      ) : undefined}>
-        <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{p.description}</p>
-        {id === "slack" && slackResult === "expired" && !p.connected && (
-          <InfoPanel section={tr("连接状态")} tone="bad" title={tr("Slack 授权链接已失效，请重新开始。")} />
-        )}
-        {id === "slack" && slackResult === "taken" && !p.connected && (
-          <InfoPanel section={tr("连接状态")} tone="bad" title={tr("这个 Slack 工作区已连接到另一个 Stevin 组织。")} body={tr("请先在那个组织的 Slack 插件页卸载 Stevin，再回来添加。")} />
-        )}
-        {id === "slack" && slackResult === "cancelled" && !p.connected && (
-          <InfoPanel section={tr("连接状态")} title={tr("已取消 Slack 授权，可以重新连接。")} />
-        )}
-        {!(id === "slack" && slackResult === "cancelled") && <SessionBanner p={p} onNewLink={write ? () => {
+      }>
+        <PluginDescription id={p.id} description={p.description} />
+        {slackNotice && <InfoPanel section={tr("连接状态")} tone={slackNotice.tone === "bad" ? "bad" : undefined} title={slackNotice.title} body={slackNotice.body} />}
+        {!(slack && p.session?.state === "error") && <SessionBanner p={p} onNewLink={write ? () => {
           if (id === "slack") setSlackResult("")
           connect.mutate({ restart: true })
         } : undefined} />}
-        {!p.connected && <ConnectBlock p={p} blockedProviders={blockerList.data?.integrations} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => {
+        {!p.connected && <ConnectBlock p={p} blockedProviders={blockerList.data?.integrations} canConnect={canConnect} write={write} busy={connect.isPending} slackNotice={slackNotice} onUninstall={() => setDisconnecting(true)} onConnect={(body) => {
           if (id === "slack") setSlackResult("")
           connect.mutate({ body })
         }} />}
@@ -271,12 +399,17 @@ function LiveIntegration({ id }: { id: string }) {
         )}
         {id === "slack" && p.connected && p.running && (
           <InfoPanel section={tr("连接状态")} tone="ok"
-            title={tr("Slack 工作区已连接")} body={tr("Stevin 已在 Slack 私信你。可以直接私聊它，或在频道中提及它。")} />
+            title={tr("Slack 工作区已连接")} body={slackResult === "connected"
+              ? tr("Stevin 已在 Slack 私信你。可以直接私聊它，或在频道中提及它。")
+              : tr("在 Slack 里可以直接私聊 Stevin，或在频道中提及它。")} />
         )}
         {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
         {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
-        {p.connected && p.settings_form && write && <SettingsForm p={p} busy={connect.isPending} onSave={(body) => connect.mutate({ body }, { onSuccess: () => toast(tr("已保存")) })} />}
+        {p.connected && p.settings_form && <SettingsForm p={p} busy={connect.isPending} write={write} onSave={(body, onSuccess) => connect.mutate({ body }, { onSuccess: () => { toast.success(tr("已保存")); onSuccess() } })} />}
         {p.connected && p.default_repo && <DefaultRepo p={p} write={write} />}
+        <PluginConnectionInfo p={p} status={s} connected={p.connected} tools={canReadTools ? tools.data : undefined} hasCapabilities={hasCapabilities}
+          signInRequired={authorization.signInRequired} connectAction={renderConnectButton("connection")} headMoreItems={headMoreItems}
+          onPermissions={() => setTab("permissions")} />
       </DetailGrid></TabPane>
       <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
         <AlertDialogContent>
@@ -303,18 +436,19 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
   if (!s || p.connected) return null
   if (s.state === "committing") return <InfoPanel section={tr("连接状态")} title={tr("正在验证 Slack 安装…")} />
   if (s.state === "starting") return <InfoPanel section={tr("连接状态")} title={tr("正在获取验证链接…")} />
-  if (s.state === "error") return <InfoPanel section={tr("连接状态")} tone="bad" title={tr("连接失败")} body={s.detail} />
+  if (s.state === "error") return p.id === "slack" ? null : <InfoPanel section={tr("连接状态")} tone="bad" title={tr("连接失败")} body={s.detail} />
   if (s.state !== "pending" || (!s.url && p.id !== "slack")) return null
   const copy = p.link_mode === "copy"
+  const summary = p.id === "slack" ? slackPendingSummary(s.detail) : null
   const body = copy ? tr("把链接复制到地址栏打开，或用 Lark 扫码，确认一次；这里会自动更新。")
-    : p.id === "slack" ? <>{s.detail && <span className="block">{s.detail}</span>}{tr("卡住了可以重新开始，任何 Owner 都可以接管，之前的授权链接会失效。")}</>
+    : p.id === "slack" ? <>{summary && <span className="block">{summary}</span>}{tr("卡住了可以重新开始，任何所有者都可以接管，之前的授权链接会失效。")}</>
     : tr("请在对应应用中确认；这里会自动更新。")
   const children = copy && <>
     <Input readOnly value={s.url ?? ""} onFocus={(e) => e.currentTarget.select()} className="w-full font-mono text-xs" aria-label={tr("验证链接")} />
     <img src={`/api/${p.id}/qr?u=${encodeURIComponent(s.url ?? "")}`} alt={tr("验证链接二维码")} width={168} height={168} className="rounded-lg border bg-white" />
   </>
   const actions = copy ? <>
-    <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
+    <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(s.url!); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制链接")}</Button>
     {onNewLink && <Button size="sm" variant="outline" onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>}
   </> : p.id === "slack" ? onNewLink && (
     <Button size="sm" variant="outline" onClick={onNewLink}>
@@ -328,11 +462,25 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
   )
 }
 
-function ConnectBlock({ p, blockedProviders, canConnect, write, busy, onConnect }: { p: Provider; blockedProviders?: Provider[]; canConnect: boolean; write: boolean; busy: boolean; onConnect: (body?: Record<string, string>) => void }) {
+function ConnectBlock({ p, blockedProviders, canConnect, write, busy, slackNotice, onUninstall, onConnect }: {
+  p: Provider
+  blockedProviders?: Provider[]
+  canConnect: boolean
+  write: boolean
+  busy: boolean
+  slackNotice?: SlackNote | null
+  onUninstall?: () => void
+  onConnect: (body?: Record<string, string>) => void
+}) {
   const [values, setValues] = React.useState<Record<string, string>>(() => ({ ...(p.form_defaults ?? {}) }))
   const [missing, setMissing] = React.useState(false)
   const pending = p.session?.state === "pending" || p.session?.state === "starting" || p.session?.state === "committing"
   const blockedReason = blockedReasonFor(p, blockedProviders)
+  const showConnectContent = canConnect && (p.form?.length || p.link_mode === "copy")
+  const showBlockedReason = !!p.blocked_by && write
+  const showPermission = !write
+  const showUninstall = !!slackNotice?.uninstall && write
+  if (!showConnectContent && !showBlockedReason && !showPermission && !showUninstall) return null
   const form = p.form?.length ? (
     <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => {
       e.preventDefault()
@@ -355,18 +503,15 @@ function ConnectBlock({ p, blockedProviders, canConnect, write, busy, onConnect 
     </form>
   ) : null
   return (
-    <Section title={tr("连接 {0}", [p.title])}>
+    <div id="connect">
+      <Section title={tr("连接 {0}", [p.title])}>
         <div className="flex flex-col gap-4">
-          {p.blocked_by && write && <div className="flex flex-col items-start gap-2">
-            <IconTip label={blockedReason}>
-              <Button type="button" aria-label={tr("连接 {0}", [p.title])} aria-disabled="true" data-disabled="">
-                {tr("连接 {0}", [p.title])}
-              </Button>
-            </IconTip>
-            <p className="text-sm text-muted-foreground">{blockedReason}</p>
-          </div>}
-          {!write && <p className="text-sm text-muted-foreground">{tr("只有有插件管理权限的人才能连接。")}</p>}
-          {canConnect && (p.link_mode === "copy" ? <>
+          {showBlockedReason && <p className="text-sm text-muted-foreground">{blockedReason}</p>}
+          {!write && <p className="text-sm text-muted-foreground">{p.id === "slack"
+            ? tr("只有所有者可以把 Stevin 添加到 Slack。")
+            : tr("只有有插件管理权限的人才能连接。")}</p>}
+          {showUninstall && <Button variant="secondary" className="w-fit" onClick={onUninstall}><Unplug data-icon="inline-start" />{tr("卸载 Slack 应用")}</Button>}
+          {canConnect && !showUninstall && (p.link_mode === "copy" ? <>
             {/* Lark: one-step creation whose link is copied or scanned; the paste form folds
                 underneath for an app that already exists. */}
             <div className="flex flex-col gap-2">
@@ -384,9 +529,75 @@ function ConnectBlock({ p, blockedProviders, canConnect, write, busy, onConnect 
           </> : form ? <>
             {p.app_link_url && <p className="text-xs text-muted-foreground">{tr("还没有 Lark 应用？")} <a className={cn(ICON_LINK, "align-bottom text-xs")} href={p.app_link_url} target="_blank" rel="noopener">{tr("创建 Lark 应用")}<ArrowUpRight /></a></p>}
             {form}
-          </> : <Button className="w-fit" disabled={busy || pending} onClick={() => onConnect()}><Plug data-icon="inline-start" />{busy || pending ? tr("连接中…") : p.id === "slack" ? tr(p.status === "installed" ? "重试 Slack 连接" : "添加到 Slack") : p.kind === "toolkit" ? tr("启用") : tr("连接")}</Button>)}
+          </> : null)}
         </div>
-    </Section>
+      </Section>
+    </div>
+  )
+}
+
+function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, signInRequired, connectAction, headMoreItems, onPermissions }: {
+  p: Provider
+  status: ReturnType<typeof stateOf>
+  connected: boolean
+  tools?: ToolSurface
+  hasCapabilities: boolean
+  signInRequired: boolean
+  connectAction: React.ReactNode
+  headMoreItems: React.ReactNode
+  onPermissions: () => void
+}) {
+  const copyable = new Set(["app_id", "mcp_server_id", "public_key"])
+  const rows: { key: string; label: string; value: React.ReactNode; copyValue?: string }[] =
+    Object.entries(p.info).filter(([, value]) => !!value).map(([key, value]) => ({
+      key,
+      label: INFO_LABEL[key] ?? key,
+      value,
+      copyValue: copyable.has(key) ? value : undefined,
+    }))
+  const permissions = p.permissions ?? []
+  const granted = permissions.filter((permission) => permission.state === "granted").length
+  if (tools?.tools.length) rows.push({
+    key: "tools",
+    label: tr("工具"),
+    value: <div className="flex min-w-0 flex-col items-start gap-1">
+      <MeasuredClamp clampClassName="line-clamp-2" after={(truncated) => connected && truncated && <button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={onPermissions}>{tr("显示全部 {0} 个", [tools.tools.length])}</button>}>
+        {tools.tools.map((tool) => toolName(p, tool.slug)).join(LIST_SEPARATOR)}
+      </MeasuredClamp>
+    </div>,
+  })
+  const showCapabilities = connected ? hasCapabilities : permissions.length > 0
+  if (showCapabilities) rows.push({
+    key: "capabilities",
+    label: tr("能力"),
+    value: connected
+      ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>{tr("已授权 {0} / {1} 项", [granted, permissions.length])}</span>
+          <button type="button" className={cn("rounded-sm text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={onPermissions}>{tr("查看")}</button>
+        </span>
+      : <span>{permissions.map((permission) => capability(permission)[0]).join(LIST_SEPARATOR)}</span>,
+  })
+  rows.push({
+    key: "login",
+    label: tr("登录|连接信息"),
+    value: tr(signInRequired ? "需要|登录" : "不需要|登录"),
+  })
+  const hasRows = rows.length > 0
+  const actions = connected ? headMoreItems && <HeadMore>{headMoreItems}</HeadMore> : connectAction
+  return (
+    <ConnectionInfo name={p.title} status={status} actions={actions} hasRows={hasRows}>
+      {rows.map((row) => <PanelRow key={row.key} className={cn(CONNECTION_ROW, "items-start")}>
+        <span className="text-muted-foreground">{row.label}</span>
+        {row.copyValue !== undefined
+          ? <div className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 flex-1 break-all">{row.value}</span>
+              <Button variant="ghost" size="icon-xs" className="shrink-0 -my-[2px]" aria-label={tr("复制")} onClick={async () => {
+                try { await navigator.clipboard.writeText(row.copyValue!); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
+              }}><Copy /></Button>
+            </div>
+          : typeof row.value === "string" ? <span className="min-w-0 break-all">{row.value}</span> : row.value}
+      </PanelRow>)}
+    </ConnectionInfo>
   )
 }
 
@@ -427,7 +638,7 @@ function SsoBanner({ p, write, busy, onSetup }: { p: Provider; write: boolean; b
     {sso.grant_url && <a className={ICON_LINK} href={sso.grant_url} target="_blank" rel="noopener">{tr("授予登录权限")}<ArrowUpRight data-icon="inline-end" /></a>}
     <a className={ICON_LINK} href={sso.console_url} target="_blank" rel="noopener">{tr("打开开放平台")}<ArrowUpRight data-icon="inline-end" /></a>
   </>
-  const copyRedirect = redirect && <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(sso.redirect_url); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制")}</Button>
+  const copyRedirect = redirect && <Button size="sm" variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(sso.redirect_url); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制")}</Button>
   const panelActions = (copyRedirect || actions) && <>{copyRedirect}{actions}</>
   return (
     <InfoPanel section={tr("登录")} tone={ready ? "ok" : sso.state === "pending" ? "bad" : "info"} title={title} body={body} actions={panelActions}>
@@ -455,11 +666,9 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
   const rows = p.permissions ?? []
   const missing = rows.filter((f) => f.state !== "granted")
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">{tr("{0} 项 · 只能使用已在 {1} 管理后台批准的权限", [rows.length, p.title])}</p>
-        {write && <Button size="sm" variant="ghost" className="ml-auto" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("已在后台授权？重新检测")}</Button>}
-      </div>
+    <Section title={tr("能力")} hint={tr("{0} 项 · 只能使用已在 {1} 管理后台批准的权限", [rows.length, p.title])}
+      action={write && <Button size="sm" variant="ghost" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("已在后台授权？重新检测")}</Button>}>
+      <div className="flex min-w-0 flex-col gap-3">
       {p.grant_all_urls.length > 0 && (
         <InfoPanel tone="warn" title={tr("待批准权限：{0} 项", [missing.length])} body={tr("每个链接都会打开 {0} 管理后台。权限批准后立即生效。", [p.title])}
           actions={p.grant_all_urls.map((g, i) => (
@@ -479,25 +688,75 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
           </PanelRow>
         ))}
       </Panel>
-    </div>
+      </div>
+    </Section>
   )
 }
 
 // Settings edited after connecting: saved by re-running connect with only these fields, which
 // core merges into the row (nothing the connect stored is disturbed).
-function SettingsForm({ p, busy, onSave }: { p: Provider; busy: boolean; onSave: (body: Record<string, string>) => void }) {
+function settingsValue(key: string, raw: string) {
+  const value = raw.trim()
+  if (!value) return key === "url_allow_hosts"
+    ? tr("未设置，不能抓取任何主机")
+    : key === "pkg_allow_names"
+      ? tr("未设置，每次安装都需要审批")
+      : tr("未设置")
+  if (key === "url_allow_hosts" && value === "*") return tr("任意 https 主机")
+  return value.split(",").map((part) => part.trim()).filter(Boolean).join(LIST_SEPARATOR)
+}
+
+function SettingsForm({ p, busy, write, onSave }: {
+  p: Provider
+  busy: boolean
+  write: boolean
+  onSave: (body: Record<string, string>, onSuccess: () => void) => void
+}) {
   const [values, setValues] = React.useState(p.settings_values)
+  const [editing, setEditing] = React.useState<string | null>(null)
+  const [draft, setDraft] = React.useState("")
+  const cancel = () => { setEditing(null); setDraft("") }
+  const save = (event: React.FormEvent<HTMLFormElement>, key: string) => {
+    event.preventDefault()
+    if (busy || draft.trim() === (values[key] ?? "").trim()) return
+    const nextValues = { ...values, [key]: draft.trim() }
+    const body = Object.fromEntries(p.settings_form!.map((setting) => [setting, (nextValues[setting] ?? "").trim()]))
+    onSave(body, () => { setValues(nextValues); cancel() })
+  }
   return (
     <Section title={tr("设置")}>
-        <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSave(Object.fromEntries(p.settings_form!.map((k) => [k, (values[k] ?? "").trim()]))) }}>
-          <FieldGroup>
-            {p.settings_form!.map((k) => <Field key={k}>
-              <FieldLabel htmlFor={`s-${k}`}>{fieldOf(k).label}</FieldLabel>
-              <Input id={`s-${k}`} placeholder={fieldOf(k).placeholder} value={values[k] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
-            </Field>)}
-          </FieldGroup>
-          <Button type="submit" className="w-fit" disabled={busy}>{busy ? tr("保存中…") : tr("保存")}</Button>
-        </form>
+      <Panel>
+        {p.settings_form!.map((key) => {
+          const value = values[key] ?? ""
+          const unchanged = draft.trim() === value.trim()
+          return (
+            <PanelRow key={key} className="gap-3 py-2.5">
+              <span className="w-32 shrink-0 text-muted-foreground">{fieldOf(key).label}</span>
+              {editing === key ? (
+                <form className="flex min-w-0 flex-1 flex-wrap items-center gap-2" onSubmit={(event) => save(event, key)}>
+                  <Input
+                    id={`s-${key}`}
+                    aria-label={fieldOf(key).label}
+                    placeholder={fieldOf(key).placeholder}
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); cancel() } }}
+                    autoFocus
+                    className="min-w-0 flex-1 bg-background"
+                  />
+                  <Button type="submit" disabled={busy || unchanged}>{busy ? tr("保存中…") : tr("保存")}</Button>
+                  <Button type="button" variant="ghost" onClick={cancel}>{tr("取消")}</Button>
+                </form>
+              ) : (
+                <>
+                  <span className={cn("min-w-0 flex-1 break-words", !value.trim() && "text-muted-foreground")}>{settingsValue(key, value)}</span>
+                  {write && <Button size="sm" variant="outline" className="bg-background" disabled={busy} onClick={() => { setDraft(value); setEditing(key) }}>{tr("更改")}</Button>}
+                </>
+              )}
+            </PanelRow>
+          )
+        })}
+      </Panel>
     </Section>
   )
 }
@@ -511,12 +770,12 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
   const names = (repos.data?.repos ?? []).map((r) => typeof r === "string" ? r : r.full_name)
   const save = useMutation({
     mutationFn: (repo: string | null) => api(`/api/${p.id}/default-repo`, { method: "PUT", body: { repo } }),
-    onSuccess: () => { setEditing(false); toast(tr("已保存")) },
+    onSuccess: () => { setEditing(false); toast.success(tr("已保存")) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
   })
   return (
-    <Section title={tr("默认仓库")} hint={tr("没有指明仓库时，Stevin 用这一个。")}>
+    <Section title={tr("默认仓库")}>
       <Panel className="flex min-h-14 flex-wrap items-center gap-2 py-2.5">
         {editing ? <>
           <Input list={`repos-${p.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name" className="max-w-xs bg-background font-mono text-sm dark:bg-background" aria-label={tr("默认仓库")} autoFocus />
@@ -541,6 +800,11 @@ function DefaultRepo({ p, write }: { p: Provider; write: boolean }) {
 
 type ToolSurface = { provider: string; source: "custom" | "default"; tools: { slug: string; description: string; enabled: boolean }[] }
 const TOOLS_SHOWN = 50
+function toolName(p: Provider, slug: string) {
+  const prefix = `${p.id.toUpperCase()}_`
+  const words = (slug.startsWith(prefix) ? slug.slice(prefix.length) : slug).replace(/_/g, " ").toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
 
 // Which of the provider's tools Stevin may call: core's GET /api/{id}/tools is the full
 // surface with the enabled set marked, PUT saves a selection ({ tools: null } is core's default).
@@ -568,7 +832,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
       const tools = now && moved ? now.tools.filter((t) => moved[t.slug] ?? t.enabled).map((t) => t.slug) : null
       return api(`/api/${p.id}/tools`, { method: "PUT", body: { tools } })
     },
-    onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast(tr("已保存")) },
+    onSuccess: async () => { await queries.invalidateQueries({ queryKey: key }); setDraft(null); toast.success(tr("已保存")) },
     onError: (e) => toast.error(errorText(e)),
   })
   const all = React.useMemo(() => query.data?.tools ?? [], [query.data])
@@ -581,8 +845,6 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
     && (!needle || t.slug.toLowerCase().includes(needle) || t.description.toLowerCase().includes(needle)))
   const toggle = (slug: string) => { const next = new Set(on); if (next.has(slug)) next.delete(slug); else next.add(slug); setDraft(next.size === saved.size && [...next].every((x) => saved.has(x)) ? null : next) }
   // GITHUB_CREATE_AN_ISSUE reads as "Create an issue"; the slug itself stays underneath.
-  const prefix = `${p.id.toUpperCase()}_`
-  const nameOf = (slug: string) => { const words = (slug.startsWith(prefix) ? slug.slice(prefix.length) : slug).replace(/_/g, " ").toLowerCase(); return words.charAt(0).toUpperCase() + words.slice(1) }
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {query.isLoading ? <Panel role="status" aria-busy="true" aria-label={tr("正在加载工具…")} className="flex flex-col gap-4 py-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-44 bg-background" /><Skeleton className="h-3 w-80 max-w-full bg-background" /></div><Skeleton className="h-5 w-9 rounded-full bg-background" /></div>)}</Panel>
@@ -609,12 +871,12 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
             </InputGroup>
           </div>
           </div>
-          {shown.length === 0 ? <InlineEmpty>{needle ? tr("没有匹配的工具") : filter === "on" ? tr("还没有启用任何工具") : tr("暂无工具")}</InlineEmpty> : (
+          {shown.length === 0 ? <InlineEmpty>{needle ? tr("没有与「{0}」匹配的工具", [q.trim()]) : filter === "on" ? tr("还没有启用任何工具") : tr("暂无工具")}</InlineEmpty> : (
             <Panel>
               {shown.slice(0, TOOLS_SHOWN).map((t) => (
                 <PanelRow key={t.slug} asChild className="cursor-pointer gap-4 py-3 max-sm:flex-wrap">
                   <label>
-                    <span className="w-48 shrink-0 truncate max-sm:w-[calc(100%-3rem)]">{nameOf(t.slug)}</span>
+                    <span className="w-48 shrink-0 truncate max-sm:w-[calc(100%-3rem)]">{toolName(p, t.slug)}</span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground max-sm:order-3 max-sm:basis-full">{t.slug}{t.description && ` · ${t.description}`}</span>
                     <Switch className="max-sm:ml-auto max-sm:order-2" checked={on.has(t.slug)} disabled={!write || save.isPending} onCheckedChange={() => toggle(t.slug)} aria-label={t.slug} />
                   </label>

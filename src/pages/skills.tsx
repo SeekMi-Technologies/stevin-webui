@@ -6,7 +6,7 @@ import { ArrowUpRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileTex
 import { TopBar } from "@/components/top-bar"
 import { Switch } from "@/components/ui/switch"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { people, skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
@@ -53,10 +53,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
     seed.unshift(skill)
     setItems((all) => [skill, ...all])
     navigate(`skills/${k.id}`)
-    toast(tr("技能已创建"), { description: k.name })
+    toast.success(tr("技能已创建"), { description: k.name })
   }
   if (sub === "new") return <NewSkill taken={items.map((k) => k.id)} onCreate={create} />
-  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const id = `${shown.id}-copy-${n}`; const copy = { ...shown, id, name: id, title: shown.title ? tr("{0}（副本）", [shown.title]) : undefined, on: false, section: "mine" as const, owner: undefined, team: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast(tr("副本已创建，默认停用"), { description: copy.title || copy.name }) }} />
+  if (shown) return <SkillDetail key={shown.id} s={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown.id, p)} onDuplicate={() => { let n = 1; while (seed.some((x) => x.id === `${shown.id}-copy-${n}`)) n++; const id = `${shown.id}-copy-${n}`; const copy = { ...shown, id, name: id, title: shown.title ? tr("{0}（副本）", [shown.title]) : undefined, on: false, section: "mine" as const, owner: undefined, team: false }; seed.unshift(copy); setItems((all) => [copy, ...all]); navigate(`skills/${copy.id}`); toast.success(tr("副本已创建，默认停用"), { description: copy.title || copy.name }) }} />
 
   const renderSection = (section: "team" | "mine" | "others", title: string, rows: Skill[]) => rows.length > 0 && (
     <ListSection id={section} title={title} count={rows.length} action={rows.length > 8 && !tools.searching
@@ -90,7 +90,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
         </ListIcons>
         <Button aria-label={tr("新建技能")} onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>
       </ListToolbar>
-      {tools.searching && !tools.rows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+      {tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {renderSection("team", tr("团队技能"), teamRows)}
           {mineRows.length ? renderSection("mine", tr("我的技能"), mineRows) : !tools.searching && (
@@ -192,14 +192,17 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
     const kept = edit.refs.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), text: r.text }))
     guard.commit(() => onSave({ doc: edit.doc, refs: kept.length, files: kept }))
     setEdit(null)
-    toast(tr("已保存"), { description: s.title || s.name })
+    toast.success(tr("已保存"), { description: s.title || s.name })
   }
+  const personal = s.team === undefined
+    ? s.section === "mine" || s.section === "others"
+    : !s.team
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<>{s.title && <span className="font-mono">{s.name}</span>}{s.perms > 0 && <span>{tr("{0} 项权限", [s.perms])}</span>}{files.length > 0 && <span>{tr("{0} 份补充资料", [files.length])}</span>}</>}
+        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{s.what}</span></>}
         status={{ tone: s.on ? "ok" : "idle", label: s.on ? tr("已启用") : tr("已停用") }}
         actions={<HeadMore>
           <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
@@ -208,7 +211,7 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
         </HeadMore>}
       />
       {!s.on && <InfoPanel title={tr("本工作区已停用")} body={tr("具有技能管理权限的成员启用后，Stevin 才会使用此技能。")} />}
-      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件"), count: 1 + draft.refs.length }]} />
+      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件") }]} />
       {tab === "files" ? (
         <div className="flex flex-col gap-3">
           <FilesEditor key={opened ?? ""} main={draft.doc} onMain={(doc) => setEdit({ ...draft, doc })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading bottomOffset={dirty ? 88 : 0} />
@@ -223,28 +226,27 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
-          <Prop label={tr("标识")}><span className="break-all">{s.id}</span></Prop>
+          <Prop label={tr("来源")}>{personal && s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("本工作区")}</Prop>
           <Prop label={tr("权限")}>
             {s.access.length ? <div className="flex flex-wrap gap-1.5">{s.access.map((a) => <FactTag key={a}><ShieldCheck />{a}</FactTag>)}</div>
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
-          <Prop label={tr("范围|技能")}><span>{s.team ? tr("团队技能") : tr("本工作区")}</span></Prop>
           <Prop label={tr("更新于")}><span className="tabular-nums">{dayOf(new Date(2026, 9, 14 + (s.id.length % 10)), false)}</span></Prop>
         </Facts>
       }>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.what}</p>
-        {files.length > 0 && <Section title={tr("补充资料")} hint={tr("{0} 份，按需读取", [files.length])}>
+        <Section title={tr("技能|技能详情")}>
           <Panel role="list">
-            {files.map((f) => <PanelRow key={f.key} role="listitem" className="p-0">
-              <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(f.name); setTab("files") }}>
+            <PanelRow role="listitem" className="p-0">
+              <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(undefined); setTab("files") }}>
                 <FileText className="size-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 truncate font-mono text-xs">{f.name}</span>
-                {f.name.endsWith(".py") && <FactTag className="bg-background">{tr("沙箱脚本")}</FactTag>}
+                <span className="max-w-[40%] shrink-0 truncate">{s.name}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.what}</span>
                 <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
               </button>
-            </PanelRow>)}
+            </PanelRow>
           </Panel>
-        </Section>}
+        </Section>
       </DetailGrid>}
     </div>
   )

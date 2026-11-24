@@ -54,6 +54,13 @@ const TASK_TONE: Record<TaskStatus, Tone> = {
 const TASK_ICON: Partial<Record<TaskStatus, typeof CircleCheck>> = { review: Hand, queued: Clock }
 
 export function TaskBadge({ status }: { status: TaskStatus }) {
+  // Waiting for you is the one status that asks for something, so it alone sits on a pale amber
+  // pill; -ml-2 keeps its hand in the column of the other statuses' icons.
+  if (status === "review") return (
+    <span className="-ml-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-warning-soft px-2 py-0.5 text-sm text-warning">
+      <Hand aria-hidden="true" className="size-3.5 shrink-0" />{STATUS_LABEL.review}
+    </span>
+  )
   return <StatusBadge tone={TASK_TONE[status]} icon={TASK_ICON[status]}>{STATUS_LABEL[status]}</StatusBadge>
 }
 

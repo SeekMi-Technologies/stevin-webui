@@ -5,8 +5,8 @@ import { CardDescription } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, AudioLines, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, ListTodo, MessagesSquare, Monitor, Plus, X, Zap } from "lucide-react"
-import { toast } from "sonner"
+import { ArrowUpRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
+import { toast } from "@/lib/toast"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -49,7 +49,7 @@ const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] 
   { id: "failed", label: tr("失败"), match: (t: Task) => t.status === "failed" },
   { id: "done", label: tr("已完成"), match: (t: Task) => t.status === "done" },
 ]
-const SOURCE_ICON: Record<string, typeof Zap> = { [ORIGIN_LABEL.agent]: MessagesSquare, [tr("飞书")]: MessagesSquare, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: AudioLines, [tr("GitHub")]: GitBranch }
+const SOURCE_ICON: Record<string, typeof Zap> = { [ORIGIN_LABEL.agent]: MessageCircle, [tr("飞书")]: MessageCircle, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: Mic, [tr("GitHub")]: GitBranch }
 const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"].map((model) => ({ value: model, label: model }))]
 const currentUser = people.find((member) => member.role === "owner") ?? people[0]
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
@@ -298,7 +298,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
     onSuccess: (result, { task, ok }) => {
       closeTask()
-      toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
+      toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
@@ -308,11 +308,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
     if (live) { decision.mutate({ task, ok, remember }); return }
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     closeTask()
-    toast(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
+    toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
   }
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
-    onSuccess: (_, body) => { setCreating(false); setFilter("all"); toast(tr("任务已启动"), { description: body.title }) },
+    onSuccess: (_, body) => { setCreating(false); setFilter("all"); toast.success(tr("任务已启动"), { description: body.title }) },
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
   })
@@ -423,14 +423,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
         ) : live && !feed.data ? (
           <ListSkeleton />
         ) : total === 0 ? (
-          <PageEmpty icon={<ListTodo />} title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
+          <PageEmpty title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
             {mayCreate && <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>}
-            <Button variant="secondary" asChild><a href="/live"><AudioLines data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+            <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
-        ) : !tools.rows.length ? (tools.searching ? <NoMatch onClear={() => tools.setQ("")} /> :
-          <PageEmpty icon={<ListTodo />} title={tr("此分类下没有任务")} description={tr("切换分类查看其他任务。")} />
+        ) : !tools.rows.length ? (tools.searching ? <NoMatch>{live ? tr("这一页没有与「{0}」匹配的任务", [tools.q.trim()]) : tr("没有与「{0}」匹配的任务", [tools.q.trim()])}</NoMatch> :
+          <PageEmpty title={tr("此分类下没有任务")} description={tr("切换分类查看其他任务。")} />
         ) : (
         // No column heads, as on every other list: the heads stay for screen readers. On a phone the
         // row leads with a 16px status mark instead of the 36px tile, so the rule starts under the title.
@@ -450,8 +450,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const row = (t: Task, nested = false) => {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
                 return (
-                  <OpenableTableRow key={t.id} className={cn(t.status === "review" && "[&>td:first-child]:shadow-[inset_2px_0_0_color-mix(in_oklab,var(--warning)_55%,transparent)]", nested && NESTED)} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
-                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! tabular-nums" title={`${t.day} ${t.time}`}>{brief(`${t.day} ${t.time}`)}<span className="sm:hidden"> · {STATUS_LABEL[t.status]}</span></span>} /></TableCell>
+                  <OpenableTableRow key={t.id} className={cn(nested && NESTED)} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
+                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! tabular-nums" title={`${t.day} ${t.time}`}>{brief(`${t.day} ${t.time}`)}<span className={cn("sm:hidden", t.status === "review" && "text-warning")}> · {STATUS_LABEL[t.status]}</span></span>} /></TableCell>
                     <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status={t.status} /></TableCell>
                     <TableCell>
                       <RowMenu items={[
@@ -533,7 +533,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 a phone the facts go under the part. */}
             {taskOpen.goal || taskOpen.steps.length > 0 ? (
               <DetailTabs className="mx-6 shrink-0 max-sm:mx-4" value={tab} onValueChange={(v) => setPart({ of: openKey!, tab: v })} label={tr("任务")}
-                tabs={[{ id: "overview" as const, label: tr("概况") }, ...(taskOpen.goal ? [{ id: "goal" as const, label: tr("目标") }] : []), ...(taskOpen.steps.length ? [{ id: "steps" as const, label: tr("步骤"), count: taskOpen.steps.length }] : [])]} />
+                tabs={[{ id: "overview" as const, label: tr("概况") }, ...(taskOpen.goal ? [{ id: "goal" as const, label: tr("目标") }] : []), ...(taskOpen.steps.length ? [{ id: "steps" as const, label: tr("步骤") }] : [])]} />
             ) : <div className="mx-6 shrink-0 border-b max-sm:mx-4" />}
             <ScrollBox className="min-h-0 flex-1">
               <div className="grid items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
@@ -633,7 +633,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 </>
               ) : (
                 <>
-                  {taskOpen.result && <Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
+                  {taskOpen.result && <Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast.success(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
                   {mayCreate && <Button variant="secondary" onClick={() => { closeTask(); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
                 </>
               )}
@@ -670,7 +670,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               seed.unshift(task)
               setItems((all) => all.includes(task) ? [...all] : [task, ...all])
               setCreating(false)
-              toast(tr("任务已启动"), { description: taskTitle })
+              toast.success(tr("任务已启动"), { description: taskTitle })
             }}
           >
             <FieldGroup className="gap-4">
@@ -717,7 +717,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               </div></>}
               <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
                 <CollapsibleTrigger asChild>
-                  <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit justify-start gap-2 px-0">
+                  <Button type="button" variant="ghost" size="sm" className="w-fit justify-start gap-2">
                     <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", moreOpen && "rotate-90")} />
                     {tr("更多选项")}
                   </Button>

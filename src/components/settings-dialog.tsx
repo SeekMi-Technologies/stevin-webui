@@ -8,9 +8,9 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, Copy, CreditCard, Gauge, Check, LogOut, AudioLines, Mic, MessageSquare, Palette, Pencil, Search, Sparkles, User, X } from "lucide-react"
+import { Briefcase, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Pencil, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -40,7 +40,7 @@ import { lazyPage } from "@/lib/lazy-page"
 import { logout } from "@/lib/auth-api"
 import { api, ApiError, errorText } from "@/lib/api"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
-import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel } from "@/lib/timezones"
+import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -48,19 +48,19 @@ import { Skeleton } from "@/components/ui/skeleton"
 // `find` is what a section holds, so the search reaches a setting by its own name.
 const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
   [
-    { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("你的时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
-    { id: "workspace", label: tr("工作区"), icon: Building2, find: [tr("工作区名称"), tr("工作区地址"), tr("默认时区")] },
+    { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
+    { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")] },
     { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
     { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
   ],
   [
-    { id: "appearance", label: tr("外观"), icon: Palette, find: [tr("主题"), tr("语言")] },
-    { id: "models", label: tr("默认模型"), icon: Sparkles, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
-    { id: "identities", label: tr("聊天身份"), icon: MessageSquare, find: [tr("飞书"), "WhatsApp", tr("电话")] },
+    { id: "appearance", label: tr("外观"), icon: Sun, find: [tr("主题"), tr("语言")] },
+    { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
+    { id: "identities", label: tr("聊天身份"), icon: MessageCircle, find: [tr("飞书"), "WhatsApp", tr("电话")] },
   ],
   [
     { id: "voice", label: tr("通话设置"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
-    { id: "voice-prompts", label: tr("语音提示词"), icon: AudioLines, find: [tr("人设"), tr("转交规则")] },
+    { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")] },
   ],
 ]
 
@@ -151,6 +151,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
             <InputGroup className="max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
+              {q && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("清除搜索")} onClick={() => { setQ(""); searchInput.current?.focus() }}><X /></InputGroupButton></InputGroupAddon>}
             </InputGroup>
             <div className="flex flex-col gap-2 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
@@ -159,14 +160,14 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                   <div className="flex flex-col gap-0.5 max-md:contents">
                     {g.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
-                        className={cn("h-8 justify-start gap-2 px-2.5! font-normal max-md:gap-1.5", section === s.id && "bg-accent")}>
-                        <s.icon data-icon="inline-start" />{s.label}
+                        className={cn("h-8 justify-start gap-2 px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-accent font-medium text-foreground")}>
+                        <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-[18px]" />{s.label}
                       </Button>
                     ))}
                   </div>
                 </React.Fragment>
               ))}
-              {!groups.length && <NoMatch inCard searchOnly className="pt-[clamp(3rem,10svh,6rem)]" onClear={() => { setQ(""); searchInput.current?.focus() }} />}
+              {!groups.length && <NoMatch className="pt-8">{tr("没有与「{0}」匹配的设置", [q.trim()])}</NoMatch>}
             </div>
           </nav>
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>
@@ -262,11 +263,11 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
     const invalid = validate?.(draft)
     if (invalid) { setError(invalid); return }
     const saved = onSave(type === "password" ? draft : draft.trim())
-    if (!saved) { finish(); toast(tr("已保存")); return }
+    if (!saved) { finish(); toast.success(tr("已保存")); return }
     // A save that goes to core keeps the row open until core answers, and shows its refusal.
     setSaving(true)
     // The row stays locked until core answers, so a later edit can't be cleared by this one.
-    saved.then(() => { if (activeRef.current === id) finish(); toast(tr("已保存")) }, (e: unknown) => setError(errorText(e))).finally(() => setSaving(false))
+    saved.then(() => { if (activeRef.current === id) finish(); toast.success(tr("已保存")) }, (e: unknown) => setError(errorText(e))).finally(() => setSaving(false))
   }}>
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -282,20 +283,20 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
   </form>
 }
 
-function ConfirmSetting<T extends string | boolean>({ label, description, value, display, onSave, children, immediate = false, quiet = false }: {
-  label: string; description?: string; value: T; display: (v: T) => string; onSave: (v: T) => void; immediate?: boolean; quiet?: boolean
+function ConfirmSetting<T extends string | boolean>({ label, description, hint, value, display, onSave, children, immediate = false, quiet = false }: {
+  label: string; description?: string; hint?: string; value: T; display: (v: T) => string; onSave: (v: T) => void; immediate?: boolean; quiet?: boolean
   children: (value: T, select: (v: T) => void) => React.ReactNode
 }) {
   const session = React.useContext(EditContext)!
   const [pending, setPending] = React.useState<{ value: T } | null>(null)
   return <>
-    <SettingRow label={label} description={description} inline={typeof value === "boolean"}>
-      {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); if (!quiet) toast(tr("已保存")) } else setPending({ value: next }) }) })}
+    <SettingRow label={label} description={description} hint={hint} inline={typeof value === "boolean"}>
+      {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); if (!quiet) toast.success(tr("已保存")) } else setPending({ value: next }) }) })}
     </SettingRow>
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>{tr("确认修改{0}？", [label])}</AlertDialogTitle><AlertDialogDescription>{pending && tr("将「{0}」从「{1}」改为「{2}」。", [label, display(value), display(pending.value)])}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>{tr("取消")}</AlertDialogCancel><AlertDialogAction onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>{tr("取消")}</AlertDialogCancel><AlertDialogAction onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </>
@@ -309,7 +310,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1)}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
       {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
-      <ZoneSetting label={tr("你的时区")} description={tr("Stevin 按这个时区理解你说的「明天」「下午 3 点」。没选时用工作区的默认时区。")} value={data.zone} fallback={tr("跟随工作区：{0}", [zoneLabel(data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone)])} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
+      <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
     </Block>
     <Block title={tr("登录凭据")}>
       <TextSetting id="s-email" label={tr("工作邮箱")} value={data.email} type="email" onSave={(email) => setData((d) => ({ ...d, email }))} validate={(v) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tr("请输入有效的邮箱地址。") : undefined} />
@@ -322,7 +323,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   if (id === "workspace") return <Block title={tr("工作区")} description={tr("名称和地址的修改对整个工作区生效。")}>
     <TextSetting id="s-org" label={tr("工作区名称")} value={data.org} onSave={(org) => setData((d) => ({ ...d, org }))} validate={(v) => !v.trim() ? tr("请输入工作区名称。") : undefined} />
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
-    <ZoneSetting label={tr("默认时区")} description={tr("没选自己时区的成员按这个时区。")} value={data.orgZone} fallback={tr("部署默认：{0}", [zoneLabel("America/Los_Angeles")])} onSave={(orgZone) => setData((d) => ({ ...d, orgZone }))} />
+    <ZoneSetting hint={tr("成员没选自己的时区时用这个。")} value={data.orgZone} tag={tr("部署默认|时区")} zone={"America/Los_Angeles"} onSave={(orgZone) => setData((d) => ({ ...d, orgZone }))} />
   </Block>
   if (id === "plan") return <section className="flex flex-col gap-3"><BlockHead title={tr("套餐")} description={tr("对整个工作区生效。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><PlanPage /></React.Suspense></section>
   if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense></section>
@@ -352,12 +353,15 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   return null
 }
 
-// A timezone picker: DEFAULT_ZONE means "not chosen", shown as `fallback`.
-function ZoneSetting({ label, description, value, fallback, onSave }: { label: string; description: string; value: string; fallback: string; onSave: (v: string) => void }) {
-  const options = React.useMemo(() => [{ value: DEFAULT_ZONE, label: fallback }, ...zoneChoices(value === DEFAULT_ZONE ? null : value)], [fallback, value])
-  const display = (v: string) => options.find((o) => o.value === v)?.label ?? v
-  return <ConfirmSetting immediate quiet label={label} description={description} value={value} display={display} onSave={onSave}>
-    {(v, select) => <MenuSelect value={v} onValueChange={select} label={label} className={SETTING_CONTROL} options={options} />}
+// A timezone picker: DEFAULT_ZONE means "not chosen", shown as the configured fallback.
+function ZoneSetting({ hint, value, tag, zone, onSave }: { hint: string; value: string; tag: string; zone: string; onSave: (v: string) => void }) {
+  const options = React.useMemo(() => [
+    { value: DEFAULT_ZONE, label: <span className="whitespace-nowrap">{zoneLabel(zone)}<span className="ml-2 text-xs text-muted-foreground">{tag}</span></span>, selected: zoneName(zone) },
+    ...zoneChoices(value === DEFAULT_ZONE ? null : value).map((o) => ({ ...o, selected: zoneName(o.value) })),
+  ], [tag, zone, value])
+  const display = (v: string) => zoneName(v === DEFAULT_ZONE ? zone : v)
+  return <ConfirmSetting immediate quiet label={tr("时区")} hint={hint} value={value} display={display} onSave={onSave}>
+    {(v, select) => <MenuSelect value={v} onValueChange={select} label={tr("时区")} className={SETTING_CONTROL} align="end" contentClassName="w-auto max-w-[calc(100vw-2rem)]" options={options} />}
   </ConfirmSetting>
 }
 
@@ -378,7 +382,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     mutationFn: (body: { email?: string; password?: string }) => api("/api/account/credentials", { method: "POST", body }),
     onSuccess: (_, body) => {
       // A new password signs every session out, this one too.
-      if (body.password) { session.close(); toast(tr("密码已修改，请重新登录")); window.setTimeout(() => window.location.assign("/login"), 800); return }
+      if (body.password) { session.close(); toast.success(tr("密码已修改，请重新登录")); window.setTimeout(() => window.location.assign("/login"), 800); return }
       void queries.invalidateQueries({ queryKey: ["account"] })
       void queries.invalidateQueries({ queryKey: ["me"] })
     },
@@ -391,7 +395,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
   const orgZone = me.org_timezone || me.default_timezone || "America/Los_Angeles"
   const model = useMutation({
     mutationFn: ({ kind, value }: { kind: ModelKind; value: string }) => api(MODEL_ENDPOINT[kind], { method: "PUT", body: { model: value === DEFAULT_MODEL ? null : value } }),
-    onSuccess: () => { toast(tr("已保存")); void queries.invalidateQueries({ queryKey: ["account"] }) },
+    onSuccess: () => { toast.success(tr("已保存")); void queries.invalidateQueries({ queryKey: ["account"] }) },
     onError: (e) => toast.error(errorText(e)),
   })
   if (error) return <p className="text-sm text-destructive">{errorText(error)}</p>
@@ -405,7 +409,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <SettingRow inline label={tr("你的名字")}><ValueText>{name || "—"}</ValueText></SettingRow>
       <SettingRow inline label={tr("角色")}><Badge variant="secondary">{role}</Badge></SettingRow>
-      <ZoneSetting label={tr("你的时区")} description={tr("Stevin 按这个时区理解你说的「明天」「下午 3 点」。没选时用工作区的默认时区。")} value={me.user.timezone || DEFAULT_ZONE} fallback={tr("跟随工作区：{0}", [zoneLabel(orgZone)])} onSave={(value) => zone.mutate({ scope: "personal", value })} />
+      <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={me.user.timezone || DEFAULT_ZONE} tag={tr("跟随工作区|时区")} zone={orgZone} onSave={(value) => zone.mutate({ scope: "personal", value })} />
     </Block>
     <Block title={tr("登录凭据")} description={account.must_change_password ? tr("首次登录请先设置自己的密码。") : undefined}>
       <TextSetting id="s-email" label={tr("工作邮箱")} value={person?.email ?? ""} type="email" onSave={(email) => credentials.mutateAsync({ email })} validate={(v) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tr("请输入有效的邮箱地址。") : undefined} />
@@ -419,8 +423,8 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     <SettingRow inline label={tr("工作区名称")}><ValueText>{me.org_name || "—"}</ValueText></SettingRow>
     <SettingRow inline label={tr("工作区地址")}><ValueText>{window.location.host}</ValueText></SettingRow>
     {can("models:write")
-      ? <ZoneSetting label={tr("默认时区")} description={tr("没选自己时区的成员按这个时区。")} value={me.org_timezone || DEFAULT_ZONE} fallback={tr("部署默认：{0}", [zoneLabel(me.default_timezone || "America/Los_Angeles")])} onSave={(value) => zone.mutate({ scope: "org", value })} />
-      : <SettingRow inline label={tr("默认时区")} description={tr("没选自己时区的成员按这个时区。")}><ValueText>{zoneLabel(orgZone)}</ValueText></SettingRow>}
+      ? <ZoneSetting hint={tr("成员没选自己的时区时用这个。")} value={me.org_timezone || DEFAULT_ZONE} tag={tr("部署默认|时区")} zone={me.default_timezone || "America/Los_Angeles"} onSave={(value) => zone.mutate({ scope: "org", value })} />
+      : <SettingRow inline label={tr("时区")} hint={tr("成员没选自己的时区时用这个。")}><ValueText>{zoneName(orgZone)}</ValueText></SettingRow>}
   </Block>
   if (id === "models") {
     const m = account.models
@@ -500,12 +504,12 @@ function PhoneRow() {
   const pending = retype ? null : challenge ?? status.data?.pending_challenge_id ?? null
   const check = useMutation({
     mutationFn: () => api("/api/account/phone/check", { method: "POST", body: { challenge_id: pending, code: code.trim() } }),
-    onSuccess: () => { setChallenge(null); setPhone(""); setCode(""); toast(tr("电话号码已绑定")); void refresh() },
+    onSuccess: () => { setChallenge(null); setPhone(""); setCode(""); toast.success(tr("电话号码已绑定")); void refresh() },
     onError: (e) => toast.error(phoneError(e)),
   })
   const unbind = useMutation({
     mutationFn: () => api("/api/account/phone/unbind", { method: "POST", body: {} }),
-    onSuccess: () => { setChallenge(null); toast(tr("已解绑")); void refresh() },
+    onSuccess: () => { setChallenge(null); toast.success(tr("已解绑")); void refresh() },
     onError: (e) => toast.error(phoneError(e)),
   })
   const s = status.data
@@ -538,7 +542,7 @@ function MicPermission() {
   }, [])
   const ask = async () => {
     try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); setState("granted") }
-    catch { setState("denied"); toast.error(tr("没能打开麦克风。请在浏览器里允许使用麦克风。")) }
+    catch { setState("denied"); toast.error(tr("没能打开麦克风"), { description: tr("请在浏览器里允许使用麦克风") }) }
   }
   return (
     <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始通话时浏览器会询问，也可以现在先允许。")}>
@@ -558,7 +562,7 @@ function LiveQr({ url }: { url: string }) {
           <span className="text-sm">{tr("实时对话")}</span>
           <span className="truncate text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
         </div>
-        <Button variant="secondary" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
+        <Button variant="secondary" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast.success(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
       </div>
     </Block>
   )

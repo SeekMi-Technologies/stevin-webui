@@ -1,3 +1,5 @@
+import { tr } from "@/i18n"
+
 // GET /api/integrations[/{provider}] (core console/api.py _provider_status) and the shapes the
 // integration page reads from it. Writes: POST /api/{p}/connect|disconnect|publish|sso,
 // POST /api/{p}/permissions/probe, GET /api/{p}/repos, PUT /api/{p}/default-repo.
@@ -6,6 +8,20 @@ export type FeatureRow = { key: string; title: string; enables: string; scopes: 
 export type GrantLink = { url: string; titles: string[]; count: number }
 export type PublishState = "unpublished" | "review_pending" | "unverified" | "failed" | "live"
 export type SsoState = "setup" | "pending" | "manual" | "ready"
+
+export type AuthorizationFlow =
+  | { type: "none" }
+  | { type: "link"; providerId?: string }
+  | { type: "form"; fields: string[] }
+
+export function authorizationOf(flow: AuthorizationFlow, separator: string): { label: string; signInRequired: boolean } {
+  if (flow.type === "none") return { label: tr("不需要"), signInRequired: false }
+  if (flow.type === "form") return { label: tr("填写 {0}", [flow.fields.join(separator)]), signInRequired: true }
+  return {
+    label: flow.providerId === "slack" ? tr("所有者在 Slack 中授权") : tr("需要登录授权"),
+    signInRequired: true,
+  }
+}
 
 export type Provider = {
   id: string
@@ -47,8 +63,8 @@ export type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
 export function stateOf(p: Provider, label: (zh: string) => string): { tone: Tone; label: string } {
   const s = p.session
   if (s?.state === "error") return { tone: "bad", label: label("需要处理") }
-  if (p.connected && (p.kind !== "channel" || p.running)) return { tone: "ok", label: label(p.kind === "channel" ? "已连接 · 在线" : "已连接") }
-  if (p.connected) return { tone: "running", label: label("已连接 · 启动中") }
+  if (p.connected && (p.kind !== "channel" || p.running)) return { tone: "ok", label: label("已连接") }
+  if (p.connected) return { tone: "running", label: label("连接中…") }
   if (s && (s.state === "starting" || s.state === "pending" || s.state === "committing")) return { tone: "running", label: label("连接中…") }
   return { tone: "idle", label: label("未连接") }
 }

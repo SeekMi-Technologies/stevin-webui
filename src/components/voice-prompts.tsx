@@ -6,7 +6,7 @@
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, Copy, FileText, LockKeyhole, Maximize2, Monitor, Pencil, Phone, Plus, X } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -273,12 +273,12 @@ function PromptForm({ audience, head, view, reload }: { audience: Audience; head
   }
   const save = useMutation({
     mutationFn: (patch: Partial<Draft>) => api<SavedPrompt>(`/api/voice/prompts/${audience}`, { method: "PUT", body: { ...toSpec({ ...draft, ...patch }), expected_revision: view.revision } }),
-    onSuccess: (next) => { toast(tr("已保存,对新通话生效")); saved(next) },
+    onSuccess: (next) => { toast.success(tr("已保存,对新通话生效")); saved(next) },
     onError: fail,
   })
   const reset = useMutation({
     mutationFn: () => api<SavedPrompt>(`/api/voice/prompts/${audience}/reset`, { method: "POST", body: { expected_revision: view.revision } }),
-    onSuccess: (next) => { toast(tr("已恢复默认")); saved(next) },
+    onSuccess: (next) => { toast.success(tr("已恢复默认")); saved(next) },
     onError: fail,
   })
 

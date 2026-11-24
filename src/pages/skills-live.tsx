@@ -5,7 +5,7 @@
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, ChevronRight, Code, CirclePause, CirclePlay, Eye, FileText, History, Lightbulb, Plus, Power, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
@@ -28,7 +28,7 @@ import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
 import { When } from "@/components/when"
-import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
+import { cn, ICON_LINK, MUTED_LINK, WRAP_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -36,6 +36,17 @@ import { ScrollBox } from "@/components/scroll-box"
 
 const skillQuery = (id: { publisher: string; name: string }, owner: string) => ({ queryKey: ["skills", "one", id.publisher, id.name, owner, lang], queryFn: () => api<SkillDetail>(`${skillApi(id, owner)}${owner ? "&" : "?"}lang=${lang}`) })
 const ownerParam = () => new URLSearchParams(window.location.search).get("owner") ?? ""
+const githubSource = (url: string) => {
+  try {
+    const parsed = new URL(url)
+    if (parsed.hostname !== "github.com") return null
+    const [owner, repo, ...path] = parsed.pathname.split("/").filter(Boolean)
+    if (!owner || !repo) return null
+    return { repo: `${owner}/${repo}`, url: path.length ? url : `https://github.com/${owner}/${repo}` }
+  } catch {
+    return null
+  }
+}
 
 // A write core answers with 428 needs the person to confirm what it ships (.py helpers that run
 // in every member's sandbox): ask, then send it again with confirm_code.
@@ -90,13 +101,13 @@ function LiveSkillList() {
   const counts = useCustomizeCounts()
   const toggle = useMutation({
     mutationFn: (s: SkillRow) => api(`${skillApi(s)}/enabled`, { method: "PUT", body: { enabled: !s.enabled } }),
-    onSuccess: (_, s) => toast(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
+    onSuccess: (_, s) => toast.success(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
   })
   const sync = useMutation({
     mutationFn: () => api<{ sha: string }>("/api/skills/sync", { method: "POST" }),
-    onSuccess: () => toast(tr("已同步，技能都是最新的")),
+    onSuccess: () => toast.success(tr("已同步，技能都是最新的")),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
   })
@@ -143,10 +154,10 @@ function LiveSkillList() {
         {can("skills:write") && <Button aria-label={tr("新建技能")} onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>}
       </ListToolbar>
       {!data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
-        <PageEmpty icon={<Lightbulb />} title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
+        <PageEmpty title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
           {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
         </PageEmpty>
-      ) : tools.searching && !tools.rows.length ? <NoMatch onClear={() => tools.setQ("")} /> : (
+      ) : tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {renderSection("team", tr("团队技能"))}
           {sectionRows("mine").length ? renderSection("mine", tr("我的技能")) : !tools.searching && (
@@ -155,7 +166,7 @@ function LiveSkillList() {
             </ListSection>
           )}
           {renderSection("others", tr("成员的技能"))}
-          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", TEXT_LINK)} href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
+          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", MUTED_LINK)} href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
         </div>
       )}
     </div>
@@ -169,6 +180,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   const owner = ownerParam()
   const id = { publisher, name }
   const detail = useQuery(skillQuery(id, owner))
+  const skillsIndex = useQuery(skillsListQuery(lang))
   const refresh = () => queries.invalidateQueries({ queryKey: ["skills"] })
   const consent = useConsent()
   const [edit, setEdit] = React.useState<{ content: string; refs: { key: number; name: string; text: string }[] } | null>(null)
@@ -185,7 +197,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   const guard = useDraftGuard(dirty)
   const act = useMutation({
     mutationFn: ({ path, method = "POST", body }: { path: string; method?: "POST" | "PUT" | "DELETE"; body?: unknown; done?: string }) => api(path, { method, body }),
-    onSuccess: (_, { done }) => { if (done) toast(done) },
+    onSuccess: (_, { done }) => { if (done) toast.success(done) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
   })
@@ -200,7 +212,11 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   )
   if (!s) return <DetailSkeleton />
   const personal = s.publisher === "person"
+  const personalOwner = s.owner || owner
   const current = s.revisions.find((r) => r.active)
+  const github = githubSource(s.url)
+  const repo = skillsIndex.data?.repo.replace(/^github\.com\//, "") || github?.repo
+  const repositoryUrl = github?.url || (repo ? `https://github.com/${repo}` : undefined)
   // Another member's personal skill (?owner=): core reads, edits and publishes it for an
   // administrator, but its switch, rollback, unpin and delete only address the caller's own —
   // offering them here would act on the administrator's skill of the same name.
@@ -210,12 +226,12 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
     const refs = Object.fromEntries(edit.refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
     consent.guard(
       (confirm) => api<SkillRow>(skillApi(s, owner), { method: "PUT", body: { content: edit.content, refs, confirm_code: confirm } }),
-      () => { guard.commit(() => setEdit(null)); toast(tr("已保存"), { description: tr("已存为新版本并立即生效。") }); void refresh() },
+      () => { guard.commit(() => setEdit(null)); toast.success(tr("已保存"), { description: tr("已存为新版本并立即生效。") }); void refresh() },
     )
   }
   const publish = () => consent.guard(
     (confirm) => api<SkillRow>(`${skillApi(s)}/publish${owner ? `?owner=${encodeURIComponent(owner)}` : ""}`, { method: "POST", body: { confirm_code: confirm } }),
-    (row) => { toast(tr("已发布为团队技能"), { description: row.name }); void refresh(); navigate(`skills/${skillPath(row)}`) },
+    (row) => { toast.success(tr("已发布为团队技能"), { description: row.name }); void refresh(); navigate(`skills/${skillPath(row)}`) },
   )
 
   return (
@@ -223,7 +239,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<>{s.title && <span className="font-mono">{s.name}</span>}{s.scopes.length > 0 && <span>{tr("{0} 项权限", [s.scopes.length])}</span>}{s.ref_files.length > 0 && <span>{tr("{0} 份补充资料", [s.ref_files.length])}</span>}</>}
+        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{s.blurb}</span></>}
         status={{ tone: s.enabled ? "ok" : "idle", label: tr(s.enabled ? "已启用" : "已停用") }}
         actions={s.writable ? <>
           <HeadMore>
@@ -237,7 +253,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       />
       {!s.enabled && <InfoPanel title={tr("本工作区已停用")} body={tr("具有技能管理权限的成员启用后，Stevin 才会使用此技能。")} />}
       {/* 概况 is what the skill is and what it may touch; 文件 is what Stevin reads, and where it is edited: no separate edit state. */}
-      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件"), count: 1 + draft.refs.length }]} />
+      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件") }]} />
       {tab === "files" ? (
         s.writable && s.content ? (
           <div className="flex flex-col gap-3">
@@ -257,29 +273,33 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
-          <Prop label={tr("标识")}><span className="break-all">{s.publisher}/{s.name}</span></Prop>
+          <Prop label={tr("来源")}>{personal
+            ? personalOwner ? <span>{tr("{0} 的个人技能", [personalOwner])}</span> : <span>{tr("本工作区")}</span>
+            : repositoryUrl && repo
+              ? <a className={WRAP_LINK} href={repositoryUrl} target="_blank" rel="noopener"><span>github.com/{repo.slice(0, repo.lastIndexOf("/") + 1)}</span><span className="whitespace-nowrap">{repo.slice(repo.lastIndexOf("/") + 1)}<ArrowUpRight /></span></a>
+              : <span>{tr("本工作区")}</span>}
+          </Prop>
           <Prop label={tr("权限")}>
             {s.scopes.length ? <div className="flex flex-wrap gap-1.5">{s.scopes.map((a) => <FactTag key={a} className="font-mono"><ShieldCheck />{a}</FactTag>)}</div>
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
-          <Prop label={tr("范围|技能")}><span>{personal ? tr("个人技能") : tr("团队技能")}</span></Prop>
-          {current && <Prop label={tr("当前版本")}><span>{current.revision.slice(0, 10)}</span><When value={current.created} none={current.created} className="text-xs text-muted-foreground tabular-nums" /></Prop>}
+          {current && <Prop label={tr("版本")}><span className="whitespace-nowrap"><span className="font-mono">{current.revision.slice(0, 10)}</span> <span className="text-xs text-muted-foreground">(<When value={current.created} none={current.created} dateOnly className="text-muted-foreground tabular-nums" />)</span></span></Prop>}
           {s.required_by.length > 0 && <Prop label={tr("被这些依赖")}><div className="flex flex-wrap gap-1.5">{s.required_by.map((n) => <FactTag key={n}>{n}</FactTag>)}</div></Prop>}
         </Facts>
       }>
           {s.blurb && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.blurb}</p>}
-          {s.ref_files.length > 0 && <Section title={tr("补充资料")} hint={tr("{0} 份，按需读取", [s.ref_files.length])}>
+          <Section title={tr("技能|技能详情")}>
             <Panel role="list">
-              {s.ref_files.map((f) => <PanelRow key={f.name} role="listitem" className="p-0">
-                <button type="button" className="group/file flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(f.name); setTab("files") }}>
+              <PanelRow role="listitem" className="p-0">
+                <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(undefined); setTab("files") }}>
                   <FileText className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 truncate font-mono text-xs">{f.name}</span>
-                  {f.name.endsWith(".py") && <FactTag className="bg-background">{tr("沙箱脚本")}</FactTag>}
+                  <span className="max-w-[40%] shrink-0 truncate">{s.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.blurb}</span>
                   <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
                 </button>
-              </PanelRow>)}
+              </PanelRow>
             </Panel>
-          </Section>}
+          </Section>
           {s.revisions.length > 1 && <Section title={tr("版本")} hint={tr("{0} 个", [s.revisions.length])}>
             <Panel role="list">
               {(allRevisions ? s.revisions : s.revisions.slice(0, REVISIONS_SHOWN)).map((r) => <PanelRow key={r.revision} role="listitem">
@@ -441,7 +461,7 @@ function LiveNewSkill() {
     const files = Object.fromEntries(refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
     consent.guard(
       (confirm) => api<SkillRow>("/api/skills", { method: "POST", body: { content, refs: files, team, confirm_code: confirm } }),
-      (row) => guard.commit(() => { toast(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`) }),
+      (row) => guard.commit(() => { toast.success(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`) }),
     )
   }
   return (
