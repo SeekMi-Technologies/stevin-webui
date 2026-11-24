@@ -33,7 +33,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Textarea } from "@/components/ui/textarea"
 import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
-import { api, ApiError, errorText } from "@/lib/api"
+import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
+import { zoneLabel } from "@/lib/timezones"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
@@ -323,7 +324,7 @@ function LiveAutomation({ id }: { id: string }) {
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
           <Prop label={tr("上次触发")}><When value={a.last_run_at} none={tr("还没运行过")} /></Prop>
-          {a.triggers.some((t) => t.type === "schedule") && <Prop label={tr("时区")}><span>{a.triggers.map((t) => t.type === "schedule" ? zoneOf(String((t as { rrule: string }).rrule)) : null).filter(Boolean).join("、")}</span></Prop>}
+          {a.triggers.some((t) => t.type === "schedule") && <Prop label={tr("时区")}><span>{a.triggers.map((t) => t.type === "schedule" ? zoneOf(String((t as { rrule: string }).rrule)) : null).filter((z): z is string => !!z).map(zoneLabel).join("、")}</span></Prop>}
           <Prop label={tr("模型")}><span>{a.model_display_name}{a.model_uses_default && <span className="text-muted-foreground"> · {tr("跟随默认")}</span>}{!a.model_available && <span className="text-destructive"> · {tr("不可用")}</span>}</span></Prop>
           <Prop label={tr("可用的 MCP")}>
             {a.mcp_scope === null ? <span className="text-muted-foreground">{tr("所有已接入的")}</span>
@@ -424,14 +425,16 @@ type Draft =
   | { key: number; type: "custom" }
   | { key: number; type: "feishu_base"; base: string; table: string; watched_field: string; extra: Record<string, unknown> }
 let draftKey = 1
-const draftOf = (t: CoreTrigger): Draft => {
+const draftOf = (t: CoreTrigger, zone: string): Draft => {
   const key = draftKey++
-  if (t.type === "schedule") { const rrule = String((t as { rrule: string }).rrule); return { key, type: "schedule", schedule: parseRule(rrule), rrule, tz: zoneOf(rrule) ?? localZone() } }
+  if (t.type === "schedule") { const rrule = String((t as { rrule: string }).rrule); return { key, type: "schedule", schedule: parseRule(rrule), rrule, tz: zoneOf(rrule) ?? zone } }
   if (t.type === "github") { const g = t as { repo: string; event: string; action?: string }; return { key, type: "github", repo: g.repo, event: g.event, action: g.action ?? "" } }
   if (t.type === "feishu_base") { const { base, table, watched_field, ...extra } = t as { base: string; table: string; watched_field: string }; return { key, type: "feishu_base", base, table, watched_field, extra } }
   return { key, type: "custom" }
 }
-const blankSchedule = (): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", days: [1], date: 1, time: "09:00" }, rrule: "", tz: localZone() })
+// A new schedule runs on the zone core reads the person's clock in: their own, else the org's.
+const zoneFor = (me: Me) => me.user.timezone || me.org_timezone || me.default_timezone || localZone()
+const blankSchedule = (zone: string): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", days: [1], date: 1, time: "09:00" }, rrule: "", tz: zone })
 const toCore = (d: Draft): CoreTrigger =>
   d.type === "schedule" ? { type: "schedule", rrule: d.schedule ? buildRule(d.schedule, d.tz) : d.rrule.trim() }
     : d.type === "github" ? { type: "github", repo: d.repo.trim(), event: d.event.trim(), ...(d.action.trim() ? { action: d.action.trim() } : {}) }
@@ -442,12 +445,13 @@ const DEFAULT_MODEL = "__default__"
 
 function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const queries = useQueryClient()
+  const zone = zoneFor(useSession().me)
   const access = useQuery({ ...automationsListQuery, enabled: !initial })
   const models: ModelAccess | undefined = initial ?? access.data
   const mcps = useQuery({ queryKey: ["automations", "mcp-options"], queryFn: () => api<{ resources: McpOption[]; builtin_tools?: BuiltinOption[] }>("/api/automations/mcp-options") })
   const [title, setTitle] = React.useState(initial?.title ?? "")
   const [goal, setGoal] = React.useState(initial?.goal ?? "")
-  const [triggers, setTriggers] = React.useState<Draft[]>(() => initial ? initial.triggers.map(draftOf) : [blankSchedule()])
+  const [triggers, setTriggers] = React.useState<Draft[]>(() => initial ? initial.triggers.map((t) => draftOf(t, zone)) : [blankSchedule(zone)])
   const [model, setModel] = React.useState(initial?.model_override ?? DEFAULT_MODEL)
   const [scope, setScope] = React.useState<string[] | null>(initial ? initial.mcp_scope : null)
   const [builtins, setBuiltins] = React.useState<string[] | null>(initial?.builtin_scope ?? null)
@@ -531,7 +535,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Plus data-icon="inline-start" />{tr("添加触发")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, blankSchedule()])}><CalendarClock />{tr("按时间")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, blankSchedule(zone)])}><CalendarClock />{tr("按时间")}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "github", repo: "", event: "issues", action: "" }])}><GitBranch />GitHub</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "feishu_base", base: "", table: "", watched_field: "", extra: {} }])}><Table2 />{tr("多维表格")}</DropdownMenuItem>
                 {!hasCustom && <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "custom" }])}><Webhook />Webhook</DropdownMenuItem>}
@@ -631,7 +635,7 @@ function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; o
             <NumberSelect value={s.time.slice(3, 5)} values={MINUTES} label={tr("分钟")} onChange={(m) => onChange({ ...s, time: `${s.time.slice(0, 2)}:${m}` })} />
           </div>
         </Field>
-        <span className="pb-2 text-xs text-muted-foreground">{tz}</span>
+        <span className="pb-2 text-xs text-muted-foreground">{zoneLabel(tz)}</span>
       </div>
       {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
