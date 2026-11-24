@@ -182,7 +182,7 @@ const MENU_ROW = "h-8 gap-2 px-2.5"
 // What a page's list reads from core, asked for as soon as the pointer or the focus reaches its
 // sidebar entry, so the list is usually there by the click.
 const LISTS: Record<string, Parameters<typeof warm>[0][]> = isLiveAuth ? {
-  customize: [integrationsListQuery, skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
+  customize: [integrationsListQuery(lang), skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
   automations: [automationsListQuery],
   library: [libraryListQuery],
 } : {}

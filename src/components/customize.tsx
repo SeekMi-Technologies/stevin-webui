@@ -26,7 +26,7 @@ export function demoCustomizeCounts(current: (typeof CUSTOMIZE)[number]["id"], c
 
 export function useCustomizeCounts(): { counts: CustomizeCounts; loading: boolean } {
   const [plugins, skillsQuery, installed, curated, custom] = useQueries({
-    queries: [integrationsListQuery, skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
+    queries: [integrationsListQuery(lang), skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
   })
   const loading = [plugins, skillsQuery, installed, curated, custom].some((query) => query.isPending)
   const installedIds = new Set((installed.data?.resources ?? []).map((item) => item.resource_id))
