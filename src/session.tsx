@@ -19,13 +19,15 @@ export function warm(q: { queryKey: readonly unknown[]; queryFn: () => Promise<u
 
 // The demo build's "you": the same shape /api/me returns, everything visible.
 const DEMO_ME: Me = {
-  user: { id: "demo", role: "owner", email: "siyuan@kuei.ai", name: tr("陈思远"), must_change_password: false },
+  user: { id: "demo", role: "owner", email: "siyuan@kuei.ai", name: tr("陈思远"), must_change_password: false, timezone: null },
   auth_enabled: false,
   scopes: {},
   features: { live: true },
   nav: [],
   plan_name: "Pro",
   org_name: "Kuei",
+  org_timezone: null,
+  default_timezone: "America/Los_Angeles",
   lang: "zh",
   build: "demo",
 }
