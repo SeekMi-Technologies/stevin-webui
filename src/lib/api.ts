@@ -60,13 +60,16 @@ export async function api<T>(path: string, { method = "GET", body, redirectOn401
 // GET /api/me (core console/pages.py me_payload).
 export type Scope = "none" | "own" | "all" | "aggregate"
 export type Me = {
-  user: { id: string; role: string; email?: string | null; name?: string | null; open_id?: string | null; must_change_password?: boolean }
+  user: { id: string; role: string; email?: string | null; name?: string | null; open_id?: string | null; must_change_password?: boolean; timezone?: string | null }
   auth_enabled: boolean
   scopes: Record<string, Scope>
   features: { live: boolean }
   nav: { group: string; items: { id: string; href: string }[] }[]
   plan_name: string | null
   org_name: string | null
+  // IANA names. org_timezone null = the deployment default (default_timezone).
+  org_timezone?: string | null
+  default_timezone?: string
   lang: string
   build: string
 }
