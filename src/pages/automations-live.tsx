@@ -7,16 +7,16 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessagesSquare, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
+import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCircle, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadIcon, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
-import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -33,7 +33,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Textarea } from "@/components/ui/textarea"
 import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
-import { api, ApiError, errorText } from "@/lib/api"
+import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
+import { zoneLabel } from "@/lib/timezones"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
@@ -114,11 +115,11 @@ function LiveAutomationList() {
         {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建自动化")}</span></Button>}
       </ListToolbar>
       {!list.data ? <ListSkeleton /> : items.length === 0 ? (
-        <PageEmpty icon={<Zap />} title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
+        <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
         </PageEmpty>
       ) : !rows.length && !tools.searching ? (
-        <PageEmpty icon={<Zap />} title={tr("此分类下没有自动化")} description={tr("切换分类查看其他自动化。")} />
+        <PageEmpty title={tr("此分类下没有自动化")} description={tr("切换分类查看其他自动化。")} />
       ) : tools.rows.length ? (
         <ItemList filler={paged.filler}>
           {paged.rows.map((a) => {
@@ -147,7 +148,7 @@ function LiveAutomationList() {
             )
           })}
         </ItemList>
-      ) : <NoMatch onClear={tools.searching ? () => tools.setQ("") : undefined} />}
+      ) : (tools.searching ? <NoMatch>{tr("没有与「{0}」匹配的自动化", [tools.q.trim()])}</NoMatch> : <SegmentEmpty />)}
       <TablePager paged={paged} />
       <RunDialog a={running} onOpenChange={(o) => !o && setRunning(null)} />
       <CancelDialog a={cancelling} onOpenChange={(o) => !o && setCancelling(null)} />
@@ -162,7 +163,7 @@ function RunDialog({ a, onOpenChange }: { a: { id: string; title: string; trigge
   const [context, setContext] = React.useState("")
   const run = useMutation({
     mutationFn: () => api(`${path(a!.id)}/run`, { method: "POST", body: context.trim() ? { context: context.trim() } : {} }),
-    onSuccess: () => { toast(tr("已开始运行"), { description: a!.title }); setContext(""); onOpenChange(false) },
+    onSuccess: () => { toast.success(tr("已开始运行"), { description: a!.title }); setContext(""); onOpenChange(false) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -193,7 +194,7 @@ function CancelDialog({ a, onOpenChange, onDone }: { a: { id: string; title: str
   const queries = useQueryClient()
   const cancel = useMutation({
     mutationFn: () => api(`${path(a!.id)}/cancel`, { method: "POST" }),
-    onSuccess: () => { toast(tr("已删除 {0}", [a!.title])); onOpenChange(false); onDone?.() },
+    onSuccess: () => { toast.success(tr("已删除 {0}", [a!.title])); onOpenChange(false); onDone?.() },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -244,7 +245,7 @@ function LiveAutomation({ id }: { id: string }) {
   const paged = usePaged(events.data?.rows ?? [])
   const act = useMutation({
     mutationFn: ({ verb }: { verb: string; done?: string }) => api<{ secret?: string }>(`${path(id)}/${verb}`, { method: "POST" }),
-    onSuccess: (r, { done }) => { if (done) toast(done); if (r?.secret) setShowKey(true) },
+    onSuccess: (r, { done }) => { if (done) toast.success(done); if (r?.secret) setShowKey(true) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -254,7 +255,7 @@ function LiveAutomation({ id }: { id: string }) {
   )
   if (!a) return <DetailSkeleton />
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
-  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
+  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
   const rows = paged.rows
   const limit = maxRuns(a.rate_limit)
   const stats = events.data?.stats
@@ -279,7 +280,7 @@ function LiveAutomation({ id }: { id: string }) {
       />
       {/* 概况 is what it does, when, and how it has gone; 运行记录 is every run. */}
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录"), count: paged.total || undefined }]} />
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]} />
       {tab === "runs" ? (
         <div className="flex flex-col gap-3">
           {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p>
@@ -309,7 +310,7 @@ function LiveAutomation({ id }: { id: string }) {
                         {/* An event that was skipped can be run again; any other run opens its conversation. */}
                         <TableCell className="py-0!">
                           <RowMenu items={r.retryable && a.can_write ? [{ label: tr("重试"), icon: RotateCw, disabled: act.isPending, onSelect: () => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") }) }]
-                            : r.task_id ? [{ label: tr("查看对话"), icon: MessagesSquare, href: `/activity/${r.task_id}` }] : []} />
+                            : r.task_id ? [{ label: tr("查看对话"), icon: MessageCircle, href: `/activity/${r.task_id}` }] : []} />
                         </TableCell>
                       </TableRow>
                     )
@@ -323,7 +324,7 @@ function LiveAutomation({ id }: { id: string }) {
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
           <Prop label={tr("上次触发")}><When value={a.last_run_at} none={tr("还没运行过")} /></Prop>
-          {a.triggers.some((t) => t.type === "schedule") && <Prop label={tr("时区")}><span>{a.triggers.map((t) => t.type === "schedule" ? zoneOf(String((t as { rrule: string }).rrule)) : null).filter(Boolean).join("、")}</span></Prop>}
+          {a.triggers.some((t) => t.type === "schedule") && <Prop label={tr("时区")}><span>{a.triggers.map((t) => t.type === "schedule" ? zoneOf(String((t as { rrule: string }).rrule)) : null).filter((z): z is string => !!z).map(zoneLabel).join("、")}</span></Prop>}
           <Prop label={tr("模型")}><span>{a.model_display_name}{a.model_uses_default && <span className="text-muted-foreground"> · {tr("跟随默认")}</span>}{!a.model_available && <span className="text-destructive"> · {tr("不可用")}</span>}</span></Prop>
           <Prop label={tr("可用的 MCP")}>
             {a.mcp_scope === null ? <span className="text-muted-foreground">{tr("所有已接入的")}</span>
@@ -424,14 +425,16 @@ type Draft =
   | { key: number; type: "custom" }
   | { key: number; type: "feishu_base"; base: string; table: string; watched_field: string; extra: Record<string, unknown> }
 let draftKey = 1
-const draftOf = (t: CoreTrigger): Draft => {
+const draftOf = (t: CoreTrigger, zone: string): Draft => {
   const key = draftKey++
-  if (t.type === "schedule") { const rrule = String((t as { rrule: string }).rrule); return { key, type: "schedule", schedule: parseRule(rrule), rrule, tz: zoneOf(rrule) ?? localZone() } }
+  if (t.type === "schedule") { const rrule = String((t as { rrule: string }).rrule); return { key, type: "schedule", schedule: parseRule(rrule), rrule, tz: zoneOf(rrule) ?? zone } }
   if (t.type === "github") { const g = t as { repo: string; event: string; action?: string }; return { key, type: "github", repo: g.repo, event: g.event, action: g.action ?? "" } }
   if (t.type === "feishu_base") { const { base, table, watched_field, ...extra } = t as { base: string; table: string; watched_field: string }; return { key, type: "feishu_base", base, table, watched_field, extra } }
   return { key, type: "custom" }
 }
-const blankSchedule = (): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", days: [1], date: 1, time: "09:00" }, rrule: "", tz: localZone() })
+// A new schedule runs on the zone core reads the person's clock in: their own, else the org's.
+const zoneFor = (me: Me) => me.user.timezone || me.org_timezone || me.default_timezone || localZone()
+const blankSchedule = (zone: string): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", days: [1], date: 1, time: "09:00" }, rrule: "", tz: zone })
 const toCore = (d: Draft): CoreTrigger =>
   d.type === "schedule" ? { type: "schedule", rrule: d.schedule ? buildRule(d.schedule, d.tz) : d.rrule.trim() }
     : d.type === "github" ? { type: "github", repo: d.repo.trim(), event: d.event.trim(), ...(d.action.trim() ? { action: d.action.trim() } : {}) }
@@ -442,12 +445,13 @@ const DEFAULT_MODEL = "__default__"
 
 function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const queries = useQueryClient()
+  const zone = zoneFor(useSession().me)
   const access = useQuery({ ...automationsListQuery, enabled: !initial })
   const models: ModelAccess | undefined = initial ?? access.data
   const mcps = useQuery({ queryKey: ["automations", "mcp-options"], queryFn: () => api<{ resources: McpOption[]; builtin_tools?: BuiltinOption[] }>("/api/automations/mcp-options") })
   const [title, setTitle] = React.useState(initial?.title ?? "")
   const [goal, setGoal] = React.useState(initial?.goal ?? "")
-  const [triggers, setTriggers] = React.useState<Draft[]>(() => initial ? initial.triggers.map(draftOf) : [blankSchedule()])
+  const [triggers, setTriggers] = React.useState<Draft[]>(() => initial ? initial.triggers.map((t) => draftOf(t, zone)) : [blankSchedule(zone)])
   const [model, setModel] = React.useState(initial?.model_override ?? DEFAULT_MODEL)
   const [scope, setScope] = React.useState<string[] | null>(initial ? initial.mcp_scope : null)
   const [builtins, setBuiltins] = React.useState<string[] | null>(initial?.builtin_scope ?? null)
@@ -471,7 +475,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
       if (models?.can_choose_model) body.model = model === DEFAULT_MODEL ? null : model
       return initial ? api<{ id: string }>(path(initial.id), { method: "PATCH", body }) : api<{ id: string }>("/api/automations", { method: "POST", body })
     },
-    onSuccess: (r) => guard.commit(() => { toast(initial ? tr("已保存") : tr("自动化已创建"), { description: title.trim() }); navigate(`automations/${r.id}`) }),
+    onSuccess: (r) => guard.commit(() => { toast.success(initial ? tr("已保存") : tr("自动化已创建"), { description: title.trim() }); navigate(`automations/${r.id}`) }),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -531,7 +535,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Plus data-icon="inline-start" />{tr("添加触发")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, blankSchedule()])}><CalendarClock />{tr("按时间")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, blankSchedule(zone)])}><CalendarClock />{tr("按时间")}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "github", repo: "", event: "issues", action: "" }])}><GitBranch />GitHub</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "feishu_base", base: "", table: "", watched_field: "", extra: {} }])}><Table2 />{tr("多维表格")}</DropdownMenuItem>
                 {!hasCustom && <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "custom" }])}><Webhook />Webhook</DropdownMenuItem>}
@@ -631,7 +635,7 @@ function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; o
             <NumberSelect value={s.time.slice(3, 5)} values={MINUTES} label={tr("分钟")} onChange={(m) => onChange({ ...s, time: `${s.time.slice(0, 2)}:${m}` })} />
           </div>
         </Field>
-        <span className="pb-2 text-xs text-muted-foreground">{tz}</span>
+        <span className="pb-2 text-xs text-muted-foreground">{zoneLabel(tz)}</span>
       </div>
       {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}

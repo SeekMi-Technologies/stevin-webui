@@ -1,13 +1,13 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Activity, ArrowLeft, SlidersHorizontal, AudioLines, Building2, ChevronDown, Languages, LayoutGrid, Library, Lightbulb, Lock, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, Building2, ChevronDown, Folder, Inbox, Languages, LayoutGrid, Lightbulb, Lock, LogOut, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorBoundary } from "@/components/error-boundary"
@@ -17,7 +17,7 @@ import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { canonicalUrl, interceptLinks, navigate, pathOf, routeOf, urlOf } from "@/lib/router"
+import { canonicalUrl, interceptLinks, navigate, pathOf, returnPath, routeOf, urlOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
 import { planLabel, useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
@@ -55,10 +55,10 @@ const NAV = [
   {
     id: "workspace", label: tr("工作区"), icon: LayoutGrid,
     items: [
-      { id: "activity", label: tr("活动"), icon: Activity, page: ActivityPage },
-      { id: "live", label: tr("实时对话"), icon: AudioLines, page: LivePage },
+      { id: "activity", label: tr("活动"), icon: Inbox, page: ActivityPage },
+      { id: "live", label: tr("实时对话"), icon: Mic, page: LivePage },
       { id: "automations", label: tr("自动化"), icon: Zap, page: AutomationsPage },
-      { id: "library", label: tr("资料库"), icon: Library, page: LibraryPage },
+      { id: "library", label: tr("资料库"), icon: Folder, page: LibraryPage },
     ],
   },
   {
@@ -81,9 +81,13 @@ const NAV = [
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
 // The sidebar: every page, but 插件 / 技能 / MCP as the one 自定义 entry (opening 插件).
+// The sidebar's icons: plain outlines, a little larger and lighter than the 16px ones elsewhere.
+// Collapsed to icons, the 32px button keeps them centred.
+const NAV_ICON = "[&_svg]:size-[18px] group-data-[collapsible=icon]:p-[7px]!"
+
 type SidebarItem = { id: string; label: string; icon: typeof Plug; href?: string }
 const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
-  .flatMap((i): SidebarItem[] => (i.id === "integrations" ? [{ id: "customize", label: tr("自定义|页面"), icon: SlidersHorizontal, href: "integrations" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
+  .flatMap((i): SidebarItem[] => (i.id === "integrations" ? [{ id: "customize", label: tr("自定义|页面"), icon: Plug, href: "integrations" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
@@ -233,8 +237,8 @@ function AppSidebar({ route }: { route: string }) {
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem className="flex min-w-0 items-center gap-1">
-            <SidebarMenuButton tooltip={{ children: toggleLabel, hidden: false }} aria-label={toggleLabel} onClick={toggleSidebar} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary">
-              <PanelLeft />
+            <SidebarMenuButton tooltip={{ children: toggleLabel, hidden: false }} aria-label={toggleLabel} onClick={toggleSidebar} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+              <PanelLeft strokeWidth={1.75} />
             </SidebarMenuButton>
             <a href="/" aria-label="Stevin" className="flex shrink-0 items-center text-foreground group-data-[collapsible=icon]:hidden">
               <StevinWordmark className="h-4 w-auto" />
@@ -263,8 +267,8 @@ function AppSidebar({ route }: { route: string }) {
             <SidebarMenu className="gap-0.5">
               {sidebar.map((i) => (
                 <SidebarMenuItem key={i.id}>
-                  <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className="rounded-lg px-2.5 text-text-secondary data-active:text-foreground">
-                    <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon /><span>{i.label}</span></a>
+                  <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
+                    <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -332,7 +336,7 @@ function AppSidebar({ route }: { route: string }) {
                 <DropdownMenuItem variant="destructive" onSelect={() => void signOut()} className={MENU_ROW}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className="w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first"><Settings /></SidebarMenuButton>
+            <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -432,14 +436,14 @@ export default function App() {
               scrolled ? "border-border" : "border-transparent")}>
               <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
                 {/* On a phone the sidebar is a drawer: this opens it. */}
-                <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden" />
+                <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
                 {detail ? (
                   // A second-level page: ← and the list it belongs to, as its breadcrumb (as Claude's
                   // plugin and connector pages). The record's name is the h1, in the page's own
                   // head right under it; until that head is drawn the bar holds a hidden one.
                   <>
                     <nav aria-label={tr("面包屑")} className="flex min-w-0">
-                      <a href={pathOf(cur.id)} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                      <a href={returnPath(pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
                         <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
                         <span className="truncate">{cur.label}</span>
                       </a>

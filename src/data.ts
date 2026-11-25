@@ -239,6 +239,7 @@ export type Integration = {
   id: string
   name: string
   desc: string
+  short?: string
   status: "connected" | "off" | "error" | "deprecated"
   caps: number
   icon: "message" | "git" | "chart" | "book" | "code" | "package"
@@ -246,39 +247,122 @@ export type Integration = {
   appId?: string
   issue?: { summary: string; since: string }
   lastUsed?: string
-  recentCalls?: { time: string; taskId?: number; title: string }[]
 }
 
-const recentCall = (time: string, taskId: number, day = "今天") => ({
-  time: day === "今天" ? tr("今天 {0}", [time]) : tr("昨天 {0}", [time]),
-  taskId,
-  title: tasks.find((task) => task.id === taskId)!.title,
-})
-
 export const integrations: Integration[] = [
-  { id: "feishu", name: tr("飞书"), desc: tr("在飞书工作区接收请求并发送结果。"), status: "connected", caps: 9, icon: "message", logo: feishuLogo, appId: "cli_a5f2…9c1e", lastUsed: tr("今天 {0}", ["14:32"]), recentCalls: [recentCall("14:32", 1284), recentCall("14:05", 1283), recentCall("11:20", 1281)] },
-  { id: "lark", name: "Lark", desc: tr("在 Lark 工作区接收请求并发送结果。同一时间只能启用一个聊天工作区，连接 Lark 会替换飞书。"), status: "off", caps: 9, icon: "message", logo: feishuLogo },
-  { id: "github", name: "GitHub", desc: tr("读取仓库，并处理 issue 和 pull request。"), status: "connected", caps: 4, icon: "git", appId: "Iv1.9a6b…d4f2", lastUsed: tr("今天 {0}", ["15:02"]), recentCalls: [recentCall("15:02", 1286), recentCall("14:50", 1285), recentCall("11:47", 1274, "昨天")] },
+  { id: "feishu", name: tr("飞书"), short: tr("在飞书里和 Stevin 对话、交办工作"), desc: tr("连接飞书，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在群里 @ 它，它会读取对话的上下文并直接回复，帮你更快推进工作。"), status: "connected", caps: 9, icon: "message", logo: feishuLogo, appId: "cli_a5f2…9c1e", lastUsed: tr("今天 {0}", ["14:32"]) },
+  { id: "lark", name: "Lark", short: tr("在 Lark 里和 Stevin 对话、交办工作"), desc: tr("连接 Lark，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在群里 @ 它，它会读取对话的上下文并直接回复，帮你更快推进工作。同一时间只能连接飞书或 Lark 中的一个。"), status: "off", caps: 9, icon: "message", logo: feishuLogo },
+  { id: "github", name: "GitHub", short: tr("处理 issue 和 PR，查阅仓库内容"), desc: tr("连接 GitHub 账号，让 Stevin 在各处都能用到你的仓库。"), status: "connected", caps: 4, icon: "git", appId: "Iv1.9a6b…d4f2", lastUsed: tr("今天 {0}", ["15:02"]) },
   { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", appId: "pk-lf-82a4…b901", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: tr("今天 09:12") } },
-  { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code", lastUsed: tr("今天 {0}", ["08:05"]), recentCalls: [recentCall("08:05", 1275), recentCall("07:42", 1279), recentCall("07:20", 1272)] },
+  { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code", lastUsed: tr("今天 {0}", ["08:05"]) },
   { id: "code_packages", name: tr("安装 Python 包"), desc: tr("程序缺少某个库时，把预编译的 wheel 安装进代码沙箱，只在那一次运行可用。"), status: "off", caps: 1, icon: "package" },
   { id: "notion", name: "Notion", desc: tr("已弃用——请改到 MCP 页面安装 Notion。已有连接在断开前可继续使用。"), status: "deprecated", caps: 3, icon: "book", appId: "ntn_8f40…a12b" },
 ]
 
-export const mcpInstalled = [
-  { id: "linear", name: "Linear", source: tr("托管"), tools: 23, enabled: 18, connected: true, desc: tr("查询和创建 issue、管理项目与周期。") },
-  { id: "notion", name: "Notion", source: tr("托管"), tools: 15, enabled: 15, connected: true, desc: tr("读写页面与数据库。") },
-  { id: "sentry", name: "Sentry", source: tr("托管"), tools: 11, enabled: 0, connected: false, desc: tr("查看错误、事件与发布健康度。") },
-  { id: "internal-kb", name: tr("内部知识库"), source: tr("自定义"), tools: 4, enabled: 4, connected: true, desc: "https://kb.internal.example.com/mcp" },
+export type DemoMcp = {
+  id: string
+  name: string
+  source: string
+  tools: number
+  enabled: number
+  connected: boolean
+  desc: string
+  homepage?: string
+  credential?: string
+  needs_credential?: boolean
+  auth?: { fields: { name: string; label: string; stage?: string }[]; guide_url?: string } | null
+}
+
+export type DemoMcpTool = { name: string; label: string; desc: string; access: "read" | "write" | "delete"; confirm: boolean }
+
+const demoMcpTool = (name: string, label: string, access: DemoMcpTool["access"]): DemoMcpTool => ({
+  name,
+  label: tr(label),
+  desc: tr(access === "read" ? "读取相关资源和详细信息。" : access === "write" ? "修改数据前需要确认。" : "删除操作不可撤销，需要确认。"),
+  access,
+  confirm: access !== "read",
+})
+
+export const demoMcpTools: Record<string, DemoMcpTool[]> = {
+  linear: [
+    demoMcpTool("search_issues", "搜索 issue", "read"),
+    demoMcpTool("get_issue", "读取 issue", "read"),
+    demoMcpTool("list_projects", "列出项目", "read"),
+    demoMcpTool("list_cycles", "列出周期", "read"),
+    demoMcpTool("create_issue", "创建 issue", "write"),
+    demoMcpTool("update_issue", "更新 issue", "write"),
+    demoMcpTool("comment_issue", "评论 issue", "write"),
+    demoMcpTool("delete_issue", "删除 issue", "delete"),
+    demoMcpTool("delete_project", "删除 project", "delete"),
+  ],
+  notion: [
+    demoMcpTool("search_pages", "搜索页面", "read"),
+    demoMcpTool("get_page", "读取页面", "read"),
+    demoMcpTool("list_databases", "列出数据库", "read"),
+    demoMcpTool("create_page", "创建页面", "write"),
+    demoMcpTool("update_page", "更新页面", "write"),
+    demoMcpTool("append_blocks", "追加内容块", "write"),
+    demoMcpTool("delete_page", "删除页面", "delete"),
+  ],
+  sentry: [
+    demoMcpTool("search_issues", "搜索问题", "read"),
+    demoMcpTool("get_issue", "读取问题", "read"),
+    demoMcpTool("search_events", "搜索事件", "read"),
+    demoMcpTool("list_releases", "列出版本", "read"),
+    demoMcpTool("list_projects", "列出项目", "read"),
+  ],
+  "internal-kb": [
+    demoMcpTool("search_articles", "搜索文章", "read"),
+    demoMcpTool("get_article", "读取文章", "read"),
+    demoMcpTool("list_collections", "列出知识库", "read"),
+    demoMcpTool("get_metadata", "读取元数据", "read"),
+  ],
+  figma: [
+    demoMcpTool("get_file", "读取 Figma 文件", "read"),
+    demoMcpTool("get_components", "获取组件", "read"),
+    demoMcpTool("get_comments", "获取评论", "read"),
+    demoMcpTool("export_images", "导出图片", "read"),
+    demoMcpTool("post_comment", "发布评论", "write"),
+  ],
+  slack: [
+    demoMcpTool("search_messages", "搜索消息", "read"),
+    demoMcpTool("list_channels", "列出频道", "read"),
+    demoMcpTool("get_thread", "读取线程", "read"),
+    demoMcpTool("get_member", "读取成员", "read"),
+    demoMcpTool("post_message", "发送消息", "write"),
+    demoMcpTool("add_reaction", "添加回应", "write"),
+  ],
+  gdrive: [
+    demoMcpTool("search_files", "搜索文件", "read"),
+    demoMcpTool("get_file", "读取文件", "read"),
+    demoMcpTool("list_folders", "列出文件夹", "read"),
+    demoMcpTool("export_file", "导出文件", "read"),
+    demoMcpTool("create_file", "创建文件", "write"),
+    demoMcpTool("update_file", "更新文件", "write"),
+  ],
+  postgres: [
+    demoMcpTool("list_schemas", "列出 schema", "read"),
+    demoMcpTool("list_tables", "列出表", "read"),
+    demoMcpTool("describe_table", "描述表结构", "read"),
+    demoMcpTool("run_query", "执行查询", "read"),
+    demoMcpTool("explain_query", "解释查询", "read"),
+  ],
+}
+
+export const mcpInstalled: DemoMcp[] = [
+  { id: "linear", name: "Linear", source: tr("托管"), tools: demoMcpTools.linear.length, enabled: 7, connected: true, desc: tr("查询和创建 issue、管理项目与周期。"), homepage: "https://linear.app", credential: "lin@stevin.ai", needs_credential: true, auth: { fields: [], guide_url: "https://linear.app/developers/mcp" } },
+  { id: "notion", name: "Notion", source: tr("托管"), tools: demoMcpTools.notion.length, enabled: 6, connected: true, desc: tr("读写页面与数据库。"), homepage: "https://notion.so", credential: "lin@stevin.ai", needs_credential: true, auth: { fields: [], guide_url: "https://developers.notion.com/" } },
+  { id: "sentry", name: "Sentry", source: tr("托管"), tools: demoMcpTools.sentry.length, enabled: 0, connected: false, desc: tr("查看错误、事件与发布健康度。"), homepage: "https://sentry.io", needs_credential: true, auth: { fields: [{ name: "token", label: tr("令牌"), stage: "account" }], guide_url: "https://docs.sentry.io/" } },
+  { id: "internal-kb", name: tr("内部知识库"), source: tr("自定义"), tools: demoMcpTools["internal-kb"].length, enabled: 4, connected: true, desc: "https://kb.internal.example.com/mcp", homepage: "https://kb.internal.example.com", credential: "Stevin service", needs_credential: false, auth: null },
 ]
 
-export const mcpCatalog = [
-  { id: "notion", name: "Notion", tools: 15, desc: tr("读写页面与数据库。") },
-  { id: "linear", name: "Linear", tools: 23, desc: tr("查询和创建 issue、管理项目与周期。") },
-  { id: "figma", name: "Figma", tools: 9, desc: tr("读取设计文件、组件和注释。") },
-  { id: "slack", name: "Slack", tools: 14, desc: tr("搜索频道消息、发送消息。") },
-  { id: "gdrive", name: "Google Drive", tools: 8, desc: tr("搜索与读取云端文档。") },
-  { id: "postgres", name: "PostgreSQL", tools: 5, desc: tr("对只读副本执行查询。") },
+export const mcpCatalog: Omit<DemoMcp, "source" | "enabled" | "connected">[] = [
+  { id: "notion", name: "Notion", tools: demoMcpTools.notion.length, desc: tr("读写页面与数据库。"), homepage: "https://notion.so", needs_credential: true, auth: { fields: [], guide_url: "https://developers.notion.com/" } },
+  { id: "linear", name: "Linear", tools: demoMcpTools.linear.length, desc: tr("查询和创建 issue、管理项目与周期。"), homepage: "https://linear.app", needs_credential: true, auth: { fields: [], guide_url: "https://linear.app/developers/mcp" } },
+  { id: "figma", name: "Figma", tools: demoMcpTools.figma.length, desc: tr("读取设计文件、组件和注释。"), homepage: "https://figma.com", needs_credential: true, auth: { fields: [], guide_url: "https://help.figma.com/" } },
+  { id: "slack", name: "Slack", tools: demoMcpTools.slack.length, desc: tr("搜索频道消息、发送消息。"), homepage: "https://slack.com", needs_credential: true, auth: { fields: [], guide_url: "https://api.slack.com/" } },
+  { id: "gdrive", name: "Google Drive", tools: demoMcpTools.gdrive.length, desc: tr("搜索与读取云端文档。"), homepage: "https://drive.google.com", needs_credential: true, auth: { fields: [], guide_url: "https://developers.google.com/drive" } },
+  { id: "postgres", name: "PostgreSQL", tools: demoMcpTools.postgres.length, desc: tr("对只读副本执行查询。"), needs_credential: true, auth: { fields: [{ name: "connection_string", label: tr("连接字符串"), stage: "account" }] } },
 ]
 
 export type DemoSkill = { id: string; name: string; title?: string; on: boolean; perms: number; refs: number; what: string; access: string[]; section?: "team" | "mine" | "others"; owner?: string; team?: boolean }

@@ -1,4 +1,4 @@
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 // A second-level page (an automation, a file, an integration, an MCP server, a skill), as the
 // console draws one, composed from shadcn's Card only:
 //
@@ -21,6 +21,7 @@ import { StatusIcon, type Tone } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -83,6 +84,13 @@ const subscribeHeads = (on: () => void) => { headListeners.add(on); return () =>
 const countHead = (by: number) => { heads += by; headListeners.forEach((on) => on()) }
 export const useHasDetailHead = () => React.useSyncExternalStore(subscribeHeads, () => heads > 0, () => false)
 
+const PHONE_WIDTH = "(max-width: 639px)"
+const subscribePhoneWidth = (on: () => void) => {
+  const query = window.matchMedia(PHONE_WIDTH)
+  query.addEventListener("change", on)
+  return () => query.removeEventListener("change", on)
+}
+
 export function DetailHead({ media, title, editTitle, badge, toggle, meta, status, desc, actions }: {
   // The entity's tile.
   media?: React.ReactNode
@@ -100,6 +108,8 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
 }) {
   // Not while the page is its own form: leaving would drop the draft.
   const step = editTitle ? null : stepOf()
+  const phone = React.useSyncExternalStore(subscribePhoneWidth, () => window.matchMedia(PHONE_WIDTH).matches, () => false)
+  const controlsInTopBar = !!media && phone && !step && !editTitle
   const titleId = React.useId()
   // A new record has no name yet: the shell's own heading (新建自动化) stands until it has one.
   const named = !editTitle || !!(editTitle.value || title)
@@ -108,14 +118,27 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
     countHead(1)
     return () => countHead(-1)
   }, [named])
+  const controls = (status || actions || toggle) ? (
+    <div className={cn("flex shrink-0 items-center has-[[data-variant=outline]]:[&>[data-head-status]]:h-8", controlsInTopBar ? "gap-1" : "gap-3", media && "sm:h-12")}>
+      {status && <HeadStatus {...status} />}
+      {actions && <div className="flex items-center gap-1">{actions}</div>}
+      {actions && toggle && <Separator orientation="vertical" className="h-5 data-vertical:self-center" />}
+      {toggle && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          {toggle.text && <span className="hidden sm:inline">{toggle.text}</span>}
+          <Switch checked={toggle.checked} onCheckedChange={toggle.onCheckedChange} aria-label={toggle.label} />
+        </label>
+      )}
+    </div>
+  ) : null
   return (
-    <header className={cn("flex flex-wrap gap-4", media ? "items-center" : "items-start")}>
+    <header className={cn(media ? "flex flex-nowrap items-center gap-3" : "flex flex-wrap gap-4 items-start")}>
       {media && <LogoTile size="lg" framed>{media}</LogoTile>}
-      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", !media && "min-w-40", media && "justify-center gap-0 max-sm:min-w-[calc(100%-4rem)]")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", !media && "min-w-40", media && "justify-center gap-0")}>
         {editTitle?.showLabel && <FieldLabel htmlFor={titleId}>{editTitle.label}</FieldLabel>}
         {/* While the name is a field, the heading is still there for a screen reader. */}
         {editTitle && named && <h1 className="sr-only">{editTitle.value || title}</h1>}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <div className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1", media && "flex-nowrap")}>
           {editTitle ? (
             <Input id={titleId} value={editTitle.value} onChange={(e) => editTitle.onChange(e.target.value)} aria-label={editTitle.showLabel ? undefined : editTitle.label} aria-invalid={editTitle.invalid || undefined}
               placeholder={editTitle.placeholder} autoFocus
@@ -123,31 +146,19 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
               // only on hover and focus.
               className={cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-info-border md:text-xl")} />
           ) : (
-            <h1 className={cn("max-sm:line-clamp-2 max-sm:break-words sm:truncate", media ? "min-w-0 flex-1 text-2xl leading-8 font-medium" : "font-semibold text-xl")}>{title}</h1>
+            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-2xl leading-8 font-medium" : "font-semibold text-xl")}>{title}</h1>
           )}
           {badge}
         </div>
-        {meta && <Meta className={media ? "mt-0.5 text-sm leading-5 sm:flex-nowrap [&>*]:min-w-0 sm:[&>*]:truncate" : undefined}>{meta}</Meta>}
+        {meta && <Meta truncateLast={!!media} className={media ? "mt-0.5 text-sm leading-5" : undefined}>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
       {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
-          description under the name runs. On a phone the name keeps the row and these go under. */}
+          description under the name runs. */}
       {/* In the top bar, across from ← and the list's name: the head keeps its width for the
           name and the page's own controls. */}
       {step && <TopBar slot="actions"><HeadStep {...step} /></TopBar>}
-      {(status || actions || toggle) && (
-        <div className={cn("flex shrink-0 items-center gap-3 has-[[data-variant=outline]]:[&>[data-head-status]]:h-8", media && "sm:h-12")}>
-          {status && <HeadStatus {...status} />}
-          {actions && <div className="flex items-center gap-1">{actions}</div>}
-          {actions && toggle && <Separator orientation="vertical" className="h-5 data-vertical:self-center" />}
-          {toggle && (
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              {toggle.text && <span className="hidden sm:inline">{toggle.text}</span>}
-              <Switch checked={toggle.checked} onCheckedChange={toggle.onCheckedChange} aria-label={toggle.label} />
-            </label>
-          )}
-        </div>
-      )}
+      {controls && (controlsInTopBar ? <TopBar slot="actions">{controls}</TopBar> : controls)}
     </header>
   )
 }
@@ -163,11 +174,34 @@ function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
 
 // Every item has its · in a fixed 12-wide box; the row starts 12 to the left inside a clipped box
 // so the first separator (and one at the start of a wrapped line) falls outside.
-const Meta = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <div className="overflow-hidden">
-    <div className={cn("-ml-3 flex min-w-0 flex-wrap items-center text-xs text-muted-foreground [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']", className)}>{children}</div>
-  </div>
-)
+function metaParts(children: React.ReactNode): React.ReactNode[] {
+  return React.Children.toArray(children).flatMap((child) => {
+    if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) return metaParts(child.props.children)
+    return [child]
+  })
+}
+
+function metaText(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node)
+  if (Array.isArray(node)) return node.map(metaText).join("")
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) return metaText(node.props.children)
+  return ""
+}
+
+export const Meta = ({ children, className, truncateLast = false }: { children: React.ReactNode; className?: string; truncateLast?: boolean }) => {
+  const parts = truncateLast ? metaParts(children) : []
+  return (
+    <div className="overflow-hidden">
+      <div className={cn("-ml-3 flex min-w-0 flex-wrap items-center text-xs text-muted-foreground [&>*]:before:inline-block [&>*]:before:w-3 [&>*]:before:text-center [&>*]:before:content-['·']", truncateLast && "flex-nowrap", className)}>
+        {truncateLast ? parts.map((part, index) => {
+          const last = index === parts.length - 1
+          const text = last ? metaText(part) : ""
+          return <span key={index} title={text || undefined} className={cn("whitespace-nowrap", last ? "min-w-0 flex-1 truncate" : "shrink-0")}>{part}</span>
+        }) : children}
+      </div>
+    </div>
+  )
+}
 
 // The head's controls, the same on every second-level page: a state that needs a word is a small
 // pill, then any one-icon action (HeadIcon), then ⋯ (HeadMore: each item with its icon, 编辑
@@ -271,6 +305,66 @@ export function PanelRow({ className, asChild, ...props }: React.ComponentProps<
   return <Comp className={cn("flex min-h-12 min-w-0 items-center gap-3 border-t py-2 first:border-t-0", className)} {...props} />
 }
 
+export const CONNECTION_ROW = "grid min-h-0 grid-cols-[8rem_minmax(0,1fr)] gap-4 border-t-0 py-[3px] max-sm:grid-cols-[6rem_minmax(0,1fr)]"
+
+export function ConnectionInfo({ name, status, actions, hint, hasRows, children }: {
+  name: React.ReactNode
+  status: { tone: Tone; label: React.ReactNode }
+  actions?: React.ReactNode
+  hint?: React.ReactNode
+  hasRows: boolean
+  children?: React.ReactNode
+}) {
+  const [open, setOpen] = React.useState(true)
+  return (
+    <Section title={tr("连接信息")} hint={hint}>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <Panel>
+          <PanelRow data-connection-info-header="" className="gap-3 py-3">
+            <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                {status.tone === "ok" && <Check className="size-4" />}
+                {status.label}
+              </span>
+              {actions}
+              {hasRows && <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open}>
+                  {open ? <ChevronUp /> : <ChevronDown />}
+                </Button>
+              </CollapsibleTrigger>}
+            </div>
+          </PanelRow>
+          {hasRows && <CollapsibleContent><div data-connection-info-rows="" className="-mt-[9px] pb-2">{children}</div></CollapsibleContent>}
+        </Panel>
+      </Collapsible>
+    </Section>
+  )
+}
+
+export function MeasuredClamp({ children, clampClassName, expanded = false, after }: {
+  children: React.ReactNode
+  clampClassName: string
+  expanded?: boolean
+  after?: (truncated: boolean) => React.ReactNode
+}) {
+  const ref = React.useRef<HTMLSpanElement>(null)
+  const [truncated, setTruncated] = React.useState(false)
+  React.useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const measure = () => setTruncated(node.scrollHeight > node.clientHeight)
+    measure()
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure)
+    observer?.observe(node)
+    return () => observer?.disconnect()
+  }, [children, clampClassName, expanded])
+  return <>
+    <span ref={ref} className={cn("block w-full min-w-0", !expanded && clampClassName)}>{children}</span>
+    {after?.(truncated)}
+  </>
+}
+
 // What a page has to say about its state (connected, waiting on you, failed): the same pale block
 // whatever it says, the tone only in its icon. Its heading, body in full width, then what to do
 // about it on a line of its own. Under a section heading when the page files it under one.
@@ -327,12 +421,11 @@ export function Prop({ label, children }: { label: string; children: React.React
 }
 
 // The parts of a second-level page (or of the task dialog) as tabs: shadcn's Tabs in its line
-// variant, on a hairline as wide as the page, the chosen one underlined on that line. A count
-// follows the label after a dot (文件 · 10).
+// variant, on a hairline as wide as the page, the chosen one underlined on that line. No counts.
 export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className }: {
   value: T
   onValueChange: (value: T) => void
-  tabs: { id: T; label: string; count?: number }[]
+  tabs: { id: T; label: string }[]
   label: string
   className?: string
 }) {
@@ -341,7 +434,7 @@ export function DetailTabs<T extends string>({ value, onValueChange, tabs, label
       <TabsList variant="line" aria-label={label} className="max-w-full justify-start gap-5 overflow-x-auto overflow-y-clip p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-10 [&::-webkit-scrollbar]:hidden">
         {tabs.map((t) => (
           <TabsTrigger key={t.id} value={t.id} aria-controls={undefined} className="h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium">
-            {t.label}{t.count != null && <span className="font-normal text-muted-foreground tabular-nums">· {t.count}</span>}
+            {t.label}
           </TabsTrigger>
         ))}
       </TabsList>

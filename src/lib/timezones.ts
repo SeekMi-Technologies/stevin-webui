@@ -38,8 +38,10 @@ const offsetMinutes = (offset: string) => {
   return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0
 }
 
+export const zoneName = (zone: string) => COMMON_ZONES.find(([z]) => z === zone)?.[1]() ?? zone
+
 export const zoneLabel = (zone: string) => {
-  const name = COMMON_ZONES.find(([z]) => z === zone)?.[1]() ?? zone
+  const name = zoneName(zone)
   const offset = zoneOffset(zone)
   return offset ? `${name} · ${offset}` : name
 }

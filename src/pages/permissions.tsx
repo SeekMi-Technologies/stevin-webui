@@ -1,10 +1,10 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { InlineEmpty, ListToolbar, PageEmpty } from "@/components/page-table"
-import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock, ShieldCheck } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -44,7 +44,12 @@ import { ScrollBox } from "@/components/scroll-box"
 // differ from the default (its segment shows only the permissions that differ).
 // Saving writes each cell and adds each change to 最近的改动.
 type GroupId = string
-type Group = { id: GroupId; title: string; rows: Row[] }
+type Group = { id: GroupId; title: string; hint?: string; rows: Row[] }
+const SHORT_GROUP_LABELS: Partial<Record<GroupId, string>> = { agent: "对话中的操作" }
+const SHORT_PERMISSION_LABELS: Partial<Record<string, string>> = {
+  "mcp:install": "安装 MCP",
+  "mcp:tools": "启用 MCP 工具",
+}
 // The lowest step of any domain: a cell at it grants nothing (a ladder's lowest still allows,
 // it only asks every time).
 const allowed = (value: Value) => value !== "deny" && value !== "none"
@@ -78,19 +83,31 @@ function liveModel(view: PermissionsView): Model {
   const labels = view.labels
   const order: string[] = []
   for (const row of view.permissions) if (!order.includes(row.group)) order.push(row.group)
-  const rowOf = (row: PermissionsView["permissions"][number], values: Record<Role, Record<string, string>>): Row => ({
-    id: row.id,
-    label: row.id === "integrations:read" ? tr("查看插件") : labels?.permissions[row.id] ?? snapshot.get(row.id)?.label ?? row.id,
-    description: snapshot.get(row.id)?.description ?? "",
-    scopeHint: snapshot.get(row.id)?.scopeHint,
-    scoped: row.select,
-    choices: row.choices as Value[],
-    v: Object.fromEntries(ROLES.map((r) => [r, (values[r]?.[row.id] ?? row.choices[0]) as Value])) as Record<Role, Value>,
-    prefix: row.prefix,
+  const rowOf = (row: PermissionsView["permissions"][number], values: Record<Role, Record<string, string>>): Row => {
+    const snapshotRow = snapshot.get(row.id)
+    const coreLabel = labels?.permissions[row.id]
+    const shortLabel = SHORT_PERMISSION_LABELS[row.id]
+    return {
+      id: row.id,
+      label: row.id === "integrations:read" ? tr("查看插件") : shortLabel !== undefined && coreLabel !== undefined ? tr(shortLabel) : coreLabel ?? snapshotRow?.label ?? row.id,
+      description: snapshotRow?.description || (shortLabel !== undefined && coreLabel !== undefined ? coreLabel : ""),
+      scopeHint: snapshotRow?.scopeHint,
+      scoped: row.select,
+      choices: row.choices as Value[],
+      v: Object.fromEntries(ROLES.map((r) => [r, (values[r]?.[row.id] ?? row.choices[0]) as Value])) as Record<Role, Value>,
+      prefix: row.prefix,
+    }
+  }
+  const group = (values: Record<Role, Record<string, string>>) => order.map((id) => {
+    const coreTitle = labels?.groups[id]
+    const shortTitle = SHORT_GROUP_LABELS[id]
+    return {
+      id,
+      title: id === "integrations" ? tr("插件") : shortTitle !== undefined && coreTitle !== undefined ? tr(shortTitle) : coreTitle ?? id,
+      hint: id === "agent" && coreTitle !== undefined ? coreTitle : undefined,
+      rows: view.permissions.filter((row) => row.group === id).map((row) => rowOf(row, values)),
+    }
   })
-  const group = (values: Record<Role, Record<string, string>>) => order.map((id) => ({
-    id, title: id === "integrations" ? tr("插件") : labels?.groups[id] ?? id, rows: view.permissions.filter((row) => row.group === id).map((row) => rowOf(row, values)),
-  }))
   return {
     groups: group(view.matrix),
     defaults: Object.fromEntries(group(view.seeds).map((g) => [g.id, g.rows])),
@@ -126,9 +143,15 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
       <TableRow className="h-12 hover:bg-transparent has-aria-expanded:bg-transparent">
         <TableCell className="pl-0! font-medium text-foreground max-sm:pb-0!">
-          <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-full justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
-            <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
-          </Button>
+          <div className="flex min-w-0 items-center gap-1">
+            <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
+              <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+            </Button>
+            {g.hint && <Tooltip>
+              <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [g.title])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
+              <TooltipContent side="right" className="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">{g.hint}</TooltipContent>
+            </Tooltip>}
+          </div>
         </TableCell>
         {ROLES.map((r) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center text-muted-foreground tabular-nums", hover === r && "bg-muted/40")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
       </TableRow>
@@ -314,7 +337,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         setSaving(false)
         // Show what core now holds: a refused cell goes back to its saved value.
         guard.commit(() => { setBefore(perms); setSeen(null) })
-        if (failed.length) toast.error(tr("有 {0} 处没有保存", [failed.length]), { description: failed.join("\n") })
+        if (failed.length) toast.error(tr("有 {0} 处没有保存", [failed.length]), { description: failed.join("、") })
         else setSaved(true)
       })()
       return
@@ -378,7 +401,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       </Collapsible>
 
       {onlyCustom && !custom && !dirty ? (
-        <PageEmpty compact icon={<ShieldCheck />} title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
+        <PageEmpty compact title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
       ) : (
       // No block around it, as the lists: lines the page's width. The roles stay under the top
       // bar while the page scrolls, so a column can be told from the next one far down.

@@ -1,10 +1,10 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { useUrlState } from "@/lib/url-state"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Library, Link2, Pause, Pencil, Play } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -54,7 +54,7 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
 
       {/* Nothing saved yet (a first login): the segments stay, all at 0, the empty state under. */}
       {all.length === 0 ? (
-        <PageEmpty icon={<Library />} title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+        <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
           <ItemList filler={paged.filler}>
             {paged.rows.map((l) => (
@@ -68,9 +68,9 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
             ))}
           </ItemList>
         ) : !tools.searching && owner === "all" ? (
-          <PageEmpty icon={<Library />} title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
+          <PageEmpty title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
             description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
-        ) : <NoMatch onClear={() => { setKind("all"); setOwner("all"); tools.setQ("") }} />}
+        ) : <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的资料", [tools.q.trim()]) : tr("没有符合筛选条件的资料")}</NoMatch>}
       <TablePager paged={paged} />
 
     </div>
@@ -123,7 +123,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
     guard.commit(() => Object.assign(l, { name: kept, summary: edit.summary.trim() || SUMMARY }))
     setEdit(null)
     announceSaved()
-    toast(tr("已保存"), { description: kept })
+    toast.success(tr("已保存"), { description: kept })
   }
   return (
     <div className="flex flex-col gap-8">
@@ -138,13 +138,13 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <HeadMore>
             <DropdownMenuItem onSelect={() => setEdit({ name: l.name, summary: l.summary ?? SUMMARY })}><Pencil />{tr("编辑")}</DropdownMenuItem>
             {!isRec && <DropdownMenuItem onSelect={() => toast(tr("开始下载 {0}", [l.name]))}><Download />{tr("下载")}</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => toast(tr("已复制链接"))}><Link2 />{tr("复制链接")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => toast.success(tr("已复制链接"))}><Link2 />{tr("复制链接")}</DropdownMenuItem>
           </HeadMore>
         )}
       />
       {/* The same parts as the live page: 概况 is what the recording is, 逐字稿 its lines. */}
       {isRec && !edit && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("资料")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: tr("逐字稿"), count: transcriptPreview.length }]} />}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: tr("逐字稿") }]} />}
       {isRec && tab === "text" && !edit ? (
         <div className="max-w-3xl">
               <div className="flex items-center gap-3 rounded-xl bg-panel px-3 py-2">

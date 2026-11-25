@@ -1,8 +1,8 @@
 import { PageEmpty } from "@/components/page-table"
 import { VoiceLens } from "@/components/voice-lens"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, AudioLines, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Mic, Phone } from "lucide-react"
-import { toast } from "sonner"
+import { ArrowDown, Mic, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Phone } from "lucide-react"
+import { toast } from "@/lib/toast"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
@@ -179,7 +179,7 @@ function DemoLivePage() {
   }
   const end = () => { moved.current = true; setEnded(secs); setState("idle") }
   const answer = (ok: boolean) => {
-    toast(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
+    toast.success(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
     const next = asks.filter((_, i) => i !== at)
     setAsks(next)
     setAt((a) => Math.min(a, Math.max(0, next.length - 1)))
@@ -307,7 +307,7 @@ function DemoLivePage() {
       <div className="flex shrink-0 items-center gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
           <TabsList className="max-sm:group-data-horizontal/tabs:h-10">
-            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><AudioLines />{tr("语音")}</TabsTrigger>
+            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><Mic />{tr("语音")}</TabsTrigger>
             <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen />{tr("文字记录")}</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -382,7 +382,7 @@ function DemoLivePage() {
             <ScrollArea ref={record} className={cn("min-h-0 w-full flex-1 mask-t-from-92%", away && "mask-b-from-85%")}>
               {/* Each line a shadcn Item: who and when, then what was said (yours in a grey
                   bubble at the right, Stevin's as plain text at the left). */}
-              {!lines.length ? <PageEmpty icon={<BookOpen />} description={tr("通话中说过的话会出现在这里。")} /> : (
+              {!lines.length ? <PageEmpty description={tr("通话中说过的话会出现在这里。")} /> : (
                 <ItemGroup className="gap-5 pt-6 pr-4 pb-2">
                   {lines.map((l, i) =>
                     l.who === "work" ? (

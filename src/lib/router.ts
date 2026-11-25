@@ -144,13 +144,24 @@ function canonicalPage(pathname: string, search: string, hash: string): string |
   return null
 }
 
+// A page's segment and filters as they stood when it was left (?kind=transcript), so ← on a
+// record opened from it returns to the list as it was. Kept for the tab.
+const LEFT = "stevin-left:"
+function rememberSearch() {
+  try { sessionStorage.setItem(LEFT + location.pathname, location.search) } catch { /* private mode */ }
+}
+export function returnPath(path: string): string {
+  if (path.includes("?")) return path
+  try { return path + (sessionStorage.getItem(LEFT + path) ?? "") } catch { return path }
+}
+
 // Go to a route without a page load. The shell listens for the event and runs the same
 // navigation guard Back and Forward go through.
 // `search` carries a list's filters while one of its records is open.
 export function navigate(route: string, { replace = false, search = "", state = null }: { replace?: boolean; search?: string; state?: Record<string, unknown> | null } = {}) {
   const url = urlOf(route, search)
   if (replace) history.replaceState(history.state, "", url)
-  else history.pushState(state, "", url)
+  else { rememberSearch(); history.pushState(state, "", url) }
   window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }))
 }
 
@@ -167,6 +178,7 @@ export function interceptLinks(root: Document = document): () => void {
     if (url.origin !== location.origin || isCorePath(url.pathname)) return
     e.preventDefault()
     if (url.search || url.hash) {
+      rememberSearch()
       history.pushState(null, "", url.pathname + url.search + url.hash)
       window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }))
     } else navigate(routeOf(url.pathname, url.hash, url.search))
