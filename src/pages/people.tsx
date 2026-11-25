@@ -23,7 +23,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { stamp, whenExact } from "@/lib/time"
 import { cn } from "@/lib/utils"
-import { useIsMobile } from "@/hooks/use-mobile"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
@@ -321,8 +320,6 @@ export function PeoplePage() {
     setRoling({ person: p, next })
   }
   const [revoking, setRevoking] = useState<Person | null>(null)
-  // A spanning cell must not claim more columns than are shown, or the name column collapses on a phone.
-  const confirmCols = useIsMobile() ? 3 : 4
   // Core refuses a role for a person without an account (409, "open one first").
   const canSetRole = (p: Person) => canEdit && p.role !== "owner" && !p.self && !(live && p.account === "none")
   // Invited but never signed in. Core has no such state, and `verified` alone is not it: a Feishu
@@ -376,7 +373,7 @@ export function PeoplePage() {
       { label: tr("重发邀请"), icon: Mail, onSelect: () => live
         ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
         : toast.success(tr("已重新发送邀请"), { description: p.email }) },
-      { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
+      { label: tr("收回邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
     ] : []
     if (!live) return p.account === "none"
       ? [{ label: tr("开账号"), icon: UserPlus, onSelect: () => { update(p.email, { account: "active" }); toast.success(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
@@ -488,56 +485,22 @@ export function PeoplePage() {
                 <TableHead>{tr("成员")}</TableHead>
                 <TableHead className="hidden w-24 text-center sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 text-center md:table-cell">{tr("已绑定渠道")}</TableHead>
-                <TableHead className="w-12" />
+                <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {/* Invited, not yet signed in: the first rows of page 1, in the same columns; they
                   become members once they sign in. A row (or its ⋯) opens the member's dialog. */}
               {paged.rows.map((p) => PENDING(p) ? (
-                revoking && revoking.email === p.email ? (
-                  <TableRow key={`invite-${p.id ?? p.email}`} className="bg-destructive/5 hover:bg-destructive/5 dark:bg-destructive/10 dark:hover:bg-destructive/10">
-                    <TableCell colSpan={confirmCols} className="whitespace-normal">
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
-                          <div className="text-sm font-medium">{tr("撤销对 {0} 的邀请？", [p.email])}</div>
-                          <div className="text-xs text-muted-foreground">{tr("邀请链接立即失效，可以再次邀请。")}</div>
-                        </div>
-                        <Button variant="outline" size="sm" onClick={() => setRevoking(null)}>{tr("取消")}</Button>
-                        <Button variant="destructive" size="sm" autoFocus onClick={() => {
-                          setRevoking(null)
-                          // Core has no "uninvite": the account is closed instead, so the link stops working.
-                          if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤销 {0} 的邀请", [p.email]) }); return }
-                          setItems((all) => all.filter((x) => x.email !== p.email)); toast.success(tr("已撤销 {0} 的邀请", [p.email]))
-                        }}>{tr("撤销")}</Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-            <OpenableTableRow key={`invite-${p.id ?? p.email}`} className="group/row" onOpen={() => openMember(p)}>
-              <TableCell className="max-w-0">
-                  <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
-                    title={p.email} subTitle={p.email} sub={tr("已邀请，尚未登录")} />
-              </TableCell>
-              <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
-              <TableCell className="hidden text-center md:table-cell"><ChannelIdentities person={p} /></TableCell>
-              <TableCell>{more(p)}</TableCell>
-            </OpenableTableRow>
-              )
-              ) : disabling && (disabling.id ?? disabling.email) === (p.id ?? p.email) ? (
-                // 停用 asks in place: the row turns into its question, as the reference block's "Remove …?".
-                <TableRow key={p.id ?? p.email} data-ask="">
-                  <TableCell colSpan={confirmCols} className="bg-destructive/5 whitespace-normal dark:bg-destructive/10">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-auto">
-                        <div className="text-sm font-medium">{tr("停用 {0} 的账号？", [p.name])}</div>
-                        <div className="text-xs text-muted-foreground">{tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")}</div>
-                      </div>
-                      <Button variant="outline" size="sm" onClick={() => setDisabling(null)}>{tr("取消")}</Button>
-                      <Button variant="destructive" size="sm" autoFocus onClick={() => { setStatusOf(p, "disabled"); setDisabling(null) }}>{tr("停用")}</Button>
-                    </div>
+                <OpenableTableRow key={`invite-${p.id ?? p.email}`} className="group/row" onOpen={() => openMember(p)}>
+                  <TableCell className="max-w-0">
+                    <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
+                      title={p.email} subTitle={p.email} sub={tr("已邀请，尚未登录")} />
                   </TableCell>
-                </TableRow>
+                  <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
+                  <TableCell className="hidden text-center md:table-cell"><ChannelIdentities person={p} /></TableCell>
+                  <TableCell>{more(p)}</TableCell>
+                </OpenableTableRow>
               ) : (
                 <OpenableTableRow key={p.id ?? p.email} className="group/row" onOpen={() => openMember(p)}>
                   <TableCell className="max-w-0">
@@ -579,6 +542,42 @@ export function PeoplePage() {
           a sign-in link to this address; no password is made. */}
       <MemberDialog open={viewOpen} person={viewed} pending={!!viewed && PENDING(viewed)} withAccounts={withAccounts} actions={viewed ? actionsOf(viewed) : []}
         onRole={viewed && canSetRole(viewed) && !PENDING(viewed) ? (next) => askRole(viewed, next, "dialog") : undefined} onClose={() => setViewOpen(false)} />
+      <AlertDialog open={!!revoking} onOpenChange={(o) => !o && setRevoking(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("收回发给 {0} 的邀请？", [revoking?.email])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("邀请链接会立即失效，之后可以重新邀请。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => {
+              const p = revoking
+              if (!p) return
+              setRevoking(null)
+              // Core has no "uninvite": the account is closed instead, so the link stops working.
+              if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已收回发给 {0} 的邀请", [p.email]) }); return }
+              setItems((all) => all.filter((x) => x.email !== p.email)); toast.success(tr("已收回发给 {0} 的邀请", [p.email]))
+            }}>{tr("收回邀请")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{disabling && tr("停用 {0} 的账号？", [disabling.name || disabling.email])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => {
+              const p = disabling
+              if (!p) return
+              setStatusOf(p, "disabled")
+              setDisabling(null)
+            }}>{tr("停用")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!roling} onOpenChange={(o) => !o && setRoling(null)}>
         <AlertDialogContent onCloseAutoFocus={(e) => { const el = roleOpener.current; if (el?.isConnected) { e.preventDefault(); el.focus() } }}>
           <AlertDialogHeader>
