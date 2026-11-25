@@ -497,6 +497,7 @@ export const en: Record<string, string> = {
   "未添加": "Not added",
   "已连接 · 启动中": "Connected · starting",
   "导航": "Navigation",
+  "切换侧栏": "Toggle sidebar",
   "页面导航和账号菜单。": "Page navigation and the account menu.",
   "已连接 · 在线": "Connected · online",
   "应用已带着全部所需权限创建完成，但新建的飞书应用默认只有创建者能用。发布后，公司里的所有人都能搜到并与机器人对话。": "The app was created with every permission it needs, but a new Feishu app is available to its creator alone. Publish it so everyone in the organization can find and message the bot.",

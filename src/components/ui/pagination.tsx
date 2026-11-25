@@ -1,4 +1,5 @@
 import * as React from "react"
+import { tr } from "@/i18n"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -68,7 +69,7 @@ function PaginationPrevious({
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label="Go to previous page"
+      aria-label={tr("上一页")}
       size="default"
       className={cn("pl-1.5!", className)}
       {...props}
@@ -86,7 +87,7 @@ function PaginationNext({
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label="Go to next page"
+      aria-label={tr("下一页")}
       size="default"
       className={cn("pr-1.5!", className)}
       {...props}
