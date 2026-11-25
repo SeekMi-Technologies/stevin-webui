@@ -33,14 +33,14 @@ import { tr } from "@/i18n"
 import type { SimpleIcon } from "simple-icons"
 
 // `bare` draws a table as ItemRows are drawn (成员, whose rows hold controls and so stay a table):
-// no column heads to see (they are still read out), a hairline from the name's left edge, the
-// hover rounded. A row that asks something in place (data-ask) keeps its own tint.
+// no column heads to see (they are still read out), a hairline from the name's left edge, and
+// rounded hover states.
 export function ListTable({ className, bare, ...props }: React.ComponentProps<typeof Table> & { bare?: boolean }) {
   const table = (
     <Table
       className={cn(
         "table-fixed [&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-10",
-        bare && "[&_th]:h-0 [&_th]:overflow-hidden [&_th]:py-0 [&_th]:text-[0px] [&_th]:leading-[0] [&_thead_tr]:border-0 [&_tbody_tr]:border-0 [&_tbody_tr]:bg-[linear-gradient(var(--border),var(--border))] [&_tbody_tr]:bg-[length:calc(100%-3.75rem)_1px] [&_tbody_tr]:bg-[position:right_0.5rem_bottom] [&_tbody_tr]:bg-no-repeat [&_tbody_tr[aria-hidden]]:bg-none [&_tbody_tr:hover]:bg-transparent [&_tbody_tr:not([aria-hidden],[data-ask]):hover>td]:bg-muted/50 [&_td:first-child]:rounded-l-xl [&_td:last-child]:rounded-r-xl",
+        bare && "[&_th]:h-0 [&_th]:overflow-hidden [&_th]:py-0 [&_th]:text-[0px] [&_th]:leading-[0] [&_thead_tr]:border-0 [&_tbody_tr]:border-0 [&_tbody_tr]:bg-[linear-gradient(var(--border),var(--border))] [&_tbody_tr]:bg-[length:calc(100%-3.75rem)_1px] [&_tbody_tr]:bg-[position:right_0.5rem_bottom] [&_tbody_tr]:bg-no-repeat [&_tbody_tr[aria-hidden]]:bg-none [&_tbody_tr:hover]:bg-transparent [&_tbody_tr:not([aria-hidden]):hover>td]:bg-muted/50 [&_td:first-child]:rounded-l-xl [&_td:last-child]:rounded-r-xl",
         className,
       )}
       {...props}
