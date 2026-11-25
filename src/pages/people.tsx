@@ -485,7 +485,7 @@ export function PeoplePage() {
                 <TableHead>{tr("成员")}</TableHead>
                 <TableHead className="hidden w-24 text-center sm:table-cell">{tr("角色")}</TableHead>
                 <TableHead className="hidden w-28 text-center md:table-cell">{tr("已绑定渠道")}</TableHead>
-                <TableHead className="w-12" />
+                <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

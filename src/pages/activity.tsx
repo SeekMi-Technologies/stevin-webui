@@ -439,7 +439,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("任务")}</TableHead>
               <TableHead className={cn("hidden sm:table-cell", STATUS_W)}>{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -468,13 +468,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 const [head] = g
                 const key = `${head.automation}:${g[g.length - 1].id}`
                 const open = unfolded.has(key)
+                const toggle = () => setUnfolded((was) => { const now = new Set(was); if (!now.delete(key)) now.add(key); return now })
                 return (
                   <Fragment key={key}>
-                    <OpenableTableRow aria-expanded={open} onOpen={() => setUnfolded((was) => { const now = new Set(was); if (!now.delete(key)) now.add(key); return now })}>
+                    <OpenableTableRow onOpen={toggle}>
                       <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Zap /></LogoTile><TaskStatusIcon status="done" className="hidden size-4 max-sm:block" /></>} title={head.title} sub={<span className="text-muted-foreground!">{tr("连续 {0} 次运行", [g.length])}<span className="tabular-nums" title={`${head.day} ${head.time}`}> · {brief(`${head.day} ${head.time}`)}</span></span>} /></TableCell>
                       {/* How many runs it folds is in the line under its title. */}
                       <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status="done" /></TableCell>
-                      <TableCell><span className="flex size-8 items-center justify-center text-muted-foreground"><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></span></TableCell>
+                      <TableCell><div className="flex justify-end"><Button variant="ghost" size="icon-sm" className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open} onClick={toggle}><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></Button></div></TableCell>
                     </OpenableTableRow>
                     {open && g.slice(0, SHOWN_RUNS).map((t) => row(t, true))}
                     {open && g.length > SHOWN_RUNS && (

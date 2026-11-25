@@ -39,7 +39,7 @@ export function ListTable({ className, bare, ...props }: React.ComponentProps<ty
   const table = (
     <Table
       className={cn(
-        "table-fixed [&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-10",
+        "table-fixed [&_tbody_tr]:h-15 [&_td]:text-text-secondary [&_th]:h-10 [&_tbody_tr:has([data-slot=dropdown-menu-trigger][data-state=open])]:bg-transparent [&_tbody_tr:has([data-slot=dropdown-menu-trigger][data-state=open])>td]:bg-transparent",
         bare && "[&_th]:h-0 [&_th]:overflow-hidden [&_th]:py-0 [&_th]:text-[0px] [&_th]:leading-[0] [&_thead_tr]:border-0 [&_tbody_tr]:border-0 [&_tbody_tr]:bg-[linear-gradient(var(--border),var(--border))] [&_tbody_tr]:bg-[length:calc(100%-3.75rem)_1px] [&_tbody_tr]:bg-[position:right_0.5rem_bottom] [&_tbody_tr]:bg-no-repeat [&_tbody_tr[aria-hidden]]:bg-none [&_tbody_tr:hover]:bg-transparent [&_tbody_tr:not([aria-hidden]):hover>td]:bg-muted/50 [&_td:first-child]:rounded-l-xl [&_td:last-child]:rounded-r-xl",
         className,
       )}
@@ -292,19 +292,15 @@ export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, statu
   onIntent?: () => void
 }) {
   return (
-    <div role="button" tabIndex={0} {...intent(onIntent)} onClick={(e) => {
-      // The row is itself a button: only a control inside it keeps the click.
+    <div {...intent(onIntent)} onClick={(e) => {
+      // A control inside the row keeps its own click.
       const inner = (e.target as Element).closest("button, a, input, select, textarea, [role=button], [role=checkbox], [role=combobox], [role=switch], [data-row-action]")
       if (inner && inner !== e.currentTarget) return
       onOpen()
-    }} onKeyDown={(e) => {
-      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
-      e.preventDefault()
-      if (!e.repeat) onOpen()
-    }} className="group relative -mx-2 grid min-h-[60px] cursor-pointer grid-cols-subgrid items-center rounded-xl px-2 py-2.5 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-info-border after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-muted/50">
+    }} className="group relative -mx-2 grid min-h-[60px] cursor-pointer grid-cols-subgrid items-center rounded-xl px-2 py-2.5 has-[[data-row-open]:focus-visible]:outline-1 has-[[data-row-open]:focus-visible]:-outline-offset-1 has-[[data-row-open]:focus-visible]:outline-info-border after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-muted/50">
       <div className="shrink-0">{media}</div>
       <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-2"><span className="truncate text-sm font-medium text-foreground">{title}</span>{badge}</div>
+        <div className="flex min-w-0 items-center gap-2"><button type="button" data-row-open="" onClick={onOpen} className="min-w-0 truncate text-left text-sm font-medium text-foreground outline-none">{title}</button>{badge}</div>
         {meta && <div className={cn("truncate text-xs", metaTone === "danger" ? "text-destructive" : "text-muted-foreground", mobileMeta != null && "max-sm:hidden")}>{meta}</div>}
         {mobileMeta != null && <div className="truncate text-xs text-muted-foreground sm:hidden">{mobileMeta}</div>}
       </div>
@@ -350,18 +346,14 @@ export function ItemCard({ media, title, desc, meta, onOpen, action, menu, onInt
   menu?: React.ReactNode
 }) {
   return (
-    <div role="button" tabIndex={0} {...intent(onIntent)} onClick={(e) => {
+    <div {...intent(onIntent)} onClick={(e) => {
       const inner = (e.target as Element).closest("button, a, input, select, textarea, [role=button]")
       if (inner && inner !== e.currentTarget) return
       onOpen()
-    }} onKeyDown={(e) => {
-      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
-      e.preventDefault()
-      if (!e.repeat) onOpen()
-    }} className="group relative -mx-2 flex min-h-[76px] min-w-0 cursor-pointer items-start gap-3 rounded-xl px-2 py-3 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-info-border hover:bg-muted/50 focus-within:bg-muted/50 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+    }} className="group relative -mx-2 flex min-h-[76px] min-w-0 cursor-pointer items-start gap-3 rounded-xl px-2 py-3 has-[[data-row-open]:focus-visible]:outline-1 has-[[data-row-open]:focus-visible]:-outline-offset-1 has-[[data-row-open]:focus-visible]:outline-info-border hover:bg-muted/50 focus-within:bg-muted/50 after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
       <div className="mt-0.5 shrink-0">{media}</div>
       <div className={cn("min-w-0 flex-1", menu && action ? "pr-[4.5rem]" : (menu || action) && "pr-9")}>
-        <div className="truncate text-sm font-medium text-foreground">{title}</div>
+        <button type="button" data-row-open="" onClick={onOpen} className="block w-full truncate text-left text-sm font-medium text-foreground outline-none">{title}</button>
         <div className="truncate text-xs text-text-secondary">{desc}</div>
         {meta && <div className="truncate text-xs text-muted-foreground">{meta}</div>}
       </div>
