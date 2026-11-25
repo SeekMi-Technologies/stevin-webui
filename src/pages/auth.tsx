@@ -282,7 +282,13 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
   const params = new URLSearchParams(window.location.search)
   const next = sanitizeNext(params.get("next"))
   const errorCode = params.get("error") || ""
-  const ssoError = notice ?? (Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : undefined)
+  const ssoError = notice ?? (Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : errorCode ? "登录没有完成，请重试。" : undefined)
+
+  // An error code nobody wrote copy for still tells the user the sign-in failed, and the
+  // code goes to the console so a new or renamed one is visible instead of silent.
+  useEffect(() => {
+    if (errorCode && !Object.hasOwn(SSO_ERRORS, errorCode)) console.error(`[auth] unknown SSO error code: ${errorCode}`)
+  }, [errorCode])
   const [email, setEmail] = useState(() => params.get("email") || keptEmail())
   const [step, setStep] = useState<LoginStep>(params.get("email") ? "password" : "email")
   const [method, setMethod] = useState<LoginMethod>("password")

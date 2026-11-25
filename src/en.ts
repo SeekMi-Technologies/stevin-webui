@@ -984,6 +984,7 @@ export const en: Record<string, string> = {
   "登录 Stevin": "Sign in to Stevin",
   "不是你的工作区？": "Not your workspace?",
   "登录其他工作区": "Sign in to another workspace",
+  "登录没有完成，请重试。": "Sign-in didn’t complete. Try again.",
   "换个工作区": "Switch workspace",
   "登录 {0}": "Sign in to {0}",
   "需要新工作区？": "Need a new workspace?",
