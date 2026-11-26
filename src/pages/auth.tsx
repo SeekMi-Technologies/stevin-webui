@@ -1,23 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowUpRight, Eye, EyeOff, Mail, Monitor, Moon, Sun, TriangleAlert } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, TriangleAlert } from "lucide-react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
+import { Popover } from "radix-ui"
 import { toast } from "@/lib/toast"
 
 import feishuLogo from "@/assets/providers/feishu.png"
 import googleLogo from "@/assets/providers/google.png"
 import slackLogo from "@/assets/providers/slack.png"
 import { StevinLogo } from "@/components/brand"
-import { useTheme } from "@/components/theme-provider"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { lang, setLang, tr } from "@/i18n"
 import { AuthApiError, completeSignIn, isLiveAuth, passwordLogin, sanitizeNext, sendEmailCode, ssoStartUrl, verifyEmailCode, type SsoProvider } from "@/lib/auth-api"
 import { marketingUrl } from "@/lib/marketing"
@@ -65,38 +64,91 @@ function keptEmail() {
   try { const kept = sessionStorage.getItem(KEPT_EMAIL); sessionStorage.removeItem(KEPT_EMAIL); return kept ?? "" } catch { return "" }
 }
 
-function AuthShell({ children }: { children: ReactNode }) {
-  const { theme, setTheme } = useTheme()
-  const segmentClass = "h-6 min-w-0 rounded-full text-xs leading-5 font-semibold text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground"
+function AuthLanguageMenu() {
+  const [openMode, setOpenMode] = useState<"hover" | "activation" | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const label = tr("语言")
+
   return (
-    <main className="auth-size-a flex min-h-svh flex-col items-center justify-center bg-sidebar px-5 pt-[max(40px,6vh)] pb-[max(40px,12vh)]">
+    <div
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setOpenMode((current) => current ?? "hover")
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse" && !event.currentTarget.contains(document.activeElement)) {
+          setOpenMode((current) => current === "hover" ? null : current)
+        }
+      }}
+    >
+      <Popover.Root open={openMode !== null} onOpenChange={(open) => setOpenMode(open ? "activation" : null)}>
+        <Popover.Trigger
+          ref={trigger}
+          className="min-h-6 cursor-pointer rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline data-[state=open]:text-foreground data-[state=open]:underline"
+          onClick={(event) => {
+            if (openMode === "hover") {
+              event.preventDefault()
+              setOpenMode("activation")
+            }
+          }}
+        >
+          {label}
+        </Popover.Trigger>
+        <Popover.Content
+          side="bottom"
+          align="end"
+          avoidCollisions={false}
+          className="z-50 pt-1"
+          aria-label={label}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          onEscapeKeyDown={() => {
+            if (trigger.current?.parentElement?.contains(document.activeElement)) trigger.current.focus()
+          }}
+        >
+          <div className="min-w-28 rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10">
+            {([{ value: "en", label: "English", locale: "en" }, { value: "zh", label: "简体中文", locale: "zh-CN" }] as const).map(({ value, label, locale }) => (
+              <button
+                key={value}
+                type="button"
+                lang={locale}
+                aria-pressed={lang === value}
+                className="flex min-h-7 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 hover:bg-accent focus-visible:bg-accent"
+                onClick={() => {
+                  if (lang !== value) {
+                    keepEmail()
+                    setLang(value)
+                  }
+                  trigger.current?.focus()
+                  setOpenMode(null)
+                }}
+              >
+                {label}
+                {lang === value && <Check className="size-3.5 text-info" aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+        </Popover.Content>
+      </Popover.Root>
+    </div>
+  )
+}
+
+function AuthShell({ children }: { children: ReactNode }) {
+  return (
+    <main className="auth-size-a flex min-h-svh flex-col items-center justify-center bg-sidebar px-5 pt-[max(40px,6vh)] pb-[max(80px,12vh)]">
       <div className="flex w-full min-w-0 max-w-[440px] flex-col gap-6">
-        <a href="/" aria-label="Stevin" className="self-center text-muted-foreground/40">
+        <a href="/" aria-label="Stevin" className="self-center text-foreground">
           <StevinLogo className="h-[30px] w-auto" />
         </a>
         {children}
-        <footer className="flex flex-col gap-4">
-          <div className="flex items-center justify-center gap-3">
-            <ToggleGroup type="single" value={lang} onValueChange={(value) => { if (value === "zh" || value === "en") { keepEmail(); setLang(value) } }} aria-label={tr("语言")} size="sm" spacing={0.5} className="rounded-full bg-muted/50 p-0.5">
-              {(["zh", "en"] as const).map((value) => (
-                <ToggleGroupItem key={value} value={value} className={segmentClass + " px-3"}>
-                  {value === "zh" ? "中文" : "EN"}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <ToggleGroup type="single" value={theme} onValueChange={(value) => { if (value === "system" || value === "light" || value === "dark") setTheme(value) }} aria-label={tr("外观")} size="sm" spacing={0.5} className="rounded-full bg-muted/50 p-0.5">
-              {([{ value: "system", label: tr("跟随系统|登录"), icon: Monitor }, { value: "light", label: tr("浅色"), icon: Sun }, { value: "dark", label: tr("深色"), icon: Moon }] as const).map(({ value, label, icon: Icon }) => (
-                <ToggleGroupItem key={value} value={value} title={label} aria-label={label} className={segmentClass + " w-7 px-0"}>
-                  <Icon className="size-3.5" />
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-sm leading-5 text-muted-foreground [&_a]:relative [&_a]:whitespace-nowrap [&_a]:text-info [&_a]:underline [&_a]:decoration-info/35 [&_a]:underline-offset-4 [&_a]:after:absolute [&_a]:after:-inset-x-1 [&_a]:after:-inset-y-2 [&_a:hover]:decoration-info">
-            <a href={marketingUrl("/signin")}>{tr("换个工作区")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>
-            <span aria-hidden="true">·</span>
-            <a href={marketingUrl("/get-started")}>{tr("创建工作区")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>
+        <footer className="flex items-center justify-center gap-x-1.5 gap-y-2 text-center text-sm leading-5 text-muted-foreground max-[380px]:flex-col">
+          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 [&_a]:text-info [&_a]:underline [&_a]:decoration-info/35 [&_a]:underline-offset-4 [&_a:hover]:decoration-info">
+            <a className="inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap" href={marketingUrl("/signin")}>{tr("换个工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
+            <span aria-hidden="true" className="opacity-65">·</span>
+            <a className="inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap" href={marketingUrl("/get-started")}>{tr("创建工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
           </p>
+          <span aria-hidden="true" className="opacity-65 max-[380px]:hidden">·</span>
+          <AuthLanguageMenu />
         </footer>
       </div>
     </main>
@@ -230,7 +282,13 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
   const params = new URLSearchParams(window.location.search)
   const next = sanitizeNext(params.get("next"))
   const errorCode = params.get("error") || ""
-  const ssoError = notice ?? (Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : undefined)
+  const ssoError = notice ?? (Object.hasOwn(SSO_ERRORS, errorCode) ? SSO_ERRORS[errorCode] : errorCode ? "登录没有完成，请重试。" : undefined)
+
+  // An error code nobody wrote copy for still tells the user the sign-in failed, and the
+  // code goes to the console so a new or renamed one is visible instead of silent.
+  useEffect(() => {
+    if (errorCode && !Object.hasOwn(SSO_ERRORS, errorCode)) console.error(`[auth] unknown SSO error code: ${errorCode}`)
+  }, [errorCode])
   const [email, setEmail] = useState(() => params.get("email") || keptEmail())
   const [step, setStep] = useState<LoginStep>(params.get("email") ? "password" : "email")
   const [method, setMethod] = useState<LoginMethod>("password")
@@ -299,6 +357,13 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     setMethod("password")
     setPassword("")
     setShowPassword(false)
+    setCode("")
+    setError("")
+  }
+
+  function returnToCodeMethod() {
+    setStep("password")
+    setMethod("code")
     setCode("")
     setError("")
   }
@@ -424,16 +489,13 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
             {method === "code" ? (
               <form key="code" onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
                 <FieldGroup className="gap-4">
-                  {/* Where the password's label and box would be: what pressing the button does. */}
                   <Field>
-                    <FieldLabel>{tr("邮箱验证码")}</FieldLabel>
-                    <div className="flex min-h-10 items-center gap-2.5 rounded-lg bg-muted/50 px-3 py-2 text-sm leading-5 text-muted-foreground">
-                      <Mail className="size-4 shrink-0" aria-hidden="true" />
-                      <span>{tr("6 位验证码会发送到这个邮箱，10 分钟内有效。")}</span>
-                    </div>
+                    <FieldDescription id="send-code-hint" className="text-xs text-pretty">
+                      {tr("6 位验证码会发送到这个邮箱，10 分钟内有效。")}
+                    </FieldDescription>
                     {error && <FieldError>{error}</FieldError>}
                   </Field>
-                  <Button type="submit" className="h-9 w-full" autoFocus disabled={!!busy}>{busy === "send" && <Spinner aria-hidden="true" />}{busy === "send" ? tr("发送中…") : tr("发送验证码")}</Button>
+                  <Button type="submit" className="h-9 w-full" aria-describedby="send-code-hint" autoFocus disabled={!!busy}>{busy === "send" && <Spinner aria-hidden="true" />}{busy === "send" ? tr("发送中…") : tr("发送验证码")}</Button>
                 </FieldGroup>
               </form>
             ) : (
@@ -454,10 +516,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
             )}
           </>}
           {step === "code" && <>
-            <div className="flex flex-col gap-1">
-              <h1 className="text-xl leading-7 font-medium">{tr("查收邮箱")}</h1>
-              <p id="code-hint" className="text-sm text-muted-foreground">{tr("输入我们发送的 6 位验证码，10 分钟内有效。")}</p>
-            </div>
+            <h1 className="text-xl leading-7 font-medium">{tr("查收邮箱")}</h1>
             {emailLine}
             <form noValidate onSubmit={(event) => { event.preventDefault(); void verifyCode(code) }}>
               <FieldGroup className="gap-4">
@@ -472,18 +531,41 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                     </InputOTPGroup>
                   </InputOTP>
                   {error && <FieldError id="code-error">{error}</FieldError>}
-                  {!isLiveAuth && <p id="code-demo" className="text-sm text-muted-foreground">{tr("演示模式：除 000000 外，任意 6 位数字都可以。")}</p>}
+                  <div className="space-y-1">
+                    <FieldDescription id="code-hint" className="text-xs text-pretty">
+                      {tr("输入我们发送的 6 位验证码，10 分钟内有效。")}
+                    </FieldDescription>
+                    {!isLiveAuth && <FieldDescription id="code-demo" className="text-xs">{tr("演示模式：除 000000 外，任意 6 位数字都可以。")}</FieldDescription>}
+                  </div>
                 </Field>
                 <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {resendSeconds > 0
-                    ? <span className="px-3 text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">{tr("{0} 后可重新发送", [mmss(resendSeconds)])}</span>
-                    : <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => void sendCode(true)}>{busy === "send" ? tr("发送中…") : tr("重新发送")}</Button>}
-                  <Button type="button" variant="ghost" size="sm" className="text-sm leading-5" disabled={!!busy} onClick={() => { setStep("password"); setMethod("password"); setCode(""); setError("") }}>{tr("改用密码登录")}</Button>
-                </div>
               </FieldGroup>
             </form>
           </>}
+          {step !== "email" && (
+            <div className="flex flex-wrap items-center gap-x-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                disabled={!!busy}
+                onClick={step === "code" ? returnToCodeMethod : editEmail}
+              >
+                <ArrowLeft aria-hidden="true" />
+                {tr("返回")}
+              </Button>
+              {step === "code" && (resendSeconds > 0 ? (
+                <span className="ml-auto text-right text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">
+                  {tr("{0} 后可重新发送", [mmss(resendSeconds)])}
+                </span>
+              ) : (
+                <Button type="button" variant="ghost" size="sm" className="ml-auto" disabled={!!busy} onClick={() => void sendCode(true)}>
+                  {busy === "send" ? tr("发送中…") : tr("重新发送")}
+                </Button>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </AuthShell>

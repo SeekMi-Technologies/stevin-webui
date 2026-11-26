@@ -16,7 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Kbd } from "@/components/ui/kbd"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -439,7 +439,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <TableRow className="hover:bg-transparent">
               <TableHead>{tr("任务")}</TableHead>
               <TableHead className={cn("hidden sm:table-cell", STATUS_W)}>{tr("状态")}</TableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -468,13 +468,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 const [head] = g
                 const key = `${head.automation}:${g[g.length - 1].id}`
                 const open = unfolded.has(key)
+                const toggle = () => setUnfolded((was) => { const now = new Set(was); if (!now.delete(key)) now.add(key); return now })
                 return (
                   <Fragment key={key}>
-                    <OpenableTableRow aria-expanded={open} onOpen={() => setUnfolded((was) => { const now = new Set(was); if (!now.delete(key)) now.add(key); return now })}>
+                    <OpenableTableRow onOpen={toggle}>
                       <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Zap /></LogoTile><TaskStatusIcon status="done" className="hidden size-4 max-sm:block" /></>} title={head.title} sub={<span className="text-muted-foreground!">{tr("连续 {0} 次运行", [g.length])}<span className="tabular-nums" title={`${head.day} ${head.time}`}> · {brief(`${head.day} ${head.time}`)}</span></span>} /></TableCell>
                       {/* How many runs it folds is in the line under its title. */}
                       <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status="done" /></TableCell>
-                      <TableCell><span className="flex size-8 items-center justify-center text-muted-foreground"><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></span></TableCell>
+                      <TableCell><div className="flex justify-end"><Button variant="ghost" size="icon-sm" className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open} onClick={toggle}><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></Button></div></TableCell>
                     </OpenableTableRow>
                     {open && g.slice(0, SHOWN_RUNS).map((t) => row(t, true))}
                     {open && g.length > SHOWN_RUNS && (
@@ -675,10 +676,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
           >
             <FieldGroup className="gap-4">
               <Field>
-                <FieldLabel htmlFor="f-goal">{tr("要做什么")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("把本周飞书客服群里的反馈按产品模块归类，写进「客户反馈」多维表格…")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
-                {goalMissing && <FieldError>{tr("请输入任务目标。")}</FieldError>}
-                <FieldDescription>{tr("说清楚目标、范围和交付到哪里，越具体越好。Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</FieldDescription>
+                <FieldLabel htmlFor="f-goal">{tr("想让 Stevin 做什么？")}</FieldLabel>
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("具体说明目标、范围和结果要送到哪里。Stevin 会在后台完成，需要审批的操作会先停下来问你。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
+                {goalMissing && <FieldError>{tr("请先描述要做什么。")}</FieldError>}
               </Field>
               {/* Core runs a console task on the org's task model as the signed-in person, with no
                   references yet: those choices are the demo's until it can take them. */}
@@ -725,7 +725,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 <CollapsibleContent>
                   <Field className="pt-2">
                     <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
-                    <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("留空则由 Stevin 根据描述生成")} maxLength={120} />
+                    <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("留空时由 Stevin 自动命名")} maxLength={120} />
                   </Field>
                 </CollapsibleContent>
               </Collapsible>
@@ -734,7 +734,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           </ScrollBox>
           <div className="flex shrink-0 items-center justify-end gap-2 px-6 pt-1 pb-5 max-sm:px-4">
             <Button variant="secondary" onClick={closeCreate}>{tr("取消")}</Button>
-            <Button type="submit" form="create" disabled={creation.isPending}>{tr("运行")}</Button>
+            <Button type="submit" form="create" disabled={creation.isPending}>{tr("开始运行")}</Button>
           </div>
         </DialogContent>
       </Dialog>

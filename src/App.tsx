@@ -12,7 +12,7 @@ import { toast } from "@/lib/toast"
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorBoundary } from "@/components/error-boundary"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -230,6 +230,7 @@ function AppSidebar({ route }: { route: string }) {
   const showQuota = !live || !!usage.data
   return (
     <Sidebar collapsible="icon">
+      <nav aria-label={tr("主导航")} className="flex h-full min-h-0 w-full flex-col">
       {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
           like 搜索 below it (32 tall, the same icon, colour and column), and this row is the
           page's top bar's height (56), so the toggle, Stevin, the page's name and its button sit
@@ -341,6 +342,7 @@ function AppSidebar({ route }: { route: string }) {
         </SidebarMenu>
       </SidebarFooter>
       <SidebarRail />
+      </nav>
     </Sidebar>
   )
 }
@@ -422,12 +424,25 @@ export default function App() {
     <SessionGate>
     <TooltipProvider>
       <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
+        <a
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault()
+            document.getElementById("main")?.focus()
+          }}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "fixed top-2.5 left-2 z-50 min-w-[8rem] bg-background shadow-md -translate-y-[calc(100%+1rem)] focus-visible:translate-y-0 transition-none",
+          )}
+        >
+          {tr("跳到主内容")}
+        </a>
         <AppSidebar route={cur.id} />
         {/* The page is a panel on the sidebar's ground (shadcn's inset sidebar). */}
         {/* The page beside the sidebar, no box around it. It scrolls in shadcn's ScrollArea (a
             thin bar that floats over the page, shown while you scroll). The top bar has no line
             until the page scrolls under it; then it stays at the top with a hairline. */}
-        <SidebarInset className="h-svh overflow-hidden">
+        <SidebarInset id="main" tabIndex={-1} className="h-svh overflow-hidden outline-none">
           {/* Radix wraps the content in a display:table div that grows to fit anything wide; as a
               block, a wide table scrolls in its own box and the page never scrolls sideways. The
               scrollbar sits above the sticky top bar (z-20 over its z-10), so the bar never covers it. */}

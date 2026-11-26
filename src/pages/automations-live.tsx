@@ -293,7 +293,7 @@ function LiveAutomation({ id }: { id: string }) {
                     <TableHead className={RUN_FIT}>{tr("结果")}</TableHead>
                     <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
                     <TableHead className={RUN_REST}>{tr("摘要")}</TableHead>
-                    <TableHead className="w-12"><span className="sr-only">{tr("更多操作")}</span></TableHead>
+                    <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
