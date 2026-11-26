@@ -232,11 +232,18 @@ export function ActivityPage({ sub }: { sub?: string }) {
   // The open task is the address's (/activity/<id>), so it can be linked to and Back closes it.
   // True while this page put it there: closing is then a step back, not a new history entry.
   const opened = useRef(false)
+  const lastOpen = useRef<string | null>(null)
+  const originalOpen = useRef<string | null>(null)
   useEffect(() => { if (!sub) opened.current = false }, [sub])
   // 下一条 past the page's last row (or 上一条 before its first) turns the page; the task shown
   // is then the new page's first (or last) row, once that page stands.
   const [turned, setTurned] = useState<{ from: string; by: 1 | -1 } | null>(null)
-  const setOpen = (task: Task) => { setTurned(null); opened.current = true; showTask(String(task.id)) }
+  const setOpen = (task: Task) => {
+    setTurned(null)
+    opened.current = true
+    originalOpen.current = String(task.id)
+    showTask(String(task.id))
+  }
   const filterKey = `${statusKey}|${automationsOnly}`
   const feed = useTaskFeed(filterKey, live, matches)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
@@ -317,6 +324,22 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const landed = turned && sub === turned.from && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
   useEffect(() => { if (landed) showTask(landed, true) }, [landed])
   const openKey = landed ?? sub ?? null
+  useEffect(() => {
+    if (openKey) {
+      lastOpen.current = openKey
+      return
+    }
+    const id = lastOpen.current
+    if (!id) return
+    const originalId = originalOpen.current
+    lastOpen.current = null
+    originalOpen.current = null
+    requestAnimationFrame(() => {
+      const rowFor = (taskId: string) => document.querySelector(`[data-task="${CSS.escape(taskId)}"]`)
+      const row = rowFor(id) ?? (originalId ? rowFor(originalId) : null)
+      if (row instanceof HTMLElement) row.focus()
+    })
+  }, [openKey])
   // 上一条 / 下一条 in an open task: the list's rows as they stand, a folded run's among them (a
   // task opened by its link that is not on this page has neither). They replace the address,
   // so Back still closes the task.
@@ -519,7 +542,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const row = (t: Task, nested = false) => {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
                 return (
-                  <OpenableTableRow key={t.id} className={cn(nested && NESTED)} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
+                  <OpenableTableRow key={t.id} data-task={String(t.id)} className={cn(nested && NESTED)} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
                     <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! tabular-nums" title={`${t.day} ${t.time}`}>{brief(`${t.day} ${t.time}`)}<span className={cn("sm:hidden", t.status === "review" && "text-warning")}> · {STATUS_LABEL[t.status]}</span></span>} /></TableCell>
                     <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status={t.status} /></TableCell>
                     <TableCell>
@@ -574,6 +597,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         <DialogContent showCloseButton={false}
           // The dialog itself takes the focus on open: on 上一条, its tooltip would cover the title.
           onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
+          onCloseAutoFocus={(e) => e.preventDefault()}
           // One size for every task, so 上一条 / 下一条 and ✕ stay under the pointer while stepping.
           className="flex h-[min(90vh,48rem)] w-[calc(100%-2rem)] max-w-4xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           {!taskOpen && <>
