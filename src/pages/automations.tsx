@@ -457,13 +457,13 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
         { value: "added", label: tr("已添加|自动化"), count: items.length },
         { value: "available", label: tr("可添加|自动化"), count: catalog.length },
       ]}>
-        {/* 🔍 and ⇅ (as Claude's lists), then 新建自动化, on the segments' line at its right end. */}
+        {/* 🔍 and ⇅, then 新建自动化, on the segments' line at its right end. */}
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
           {view === "added" && <RunStripHelp />}
         </ListIcons>
-        <Button aria-label={tr("新建自动化")} onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建自动化")}</span></Button>
+        <Button aria-label={tr("新建自动化")} onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>
       </ListToolbar>
       {view === "added" && !items.length ? empty : !paged.rows.length ? (tools.searching ? <NoMatch>{tr("没有与「{0}」匹配的自动化", [tools.q.trim()])}</NoMatch> : <SegmentEmpty />) : (
       view === "available" ? (

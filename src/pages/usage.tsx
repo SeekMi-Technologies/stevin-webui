@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/detail"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { byModel, daily, demoPlans } from "@/data"
 import { tr } from "@/i18n"
 import { toast } from "@/lib/toast"
@@ -238,18 +237,8 @@ function DemoPlan() {
       <Panel className="flex flex-col gap-1 py-4">
         <PanelHead action={
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="sm">{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
-                </TooltipTrigger>
-                <TooltipContent>{tr("支付方式、账单、取消订阅")}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
-                </TooltipTrigger>
-                <TooltipContent>{tr("升级后立即生效，账单日不变。")}</TooltipContent>
-              </Tooltip>
+              <Button variant="outline" size="sm">{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
+              <Button size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
             </div>
         }>Pro<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
         <p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [included.toLocaleString()])}</p>

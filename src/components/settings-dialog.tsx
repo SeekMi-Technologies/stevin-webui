@@ -1,5 +1,5 @@
 import { NoMatch } from "@/components/page-table"
-// 设置, as Claude's Settings: a dialog over the page, not a page of its own. Its title and ✕ in a
+// 设置: a dialog over the page, not a page of its own. Its title and ✕ in a
 // bar across the top; on the left a search and the sections in groups (a hairline between
 // groups), on the right the chosen section, scrolling on its own. A section is a heading and
 // its rows (label and a line on the left, the control on the right, a hairline between rows),

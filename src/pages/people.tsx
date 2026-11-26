@@ -1,10 +1,10 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
-import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, TablePager, useListTools, usePaged, RowMenu } from "@/components/page-table"
+import { byName, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, TablePager, useListTools, usePaged, RowMenu } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CirclePlus, Copy, Fingerprint, CircleHelp, KeyRound, Mail, MessageCircle, Phone, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
+import { ChevronDown, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessageCircle, Phone, Plus, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -14,13 +14,14 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
+import { HelpTip } from "@/components/help-tip"
 import { stamp, whenExact } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -30,7 +31,7 @@ import { api, errorText } from "@/lib/api"
 import type { CorePerson, Invited, PeopleView, SlackAccessRequest } from "@/lib/people"
 import { useSession } from "@/session"
 import { tr } from "@/i18n"
-import { ListSkeleton, LoadError } from "@/components/page-table"
+import { LoadError } from "@/components/page-table"
 import { Panel, PanelRow } from "@/components/detail"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { StatusBadge } from "@/components/status"
@@ -85,6 +86,10 @@ function Joined({ value }: { value: string }) {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Can sign in to the console (or could, if re-enabled): not roster-only, not an invitation yet.
 const LOGIN = (p: { account: string }) => p.account !== "none"
+const readFilterValues = (value: string, allowed: readonly string[]) =>
+  value === "all" ? [] : [...new Set(value.split(",").filter((entry) => entry !== "all" && allowed.includes(entry)))]
+const writeFilterValues = (values: string[], allowed: readonly string[]) =>
+  [...new Set(values.filter((value) => allowed.includes(value)))].join(",") || "all"
 type Invite = { key: number; email: string; role: Role }
 let nextKey = 1
 const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
@@ -98,6 +103,7 @@ const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
 // The invite form, opened by 邀请成员 at the toolbar's right and unfolding under it.
 function InviteCard({ open, members, onInvite, onClose }: { open: boolean; members: Person[]; onInvite: (list: Invite[]) => void; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null)
+  const [portalContainer] = useState<HTMLElement | null>(() => typeof document === "undefined" ? null : document.querySelector("main"))
   // Opening puts the caret in the first address, so Esc folds it straight away.
   useEffect(() => { if (open) card.current?.querySelector("input")?.focus() }, [open])
   const [rows, setRows] = useState<Invite[]>(() => [blank()])
@@ -159,7 +165,7 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
             </Field>
             <Field>
               <FieldLabel className="sr-only">{tr("角色")}</FieldLabel>
-              <MenuSelect value={r.role} label={tr("角色")} className="w-full" onValueChange={(v) => set(r.key, { role: v as Role })}
+              <MenuSelect value={r.role} label={tr("角色")} className="w-full" portalContainer={portalContainer} onValueChange={(v) => set(r.key, { role: v as Role })}
                 options={ROLES.filter((x) => x !== "owner").map((x) => ({ value: x, label: ROLE_LABEL[x] }))} />
             </Field>
           </li>
@@ -264,6 +270,27 @@ function ChannelIdentities({ person }: { person: Person }) {
   )
 }
 
+function MemberSkeleton() {
+  return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="-mx-2 flex h-[60px] items-center px-2 sm:pr-0">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <Skeleton className="h-3.5 w-32 max-w-full" />
+              <Skeleton className="h-3 w-48 max-w-full" />
+            </div>
+          </div>
+          <div className="hidden w-24 shrink-0 justify-center sm:flex"><Skeleton className="h-3.5 w-10" /></div>
+          <div className="hidden w-28 shrink-0 justify-center md:flex"><Skeleton className="h-3.5 w-8" /></div>
+          <div className="flex w-12 shrink-0 justify-end sm:justify-center"><Skeleton className="mx-2 h-3.5 w-4 shrink-0" /></div>
+        </div>
+      ))}
+    </SkeletonGroup>
+  )
+}
+
 export function PeoplePage() {
   // A first login: the workspace has only you, its owner.
   const { live } = useSession()
@@ -304,9 +331,22 @@ export function PeoplePage() {
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
   })
-  const [role, setRole] = useUrlState<string>("role", "all", ["all", ...ROLES])
-  const [acct, setAcct] = useUrlState<string>("account", "all", ["all", "yes", "no"])
+  const [roleParam, setRoleParam] = useUrlState("role", "all")
+  const [accountParam, setAccountParam] = useUrlState("account", "all")
   const ACCT_FILTERS = [{ value: "yes", label: tr("已开账号") }, { value: "no", label: tr("未开账号") }]
+  const role = readFilterValues(roleParam, ROLES)
+  const acct = readFilterValues(accountParam, ["yes", "no"])
+  const roleKey = role.join(",")
+  const accountKey = acct.join(",")
+  const setRole = (values: string[]) => setRoleParam(writeFilterValues(values, ROLES))
+  const setAcct = (values: string[]) => setAccountParam(writeFilterValues(values, ["yes", "no"]))
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const rawRole = params.get("role") ?? ""
+    const rawAccount = params.get("account") ?? ""
+    if (rawRole !== roleKey) setRoleParam(roleKey || "all")
+    if (rawAccount !== accountKey) setAccountParam(accountKey || "all")
+  }, [accountKey, roleKey, setAccountParam, setRoleParam])
   const [disabling, setDisabling] = useState<Person | null>(null)
   // A new role is asked about first, from ⋯ and from the member dialog alike.
   const [roling, setRoling] = useState<{ person: Person; next: Role } | null>(null)
@@ -327,10 +367,22 @@ export function PeoplePage() {
   // unverified, and no channel bound: someone the workspace knows only by the address it wrote to.
   // (demo: 已邀请.) They lead the list, in whatever order, and count like everyone else.
   const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self && !!p.email && !p.openId && p.ids === 0 : p.account === "invited"
+  const filtersLoading = live && !view.data
+  const roleOptions = ROLES.map((r) => ({
+    value: r,
+    label: ROLE_LABEL[r],
+    ...(!filtersLoading ? { count: items.filter((p) => p.role === r).length } : {}),
+  }))
+  const accountOptions = ACCT_FILTERS.map((option) => ({
+    ...option,
+    ...(!filtersLoading ? {
+      count: items.filter((p) => option.value === "yes" ? LOGIN(p) : p.account === "none").length,
+    } : {}),
+  }))
   const rows = items.filter(
     (p) =>
-      (role === "all" || p.role === role) &&
-      (acct === "all" || (acct === "yes" ? LOGIN(p) : p.account === "none"))
+      (!role.length || role.includes(p.role)) &&
+      (!acct.length || acct.some((value) => value === "yes" ? LOGIN(p) : p.account === "none"))
   )
   // Default order: owner, admins, members, guests, each by name; the sort menu offers names too.
   const SORTS = [
@@ -339,7 +391,10 @@ export function PeoplePage() {
   // You are the first row in every order, then the invitations that are still out.
   ].map((o) => ({ ...o, compare: (a: Person, b: Person) => Number(!!b.self) - Number(!!a.self) || Number(PENDING(b)) - Number(PENDING(a)) || (o.compare?.(a, b) ?? 0) }))
   const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, SORTS)
-  const paged = usePaged(tools.rows, `${acct}|${role}|${tools.key}`)
+  const paged = usePaged(tools.rows, `${roleKey}|${accountKey}|${tools.key}`)
+  const filterActive = role.length > 0 || acct.length > 0
+  const clearMemberFilters = () => { setRole([]); setAcct([]) }
+  const clearNoMatch = () => { clearMemberFilters(); tools.setQ("") }
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
   const setRoleOf = (p: Person, next: Role) => {
     if (live) { write.mutate({ path: `/api/people/${p.id}/role`, method: "PUT", body: { role: next }, done: tr("{0} 的角色已改为{1}", [p.name, ROLE_LABEL[next]]) }); return }
@@ -418,41 +473,54 @@ export function PeoplePage() {
         if (failed.length) toast.error(tr("有 {0} 个邀请没有成功", [failed.length]), { description: failed.join("、") })
         void queries.invalidateQueries({ queryKey: ["people"] })
       })
-      setAcct("all"); setRole("all")
+      clearMemberFilters()
       return
     }
     setItems((all) => [...list.map((x) => ({ name: x.email.split("@")[0], email: x.email, dept: "", role: x.role, account: "invited" as const, ids: 0, created: new Date().toISOString() })), ...all])
-    setAcct("all"); setRole("all")
+    clearMemberFilters()
     toast.success(tr("已发出 {0} 封邀请", [list.length]), { description: list.map((x) => x.email).join("、") })
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={live && !view.data} value={role} onValueChange={setRole} tabs={[
-        { value: "all", label: tr("全部"), count: items.length },
-        ...ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], count: items.filter((p) => p.role === r).length })),
-      ]}>
+      <ListToolbar loading={live && !view.data}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
-          {/* Below people:accounts core sends no account state, so there is nothing to filter by. */}
-          {withAccounts && <ListFilterMenu value={acct} onValueChange={setAcct} label={tr("按账号筛选")} all={tr("全部账号")} options={ACCT_FILTERS} />}
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={SORTS} />
+          <ListFilterSort
+            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: SORTS, onValueChange: tools.setSort }}
+            menus={[
+              {
+                label: tr("角色"),
+                values: role,
+                options: roleOptions,
+                onValuesChange: setRole,
+                isDefault: role.length === 0,
+              },
+              ...(withAccounts ? [{
+                label: tr("账号"),
+                values: acct,
+                options: accountOptions,
+                onValuesChange: setAcct,
+                isDefault: acct.length === 0,
+              }] : []),
+            ]}
+            onClear={clearMemberFilters}
+          />
           {/* What the dot on an avatar means: with no column head to hang it on, it sits with the
               list's other icons. */}
-          {withAccounts && <Popover>
-          <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("头像旁的圆点")}><CircleHelp /></Button></PopoverTrigger>
-          <PopoverContent align="end" collisionPadding={16}>
-            <PopoverHeader><PopoverTitle>{tr("头像旁的圆点")}</PopoverTitle></PopoverHeader>
-            <ul className="flex flex-col gap-2 text-sm">
-              {DOT_MEANS.map(({ account, text }) => (
-                <li key={account} className="flex gap-2">
-                  <span aria-hidden="true" className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", DOT[account])} />
-                  <span><span className="font-medium">{ACCOUNT[account].label}</span><span className="text-muted-foreground"> · {text}</span></span>
-                </li>
-              ))}
-            </ul>
-          </PopoverContent>
-        </Popover>}
+          {withAccounts && <HelpTip label={tr("头像旁的圆点")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start px-3 py-2 text-left leading-5 whitespace-normal">
+            <div className="flex flex-col gap-2">
+              <p className="font-medium">{tr("头像旁的圆点")}</p>
+              <ul className="flex flex-col gap-2">
+                {DOT_MEANS.map(({ account, text }) => (
+                  <li key={account} className="flex gap-2">
+                    <span aria-hidden="true" className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", DOT[account])} />
+                    <span><span className="font-medium">{ACCOUNT[account].label}</span><span className="text-background/80"> · {text}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </HelpTip>}
           {/* 同步通讯录 is one of the list's icons, spaced as they are. */}
           {live && view.data?.can_sync && <Tooltip>
             <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}</Button></TooltipTrigger>
@@ -461,10 +529,9 @@ export function PeoplePage() {
         </ListIcons>
         {/* 邀请成员 sits after the list's icons; the form unfolds under the toolbar. */}
         {canEdit && <Button ref={inviteButton} aria-label={tr("邀请成员")} aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
-          <UserPlus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("邀请|成员")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180 max-sm:hidden" />
+          <Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("邀请|成员")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180 max-sm:hidden" />
         </Button>}
       </ListToolbar>
-      <ActiveFilters items={acct === "all" ? [] : [{ label: ACCT_FILTERS.find((f) => f.value === acct)?.label ?? acct, onClear: () => setAcct("all") }]} />
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} onClose={() => { setInviting(false); inviteButton.current?.focus() }} />
       {live && view.data?.can_review_slack_access && <SlackAccessRequests />}
 
@@ -478,7 +545,7 @@ export function PeoplePage() {
       )}
       {live && view.error && !view.data ? (
         <LoadError title={tr("成员列表加载失败")} error={view.error} retry={() => void view.refetch()} />
-      ) : live && !view.data ? <ListSkeleton /> : tools.rows.length ? (
+      ) : live && !view.data ? <MemberSkeleton /> : tools.rows.length ? (
           <ListTable bare>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -528,8 +595,13 @@ export function PeoplePage() {
               <FillerRows paged={paged} cols={4} />
             </TableBody>
           </ListTable>
-        ) : tools.searching || acct !== "all" ? <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的成员", [tools.q.trim()]) : tr("没有符合筛选条件的成员")}</NoMatch> : (
-          <PageEmpty title={role === "all" ? tr("还没有成员") : tr("此分类下没有成员")}
+        ) : tools.searching || filterActive ? (
+          <NoMatch className="flex flex-col items-center gap-3">
+            <span>{tools.searching ? tr("没有与「{0}」匹配的成员", [tools.q.trim()]) : tr("没有符合筛选条件的成员")}</span>
+            <Button variant="secondary" size="sm" onClick={clearNoMatch}>{tr("清除筛选")}</Button>
+          </NoMatch>
+        ) : (
+          <PageEmpty title={tr("还没有成员")}
             description={canEdit ? tr("邀请成员加入工作区。") : tr("成员加入后会显示在这里。")}>
             {canEdit && <Button variant="secondary" onClick={() => setInviting(true)}><UserPlus data-icon="inline-start" />{tr("邀请|成员")}</Button>}
           </PageEmpty>

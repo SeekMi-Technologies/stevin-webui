@@ -11,7 +11,7 @@ import { toast } from "@/lib/toast"
 
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorBoundary } from "@/components/error-boundary"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
@@ -23,6 +23,7 @@ import { planLabel, useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
+import { typingTarget } from "@/lib/shortcuts"
 import { LoginPage } from "@/pages/auth"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
@@ -62,7 +63,7 @@ const NAV = [
     ],
   },
   {
-    // 技能, 插件 and MCP are one sidebar entry, 自定义 (as Claude's Customize): one address,
+    // 技能, 插件 and MCP are one sidebar entry, 自定义: one address,
     // /customize, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
@@ -121,10 +122,8 @@ function useOnline() {
 function useShortcuts() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement
-      if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return
-      if (e.key === "n" || e.key === "N") window.dispatchEvent(new CustomEvent("hl:new-task"))
-      else if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
+      if (e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
+      if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
     }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
@@ -231,14 +230,14 @@ function AppSidebar({ route }: { route: string }) {
   return (
     <Sidebar collapsible="icon">
       <nav aria-label={tr("主导航")} className="flex h-full min-h-0 w-full flex-col">
-      {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
+      {/* The collapse toggle first, then the wordmark. The toggle is a sidebar item
           like 搜索 below it (32 tall, the same icon, colour and column), and this row is the
           page's top bar's height (56), so the toggle, Stevin, the page's name and its button sit
           on one line, and the bar's hairline falls above 搜索. Collapsed, only the toggle is left. */}
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem className="flex min-w-0 items-center gap-1">
-            <SidebarMenuButton tooltip={{ children: toggleLabel, hidden: false }} aria-label={toggleLabel} onClick={toggleSidebar} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+            <SidebarMenuButton tooltip={toggleLabel} aria-label={toggleLabel} onClick={toggleSidebar} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
               <PanelLeft strokeWidth={1.75} />
             </SidebarMenuButton>
             <a href="/" aria-label="Stevin" className="flex shrink-0 items-center text-foreground group-data-[collapsible=icon]:hidden">
@@ -248,16 +247,11 @@ function AppSidebar({ route }: { route: string }) {
                 设置 → 工作区. Hidden with the mark when the sidebar folds. */}
             <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
               <span className="ml-1 shrink-0 text-muted-foreground/60" aria-hidden="true">/</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
-                    // stays centred in its own hover box.
-                    className="h-6 min-w-0 shrink translate-y-[3px] justify-start px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
-                    <span className="truncate">{orgName}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{orgName}</TooltipContent>
-              </Tooltip>
+              <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
+                // stays centred in its own hover box.
+                className="h-6 min-w-0 shrink translate-y-[3px] justify-start px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
+                <span className="truncate">{orgName}</span>
+              </Button>
             </span>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -279,7 +273,7 @@ function AppSidebar({ route }: { route: string }) {
       </SidebarContent>
       <SidebarFooter className="p-2">
         <SidebarMenu>
-          {/* As Claude's footer: one line, you and your plan with a ⌄ (the menu), and a gear at
+          {/* The footer is one line: you and your plan with a ⌄ (the menu), and a gear at
               the right that opens 设置. The organisation is the menu's first line, under your
               name. Collapsed, settings sits above the avatar. */}
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
@@ -337,7 +331,7 @@ function AppSidebar({ route }: { route: string }) {
                 <DropdownMenuItem variant="destructive" onSelect={() => void signOut()} className={MENU_ROW}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
+            <SidebarMenuButton tooltip={tr("设置")} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -453,8 +447,8 @@ export default function App() {
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
                 {detail ? (
-                  // A second-level page: ← and the list it belongs to, as its breadcrumb (as Claude's
-                  // plugin and connector pages). The record's name is the h1, in the page's own
+                  // A second-level page: ← and the list it belongs to as a breadcrumb for
+                  // plugin and connector pages. The record's name is the h1, in the page's own
                   // head right under it; until that head is drawn the bar holds a hidden one.
                   <>
                     <nav aria-label={tr("面包屑")} className="flex min-w-0">

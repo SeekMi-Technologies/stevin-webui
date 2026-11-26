@@ -8,7 +8,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, Code, Copy, Eye, Globe, Package, RefreshCw, RotateCw, Search, Unplug, X, type LucideIcon } from "lucide-react"
 import { toast } from "@/lib/toast"
 
-import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
+import { CustomizeAdd } from "@/components/customize-add"
+import { LiveCustomMcpDialog } from "@/pages/mcps-live"
+import { CustomizeNav, scrollToAvailableWhenReady, useCustomizeCounts } from "@/components/customize"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
@@ -23,7 +25,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { brand, cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
-import { urlOf } from "@/lib/router"
+import { navigate, urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
 import { authorizationOf, stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
@@ -200,6 +202,7 @@ export function LiveIntegrationsPage({ sub }: { sub?: string }) {
 const integrationQuery = (id: string) => ({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`) })
 
 function LiveIntegrationList() {
+  const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
   const list = useQuery({ ...integrationsListQuery, refetchInterval: POLL })
   const items = (list.data?.integrations ?? []).map(localized)
@@ -221,6 +224,7 @@ function LiveIntegrationList() {
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
         </ListIcons>
+        <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
       {!list.data ? <SectionedListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
         <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
@@ -253,6 +257,7 @@ function LiveIntegrationList() {
           </ListSection>}
         </div>
       )}
+      <LiveCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} navigateOnSuccess={false} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} />
     </div>
   )
 }

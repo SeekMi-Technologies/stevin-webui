@@ -13,9 +13,12 @@ import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, Meta, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { integrations as seed, type Integration } from "@/data"
+import { integrations as seed, mcpCatalog, mcpInstalled, type Integration } from "@/data"
 import { lang, tr } from "@/i18n"
-import { CustomizeNav, demoCustomizeCounts } from "@/components/customize"
+import { CustomizeAdd } from "@/components/customize-add"
+import { DemoCustomMcpDialog } from "@/pages/mcps"
+import { CustomizeNav, demoCustomizeCounts, scrollToAvailableWhenReady } from "@/components/customize"
+import { navigate } from "@/lib/router"
 import { BRAND_ICONS } from "@/components/brand-icon"
 import { PluginDescription } from "@/components/plugin-description"
 import { LiveIntegrationsPage } from "@/pages/integrations-live"
@@ -50,6 +53,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
 
 function DemoIntegrationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(() => seed)
+  const [customMcp, setCustomMcp] = useState(false)
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const [disconnecting, setDisconnecting] = useState<Integration | null>(null)
   const set = (id: string, status: Integration["status"]) => setItems((all) => all.map((i) => (i.id === id ? { ...i, status } : i)))
@@ -102,6 +106,10 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           )}
         </DialogContent>
       </Dialog>
+      <DemoCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} taken={[...mcpInstalled, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
+        mcpInstalled.push(m)
+        toast.success(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
+      }} />
     </>
   )
   const yours = (i: Integration) => i.status !== "off"
@@ -119,6 +127,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
         </ListIcons>
+        <CustomizeAdd onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
       {!items.length ? <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
         : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch>

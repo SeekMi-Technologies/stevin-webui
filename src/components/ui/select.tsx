@@ -3,10 +3,57 @@ import { cn } from "cn"
 import { Select as SelectPrimitive } from "radix-ui"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
+function useInertAriaHiddenSiblings(open: boolean) {
+  React.useEffect(() => {
+    if (!open) return
+    let active = true
+    const inerted = new Map<HTMLElement, boolean>()
+    const sync = () => {
+      if (active) {
+        document.querySelectorAll<HTMLElement>('[data-aria-hidden="true"][aria-hidden="true"]').forEach((element) => {
+          if (inerted.has(element)) return
+          const wasInert = element.inert
+          inerted.set(element, wasInert)
+          if (!wasInert) element.inert = true
+        })
+      }
+      for (const [element, wasInert] of inerted) {
+        if (element.hasAttribute("data-aria-hidden")) continue
+        if (!wasInert) element.inert = false
+        inerted.delete(element)
+      }
+      if (!active && !inerted.size) observer.disconnect()
+    }
+    const observer = new MutationObserver(sync)
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["aria-hidden", "data-aria-hidden"] })
+    sync()
+    return () => {
+      active = false
+      sync()
+    }
+  }, [open])
+}
+
 function Select({
+  open: openProp,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false)
+  const open = openProp ?? uncontrolledOpen
+  useInertAriaHiddenSiblings(open)
+  return (
+    <SelectPrimitive.Root
+      data-slot="select"
+      {...props}
+      open={open}
+      onOpenChange={(next) => {
+        if (openProp === undefined) setUncontrolledOpen(next)
+        onOpenChange?.(next)
+      }}
+    />
+  )
 }
 
 function SelectGroup({
@@ -59,10 +106,11 @@ function SelectContent({
   children,
   position = "item-aligned",
   align = "center",
+  portalContainer,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: React.ComponentProps<typeof SelectPrimitive.Content> & { portalContainer?: HTMLElement | null }) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={portalContainer}>
       <SelectPrimitive.Content
         data-slot="select-content"
         data-align-trigger={position === "item-aligned"}

@@ -2,11 +2,29 @@ import * as React from "react"
 import { cn } from "cn"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { checkboxBoxClassName, checkboxCheckIconClassName, checkboxIndicatorClassName } from "@/components/ui/checkbox"
+
+const DropdownMenuContext = React.createContext<{ closeOnTab: boolean; setOpen: (open: boolean) => void } | null>(null)
 
 function DropdownMenu({
+  modal = false,
+  open: openProp,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false)
+  const open = openProp ?? uncontrolledOpen
+  const setOpen = React.useCallback((next: boolean) => {
+    if (openProp === undefined) setUncontrolledOpen(next)
+    onOpenChange?.(next)
+  }, [openProp, onOpenChange])
+  const context = React.useMemo(() => ({ closeOnTab: !modal, setOpen }), [modal, setOpen])
+  return (
+    <DropdownMenuContext.Provider value={context}>
+      <DropdownMenuPrimitive.Root data-slot="dropdown-menu" modal={modal} {...props} open={open} onOpenChange={setOpen} />
+    </DropdownMenuContext.Provider>
+  )
 }
 
 function DropdownMenuPortal({
@@ -32,16 +50,27 @@ function DropdownMenuContent({
   className,
   align = "start",
   sideOffset = 4,
+  portalContainer,
+  onKeyDown,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
+  portalContainer?: HTMLElement | null
+}) {
+  const menu = React.useContext(DropdownMenuContext)
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal container={portalContainer}>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         align={align}
         className={cn("[&>[data-slot=dropdown-menu-separator]:first-child]:hidden [&>[data-slot=dropdown-menu-separator]:last-child]:hidden [&>[data-slot=dropdown-menu-separator]+[data-slot=dropdown-menu-separator]]:hidden z-50 max-h-(--radix-dropdown-menu-content-available-height) w-(--radix-dropdown-menu-trigger-width) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
         {...props}
+        onKeyDown={(event) => {
+          onKeyDown?.(event)
+          if (event.key !== "Tab" || event.defaultPrevented || !menu?.closeOnTab) return
+          event.preventDefault()
+          menu.setOpen(false)
+        }}
       />
     </DropdownMenuPrimitive.Portal>
   )
@@ -83,9 +112,11 @@ function DropdownMenuCheckboxItem({
   children,
   checked,
   inset,
+  indicatorSide = "right",
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & {
   inset?: boolean
+  indicatorSide?: "left" | "right"
 }) {
   return (
     <DropdownMenuPrimitive.CheckboxItem
@@ -93,18 +124,24 @@ function DropdownMenuCheckboxItem({
       data-inset={inset}
       className={cn(
         "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        indicatorSide === "left" && "group/filter-checkbox pl-8 pr-1.5",
         className
       )}
       checked={checked}
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-2 flex items-center justify-center"
+        className={cn(
+          "pointer-events-none absolute right-2 flex items-center justify-center",
+          indicatorSide === "left" && cn(
+            "right-auto left-2 group-data-[state=checked]/filter-checkbox:border-primary group-data-[state=checked]/filter-checkbox:bg-primary group-data-[state=checked]/filter-checkbox:text-primary-foreground dark:group-data-[state=checked]/filter-checkbox:bg-primary",
+            checkboxBoxClassName,
+          )
+        )}
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
-        <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon
-          />
+        <DropdownMenuPrimitive.ItemIndicator className={indicatorSide === "left" ? checkboxIndicatorClassName : undefined}>
+          <CheckIcon className={indicatorSide === "left" ? cn(checkboxCheckIconClassName, "!text-primary-foreground [&_path]:!stroke-primary-foreground") : undefined} />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

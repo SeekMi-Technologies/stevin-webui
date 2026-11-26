@@ -2,20 +2,22 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Button } from "@/components/ui/button"
 import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { useMemo, useState } from "react"
-import { ArrowUpRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Plus, Power, RefreshCw, ShieldCheck } from "lucide-react"
+import { ArrowUpRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Power, RefreshCw, ShieldCheck } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
 import { Switch } from "@/components/ui/switch"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { toast } from "@/lib/toast"
 
-import { people, skills as seed } from "@/data"
+import { mcpCatalog, mcpInstalled, people, skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { tr } from "@/i18n"
 import { dayOf } from "@/lib/time"
 import { cn, ICON_LINK } from "@/lib/utils"
-import { CustomizeNav, demoCustomizeCounts } from "@/components/customize"
+import { CustomizeAdd } from "@/components/customize-add"
+import { DemoCustomMcpDialog } from "@/pages/mcps"
+import { CustomizeNav, demoCustomizeCounts, scrollToAvailableWhenReady } from "@/components/customize"
 import { navigate } from "@/lib/router"
 import { FilesEditor, LiveSkillsPage, type Ref } from "@/pages/skills-live"
 import { useSession } from "@/session"
@@ -28,6 +30,7 @@ export function SkillsPage({ sub }: { sub?: string }) {
 
 function DemoSkillsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState<Skill[]>(() => [...seed])
+  const [customMcp, setCustomMcp] = useState(false)
   const shown = sub ? items.find((s) => s.id === sub) : undefined
   const toggle = (id: string, on: boolean) => {
     const source = seed.find((s) => s.id === id)
@@ -77,8 +80,6 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar primary={<CustomizeNav current="skills" counts={navCounts} />}>
-        {/* The page's two actions on the segments' line, at its right end: pull the team's skills
-            from their repository, and write a new one. */}
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.title || k.name)} />
@@ -88,7 +89,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
             </Button>
           </IconTip>
         </ListIcons>
-        <Button aria-label={tr("新建技能")} onClick={() => { navigate("skills/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>
+        <CustomizeAdd onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
       {tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
@@ -101,6 +102,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
           {renderSection("others", tr("成员的技能"), othersRows)}
         </div>
       )}
+      <DemoCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} taken={[...mcpInstalled, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
+        mcpInstalled.push(m)
+        toast.success(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
+      }} />
     </div>
   )
 }
