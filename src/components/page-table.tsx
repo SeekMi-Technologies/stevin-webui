@@ -91,7 +91,7 @@ export function CompactTable({ className, ...props }: React.ComponentProps<typeo
 }
 
 // A catalogue's tile: 36 square, the controls' 8px corner. A logo stands on the page with no ground
-// of its own (as Claude's lists have them); an icon or an initial keeps a quiet tile. `framed`
+// of its own; an icon or an initial keeps a quiet tile. `framed`
 // (a detail page's head) keeps the tile around a logo too.
 export function LogoTile({ children, className, size = "default", framed = false }: { children: React.ReactNode; className?: string; size?: "sm" | "default" | "lg"; framed?: boolean }) {
   return (
@@ -441,7 +441,7 @@ export const LIST_BAR = "group/bar flex flex-wrap items-center gap-2 has-[[data-
 export const LIST_COUNT = "text-muted-foreground tabular-nums @max-[52rem]:group-has-[[data-slot=input-group]]/bar:[[data-state=inactive]_&]:hidden"
 
 // The bar over a list page: the segmented filter with a count on each segment at the left; at
-// the right, as Claude's lists have them, icon buttons (ListSearch, ListFilterMenu, ListSort),
+// the right: icon buttons (ListSearch, ListFilterMenu, ListSort),
 // then the page's own buttons.
 export function ListToolbar({ tabs, value, onValueChange, children, loading, primary }: {
   tabs?: { value: string; label: string; count: number }[]
@@ -477,7 +477,7 @@ export function ListToolbar({ tabs, value, onValueChange, children, loading, pri
   )
 }
 
-// Search, filter and sort on a list page, as Claude's: ghost icon buttons with a tooltip.
+// Search, filter and sort on a list page: ghost icon buttons with a tooltip.
 // useListTools keeps the query and the order and gives back the rows to show.
 export type SortOption<T> = { value: string; label: string; compare?: (a: T, b: T) => number }
 export function useListTools<T>(rows: T[], text: (r: T) => string, sorts: SortOption<T>[]) {

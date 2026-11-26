@@ -138,7 +138,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   )
 }
 
-// 添加自定义 MCP, as Claude's custom-connector dialog: a title and one line, then the fields
+// 添加自定义 MCP dialog: a title and one line, then the fields
 // our console registers a server with, each with a short line under it (the identifier, which
 // prefixes every tool; a description to tell installs apart; the HTTPS address; how it signs
 // in), a note on trusting the server, and 取消 / 注册并安装 (off until the fields are right).

@@ -63,7 +63,7 @@ const NAV = [
     ],
   },
   {
-    // 技能, 插件 and MCP are one sidebar entry, 自定义 (as Claude's Customize): one address,
+    // 技能, 插件 and MCP are one sidebar entry, 自定义: one address,
     // /customize, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
@@ -230,7 +230,7 @@ function AppSidebar({ route }: { route: string }) {
   return (
     <Sidebar collapsible="icon">
       <nav aria-label={tr("主导航")} className="flex h-full min-h-0 w-full flex-col">
-      {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
+      {/* The collapse toggle first, then the wordmark. The toggle is a sidebar item
           like 搜索 below it (32 tall, the same icon, colour and column), and this row is the
           page's top bar's height (56), so the toggle, Stevin, the page's name and its button sit
           on one line, and the bar's hairline falls above 搜索. Collapsed, only the toggle is left. */}
@@ -273,7 +273,7 @@ function AppSidebar({ route }: { route: string }) {
       </SidebarContent>
       <SidebarFooter className="p-2">
         <SidebarMenu>
-          {/* As Claude's footer: one line, you and your plan with a ⌄ (the menu), and a gear at
+          {/* The footer is one line: you and your plan with a ⌄ (the menu), and a gear at
               the right that opens 设置. The organisation is the menu's first line, under your
               name. Collapsed, settings sits above the avatar. */}
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
@@ -447,8 +447,8 @@ export default function App() {
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
                 {detail ? (
-                  // A second-level page: ← and the list it belongs to, as its breadcrumb (as Claude's
-                  // plugin and connector pages). The record's name is the h1, in the page's own
+                  // A second-level page: ← and the list it belongs to as a breadcrumb for
+                  // plugin and connector pages. The record's name is the h1, in the page's own
                   // head right under it; until that head is drawn the bar holds a hidden one.
                   <>
                     <nav aria-label={tr("面包屑")} className="flex min-w-0">

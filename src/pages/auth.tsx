@@ -45,7 +45,7 @@ const SSO_ERRORS: Record<string, string> = {
   "sso_use_email_code": "Google 无法证明你现在仍拥有这个邮箱（它不是 Gmail 或 Google Workspace 邮箱）。请改用邮箱验证码登录。"
 }
 // Two doors into the same session, as core's login.html: a password, or a six-digit code
-// mailed to the account's address. The address first, alone (as Claude's sign-in); then the
+// mailed to the account's address. The address first, alone; then the
 // password for it, with 发送验证码 a link away; then the code. An invitation (?email=) starts
 // at the second step with its address filled in.
 type LoginStep = "email" | "password" | "code"
