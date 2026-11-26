@@ -36,3 +36,12 @@ export function useUrlState<T extends string>(name: string, fallback: T, allowed
   const set = React.useCallback((next: T) => { setValue(next); write(name, next === fallback ? null : next) }, [name, fallback])
   return [value, set]
 }
+
+export function parseUrlList(value: string, allowed: readonly string[], aliases: Readonly<Record<string, string>> = {}) {
+  if (!value || value === "all") return []
+  return [...new Set(value.split(",").map((entry) => aliases[entry.trim()] ?? entry.trim()).filter((entry) => allowed.includes(entry)))]
+}
+
+export function serializeUrlList(values: readonly string[], allowed: readonly string[]) {
+  return [...new Set(values.filter((value) => allowed.includes(value)))].join(",")
+}

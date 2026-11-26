@@ -1,9 +1,8 @@
 import { openSettings } from "@/lib/settings-route"
-import { useUrlState } from "@/lib/url-state"
+import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "@/lib/toast"
@@ -22,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, LIST_BAR, LIST_COUNT, ListActions, OpenableTableRow, PagerBar, pageItems, FillerRows, ListIcons, ListSearch, ListSort, ListTable, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
+import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -81,13 +80,15 @@ const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
 // slide under them.
 const CHUNK = 50
 const TASK_FILTERS: TaskFilter[] = ["all", "routine", "review", "failed", "done"]
-function useTaskFeed(filter: TaskFilter, live: boolean) {
-  const [at, setAt] = useState({ filter, index: 0 })
-  const index = at.filter === filter ? at.index : 0
+const STATUS_FILTERS: TaskFilter[] = ["review", "failed", "done"]
+const AUTOMATION_MATCH = FILTERS.find((filter) => filter.id === "routine")!.match
+function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => boolean) {
+  const [at, setAt] = useState({ filterKey, index: 0 })
+  const index = at.filterKey === filterKey ? at.index : 0
   const query = useInfiniteQuery({
-    queryKey: ["tasks", "page", filter],
+    queryKey: ["tasks", "page", "all"],
     queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ filter, limit: String(CHUNK) })
+      const params = new URLSearchParams({ filter: "all", limit: String(CHUNK) })
       if (pageParam) { params.set("anchor", pageParam.anchor); params.set("cursor", pageParam.cursor) }
       return api<TaskPage>(`/api/tasks/page?${params}`)
     },
@@ -99,7 +100,7 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
     placeholderData: keepPreviousData,
   })
   const chunks = query.data?.pages
-  const groups = useMemo(() => chunks && runsOf(chunks.flatMap((c) => c.tasks).map(toTask)), [chunks])
+  const groups = useMemo(() => chunks && runsOf(chunks.flatMap((c) => c.tasks).map(toTask).filter(matches)), [chunks, matches])
   // The last group read may go on in the next chunk, so a page is whole only with a group after it.
   const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE
   const { hasNextPage, isFetching, fetchNextPage } = query
@@ -120,9 +121,9 @@ function useTaskFeed(filter: TaskFilter, live: boolean) {
     // The pages read so far; with more of the ledger unread the last of them may still grow.
     pages: Math.max(index + 1, Math.ceil((groups?.length ?? 0) / LIVE_PAGE)),
     unread: !!hasNextPage,
-    go: (n: number) => setAt({ filter, index: n - 1 }),
-    next: more && !(short && hasNextPage) ? () => setAt({ filter, index: index + 1 }) : undefined,
-    previous: index > 0 ? () => setAt({ filter, index: index - 1 }) : undefined,
+    go: (n: number) => setAt({ filterKey, index: n - 1 }),
+    next: more && !(short && hasNextPage) ? () => setAt({ filterKey, index: index + 1 }) : undefined,
+    previous: index > 0 ? () => setAt({ filterKey, index: index - 1 }) : undefined,
   }
 }
 
@@ -167,14 +168,16 @@ function TaskSkeleton({ wholeBody = false }: { wholeBody?: boolean }) {
   )
 }
 
-function ServerPager({ index, pages, unread, go, total, matched, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total: number; matched?: number; previous?: () => void; next?: () => void }) {
+function ServerPager({ index, pages, unread, go, total, matched, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total?: number; matched?: number; previous?: () => void; next?: () => void }) {
   if (!previous && !next) return null
   // The same numbers as any list; pages core has not been asked for yet stand as one ellipsis
   // (the last page read is not the list's last, so it does not stand after a gap of its own).
   const items = pageItems(index + 1, pages, go)
   const gap = unread ? items.findIndex((p, i) => p === "gap" && i > items.findIndex((x) => x !== "gap" && x.active)) : -1
   // A page's rows fold runs and a search reaches this page only, so neither is a range of the total.
-  const label = matched !== undefined ? tr("这一页有 {0} 条匹配", [matched]) : tr("第 {0} 页，共 {1} 条", [index + 1, total])
+  const label = matched !== undefined
+    ? tr("这一页有 {0} 条匹配", [matched])
+    : total === undefined ? tr("第 {0} 页", [index + 1]) : tr("第 {0} 页，共 {1} 条", [index + 1, total])
   return <PagerBar label={label} previous={previous} next={next}
     pages={[...(gap < 0 ? items : items.slice(0, gap)), ...(unread ? ["gap" as const] : [])]} />
 }
@@ -186,7 +189,46 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const { live, can } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
-  const [filter, setFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
+  const [legacyFilter, setLegacyFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
+  const [statusParam, setStatusParam] = useUrlState("status", "")
+  const [automationsParam, setAutomationsParam] = useUrlState("automations", "0")
+  const searchParams = new URLSearchParams(location.search)
+  const hasStatusParam = searchParams.has("status")
+  const hasAutomationsParam = searchParams.has("automations")
+  const hasNewFilters = hasStatusParam || hasAutomationsParam
+  const legacyStatuses = legacyFilter === "routine" || legacyFilter === "all" ? [] : [legacyFilter]
+  const statuses = hasStatusParam
+    ? parseUrlList(statusParam, STATUS_FILTERS)
+    : hasNewFilters ? [] : legacyStatuses
+  const statusKey = statuses.join(",")
+  const automationsOnly = hasAutomationsParam
+    ? automationsParam === "1"
+    : !hasNewFilters && legacyFilter === "routine"
+  const matches = useCallback((task: Task) => {
+    const taskStatuses = hasStatusParam
+      ? parseUrlList(statusParam, STATUS_FILTERS)
+      : hasNewFilters || legacyFilter === "routine" || legacyFilter === "all" ? [] : [legacyFilter]
+    const automationOnly = hasAutomationsParam
+      ? automationsParam === "1"
+      : !hasNewFilters && legacyFilter === "routine"
+    return (taskStatuses.length === 0 || taskStatuses.includes(task.status as TaskFilter))
+      && (!automationOnly || AUTOMATION_MATCH(task))
+  }, [automationsParam, hasAutomationsParam, hasNewFilters, hasStatusParam, legacyFilter, statusParam])
+  const migrateLegacyFilter = () => {
+    if (!hasNewFilters) {
+      setStatusParam(serializeUrlList(legacyStatuses, STATUS_FILTERS))
+      setAutomationsParam(legacyFilter === "routine" ? "1" : "0")
+    }
+    setLegacyFilter("all")
+  }
+  const setStatuses = (values: string[]) => {
+    migrateLegacyFilter()
+    setStatusParam(serializeUrlList(values, STATUS_FILTERS))
+  }
+  const setAutomationsOnly = (checked: boolean) => {
+    migrateLegacyFilter()
+    setAutomationsParam(checked ? "1" : "0")
+  }
   // The open task is the address's (/activity/<id>), so it can be linked to and Back closes it.
   // True while this page put it there: closing is then a step back, not a new history entry.
   const opened = useRef(false)
@@ -195,7 +237,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
   // is then the new page's first (or last) row, once that page stands.
   const [turned, setTurned] = useState<{ from: string; by: 1 | -1 } | null>(null)
   const setOpen = (task: Task) => { setTurned(null); opened.current = true; showTask(String(task.id)) }
-  const feed = useTaskFeed(filter, live)
+  const filterKey = `${statusKey}|${automationsOnly}`
+  const feed = useTaskFeed(filterKey, live, matches)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
   // The tab of the task dialog, kept per task: another task opens on 概况.
@@ -247,14 +290,27 @@ export function ActivityPage({ sub }: { sub?: string }) {
     return () => window.removeEventListener("keydown", on)
   }, [])
 
-  // Live, the list is core's page under this filter (search and sort reach the rows on it); the
-  // demo filters its own rows.
-  const all = useMemo(() => live ? feed.rows ?? [] : items.filter(FILTERS.find((f) => f.id === filter)!.match), [live, feed.rows, items, filter])
+  // Live, the status and automation filters are applied to the full ledger before paging.
+  const all = live ? feed.rows ?? [] : items.filter(matches)
   const count = (f: TaskFilter) => live ? feed.data?.counts[f] ?? 0 : items.filter(FILTERS.find((x) => x.id === f)!.match).length
   const total = live ? feed.data?.counts.all ?? 0 : items.length
   const tools = useListTools(all, (t) => t.title, byName((t: Task) => t.title))
+  const clearTaskFilters = () => {
+    setStatusParam("")
+    setAutomationsParam("0")
+    setLegacyFilter("all")
+  }
+  const clearNoMatch = () => { clearTaskFilters(); tools.setQ("") }
+  const filterOptions = FILTERS.filter((f) => STATUS_FILTERS.includes(f.id)).map((f) => ({
+    value: f.id,
+    label: f.label,
+    ...(!live || feed.data ? { count: count(f.id) } : {}),
+  }))
+  const pageTotal = automationsOnly
+    ? statuses.length === 0 ? count("routine") : undefined
+    : statuses.length === 0 ? total : statuses.reduce((sum, status) => sum + count(status as TaskFilter), 0)
   // Live pages come from the task feed, not from the address: `page` is left alone there.
-  const clientPaged = usePaged(live ? [] : tools.rows, `${filter}|${tools.key}`)
+  const clientPaged = usePaged(live ? [] : tools.rows, `${filterKey}|${tools.key}`)
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
 
   const ids = tools.rows.map((t) => String(t.id))
@@ -320,7 +376,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   }
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
-    onSuccess: (_, body) => { setCreating(false); setFilter("all"); toast.success(tr("任务已启动"), { description: body.title }) },
+    onSuccess: (_, body) => { setCreating(false); clearTaskFilters(); toast.success(tr("任务已启动"), { description: body.title }) },
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
   })
@@ -389,24 +445,25 @@ export function ActivityPage({ sub }: { sub?: string }) {
       )}
 
       <div className="flex flex-col gap-3">
-        {/* The filters are the console's segmented control: shadcn's TabsList is that look. */}
-        {/* 新建任务 on the segments' line, at its right end (not in the top bar). */}
-        {/* On a phone or a tablet the icons and 新建任务 go up into the top bar; a phone shows the count of the chosen segment only (five with counts do not fit). */}
-        <div className="@container">
-        <div className={LIST_BAR}>
-        <Tabs value={filter} onValueChange={(v) => setFilter(v as TaskFilter)} className="min-w-0 max-sm:w-full">
-          <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {FILTERS.map((f) => (
-              <TabsTrigger key={f.id} value={f.id} aria-controls={undefined} className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs">
-                {f.label}{(!live || feed.data) && <span className={cn(LIST_COUNT, "max-sm:[[data-state=inactive]_&]:hidden")}>{count(f.id)}</span>}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-          <ListActions>
+        <ListToolbar loading={live && !feed.data}>
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
-            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((t: Task) => t.title)} />
+            <ListFilterSort
+              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
+              menus={[{
+                label: tr("状态|筛选"),
+                values: statuses,
+                options: filterOptions,
+                onValuesChange: setStatuses,
+                isDefault: statuses.length === 0,
+              }]}
+              toggles={[{
+                label: tr("自动化|筛选"),
+                checked: automationsOnly,
+                onCheckedChange: setAutomationsOnly,
+              }]}
+              onClear={clearTaskFilters}
+            />
           </ListIcons>
           {mayCreate && <Tooltip>
             <TooltipTrigger asChild>
@@ -414,12 +471,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
           </Tooltip>}
-          </ListActions>
-        </div>
-        </div>
+        </ListToolbar>
 
-        {/* No task yet (a first login): the segments stay, all at 0, as on every other list;
-            under them what a task is and where one comes from. */}
+        {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (
           <div role="status" className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-1.5 text-sm text-warning">
             <CircleAlert className="size-4 shrink-0" />{tr("刷新失败，下面是之前的内容。恢复后会自动更新。")}
@@ -437,9 +491,16 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
           </div>
         </PageEmpty>
-        ) : !tools.rows.length ? (tools.searching ? <NoMatch>{live ? tr("这一页没有与「{0}」匹配的任务", [tools.q.trim()]) : tr("没有与「{0}」匹配的任务", [tools.q.trim()])}</NoMatch> :
-          <PageEmpty title={tr("此分类下没有任务")} description={tr("切换分类查看其他任务。")} />
+        ) : !tools.rows.length ? (tools.searching ? (
+          <NoMatch className="flex flex-col items-center gap-3">
+            <span>{live ? tr("这一页没有与「{0}」匹配的任务", [tools.q.trim()]) : tr("没有与「{0}」匹配的任务", [tools.q.trim()])}</span>
+            <Button variant="secondary" size="sm" onClick={clearNoMatch}>{tr("清除筛选")}</Button>
+          </NoMatch>
         ) : (
+          <PageEmpty title={tr("此分类下没有任务")} description={tr("切换分类查看其他任务。")}>
+            {(statuses.length > 0 || automationsOnly) && <Button variant="secondary" size="sm" onClick={clearTaskFilters}>{tr("清除筛选")}</Button>}
+          </PageEmpty>
+        )) : (
         // No column heads, as on every other list: the heads stay for screen readers. On a phone the
         // row leads with a 16px status mark instead of the 36px tile, so the rule starts under the title.
         <ListTable bare className="max-sm:[&_tbody_tr]:bg-[length:calc(100%-2.75rem)_1px]">
@@ -504,7 +565,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         </ListTable>
         )}
 
-        {live ? <ServerPager index={feed.index} pages={feed.pages} unread={feed.unread} go={feed.go} before={feed.before} shown={all.length} total={count(filter)} matched={tools.searching ? tools.rows.length : undefined} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
+        {live ? <ServerPager index={feed.index} pages={feed.pages} unread={feed.unread} go={feed.go} before={feed.before} shown={all.length} total={pageTotal} matched={tools.searching ? tools.rows.length : undefined} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
       </div>
 
       {/* A task opens as every tall dialog does: a 56 px title bar (title, number, ✕), the body

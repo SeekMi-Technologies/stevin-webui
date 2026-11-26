@@ -4,7 +4,7 @@
 // form whose fields are the agent tool's own (title, instructions, triggers, model, MCP scope,
 // webhook filter, max runs per hour). Run now, retry a run, rotate the webhook key and cancel are
 // buttons on the page. Core has no pause: an automation runs until it is cancelled.
-import { useUrlState } from "@/lib/url-state"
+import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCircle, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
@@ -16,7 +16,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
-import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -87,12 +87,19 @@ function LiveAutomationList() {
   const { can } = useSession()
   const list = useQuery({ ...automationsListQuery, refetchInterval: 15_000 })
   const items = list.data?.automations ?? []
-  const [kind, setKind] = useUrlState("kind", "all")
-  // An automation with both a schedule and an event trigger belongs under both tabs.
+  const [kindParam, setKindParam] = useUrlState("kind", "")
+  const kinds = parseUrlList(kindParam, ["schedule", "event"])
+  const kindKey = kinds.join(",")
+  const setKinds = (values: string[]) => setKindParam(serializeUrlList(values, ["schedule", "event"]))
+  // An automation with both a schedule and an event trigger belongs under both choices.
   const hasSchedule = (a: CoreAutomation) => a.triggers.some((t) => t.type === "schedule")
-  const rows = items.filter((a) => kind === "all" || (kind === "schedule" ? hasSchedule(a) : eventDriven(a)))
+  const filterOptions = [
+    { value: "schedule", label: tr("按时间|触发方式"), ...(!list.data ? {} : { count: items.filter(hasSchedule).length }) },
+    { value: "event", label: tr("按事件|触发方式"), ...(!list.data ? {} : { count: items.filter(eventDriven).length }) },
+  ]
+  const rows = items.filter((a) => kinds.length === 0 || (kinds.includes("schedule") && hasSchedule(a)) || (kinds.includes("event") && eventDriven(a)))
   const tools = useListTools(rows, (a) => `${a.title} ${a.goal}`, byName((a: CoreAutomation) => a.title))
-  const paged = usePaged(tools.rows, `${kind}|${tools.key}`)
+  const paged = usePaged(tools.rows, `${kindKey}|${tools.key}`)
   useListed("automations", tools.rows.map((a) => `/automations/${a.id}`))
   const write = can("tasks:write")
   const [running, setRunning] = React.useState<CoreAutomation | null>(null)
@@ -102,14 +109,20 @@ function LiveAutomationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data} value={kind} onValueChange={setKind} tabs={[
-        { value: "all", label: tr("全部"), count: items.length },
-        { value: "schedule", label: tr("按时间"), count: items.filter(hasSchedule).length },
-        { value: "event", label: tr("按事件"), count: items.filter(eventDriven).length },
-      ]}>
+      <ListToolbar loading={!list.data}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((a: CoreAutomation) => a.title)} />
+          <ListFilterSort
+            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
+            menus={[{
+              label: tr("触发方式"),
+              values: kinds,
+              options: filterOptions,
+              onValuesChange: setKinds,
+              isDefault: kinds.length === 0,
+            }]}
+            onClear={() => setKinds([])}
+          />
           <RunStripHelp />
         </ListIcons>
         {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}

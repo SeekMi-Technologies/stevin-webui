@@ -19,7 +19,7 @@ import { ArrowUpDown, ChevronLeft, ChevronRight, Ellipsis, ListFilter, Plus, Rot
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Pagination, PaginationContent, PaginationItem, PaginationEllipsis } from "@/components/ui/pagination"
 import { Table, TableCell, TableRow } from "@/components/ui/table"
@@ -383,6 +383,7 @@ export type RowMenuItem =
 
 // A row's ⋯ menu. A click on it never reaches the row's own click (which opens the row).
 export function RowMenu({ items: given, label = tr("更多操作") }: { items: RowMenuItem[]; label?: string }) {
+  const portalContainer = useMainPortalContainer()
   // A separator only ever stands between two items: callers leave out what the viewer may not do,
   // which can strand one at an end or beside another.
   const items = given.filter((it, i) => it !== "separator" || (given.slice(0, i).some((x) => x !== "separator") && given[i - 1] !== "separator" && given.slice(i + 1).some((x) => x !== "separator")))
@@ -395,7 +396,7 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
           <Button variant="ghost" size="icon-sm" aria-label={label}><Ellipsis /></Button>
         </DropdownMenuTrigger>
         {/* As wide as its longest item: an action reads on one line. */}
-        <DropdownMenuContent align="end" className="w-max min-w-40">
+        <DropdownMenuContent align="end" portalContainer={portalContainer} className="w-max min-w-40">
           {items.map((it, i) =>
             it === "separator" ? (
               <DropdownMenuSeparator key={i} />
@@ -423,13 +424,13 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
 }
 
 // A list's own buttons (search, filter, sort, 新建…): at the right end of the segments' line; on a
-// phone or a tablet, where they would wrap to a line of their own, in the top bar instead
-// (on a phone an open search takes the page's own buttons' room until it closes).
+// phone or a tablet, where they would wrap to a line of their own, in the top bar instead. Lists
+// without segments use the top bar at every width.
 const NARROW = "(max-width: 1023px)"
 const onNarrow = (on: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener("change", on); return () => m.removeEventListener("change", on) }
-export function ListActions({ children }: { children: React.ReactNode }) {
+export function ListActions({ children, titleRow = false }: { children: React.ReactNode; titleRow?: boolean }) {
   const narrow = React.useSyncExternalStore(onNarrow, () => window.matchMedia(NARROW).matches, () => false)
-  if (narrow) return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
+  if (titleRow || narrow) return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
   return <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 has-[[data-slot=input-group]]:flex-nowrap [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink">{children}</div>
 }
 
@@ -465,6 +466,7 @@ export function ListToolbar({ tabs, value, onValueChange, children, loading, pri
       </TabsList>
     </Tabs>
   )
+  if (!primary && !tabs?.length) return children ? <ListActions titleRow>{children}</ListActions> : null
   return (
     <div className="@container">
     <div className={LIST_BAR}>
@@ -542,30 +544,162 @@ export function ListIcons({ children }: { children: React.ReactNode }) {
   return <div className="flex min-w-0 items-center gap-0 max-sm:has-[[data-slot=input-group]]:[&>*:nth-child(n+4)]:hidden">{children}</div>
 }
 
+function useMainPortalContainer() {
+  const [portalContainer] = React.useState<HTMLElement | null>(() => typeof document === "undefined" ? null : document.querySelector("main"))
+  return portalContainer
+}
+
 // A menu of choices behind an icon (the filter funnel, the sort arrows); a dot on the filter
 // while it narrows the list.
-function IconMenu({ icon, label, value, onValueChange, options, active }: {
-  icon: React.ReactNode; label: string; value: string; onValueChange: (v: string) => void; options: { value: string; label: string }[]; active?: boolean
+function IconMenu({ icon, label, tooltip = label, value, onValueChange, options, active }: {
+  icon: React.ReactNode; label: string; tooltip?: string; value: string; onValueChange: (v: string) => void; options: { value: string; label: string }[]; active?: boolean
 }) {
+  const portalContainer = useMainPortalContainer()
   return (
     <DropdownMenu>
-      <IconTip label={label}>
+      <IconTip label={tooltip}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label={label} className="relative data-[state=open]:bg-accent">
             {icon}{active && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-foreground" />}
           </Button>
         </DropdownMenuTrigger>
       </IconTip>
-      <DropdownMenuContent align="end" className="min-w-40">
+      <DropdownMenuContent align="end" portalContainer={portalContainer} className="min-w-40 w-max max-w-[calc(100vw-2rem)]">
         <DropdownMenuRadioGroup value={value} onValueChange={onValueChange}>
-          {options.map((o) => <DropdownMenuRadioItem key={o.value} value={o.value}>{o.label}</DropdownMenuRadioItem>)}
+          {options.map((o) => <DropdownMenuRadioItem key={o.value} value={o.value} className="whitespace-nowrap"><span className="min-w-0 flex-1 truncate">{o.label}</span></DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 export function ListFilterMenu({ value, onValueChange, all, options, label }: { value: string; onValueChange: (v: string) => void; all: string; options: { value: string; label: string }[]; label: string }) {
-  return <IconMenu icon={<ListFilter />} label={label} value={value} onValueChange={onValueChange} options={[{ value: "all", label: all }, ...options]} active={value !== "all"} />
+  return <IconMenu icon={<ListFilter />} label={label} tooltip={tr("筛选")} value={value} onValueChange={onValueChange} options={[{ value: "all", label: all }, ...options]} active={value !== "all"} />
+}
+
+type ListFilterSortOption = { value: string; label: string; count?: number }
+type ListFilterSortMenu = {
+  label: string
+  values: string[]
+  options: ListFilterSortOption[]
+  onValuesChange: (values: string[]) => void
+  isDefault: boolean
+}
+type ListFilterSortSort = { label: string; value: string; options: { value: string; label: string }[]; onValueChange: (value: string) => void }
+
+export function ListFilterSort({ label, sort, menus, toggles = [], onClear }: {
+  label?: string
+  sort?: ListFilterSortSort
+  menus: ListFilterSortMenu[]
+  toggles?: { label: string; count?: number; checked: boolean; onCheckedChange: (v: boolean) => void }[]
+  onClear?: () => void
+}) {
+  const accessibleLabel = label ?? tr("筛选和排序")
+  const portalContainer = useMainPortalContainer()
+  const active = menus.some((menu) => !menu.isDefault) || toggles.some((toggle) => toggle.checked)
+  const [alignOffset, setAlignOffset] = React.useState(0)
+  const [openFilterMenu, setOpenFilterMenu] = React.useState<string | null>(null)
+  const updateAlignOffset = (trigger: HTMLButtonElement) => {
+    const triggerRight = trigger.getBoundingClientRect().right
+    const rightGap = window.innerWidth - triggerRight
+    const leftSpace = triggerRight - 224
+    setAlignOffset(rightGap > 0 && rightGap < 176 && leftSpace < 176 ? -rightGap : 0)
+  }
+  return (
+    <DropdownMenu>
+      <IconTip label={accessibleLabel}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={accessibleLabel}
+            onPointerDown={(event) => updateAlignOffset(event.currentTarget)}
+            onKeyDown={(event) => {
+              if (["Enter", " ", "ArrowDown"].includes(event.key)) updateAlignOffset(event.currentTarget)
+            }}
+            className={cn("relative data-[state=open]:bg-accent", active && "bg-accent")}
+          >
+            <ListFilter />
+          </Button>
+        </DropdownMenuTrigger>
+      </IconTip>
+      <DropdownMenuContent align="end" alignOffset={alignOffset} portalContainer={portalContainer} className="min-w-56 w-max max-w-[calc(100vw-2rem)] max-sm:min-w-48">
+        {sort && (
+          <>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="whitespace-nowrap">
+                <span className="min-w-0 flex-1 truncate">{sort.label}</span>
+                <span className="ml-auto min-w-0 max-w-[45%] truncate text-muted-foreground">
+                  {sort.options.find((option) => option.value === sort.value)?.label ?? sort.value}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent sideOffset={4} collisionPadding={8} className="min-w-40 w-max max-w-[calc(100vw-2rem)]">
+                <DropdownMenuRadioGroup value={sort.value} onValueChange={sort.onValueChange}>
+                  {sort.options.map((option) => (
+                    <DropdownMenuRadioItem key={option.value} value={option.value} className="whitespace-nowrap data-[state=checked]:bg-accent [&_[data-slot=dropdown-menu-radio-item-indicator]]:text-foreground">
+                      <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {menus.map((menu) => (
+          <DropdownMenuSub
+            key={menu.label}
+            open={openFilterMenu === menu.label}
+            onOpenChange={(open) => setOpenFilterMenu((current) => open ? menu.label : current === menu.label ? null : current)}
+          >
+            <DropdownMenuSubTrigger className="whitespace-nowrap">
+              <span className="min-w-0 flex-1 truncate">{menu.label}</span>
+              <span className="ml-auto min-w-0 max-w-[45%] truncate text-muted-foreground">
+                {menu.values.length === 0
+                  ? tr("全部|筛选")
+                  : menu.values.length === 1
+                    ? menu.options.find((option) => option.value === menu.values[0])?.label ?? menu.values[0]
+                    : tr("已选 {0} 个|筛选", [menu.values.length])}
+              </span>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent sideOffset={4} collisionPadding={8} className="min-w-40 w-max max-w-[calc(100vw-2rem)]">
+              {menu.options.map((option) => (
+                <DropdownMenuCheckboxItem
+                  key={option.value}
+                  indicatorSide="left"
+                  checked={menu.values.includes(option.value)}
+                  onCheckedChange={(checked) => menu.onValuesChange(checked ? [...menu.values, option.value] : menu.values.filter((value) => value !== option.value))}
+                  onSelect={(event) => { event.preventDefault(); setOpenFilterMenu(menu.label) }}
+                  className="whitespace-nowrap"
+                >
+                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  {option.count !== undefined && <span className="ml-auto tabular-nums text-muted-foreground">{option.count}</span>}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ))}
+        {menus.length > 0 && toggles.length > 0 && <DropdownMenuSeparator />}
+        {toggles.map((toggle) => (
+          <DropdownMenuCheckboxItem
+            key={toggle.label}
+            checked={toggle.checked}
+            onCheckedChange={toggle.onCheckedChange}
+            onSelect={(event) => event.preventDefault()}
+            className="whitespace-nowrap"
+          >
+            <span className="min-w-0 flex-1 truncate">{toggle.label}</span>
+            {toggle.count !== undefined && <span className="ml-auto tabular-nums text-muted-foreground">{toggle.count}</span>}
+          </DropdownMenuCheckboxItem>
+        ))}
+        {active && onClear && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onClear()} className="whitespace-nowrap">{tr("清除筛选")}</DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 // Visible, removable conditions supplement the compact filter menu.
 export function ActiveFilters({ items }: { items: { label: string; onClear: () => void }[] }) {

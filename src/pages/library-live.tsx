@@ -2,14 +2,14 @@
 // signed-in person may read, under the same scope the agent reads them with. Artifacts are
 // immutable, so there is nothing to edit: a transcript reads (summary, its sections or its
 // text), a file downloads (GET /api/artifacts/{id}/download), each version its own row.
-import { useUrlState } from "@/lib/url-state"
+import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
-import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { tr } from "@/i18n"
@@ -62,35 +62,56 @@ function LiveLibraryList() {
   const list = useQuery(libraryListQuery)
   const all = list.data?.artifacts ?? []
   React.useEffect(() => { if (list.data) noteFiles(list.data.artifacts.filter(isFile).map((a) => a.id)) }, [list.data])
-  const [kind, setKind] = useUrlState("kind", "all")
-  const [owner, setOwner] = useUrlState("owner", "all")
+  const [kindParam, setKindParam] = useUrlState("kind", "")
+  const [ownerParam, setOwnerParam] = useUrlState("owner", "")
   // Keyed by person, labelled by name: two people may share a name.
   const owners = [...new Map(all.filter((a) => a.person_id).map((a) => [a.person_id, a.person_name || a.person_id])).entries()]
-  const rows = all.filter((a) => (kind === "all" || (kind === "file") === isFile(a)) && (owner === "all" || a.person_id === owner))
+  const ownerIds = owners.map(([id]) => id)
+  const types = parseUrlList(kindParam, ["transcript", "file"], {
+    "逐字稿": "transcript", Transcript: "transcript", "文件": "file", File: "file",
+  })
+  const selectedOwners = parseUrlList(ownerParam, ownerIds)
+  const setTypes = (values: string[]) => setKindParam(serializeUrlList(values, ["transcript", "file"]))
+  const setOwners = (values: string[]) => setOwnerParam(serializeUrlList(values, ownerIds))
+  const kindOptions = [
+    { value: "transcript", label: tr("逐字稿"), ...(!list.data ? {} : { count: all.filter((a) => !isFile(a)).length }) },
+    { value: "file", label: tr("文件"), ...(!list.data ? {} : { count: all.filter(isFile).length }) },
+  ]
+  const ownerOptions = [
+    ...owners.map(([value, name]) => ({
+      value,
+      label: name,
+      ...(!list.data ? {} : { count: all.filter((a) => a.person_id === value).length }),
+    })),
+  ]
+  const clearLibraryFilters = () => { setKindParam(""); setOwnerParam("") }
+  const rows = all.filter((a) => (types.length === 0 || types.includes(isFile(a) ? "file" : "transcript"))
+    && (selectedOwners.length === 0 || selectedOwners.includes(a.person_id ?? "")))
   const tools = useListTools(rows, (a) => `${nameOf(a)} ${a.summary}`, byName((a: Listed) => nameOf(a)))
-  const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
+  const paged = usePaged(tools.rows, `${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`)
   useListed("library", tools.rows.map((a) => `/library/${a.id}`))
   if (list.error && !list.data) return (
     <LoadError title={tr("资料加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data} value={kind} onValueChange={setKind} tabs={[
-        { value: "all", label: tr("全部"), count: all.length },
-        { value: "transcript", label: tr("逐字稿"), count: all.filter((a) => !isFile(a)).length },
-        { value: "file", label: tr("文件"), count: all.filter(isFile).length },
-      ]}>
+      <ListToolbar loading={!list.data}>
         <ListIcons>
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-          {owners.length > 1 && <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map(([id, name]) => ({ value: id, label: name }))} />}
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((a: Listed) => nameOf(a))} />
+          <ListFilterSort
+            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: Listed) => nameOf(a)), onValueChange: tools.setSort }}
+            menus={[
+              ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
+              { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
+            ]}
+            onClear={clearLibraryFilters}
+          />
         </ListIcons>
       </ListToolbar>
-      <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owners.find(([id]) => id === owner)?.[1] ?? owner}`, onClear: () => setOwner("all") }]} />
       {!list.data ? <ListSkeleton /> : all.length === 0 ? (
         <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
-      ) : rows.length === 0 && !tools.searching && owner === "all" ? (
-        <PageEmpty title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
+      ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
+        <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
           description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : tools.rows.length ? (
         <ItemList filler={paged.filler}>

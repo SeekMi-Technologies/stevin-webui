@@ -1,6 +1,6 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { IconTip, InlineEmpty, ListIcons, ListToolbar, PageEmpty } from "@/components/page-table"
+import { IconTip, InlineEmpty, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, History, Lock } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -48,6 +48,7 @@ const SHORT_GROUP_LABELS: Partial<Record<GroupId, string>> = { agent: "对话中
 const SHORT_PERMISSION_LABELS: Partial<Record<string, string>> = {
   "mcp:install": "安装 MCP",
   "mcp:tools": "启用 MCP 工具",
+  "skills:write": "创建和编辑技能",
 }
 // The lowest step of any domain: a cell at it grants nothing (a ladder's lowest still allows,
 // it only asks every time).
@@ -75,8 +76,7 @@ const demoModel: Model = {
 const copyOf = (groups: Group[]) => Object.fromEntries(groups.map((g) => [g.id, g.rows.map((r) => ({ ...r, v: { ...r.v } }))]))
 const isChanged = (model: Model) => (g: GroupId, row: Row, r: Role) => model.defaults[g]?.find((d) => d.id === row.id)?.v[r] !== row.v[r]
 
-// Core's grid as the table's model. Names come from core (#1081); a description from the demo's
-// snapshot where it has one, since core keeps none.
+// Names come from core (#1081); shortened labels keep the full core wording as their description.
 function liveModel(view: PermissionsView): Model {
   const snapshot = new Map(permissionGroups.flatMap((g) => g.rows).map((row) => [row.id, row]))
   const labels = view.labels
@@ -89,7 +89,7 @@ function liveModel(view: PermissionsView): Model {
     return {
       id: row.id,
       label: row.id === "integrations:read" ? tr("查看插件") : shortLabel !== undefined && coreLabel !== undefined ? tr(shortLabel) : coreLabel ?? snapshotRow?.label ?? row.id,
-      description: snapshotRow?.description || (shortLabel !== undefined && coreLabel !== undefined ? coreLabel : ""),
+      description: shortLabel !== undefined && coreLabel !== undefined ? coreLabel : snapshotRow?.description ?? "",
       scopeHint: snapshotRow?.scopeHint,
       scoped: row.select,
       choices: row.choices as Value[],
@@ -134,6 +134,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
   onChange: (rowId: string, r: Role, v: Value) => void
   model: Model
 }) {
+  const [portalContainer] = useState<HTMLElement | null>(() => typeof document === "undefined" ? null : document.querySelector("main"))
   const VALUE_LABEL = { label: (row: Row, v: Value) => model.valueLabel(row, v) }
   const ROLE_LABEL = model.roleLabel
   const dot = (on: boolean) => on && <span aria-hidden="true" className="absolute top-1/2 -right-3 size-1.5 -translate-y-1/2 rounded-full bg-warning" />
@@ -183,12 +184,12 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
                           {/* The chevron sits outside the flow, so the word stays centred in its cell. On a
                               phone the cell is narrower than its longest value: the value wraps between
                               words there, and the chevron (hover's) is not drawn. */}
-                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell relative h-6 px-1.5 text-xs font-normal hover:bg-transparent aria-expanded:bg-transparent max-sm:px-0 max-sm:text-[11px]">
+                          <Button variant="ghost" size="xs" aria-label={`${name} · ${VALUE_LABEL.label(row, row.v[r])}`} className="group/cell relative h-6 px-1.5 text-xs font-normal hover:bg-transparent aria-expanded:bg-transparent max-sm:px-0 max-sm:text-[11px]">
                             {VALUE_LABEL.label(row, row.v[r])}<ChevronDown aria-hidden="true" className="absolute top-1/2 -right-2.5 size-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100 max-sm:hidden" />
                           </Button>
                         </DropdownMenuTrigger>
                         {/* As wide as its longest choice, so none wraps under a narrow cell. */}
-                        <DropdownMenuContent align="end" className="w-max max-w-[calc(100vw-2rem)]">
+                        <DropdownMenuContent align="end" portalContainer={portalContainer} className="w-max max-w-[calc(100vw-2rem)]">
                           <DropdownMenuRadioGroup value={row.v[r]} onValueChange={(v) => onChange(row.id, r, v as Value)}>
                             {row.choices.map((value) => <DropdownMenuRadioItem key={value} value={value}>{VALUE_LABEL.label(row, value)}</DropdownMenuRadioItem>)}
                           </DropdownMenuRadioGroup>
@@ -293,6 +294,13 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   const [auditOpen, setAuditOpen] = useState(false)
   // Every group starts folded: the page opens as a list of what can be set.
   const [openGroups, setOpenGroups] = useState<GroupId[]>([])
+  const [q, setQ] = useUrlState("q", "")
+  const [storedGroup, setStoredGroup] = useUrlState("group", "")
+  const storedGroupIds = storedGroup.split(",").map((id) => id.trim()).filter(Boolean)
+  const selectedGroups = GROUPS.filter((g) => storedGroupIds.includes(g.id)).map((g) => g.id)
+  const groupSelection = selectedGroups.join(",")
+  const [closedDuringSearch, setClosedDuringSearch] = useState<GroupId[]>([])
+  const [closedByGroupFilter, setClosedByGroupFilter] = useState<GroupId[]>([])
   const [perms, setPerms] = useState(() => (!live && savedPermissions["demo"]) || copy())
   // What is saved; perms differs from it while there are unsaved cells.
   const [before, setBefore] = useState(perms)
@@ -316,10 +324,42 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   // As every list page: segments over the table, 全部 and 已修改 (only what differs from the default).
   const [view, setView] = useUrlState("view", "all")
   const onlyCustom = view === "custom"
+  const setOnlyCustom = (checked: boolean) => {
+    setView(checked ? "custom" : "all")
+    if (checked) {
+      setOpenGroups(GROUPS.map((g) => g.id))
+      setClosedDuringSearch([])
+      setClosedByGroupFilter([])
+    }
+  }
+  const query = q.trim().toLowerCase()
+  const searching = !!query
+  const updateQuery = (next: string) => { setQ(next); setClosedDuringSearch([]) }
+  useEffect(() => { if (storedGroup !== groupSelection) setStoredGroup(groupSelection) }, [GROUPS, groupSelection, setStoredGroup, storedGroup])
+  const chooseGroups = (next: string[]) => {
+    const selected = GROUPS.filter((g) => next.includes(g.id)).map((g) => g.id)
+    setStoredGroup(selected.join(","))
+    setClosedByGroupFilter([])
+    setClosedDuringSearch((closed) => closed.filter((id) => !selected.includes(id)))
+  }
+  const clearFilters = (clearSearch = false) => {
+    chooseGroups([])
+    setOnlyCustom(false)
+    if (clearSearch) updateQuery("")
+  }
 
-  const total = GROUPS.reduce((n, g) => n + perms[g.id].length, 0)
   const custom = GROUPS.reduce((n, g) => n + perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))).length, 0)
-  const visibleGroups = GROUPS.map((g) => ({ g, rows: onlyCustom ? perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))) : perms[g.id] })).filter(({ rows }) => rows.length > 0)
+  const visibleGroups = GROUPS
+    .filter((g) => selectedGroups.length === 0 || selectedGroups.includes(g.id))
+    .map((g) => {
+      const groupMatches = searching && g.title.toLowerCase().includes(query)
+      const rows = (onlyCustom ? perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))) : perms[g.id])
+        .filter((row) => !searching || groupMatches || `${row.label} ${row.description}`.toLowerCase().includes(query))
+      return { g, rows }
+    })
+    .filter(({ rows }) => rows.length > 0)
+  const emptyCustom = onlyCustom && !custom && !dirty && !searching && selectedGroups.length === 0
+  const noMatch = visibleGroups.length === 0 && (searching || selectedGroups.length > 0)
   const affected = dirtyRoles.reduce((n, r) => n + (headcount.byRole[r] ?? 0), 0)
   const save = () => {
     if (live) {
@@ -345,11 +385,20 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={(next) => { setView(next); if (next === "custom") setOpenGroups(GROUPS.map((g) => g.id)) }} tabs={[
-        { value: "all", label: tr("全部|权限"), count: total },
-        { value: "custom", label: tr("已修改|权限"), count: custom },
-      ]}>
+      <ListToolbar>
         <ListIcons>
+          <ListSearch value={q} onChange={updateQuery} label={tr("搜索权限")} />
+          <ListFilterSort
+            menus={[{
+              label: tr("分组"),
+              values: selectedGroups,
+              options: GROUPS.map((g) => ({ value: g.id, label: g.title, count: perms[g.id].length })),
+              onValuesChange: chooseGroups,
+              isDefault: selectedGroups.length === 0,
+            }]}
+            toggles={[{ label: tr("已修改|筛选"), checked: onlyCustom, onCheckedChange: setOnlyCustom }]}
+            onClear={() => clearFilters()}
+          />
           <HelpTip label={tr("这页怎么用")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start gap-1 px-3 py-2 text-left leading-5 whitespace-normal">
             <div className="flex flex-col gap-1">
               <p className="font-medium">{tr("这页怎么用")}</p>
@@ -391,7 +440,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         </CollapsibleContent>
       </Collapsible>
 
-      {onlyCustom && !custom && !dirty ? (
+      {emptyCustom ? (
         <PageEmpty compact title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
       ) : (
       // No block around it, as the lists: lines the page's width. The roles stay under the top
@@ -413,10 +462,25 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
             </TableRow>
           </TableHeader>
             {visibleGroups.map(({ g, rows }, index) => {
-              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={openGroups.includes(g.id)} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change(g.id)}
-                onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />
+              const open = searching
+                ? !closedDuringSearch.includes(g.id)
+                : selectedGroups.length > 0
+                  ? !closedByGroupFilter.includes(g.id)
+                  : openGroups.includes(g.id)
+              const toggle = () => {
+                if (searching) setClosedDuringSearch((closed) => closed.includes(g.id) ? closed.filter((id) => id !== g.id) : [...closed, g.id])
+                else if (selectedGroups.length > 0) setClosedByGroupFilter((closed) => closed.includes(g.id) ? closed.filter((id) => id !== g.id) : [...closed, g.id])
+                else setOpenGroups((groups) => groups.includes(g.id) ? groups.filter((id) => id !== g.id) : [...groups, g.id])
+              }
+              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={open} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change(g.id)} onToggle={toggle} />
             })}
         </table>
+        {noMatch && (
+          <NoMatch className="flex flex-col items-center gap-3">
+            <span>{searching ? tr("没有与「{0}」匹配的权限", [q.trim()]) : tr("没有符合筛选条件的权限")}</span>
+            <Button variant="secondary" size="sm" onClick={() => clearFilters(true)}>{tr("清除筛选")}</Button>
+          </NoMatch>
+        )}
       </div>
       )}
 
