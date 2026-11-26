@@ -4,9 +4,10 @@
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Plus, Power, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Power, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
+import { CustomizeAdd } from "@/components/customize-add"
 import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { McpListEmpty } from "@/components/mcp-list-empty"
@@ -119,7 +120,7 @@ function LiveMcpList() {
           <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
         </ListIcons>
-        {write && <Button aria-label={tr("添加 MCP")} onClick={() => setCustom(true)}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("添加 MCP")}</span></Button>}
+        <CustomizeAdd canAddMcp={write} canAddSkill={can("skills:write")} onAddMcp={() => setCustom(true)} />
       </ListToolbar>
       {catalogFailed && !showCatalogError && (
         <p className="text-xs text-muted-foreground">{tr("部分 MCP 目录暂时无法加载。")}</p>
@@ -177,7 +178,7 @@ function LiveMcpList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <CustomMcpDialog open={custom} onOpenChange={setCustom} />
+      <LiveCustomMcpDialog open={custom} onOpenChange={setCustom} />
     </div>
   )
 }
@@ -211,7 +212,7 @@ function UninstallDialog({ title, open, onOpenChange, onConfirm }: { title?: str
 
 // 添加自定义 MCP: registered and installed in one act (POST /api/resources/custom).
 const IDENT = /^[a-z0-9-]{1,24}$/
-function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = true, onBrowseAvailable }: { open: boolean; onOpenChange: (v: boolean) => void; navigateOnSuccess?: boolean; onBrowseAvailable?: () => void }) {
   const queries = useQueryClient()
   const [id, setId] = React.useState("")
   const [manualName, setManualName] = React.useState(false)
@@ -227,11 +228,11 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
   const close = (toAvailable = false) => {
     guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
-    guard.request(() => { reset(false); if (toAvailable) scrollToAvailable() })
+    guard.request(() => { reset(false); if (toAvailable) (onBrowseAvailable ?? scrollToAvailable)() })
   }
   const register = useMutation({
     mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
-    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); navigate(`mcps/${r.resource_id}`) },
+    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })

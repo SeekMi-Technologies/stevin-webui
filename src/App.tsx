@@ -11,7 +11,7 @@ import { toast } from "@/lib/toast"
 
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorBoundary } from "@/components/error-boundary"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
@@ -23,6 +23,7 @@ import { planLabel, useUsage } from "@/lib/billing"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
+import { typingTarget } from "@/lib/shortcuts"
 import { LoginPage } from "@/pages/auth"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
@@ -121,10 +122,8 @@ function useOnline() {
 function useShortcuts() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement
-      if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return
-      if (e.key === "n" || e.key === "N") window.dispatchEvent(new CustomEvent("hl:new-task"))
-      else if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
+      if (e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
+      if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
     }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
@@ -238,7 +237,7 @@ function AppSidebar({ route }: { route: string }) {
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem className="flex min-w-0 items-center gap-1">
-            <SidebarMenuButton tooltip={{ children: toggleLabel, hidden: false }} aria-label={toggleLabel} onClick={toggleSidebar} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+            <SidebarMenuButton tooltip={toggleLabel} aria-label={toggleLabel} onClick={toggleSidebar} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
               <PanelLeft strokeWidth={1.75} />
             </SidebarMenuButton>
             <a href="/" aria-label="Stevin" className="flex shrink-0 items-center text-foreground group-data-[collapsible=icon]:hidden">
@@ -248,16 +247,11 @@ function AppSidebar({ route }: { route: string }) {
                 设置 → 工作区. Hidden with the mark when the sidebar folds. */}
             <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
               <span className="ml-1 shrink-0 text-muted-foreground/60" aria-hidden="true">/</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
-                    // stays centred in its own hover box.
-                    className="h-6 min-w-0 shrink translate-y-[3px] justify-start px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
-                    <span className="truncate">{orgName}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{orgName}</TooltipContent>
-              </Tooltip>
+              <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
+                // stays centred in its own hover box.
+                className="h-6 min-w-0 shrink translate-y-[3px] justify-start px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
+                <span className="truncate">{orgName}</span>
+              </Button>
             </span>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -337,7 +331,7 @@ function AppSidebar({ route }: { route: string }) {
                 <DropdownMenuItem variant="destructive" onSelect={() => void signOut()} className={MENU_ROW}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
+            <SidebarMenuButton tooltip={tr("设置")} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

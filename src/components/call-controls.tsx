@@ -39,7 +39,7 @@ export function CallControls({ muted, onMuted, clock, clockLabel, onEnd, ending,
             {muted ? <MicOff /> : <Mic />}
           </Toggle>
         </TooltipTrigger>
-        <TooltipContent side={side} className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")} <Kbd>M</Kbd></TooltipContent>
+        <TooltipContent side={side} className="flex items-center gap-2">{muted ? tr("取消静音") : tr("静音")}<Kbd>M</Kbd></TooltipContent>
       </Tooltip>
       <span role="timer" aria-label={clockLabel} className="min-w-9 text-center text-sm text-muted-foreground tabular-nums">{clock}</span>
       <Tooltip>

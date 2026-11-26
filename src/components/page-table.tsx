@@ -30,6 +30,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { errorText } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { tr } from "@/i18n"
+import { typingTarget } from "@/lib/shortcuts"
 import type { SimpleIcon } from "simple-icons"
 
 // `bare` draws a table as ItemRows are drawn (成员, whose rows hold controls and so stay a table):
@@ -507,7 +508,11 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
   const ref = React.useRef<HTMLInputElement>(null)
   React.useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable], [role=dialog]")) return
+      if (
+        e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey
+        || typingTarget(e.target)
+        || (e.target instanceof HTMLElement && e.target.closest('[role="dialog"], [role="alertdialog"]'))
+      ) return
       e.preventDefault(); setOpen(true); setTimeout(() => ref.current?.focus())
     }
     window.addEventListener("keydown", on)
@@ -534,7 +539,7 @@ export function ListSearch({ value, onChange, label }: { value: string; onChange
 // On a phone the open search field needs the room: it keeps the two icons after it (filter, sort)
 // and the rest wait until it closes, as the page's own button does.
 export function ListIcons({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-w-0 items-center gap-0.5 max-sm:has-[[data-slot=input-group]]:[&>*:nth-child(n+4)]:hidden">{children}</div>
+  return <div className="flex min-w-0 items-center gap-0 max-sm:has-[[data-slot=input-group]]:[&>*:nth-child(n+4)]:hidden">{children}</div>
 }
 
 // A menu of choices behind an icon (the filter funnel, the sort arrows); a dot on the filter

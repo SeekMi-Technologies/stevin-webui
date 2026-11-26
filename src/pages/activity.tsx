@@ -40,6 +40,7 @@ import { ScrollBox } from "@/components/scroll-box"
 import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession, warm } from "@/session"
+import { typingTarget } from "@/lib/shortcuts"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 
 const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
@@ -227,7 +228,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(setupKey) === "1" } catch { return false } })
   const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
-    const on = () => {
+    const on = (event: KeyboardEvent) => {
+      if (
+        (event.key !== "n" && event.key !== "N")
+        || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
+        || event.repeat || typingTarget(event.target)
+        || document.querySelector('[role="dialog"], [role="alertdialog"]')
+      ) return
+      event.preventDefault()
       setTaskDraft({ title: "", goal: "" })
       setMoreOpen(false)
       setModel("default")
@@ -235,8 +243,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
       setReferences([])
       setCreating(true)
     }
-    window.addEventListener("hl:new-task", on)
-    return () => window.removeEventListener("hl:new-task", on)
+    window.addEventListener("keydown", on)
+    return () => window.removeEventListener("keydown", on)
   }, [])
 
   // Live, the list is core's page under this filter (search and sort reach the rows on it); the
@@ -402,7 +410,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           </ListIcons>
           {mayCreate && <Tooltip>
             <TooltipTrigger asChild>
-              <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建任务")}</span></Button>
+              <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
           </Tooltip>}

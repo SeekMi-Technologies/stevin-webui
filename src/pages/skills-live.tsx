@@ -7,7 +7,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUpRight, ChevronRight, Code, CirclePause, CirclePlay, Eye, FileText, History, Lightbulb, Plus, Power, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload } from "lucide-react"
 import { toast } from "@/lib/toast"
 
-import { CustomizeNav, useCustomizeCounts } from "@/components/customize"
+import { CustomizeAdd } from "@/components/customize-add"
+import { LiveCustomMcpDialog } from "@/pages/mcps-live"
+import { CustomizeNav, scrollToAvailableWhenReady, useCustomizeCounts } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
@@ -85,6 +87,7 @@ export function LiveSkillsPage({ sub }: { sub?: string }) {
 }
 
 function LiveSkillList() {
+  const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
   const queries = useQueryClient()
   const list = useQuery(skillsListQuery(lang))
@@ -151,7 +154,7 @@ function LiveSkillList() {
             </IconTip>
           )}
         </ListIcons>
-        {can("skills:write") && <Button aria-label={tr("新建技能")} onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建技能")}</span></Button>}
+        <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
       {!data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
         <PageEmpty title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
@@ -169,6 +172,7 @@ function LiveSkillList() {
           {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", MUTED_LINK)} href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
         </div>
       )}
+      <LiveCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} navigateOnSuccess={false} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} />
     </div>
   )
 }

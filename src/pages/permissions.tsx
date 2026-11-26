@@ -1,7 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { InlineEmpty, ListToolbar, PageEmpty } from "@/components/page-table"
-import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock } from "lucide-react"
+import { IconTip, InlineEmpty, ListIcons, ListToolbar, PageEmpty } from "@/components/page-table"
+import { Check, ChevronDown, ChevronRight, History, Lock } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "@/lib/toast"
@@ -11,8 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { HelpTip } from "@/components/help-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
@@ -147,10 +146,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
             <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
               <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
             </Button>
-            {g.hint && <Tooltip>
-              <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [g.title])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
-              <TooltipContent side="right" className="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">{g.hint}</TooltipContent>
-            </Tooltip>}
+            {g.hint && <HelpTip size="icon-xs" label={tr("关于「{0}」", [g.title])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">{g.hint}</HelpTip>}
           </div>
         </TableCell>
         {ROLES.map((r) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center text-muted-foreground tabular-nums", hover === r && "bg-muted/40")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
@@ -164,16 +160,13 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="min-w-0 leading-5 text-foreground max-sm:whitespace-normal sm:truncate">{row.label}</span>
               {(row.description || row.scopeHint) && (
-                <Tooltip>
-                  <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [row.label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
-                  <TooltipContent side="right" className="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">
-                    <div className="flex flex-col gap-1">
-                      <p className="font-medium">{row.label}</p>
-                      {row.description && <p className="text-background/80">{row.description}</p>}
-                      {row.scopeHint && <p className="text-background/80">{row.scopeHint}</p>}
-                    </div>
-                  </TooltipContent>
-                </Tooltip>
+                <HelpTip size="icon-xs" label={tr("关于「{0}」", [row.label])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">
+                  <div className="flex flex-col gap-1">
+                    <p className="font-medium">{row.label}</p>
+                    {row.description && <p className="text-background/80">{row.description}</p>}
+                    {row.scopeHint && <p className="text-background/80">{row.scopeHint}</p>}
+                  </div>
+                </HelpTip>
               )}
             </span>
           </TableCell>
@@ -356,21 +349,19 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         { value: "all", label: tr("全部|权限"), count: total },
         { value: "custom", label: tr("已修改|权限"), count: custom },
       ]}>
-        {/* A popover, not a tooltip: it opens on a tap too, and stays while it is read. */}
-        <Popover>
-          <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></PopoverTrigger>
-          <PopoverContent align="end" collisionPadding={16}>
-            <PopoverHeader>
-              <PopoverTitle>{tr("这页怎么用")}</PopoverTitle>
-              <PopoverDescription>{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</PopoverDescription>
-            </PopoverHeader>
-          </PopoverContent>
-        </Popover>
-        {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
-            unfolding under the toolbar. */}
-        <Button variant="outline" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
-          <History data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("最近的改动")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/aud:rotate-180 max-sm:hidden" />
-        </Button>
+        <ListIcons>
+          <HelpTip label={tr("这页怎么用")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start gap-1 px-3 py-2 text-left leading-5 whitespace-normal">
+            <div className="flex flex-col gap-1">
+              <p className="font-medium">{tr("这页怎么用")}</p>
+              <p className="text-background/80">{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</p>
+            </div>
+          </HelpTip>
+          <IconTip label={tr("最近的改动")}>
+            <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="aria-expanded:bg-muted">
+              <History />
+            </Button>
+          </IconTip>
+        </ListIcons>
       </ListToolbar>
 
       <Collapsible open={auditOpen} className="data-[state=closed]:hidden">

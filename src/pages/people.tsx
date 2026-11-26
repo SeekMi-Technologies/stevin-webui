@@ -4,7 +4,7 @@ import { MenuSelect } from "@/components/menu-select"
 import { ActiveFilters, byName, FillerRows, ListFilterMenu, ListIcons, ListSearch, ListSort, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, TablePager, useListTools, usePaged, RowMenu } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, CirclePlus, Copy, Fingerprint, CircleHelp, KeyRound, Mail, MessageCircle, Phone, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
+import { ChevronDown, CirclePlus, Copy, Fingerprint, KeyRound, Mail, MessageCircle, Phone, Plus, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { BrandIcon, BRAND_ICONS } from "@/components/brand-icon"
@@ -20,7 +20,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
+import { HelpTip } from "@/components/help-tip"
 import { stamp, whenExact } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -439,20 +439,19 @@ export function PeoplePage() {
           <ListSort value={tools.sort} onValueChange={tools.setSort} options={SORTS} />
           {/* What the dot on an avatar means: with no column head to hang it on, it sits with the
               list's other icons. */}
-          {withAccounts && <Popover>
-          <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("头像旁的圆点")}><CircleHelp /></Button></PopoverTrigger>
-          <PopoverContent align="end" collisionPadding={16}>
-            <PopoverHeader><PopoverTitle>{tr("头像旁的圆点")}</PopoverTitle></PopoverHeader>
-            <ul className="flex flex-col gap-2 text-sm">
-              {DOT_MEANS.map(({ account, text }) => (
-                <li key={account} className="flex gap-2">
-                  <span aria-hidden="true" className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", DOT[account])} />
-                  <span><span className="font-medium">{ACCOUNT[account].label}</span><span className="text-muted-foreground"> · {text}</span></span>
-                </li>
-              ))}
-            </ul>
-          </PopoverContent>
-        </Popover>}
+          {withAccounts && <HelpTip label={tr("头像旁的圆点")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start px-3 py-2 text-left leading-5 whitespace-normal">
+            <div className="flex flex-col gap-2">
+              <p className="font-medium">{tr("头像旁的圆点")}</p>
+              <ul className="flex flex-col gap-2">
+                {DOT_MEANS.map(({ account, text }) => (
+                  <li key={account} className="flex gap-2">
+                    <span aria-hidden="true" className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", DOT[account])} />
+                    <span><span className="font-medium">{ACCOUNT[account].label}</span><span className="text-background/80"> · {text}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </HelpTip>}
           {/* 同步通讯录 is one of the list's icons, spaced as they are. */}
           {live && view.data?.can_sync && <Tooltip>
             <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}</Button></TooltipTrigger>
@@ -461,7 +460,7 @@ export function PeoplePage() {
         </ListIcons>
         {/* 邀请成员 sits after the list's icons; the form unfolds under the toolbar. */}
         {canEdit && <Button ref={inviteButton} aria-label={tr("邀请成员")} aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
-          <UserPlus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("邀请|成员")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180 max-sm:hidden" />
+          <Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("邀请|成员")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180 max-sm:hidden" />
         </Button>}
       </ListToolbar>
       <ActiveFilters items={acct === "all" ? [] : [{ label: ACCT_FILTERS.find((f) => f.value === acct)?.label ?? acct, onClear: () => setAcct("all") }]} />
