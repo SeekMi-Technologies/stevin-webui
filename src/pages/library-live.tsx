@@ -108,7 +108,7 @@ function LiveLibraryList() {
           />
         </ListIcons>
       </ListToolbar>
-      {!list.data ? <ListSkeleton /> : all.length === 0 ? (
+      {!list.data ? <ListSkeleton meta={null} /> : all.length === 0 ? (
         <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
         <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}

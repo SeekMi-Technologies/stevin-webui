@@ -1,7 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { IconTip, InlineEmpty, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
-import { Check, ChevronDown, ChevronRight, History, Lock } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, CircleHelp, History, ListFilter, Lock, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "@/lib/toast"
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { HelpTip } from "@/components/help-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -26,7 +27,6 @@ import { whenExact } from "@/lib/time"
 import { When, Written } from "@/components/when"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
 import { useSession } from "@/session"
-import { BlockSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
 
 // The console's permission table, drawn as the lists are: no block around it, lines the page's
@@ -214,6 +214,53 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
   )
 }
 
+function PermissionsSkeleton() {
+  const groupWidths = ["w-16", "w-24", "w-20"]
+  return (
+    <div className="flex flex-col gap-4">
+      <ListToolbar>
+        <ListIcons>
+          <Button variant="ghost" size="icon" aria-label={tr("搜索权限")} disabled><Search /></Button>
+          <Button variant="ghost" size="icon" aria-label={tr("筛选和排序")} disabled><ListFilter /></Button>
+          <Button variant="ghost" size="icon" aria-label={tr("这页怎么用")} disabled><CircleHelp /></Button>
+          <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} disabled><History /></Button>
+        </ListIcons>
+      </ListToolbar>
+      <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-4">
+        <div className="min-w-0">
+          <div className="grid grid-cols-[40%_repeat(4,minmax(0,1fr))] max-sm:grid-cols-4">
+            <div className="py-2 max-sm:hidden" />
+            {ROLES.map((role) => (
+              <div key={role} className="flex flex-col items-center gap-3 py-2">
+                <Skeleton className="h-3.5 w-10" />
+                <Skeleton className="h-3 w-8" />
+              </div>
+            ))}
+          </div>
+          {groupWidths.map((width, i) => (
+            <div key={i} className="grid min-h-[52.5px] grid-cols-[40%_repeat(4,minmax(0,1fr))] items-center max-sm:h-auto max-sm:grid-cols-4">
+              <div className="flex min-w-0 items-center gap-2 max-sm:col-span-4 max-sm:min-h-11 max-sm:pt-2 max-sm:pb-0">
+                <Skeleton className="size-4 shrink-0 rounded-sm" />
+                <Skeleton className={cn("h-3.5", width)} />
+                <Skeleton className="h-3 w-4 shrink-0" />
+              </div>
+              {ROLES.map((role) => (
+                <div key={role} className="flex min-h-9 items-center justify-center">
+                  <Skeleton className="h-3.5 w-10" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 px-1">
+          <Skeleton className="size-4 shrink-0" />
+          <Skeleton className="h-3.5 w-36" />
+        </div>
+      </SkeletonGroup>
+    </div>
+  )
+}
+
 export function PermissionsPage() {
   const { live } = useSession()
   const queries = useQueryClient()
@@ -235,7 +282,7 @@ export function PermissionsPage() {
       <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
     </Alert>
   )
-  if (!model) return <BlockSkeleton />
+  if (!model) return <PermissionsSkeleton />
   const permLabel = (id: string) => model.groups.flatMap((g) => g.rows).find((row) => row.id === id)
   // Core's audit names people by id and actions by key: said here as who did what to whom.
   const folk = people.data?.people ?? []

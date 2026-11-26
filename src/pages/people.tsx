@@ -14,6 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
@@ -30,7 +31,7 @@ import { api, errorText } from "@/lib/api"
 import type { CorePerson, Invited, PeopleView, SlackAccessRequest } from "@/lib/people"
 import { useSession } from "@/session"
 import { tr } from "@/i18n"
-import { ListSkeleton, LoadError } from "@/components/page-table"
+import { LoadError } from "@/components/page-table"
 import { Panel, PanelRow } from "@/components/detail"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { StatusBadge } from "@/components/status"
@@ -266,6 +267,27 @@ function ChannelIdentities({ person }: { person: Person }) {
         )
       })}
     </div>
+  )
+}
+
+function MemberSkeleton() {
+  return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="-mx-2 flex h-[60px] items-center px-2 sm:pr-0">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <Skeleton className="h-3.5 w-32 max-w-full" />
+              <Skeleton className="h-3 w-48 max-w-full" />
+            </div>
+          </div>
+          <div className="hidden w-24 shrink-0 justify-center sm:flex"><Skeleton className="h-3.5 w-10" /></div>
+          <div className="hidden w-28 shrink-0 justify-center md:flex"><Skeleton className="h-3.5 w-8" /></div>
+          <div className="flex w-12 shrink-0 justify-end sm:justify-center"><Skeleton className="mx-2 h-3.5 w-4 shrink-0" /></div>
+        </div>
+      ))}
+    </SkeletonGroup>
   )
 }
 
@@ -523,7 +545,7 @@ export function PeoplePage() {
       )}
       {live && view.error && !view.data ? (
         <LoadError title={tr("成员列表加载失败")} error={view.error} retry={() => void view.refetch()} />
-      ) : live && !view.data ? <ListSkeleton /> : tools.rows.length ? (
+      ) : live && !view.data ? <MemberSkeleton /> : tools.rows.length ? (
           <ListTable bare>
             <TableHeader>
               <TableRow className="hover:bg-transparent">

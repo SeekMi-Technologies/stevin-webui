@@ -483,7 +483,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {live && feed.error && !feed.data ? (
           <LoadError title={tr("任务列表加载失败")} error={feed.error} retry={feed.retry} />
         ) : live && !feed.data ? (
-          <ListSkeleton />
+          <ListSkeleton media="status" meta="w-14" />
         ) : total === 0 ? (
           <PageEmpty title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">

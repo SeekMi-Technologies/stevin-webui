@@ -127,7 +127,7 @@ function LiveAutomationList() {
         </ListIcons>
         {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
       </ListToolbar>
-      {!list.data ? <ListSkeleton /> : items.length === 0 ? (
+      {!list.data ? <ListSkeleton meta="w-32" /> : items.length === 0 ? (
         <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
         </PageEmpty>
