@@ -306,8 +306,9 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
 
   useEffect(() => {
     const loginPath = location.pathname
+    const revision = navigationRevision
     function onPopState() {
-      navigationRevision.current++
+      revision.current++
       if (location.pathname !== loginPath) return
       const invited = new URLSearchParams(location.search).get("email")
       const verifying = invited || (hasVerificationEntry.current && history.state?.stevinLoginVerify)
@@ -320,7 +321,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     }
     window.addEventListener("popstate", onPopState)
     return () => {
-      navigationRevision.current++
+      revision.current++
       window.removeEventListener("popstate", onPopState)
     }
   }, [])
