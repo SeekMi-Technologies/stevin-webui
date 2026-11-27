@@ -363,19 +363,20 @@ export default function App() {
   const route = section ? settingsBackground() : pathRoute
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
-  const scroller = useRef<HTMLDivElement>(null)
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   // Kept with the route it was measured on, so a new page starts with no line without a reset.
   const [scrolledOn, setScrolledOn] = useState<string | null>(null)
   const scrolled = scrolledOn === route
-  // (Re-attached on every route: sign-in has no shell, so the viewport comes and goes.)
+  // (Re-attached on every route and whenever the shell mounts: sign-in and the session check have
+  // no shell, so the viewport comes and goes.)
   useEffect(() => {
-    const vp = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
+    const vp = scroller?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
     if (!vp) return
     vp.scrollTo(0, 0)
     const on = () => setScrolledOn(vp.scrollTop > 0 ? route : null)
     vp.addEventListener("scroll", on, { passive: true })
     return () => vp.removeEventListener("scroll", on)
-  }, [route])
+  }, [route, scroller])
   useShortcuts()
   const hasDetailHead = useHasDetailHead()
   // A second-level page is the list's route plus an id (#automations/41): the same page
@@ -440,7 +441,7 @@ export default function App() {
           {/* Radix wraps the content in a display:table div that grows to fit anything wide; as a
               block, a wide table scrolls in its own box and the page never scrolls sideways. The
               scrollbar sits above the sticky top bar (z-20 over its z-10), so the bar never covers it. */}
-          <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
+          <ScrollArea ref={setScroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
             <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
               scrolled ? "border-border" : "border-transparent")}>
               <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
