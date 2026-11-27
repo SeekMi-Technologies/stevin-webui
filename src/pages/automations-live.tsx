@@ -7,7 +7,7 @@
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCircle, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
+import { CalendarClock, CalendarIcon, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCircle, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "@/lib/toast"
 
@@ -21,30 +21,33 @@ import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { DAY_LABEL, type Freq, type Schedule } from "@/data"
-import { tr } from "@/i18n"
+import { DAY_LABEL } from "@/data"
+import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
-import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess, type RuleFreq, type RulePlan } from "@/lib/automations"
 import { triggerText, triggersSummary } from "@/lib/trigger-copy"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
-import { zoneLabel } from "@/lib/timezones"
+import { nowIn, nowStampIn, todayIn, zoneChoices, zoneLabel } from "@/lib/timezones"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
+import { zhCN } from "react-day-picker/locale"
 
 const path = (id: string) => `/api/automations/${encodeURIComponent(id)}`
 const automationQuery = (id: string) => ({ queryKey: ["automations", "one", id], queryFn: () => api<AutomationDetail>(path(id)) })
@@ -421,7 +424,7 @@ function EditAutomation({ id }: { id: string }) {
 // One trigger in the form: a schedule as fields (or its rule verbatim when the fields cannot say
 // it), a GitHub repository and event, a Feishu Base table and field, or a webhook of its own.
 type Draft =
-  | { key: number; type: "schedule"; schedule: Schedule | null; rrule: string; tz: string }
+  | { key: number; type: "schedule"; schedule: RulePlan | null; rrule: string; tz: string }
   | { key: number; type: "github"; repo: string; event: string; action: string }
   | { key: number; type: "custom" }
   | { key: number; type: "feishu_base"; base: string; table: string; watched_field: string; extra: Record<string, unknown> }
@@ -435,13 +438,29 @@ const draftOf = (t: CoreTrigger, zone: string): Draft => {
 }
 // A new schedule runs on the zone core reads the person's clock in: their own, else the org's.
 const zoneFor = (me: Me) => me.user.timezone || me.org_timezone || me.default_timezone || localZone()
-const blankSchedule = (zone: string): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", days: [1], date: 1, time: "09:00" }, rrule: "", tz: zone })
+const blankSchedule = (zone: string): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", every: 1, days: [1], date: 1, time: "09:00", day: "", end: { kind: "never" }, start: "19700101T000000" }, rrule: "", tz: zone })
 const toCore = (d: Draft): CoreTrigger =>
   d.type === "schedule" ? { type: "schedule", rrule: d.schedule ? buildRule(d.schedule, d.tz) : d.rrule.trim() }
     : d.type === "github" ? { type: "github", repo: d.repo.trim(), event: d.event.trim(), ...(d.action.trim() ? { action: d.action.trim() } : {}) }
     : d.type === "feishu_base" ? { ...d.extra, type: "feishu_base", base: d.base.trim(), table: d.table.trim(), watched_field: d.watched_field.trim() }
     : { type: "custom" }
-const GITHUB_EVENTS = ["push", "pull_request", "issues", "issue_comment", "release", "workflow_run"]
+const GITHUB_EVENTS = [
+  ["push", "推送"],
+  ["pull_request", "PR|GitHub 事件名"],
+  ["pull_request_review", "PR 审查"],
+  ["pull_request_review_comment", "PR 审查评论"],
+  ["issues", "Issue|GitHub 事件名"],
+  ["issue_comment", "Issue 或 PR 评论"],
+  ["release", "发布|GitHub 事件名"],
+  ["workflow_run", "工作流运行"],
+  ["check_run", "检查运行"],
+  ["check_suite", "检查套件"],
+  ["create", "新建分支或标签"],
+  ["delete", "删除分支或标签"],
+  ["deployment_status", "部署状态"],
+  ["discussion", "讨论"],
+].map(([value, name]) => ({ value, label: <>{tr(name)}<span className="ml-2 font-mono text-xs text-muted-foreground">{value}</span></>, keywords: [tr(name), value] }))
+const githubEventOptions = (event: string) => [...GITHUB_EVENTS, ...(event && !GITHUB_EVENTS.some((option) => option.value === event) ? [{ value: event, label: event, keywords: [event] }] : [])]
 const DEFAULT_MODEL = "__default__"
 
 function AutomationForm({ initial }: { initial?: AutomationDetail }) {
@@ -466,6 +485,11 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const reason = !title.trim() ? tr("请输入自动化名称") : !goal.trim() ? tr("请描述需要完成的工作") : !triggers.length ? tr("至少添加一个触发条件")
     : triggers.some((t) => t.type === "schedule" && !t.schedule && !t.rrule.trim()) ? tr("时间规则不能为空")
     : triggers.some((t) => t.type === "schedule" && t.schedule?.freq === "weekly" && !t.schedule.days.length) ? tr("每周的触发至少选一天")
+    : triggers.some((t) => t.type === "schedule" && t.schedule && INTERVAL_FREQS.includes(t.schedule.freq) && (!Number.isInteger(t.schedule.every) || t.schedule.every < 1 || t.schedule.every > 99)) ? tr("间隔要在 1 到 99 之间")
+    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq === "once" && !t.schedule.day) ? tr("请选择运行日期")
+    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq === "once" && !!t.schedule.day && `${t.schedule.day}T${t.schedule.time}` <= nowIn(t.tz)) ? tr("运行时间已经过去了")
+    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq !== "once" && t.schedule?.end.kind === "count" && (!Number.isInteger(t.schedule.end.count) || t.schedule.end.count < 1 || t.schedule.end.count > 999)) ? tr("运行次数要在 1 到 999 之间")
+    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq !== "once" && t.schedule?.end.kind === "until" && (!t.schedule.end.date || t.schedule.end.date < todayIn(t.tz))) ? tr("结束日期不能早于今天")
     : triggers.some((t) => t.type === "github" && (!/^[^/\s]+\/[^/\s]+$/.test(t.repo.trim()) || !t.event.trim())) ? tr("GitHub 触发需要 owner/name 和事件")
     : triggers.some((t) => t.type === "feishu_base" && (!t.base.trim() || !t.table.trim() || !t.watched_field.trim())) ? tr("多维表格触发需要链接、数据表和字段") : undefined
   const save = useMutation({
@@ -544,36 +568,32 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
               </DropdownMenuContent>
             </DropdownMenu>
           }>
-          {triggers.map((t) => <TriggerEditor key={t.key} t={t} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
+          {triggers.map((t) => <TriggerEditor key={t.key} t={t} filter={filter} onFilter={setFilter} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
           {!triggers.length && <Panel className="py-6 text-center text-muted-foreground">{tr("还没有触发条件。")}</Panel>}
         </Section>
-        {hasCustom && <Field>
-          <FieldLabel htmlFor="a-filter">{tr("Webhook 过滤")}</FieldLabel>
-          <Input id="a-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="font-mono text-sm" placeholder={'"status":\\s*"failed"'} />
-          <FieldDescription>{tr("只处理请求体匹配这个正则的事件；留空则全部处理。")}</FieldDescription>
-        </Field>}
       </DetailGrid>
     </div>
   )
 }
 
-function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: Partial<Draft>) => void; onRemove: () => void }) {
+function TriggerEditor({ t, filter, onFilter, onChange, onRemove }: { t: Draft; filter: string; onFilter: (value: string) => void; onChange: (patch: Partial<Draft>) => void; onRemove: () => void }) {
   const Icon = KIND_ICON[t.type] ?? Zap
   const repos = useQuery({ queryKey: ["automations", "github-repos"], queryFn: () => api<{ repos: string[] | { full_name: string }[]; error?: string }>("/api/automations/github-repos"), enabled: t.type === "github", staleTime: 300_000 })
   const repoNames = (repos.data?.repos ?? []).map((r) => typeof r === "string" ? r : r.full_name)
+  const repoOptions = [...new Set([...repoNames, t.type === "github" ? t.repo : ""].filter(Boolean))].map((name) => ({ value: name, label: name }))
   return (
     <Panel className="flex flex-col gap-3 pt-2 pb-4">
       <div className="flex min-h-8 items-center gap-2 text-sm font-medium"><Icon className="size-4 text-muted-foreground" />{KIND_LABEL[t.type]}
         <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label={tr("移除这个触发")} onClick={onRemove}><X /></Button>
       </div>
-      {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
+      {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onZone={(tz) => onChange({ tz })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
         : <Field>
           <FieldLabel htmlFor={`schedule-rule-${t.key}`}>{tr("自定义重复规则")}</FieldLabel>
           <Textarea id={`schedule-rule-${t.key}`} value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })}
             aria-describedby={`schedule-example-${t.key}`} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" />
           <div id={`schedule-example-${t.key}`} className="grid gap-1.5">
             <FieldDescription className="text-xs">{tr("示例：每天上午 9:00（{0}）运行。", [t.tz])}</FieldDescription>
-            <pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">{buildRule({ freq: "daily", days: [], date: 1, time: "09:00" }, t.tz)}</pre>
+            <pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">{buildRule({ freq: "daily", every: 1, days: [1], date: 1, time: "09:00", day: "", end: { kind: "never" }, start: "19700101T000000" }, t.tz)}</pre>
           </div>
           <RuleCheck rrule={t.rrule} />
           <VisualBack rrule={t.rrule} onBack={(schedule, tz) => onChange({ schedule, tz })} />
@@ -581,17 +601,18 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
       {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
         <Field className="sm:col-span-2">
           <FieldLabel htmlFor={`g-repo-${t.key}`}>{tr("仓库")}</FieldLabel>
-          <Input id={`g-repo-${t.key}`} list={`g-repos-${t.key}`} value={t.repo} onChange={(e) => onChange({ repo: e.target.value })} placeholder="owner/name" className="font-mono text-sm" />
-          <datalist id={`g-repos-${t.key}`}>{repoNames.map((n) => <option key={n} value={n} />)}</datalist>
+          <MenuSelect id={`g-repo-${t.key}`} value={t.repo} onValueChange={(repo) => onChange({ repo })} label={tr("仓库")} placeholder={tr("选择仓库")} searchable className="w-full" options={repoOptions}
+            create={(query) => /^[^/\s]+\/[^/\s]+$/.test(query) ? tr("使用「{0}」", [query]) : null} />
           {repos.data?.error && <FieldDescription className="text-xs">{repos.data.error}</FieldDescription>}
         </Field>
         <Field>
           <FieldLabel>{tr("事件")}</FieldLabel>
-          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} className="w-full" options={[...new Set([...GITHUB_EVENTS, t.event].filter(Boolean))].map((e) => ({ value: e, label: e }))} />
+          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} searchable className="w-full" options={githubEventOptions(t.event)} create={(query) => /^[a-z_]+$/.test(query) ? tr("使用「{0}」", [query]) : null} />
+          <FieldDescription className="text-xs">{tr("能否收到取决于仓库权限。")}</FieldDescription>
         </Field>
         <Field className="sm:col-span-3">
           <FieldLabel htmlFor={`g-act-${t.key}`}>{tr("动作")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
-          <Input id={`g-act-${t.key}`} value={t.action} onChange={(e) => onChange({ action: e.target.value })} placeholder="opened" className="font-mono text-sm" />
+          <Input id={`g-act-${t.key}`} value={t.action} onChange={(e) => onChange({ action: e.target.value })} placeholder="opened" />
         </Field>
       </FieldGroup>}
       {t.type === "feishu_base" && <FieldGroup className="gap-3">
@@ -602,16 +623,56 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
         </div>
         <FieldDescription className="text-xs">{tr("这个字段有了值就运行一次。")}</FieldDescription>
       </FieldGroup>}
-      {t.type === "custom" && <p className="text-xs text-muted-foreground">{tr("创建后会有自己的地址和密钥，显示在自动化页面上。")}</p>}
+      {t.type === "custom" && <FieldGroup className="gap-3">
+        <Field>
+          <FieldLabel htmlFor="a-filter">{tr("过滤")}</FieldLabel>
+          <Input id="a-filter" value={filter} onChange={(e) => onFilter(e.target.value)} className="font-mono text-sm" placeholder={'"status":\\s*"failed"'} />
+          <FieldDescription className="text-xs">{tr("只处理请求体匹配这个正则的事件；留空则全部处理。")}</FieldDescription>
+        </Field>
+        <FieldDescription className="text-xs">{tr("创建后会有自己的地址和密钥，显示在自动化页面上。")}</FieldDescription>
+      </FieldGroup>}
     </Panel>
   )
 }
 
-const FREQS: { value: Freq; label: string }[] = [{ value: "daily", label: tr("每天") }, { value: "weekdays", label: tr("工作日") }, { value: "weekly", label: tr("每周") }, { value: "monthly", label: tr("每月") }]
+const FREQS: { value: RuleFreq; label: string }[] = [{ value: "once", label: tr("仅一次") }, { value: "hourly", label: tr("每小时") }, { value: "daily", label: tr("每天|频率") }, { value: "weekdays", label: tr("工作日") }, { value: "weekly", label: tr("每周|频率") }, { value: "monthly", label: tr("每月|频率") }]
 const two = (n: number) => String(n).padStart(2, "0")
 const HOURS = Array.from({ length: 24 }, (_, i) => two(i))
 const MINUTES = Array.from({ length: 60 }, (_, i) => two(i))
 const DATES = Array.from({ length: 31 }, (_, i) => String(i + 1))
+const INTERVAL_FREQS: RuleFreq[] = ["hourly", "daily", "weekly", "monthly"]
+const INTERVAL_UNITS: Partial<Record<RuleFreq, string>> = { hourly: "小时|计划间隔", daily: "天|计划间隔", weekly: "周|计划间隔", monthly: "个月|计划间隔" }
+const END_OPTIONS = [{ value: "never", label: tr("不结束") }, { value: "count", label: tr("运行 N 次后") }, { value: "until", label: tr("到某天为止") }]
+const nextMonth = (day: string) => {
+  const [year, month, date] = day.split("-").map(Number)
+  const nextYear = year + Math.floor(month / 12)
+  const nextMonth = month % 12 + 1
+  const last = new Date(Date.UTC(nextYear, nextMonth, 0)).getUTCDate()
+  return `${nextYear}-${two(nextMonth)}-${two(Math.min(date, last))}`
+}
+
+function localDate(value: string): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return undefined
+  const [year, month, day] = match.slice(1).map(Number)
+  const date = new Date(year, month - 1, day)
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : undefined
+}
+const localDateValue = (date: Date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+function DateField({ value, today, label, onChange }: { value: string; today: string; label: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = React.useState(false)
+  const selected = localDate(value)
+  const before = localDate(today)
+  const formatted = selected ? new Intl.DateTimeFormat(lang === "zh" ? "zh-CN" : "en-US", { year: "numeric", month: "short", day: "numeric" }).format(selected) : label
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger asChild><Button variant="secondary" aria-label={label} className="w-full justify-between font-normal text-foreground">
+      <span className={cn("truncate", !selected && "text-muted-foreground")}>{formatted}</span><CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
+    </Button></PopoverTrigger>
+    <PopoverContent align="start" className="w-auto p-0">
+      <Calendar mode="single" selected={selected} defaultMonth={selected} disabled={{ before: before! }} onSelect={(date) => { if (date) { onChange(localDateValue(date)); setOpen(false) } }} autoFocus locale={lang === "zh" ? zhCN : undefined} />
+    </PopoverContent>
+  </Popover>
+}
 
 // One number out of a short run of them (an hour, a minute, a day of the month), as the shared Select.
 function NumberSelect({ value, values, label, onChange, format }: { value: string; values: string[]; label: string; onChange: (v: string) => void; format?: (v: string) => string }) {
@@ -628,36 +689,39 @@ function NumberSelect({ value, values, label, onChange, format }: { value: strin
 const MODE_BUTTON = "-ml-2 w-fit px-2 font-normal text-muted-foreground"
 
 // Back from the rule to frequency and time, only when the rule is one of those.
-function VisualBack({ rrule, onBack }: { rrule: string; onBack: (s: Schedule, tz: string) => void }) {
+function VisualBack({ rrule, onBack }: { rrule: string; onBack: (s: RulePlan, tz: string) => void }) {
   const parsed = parseRule(rrule)
   return (
     <div className="flex flex-wrap items-center gap-x-3">
       <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} disabled={!parsed} onClick={() => parsed && onBack(parsed, zoneOf(rrule) ?? localZone())}>{tr("切回可视化")}</Button>
-      {!parsed && <FieldDescription className="text-xs">{tr("只有每天、工作日、每周、每月这类规则能切回可视化。")}</FieldDescription>}
+      {!parsed && <FieldDescription className="text-xs">{tr("这条规则太复杂，只能用 RRULE 编辑。")}</FieldDescription>}
     </div>
   )
 }
 
-function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; onChange: (s: Schedule) => void; onRaw: () => void }) {
+function ScheduleFields({ s, tz, onChange, onZone, onRaw }: { s: RulePlan; tz: string; onChange: (s: RulePlan) => void; onZone: (tz: string) => void; onRaw: () => void }) {
   return (
-    <div className="flex flex-col gap-3">
+    <FieldGroup className="gap-3">
       <div className="flex flex-wrap items-end gap-3">
-        <Field className="w-32"><FieldLabel>{tr("频率")}</FieldLabel><MenuSelect value={s.freq} onValueChange={(v) => onChange({ ...s, freq: v as Freq })} label={tr("频率")} className="w-full" options={FREQS} /></Field>
+        <Field className="w-32"><FieldLabel>{tr("频率")}</FieldLabel><MenuSelect value={s.freq} onValueChange={(v) => { const freq = v as RuleFreq; onChange({ ...s, freq, ...(freq === "once" && !s.day ? { day: todayIn(tz) } : {}) }) }} label={tr("频率")} className="w-full" options={FREQS} /></Field>
+        {INTERVAL_FREQS.includes(s.freq) && <Field className="w-auto"><FieldLabel>{tr("间隔")}</FieldLabel><div className="flex items-center gap-1.5"><Input type="number" min={1} max={99} inputMode="numeric" aria-label={tr("间隔")} value={Number.isNaN(s.every) ? "" : String(s.every)} onChange={(e) => onChange({ ...s, every: e.target.value === "" ? Number.NaN : Number(e.target.value) })} className="w-16 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" /><span className="whitespace-nowrap text-xs text-muted-foreground">{tr(INTERVAL_UNITS[s.freq]!, [s.every])}</span></div></Field>}
+        {s.freq === "once" && <Field className="w-44"><FieldLabel>{tr("日期")}</FieldLabel><DateField value={s.day} today={todayIn(tz)} label={tr("日期")} onChange={(day) => onChange({ ...s, day })} /></Field>}
         {s.freq === "monthly" && <Field className="w-24"><FieldLabel>{tr("日期")}</FieldLabel><NumberSelect value={String(s.date)} values={DATES} label={tr("日期")} onChange={(v) => onChange({ ...s, date: Number(v) })} format={(v) => tr("{0} 日", [v])} /></Field>}
-        <Field className="w-auto"><FieldLabel>{tr("时间")}</FieldLabel>
-          <div className="flex items-center gap-1.5">
-            <NumberSelect value={s.time.slice(0, 2)} values={HOURS} label={tr("小时")} onChange={(h) => onChange({ ...s, time: `${h}:${s.time.slice(3, 5)}` })} />
-            <span className="text-muted-foreground">:</span>
-            <NumberSelect value={s.time.slice(3, 5)} values={MINUTES} label={tr("分钟")} onChange={(m) => onChange({ ...s, time: `${s.time.slice(0, 2)}:${m}` })} />
-          </div>
-        </Field>
-        <span className="pb-2 text-xs text-muted-foreground">{zoneLabel(tz)}</span>
+        {s.freq === "hourly" ? <Field className="w-auto"><FieldLabel>{tr("分钟|每小时分钟")}</FieldLabel><NumberSelect value={s.time.slice(3, 5)} values={MINUTES} label={tr("分钟|每小时分钟")} onChange={(m) => onChange({ ...s, time: `${s.time.slice(0, 2)}:${m}` })} format={(v) => tr("第 {0} 分", [v])} /></Field>
+          : <Field className="w-auto"><FieldLabel>{tr("时间")}</FieldLabel><div className="flex items-center gap-1.5"><NumberSelect value={s.time.slice(0, 2)} values={HOURS} label={tr("小时")} onChange={(h) => onChange({ ...s, time: `${h}:${s.time.slice(3, 5)}` })} /><span className="text-muted-foreground">:</span><NumberSelect value={s.time.slice(3, 5)} values={MINUTES} label={tr("分钟")} onChange={(m) => onChange({ ...s, time: `${s.time.slice(0, 2)}:${m}` })} /></div></Field>}
+        {/* Each schedule keeps its own zone: written into the rule as TZID, which core schedules by. */}
+        <Field className="w-auto min-w-48"><FieldLabel>{tr("时区")}</FieldLabel><MenuSelect value={tz} onValueChange={onZone} label={tr("时区")} className="w-full" options={zoneChoices(tz)} /></Field>
       </div>
-      {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
+      {s.freq === "weekly" && <Field><FieldLabel>{tr("星期")}</FieldLabel><div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
+      </div></Field>}
+      {s.freq !== "once" && <div className="flex flex-wrap items-end gap-3">
+        <Field className="w-36"><FieldLabel>{tr("结束|计划结束方式")}</FieldLabel><MenuSelect value={s.end.kind} onValueChange={(v) => onChange(v === "count" ? { ...s, end: { kind: "count", count: 10 }, start: nowStampIn(tz) } : v === "until" ? { ...s, end: { kind: "until", date: nextMonth(todayIn(tz)) }, start: "19700101T000000" } : { ...s, end: { kind: "never" }, ...(s.end.kind === "count" ? { start: "19700101T000000" } : {}) })} label={tr("结束|计划结束方式")} className="w-full" options={END_OPTIONS} /></Field>
+        {s.end.kind === "count" && <Field className="w-auto"><FieldLabel>{tr("运行次数")}</FieldLabel><div className="flex items-center gap-1.5"><Input type="number" min={1} max={999} inputMode="numeric" aria-label={tr("运行次数")} value={Number.isNaN(s.end.count) ? "" : String(s.end.count)} onChange={(e) => onChange({ ...s, end: { kind: "count", count: e.target.value === "" ? Number.NaN : Number(e.target.value) } })} className="w-20 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" /><span className="text-xs text-muted-foreground">{tr("次|运行次数", [s.end.count])}</span></div></Field>}
+        {s.end.kind === "until" && <Field className="w-44"><FieldLabel>{tr("结束日期")}</FieldLabel><DateField value={s.end.date} today={todayIn(tz)} label={tr("结束日期")} onChange={(date) => onChange({ ...s, end: { kind: "until", date } })} /></Field>}
       </div>}
       <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} onClick={onRaw}>{tr("用 RRULE 编辑")}</Button>
-    </div>
+    </FieldGroup>
   )
 }
 

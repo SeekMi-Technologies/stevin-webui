@@ -56,3 +56,73 @@ export function zoneChoices(saved?: string | null): { value: string; label: stri
     .sort((a, b) => a.at - b.at || a.i - b.i)
     .map(({ zone }) => ({ value: zone, label: zoneLabel(zone) }))
 }
+
+type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number; second: number }
+
+function partsAt(date: Date, tz: string): ZonedParts {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  return { year: Number(values.year), month: Number(values.month), day: Number(values.day), hour: Number(values.hour), minute: Number(values.minute), second: Number(values.second) }
+}
+
+const utcMs = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0) => {
+  const date = new Date(0)
+  date.setUTCFullYear(year, month - 1, day)
+  date.setUTCHours(hour, minute, second, 0)
+  return date.getTime()
+}
+const two = (n: number) => String(n).padStart(2, "0")
+const dateText = (p: Pick<ZonedParts, "year" | "month" | "day">) => `${String(p.year).padStart(4, "0")}-${two(p.month)}-${two(p.day)}`
+
+export function todayIn(tz: string): string {
+  return dateText(partsAt(new Date(), tz))
+}
+
+export function nowStampIn(tz: string): string {
+  const p = partsAt(new Date(), tz)
+  return `${String(p.year).padStart(4, "0")}${two(p.month)}${two(p.day)}T${two(p.hour)}${two(p.minute)}00`
+}
+
+export function nowIn(tz: string): string {
+  const p = partsAt(new Date(), tz)
+  return `${dateText(p)}T${two(p.hour)}:${two(p.minute)}`
+}
+
+function offsetAt(instant: number, tz: string): number {
+  const p = partsAt(new Date(instant), tz)
+  return utcMs(p.year, p.month, p.day, p.hour, p.minute, p.second) - instant
+}
+
+export function untilUtc(date: string, tz: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (!match) return ""
+  const [year, month, day] = match.slice(1).map(Number)
+  const local = utcMs(year, month, day, 23, 59, 59)
+  const check = new Date(local)
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return ""
+  try {
+    let instant = local - offsetAt(local, tz)
+    instant = local - offsetAt(instant, tz)
+    const p = new Date(instant)
+    return `${String(p.getUTCFullYear()).padStart(4, "0")}${two(p.getUTCMonth() + 1)}${two(p.getUTCDate())}T${two(p.getUTCHours())}${two(p.getUTCMinutes())}${two(p.getUTCSeconds())}Z`
+  } catch {
+    return ""
+  }
+}
+
+export function untilDate(utcStamp: string, tz: string): string {
+  const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(utcStamp)
+  if (!match) return ""
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number)
+  const instant = utcMs(year, month, day, hour, minute, second)
+  const check = new Date(instant)
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day ||
+    hour > 23 || minute > 59 || second > 59) return ""
+  try {
+    return dateText(partsAt(check, tz))
+  } catch {
+    return ""
+  }
+}

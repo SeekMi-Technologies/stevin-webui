@@ -1,8 +1,9 @@
 import { tr } from "@/i18n"
 import { dayOf } from "@/lib/time"
+import { untilDate } from "@/lib/timezones"
 import type { CoreTrigger } from "@/lib/automations"
 
-const RULE_KEYS = new Set(["FREQ", "INTERVAL", "COUNT", "BYHOUR", "BYMINUTE", "BYSECOND", "BYDAY", "BYMONTHDAY"])
+const RULE_KEYS = new Set(["FREQ", "INTERVAL", "COUNT", "UNTIL", "BYHOUR", "BYMINUTE", "BYSECOND", "BYDAY", "BYMONTHDAY"])
 const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 const DAY_KEYS = ["一", "二", "三", "四", "五", "六", "日"] as const
 
@@ -19,15 +20,17 @@ function parseStart(value: string): Start | null {
   return { date, hour, minute, day, weekday: (date.getDay() + 6) % 7 }
 }
 
-function parseRule(input: string): { parts: Record<string, string>; start: Start | null } | null {
+function parseRule(input: string): { parts: Record<string, string>; start: Start | null; zone: string | null } | null {
   const lines = input.trim().split(/\r?\n/)
   let start: Start | null = null
+  let zone: string | null = null
   let body: string
   if (lines.length === 1) {
     body = lines[0].startsWith("RRULE:") ? lines[0].slice(6) : lines[0]
   } else if (lines.length === 2) {
+    zone = /^DTSTART;TZID=([^:;\s]+):/.exec(lines[0])?.[1] ?? null
     start = parseStart(lines[0])
-    if (!start || !lines[1].startsWith("RRULE:")) return null
+    if (!start || !zone || !lines[1].startsWith("RRULE:")) return null
     body = lines[1].slice(6)
   } else return null
   if (!body) return null
@@ -38,7 +41,7 @@ function parseRule(input: string): { parts: Record<string, string>; start: Start
     if (!match || !RULE_KEYS.has(match[1]) || Object.hasOwn(parts, match[1])) return null
     parts[match[1]] = match[2]
   }
-  return { parts, start }
+  return { parts, start, zone }
 }
 
 function numberList(value: string, min: number, max: number, maxItems?: number): number[] | null {
@@ -63,19 +66,31 @@ const daysText = (days: number[]) => days.map((day) => tr(DAY_KEYS[day])).join(t
 export function recurrenceText(rrule: string): string | null {
   const parsed = parseRule(rrule)
   if (!parsed) return null
-  const { parts, start } = parsed
+  const { parts, start, zone } = parsed
   const freq = parts.FREQ
   if (!freq || !["DAILY", "WEEKLY", "MONTHLY", "HOURLY"].includes(freq)) return null
 
-  if (parts.COUNT !== undefined) {
-    if (parts.COUNT !== "1" || freq !== "DAILY" || !start ||
-      Object.keys(parts).some((key) => key !== "FREQ" && key !== "COUNT")) return null
+  const counts = parts.COUNT === undefined ? null : numberList(parts.COUNT, 1, Number.MAX_SAFE_INTEGER, 1)
+  if (parts.COUNT !== undefined && (!counts || parts.UNTIL !== undefined)) return null
+  const count = counts?.[0]
+  if (count === 1 && freq === "DAILY") {
+    if (!start || Object.keys(parts).some((key) => key !== "FREQ" && key !== "COUNT")) return null
     return tr("{0} {1}，仅一次", [dayOf(start.date, false), `${two(start.hour)}:${two(start.minute)}`])
   }
 
   const intervals = parts.INTERVAL === undefined ? [1] : numberList(parts.INTERVAL, 1, Number.MAX_SAFE_INTEGER, 1)
   if (!intervals) return null
   const every = intervals[0] ?? 1
+  let endText = ""
+  if (count !== undefined) endText = tr("，共 {0} 次", [count])
+  else if (parts.UNTIL !== undefined) {
+    if (!zone) return null
+    const date = untilDate(parts.UNTIL, zone)
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+    if (!match) return null
+    const localDate = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    endText = tr("，到 {0} 为止", [dayOf(localDate, false)])
+  }
 
   if (parts.BYSECOND !== undefined) {
     const seconds = numberList(parts.BYSECOND, 0, 59)
@@ -93,17 +108,17 @@ export function recurrenceText(rrule: string): string | null {
   const minute = minutes?.[0] ?? start?.minute ?? 0
   const times = timeText(hours ?? [start?.hour ?? 0], minute)
 
-  if (freq === "DAILY") return every === 1 ? tr("每天 {0}", [times]) : tr("每 {0} 天 {1}", [every, times])
+  if (freq === "DAILY") return `${every === 1 ? tr("每天 {0}", [times]) : tr("每 {0} 天 {1}", [every, times])}${endText}`
 
   if (freq === "WEEKLY") {
     const days = parts.BYDAY === undefined
       ? start ? [start.weekday] : null
       : dayList(parts.BYDAY)
     if (!days) return null
-    if (every === 1 && days.length === 5 && days.every((day, i) => day === i)) return tr("工作日 {0}", [times])
-    return every === 1
+    if (every === 1 && days.length === 5 && days.every((day, i) => day === i)) return `${tr("工作日 {0}", [times])}${endText}`
+    return `${every === 1
       ? tr("每周{0} {1}", [daysText(days), times])
-      : tr("每 {0} 周的周{1} {2}", [every, daysText(days), times])
+      : tr("每 {0} 周的周{1} {2}", [every, daysText(days), times])}${endText}`
   }
 
   if (freq === "MONTHLY") {
@@ -112,14 +127,14 @@ export function recurrenceText(rrule: string): string | null {
       : numberList(parts.BYMONTHDAY, 1, 31)
     if (!days) return null
     const dates = days.slice().sort((a, b) => a - b).join(tr("、"))
-    return every === 1
+    return `${every === 1
       ? tr("每月 {0} 日 {1}", [dates, times])
-      : tr("每 {0} 个月的 {1} 日 {2}", [every, dates, times])
+      : tr("每 {0} 个月的 {1} 日 {2}", [every, dates, times])}${endText}`
   }
 
-  return every === 1
+  return `${every === 1
     ? minute === 0 ? tr("每小时") : tr("每小时第 {0} 分", [minute])
-    : minute === 0 ? tr("每 {0} 小时", [every]) : tr("每 {0} 小时的第 {1} 分", [every, minute])
+    : minute === 0 ? tr("每 {0} 小时", [every]) : tr("每 {0} 小时的第 {1} 分", [every, minute])}${endText}`
 }
 
 function repoName(value: unknown): string {

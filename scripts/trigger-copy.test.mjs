@@ -7,6 +7,7 @@ const original = await readFile(new URL("../src/lib/trigger-copy.ts", import.met
 const source = original
   .replace('import { tr } from "@/i18n"', 'const tr = (s, a = []) => s.split("|")[0].replace(/\\{(\\d)\\}/g, (_, i) => String(a[i]))')
   .replace('import { dayOf } from "@/lib/time"', 'const dayOf = (d) => `${d.getMonth() + 1}月${d.getDate()}日`')
+  .replace('import { untilDate } from "@/lib/timezones"', 'const untilDate = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`')
 assert.notEqual(source, original)
 
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } })
@@ -31,9 +32,14 @@ test("recurrenceText leaves unsupported or malformed rules unparsed", () => {
     "FREQ=DAILY;BYSETPOS=1",
     "FREQ=DAILY;BYHOUR=9;BYHOUR=10",
     "FREQ=YEARLY",
-    "FREQ=DAILY;COUNT=3",
     "FREQ=DAILY;BYSECOND=30",
   ]) assert.equal(lib.recurrenceText(rule(body)), null, body)
+})
+
+test("recurrenceText describes finite schedules and their local end dates", () => {
+  assert.equal(lib.recurrenceText(rule("FREQ=DAILY;BYHOUR=10;BYMINUTE=0;COUNT=10")), "每天 10:00，共 10 次")
+  assert.equal(lib.recurrenceText(rule("FREQ=DAILY;BYHOUR=10;BYMINUTE=0;UNTIL=20261231T155959Z")), "每天 10:00，到 12月31日 为止")
+  assert.equal(lib.recurrenceText(rule("FREQ=DAILY;INTERVAL=2;BYHOUR=10;BYMINUTE=0;UNTIL=20261231T155959Z")), "每 2 天 10:00，到 12月31日 为止")
 })
 
 test("triggerText writes Base, GitHub, and raw schedule triggers", () => {
