@@ -423,7 +423,7 @@ function EditAutomation({ id }: { id: string }) {
 
 // One trigger in the form: a schedule as fields (or its rule verbatim when the fields cannot say
 // it), a GitHub repository and event, a Feishu Base table and field, or a webhook of its own.
-type ScheduleDraft = { key: number; type: "schedule"; schedule: RulePlan | null; rrule: string; tz: string; originalRule?: string }
+type ScheduleDraft = { key: number; type: "schedule"; schedule: RulePlan | null; rrule: string; tz: string; originalRule?: string; editingRule?: boolean }
 type Draft =
   | ScheduleDraft
   | { key: number; type: "github"; repo: string; event: string; action: string }
@@ -589,6 +589,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
 
 function TriggerEditor({ t, filter, onFilter, onChange, onRemove }: { t: Draft; filter: string; onFilter: (value: string) => void; onChange: (patch: Partial<Draft>) => void; onRemove: () => void }) {
   const Icon = KIND_ICON[t.type] ?? Zap
+  const visualSchedule = t.type === "schedule" && !t.editingRule ? t.schedule : null
   const repos = useQuery({ queryKey: ["automations", "github-repos"], queryFn: () => api<{ repos: string[] | { full_name: string }[]; error?: string }>("/api/automations/github-repos"), enabled: t.type === "github", staleTime: 300_000 })
   const repoNames = (repos.data?.repos ?? []).map((r) => typeof r === "string" ? r : r.full_name)
   const repoOptions = [...new Set([...repoNames, t.type === "github" ? t.repo : ""].filter(Boolean))].map((name) => ({ value: name, label: name }))
@@ -597,21 +598,22 @@ function TriggerEditor({ t, filter, onFilter, onChange, onRemove }: { t: Draft; 
       <div className="flex min-h-8 items-center gap-2 text-sm font-medium"><Icon className="size-4 text-muted-foreground" />{KIND_LABEL[t.type]}
         <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label={tr("移除这个触发")} onClick={onRemove}><X /></Button>
       </div>
-      {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onZone={(tz) => onChange({ tz })} onRaw={() => {
-        const rrule = buildRule(t.schedule!, t.tz, new Date())
-        if (rrule) onChange({ schedule: null, rrule })
+      {t.type === "schedule" && (visualSchedule ? <ScheduleFields s={visualSchedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onZone={(tz) => onChange({ tz })} onRaw={() => {
+        const rrule = buildRule(visualSchedule, t.tz, new Date())
+        // Keep the visual draft until the generated rule is actually edited.
+        if (rrule) onChange({ editingRule: true, rrule })
         else toast.error(tr("找不到下一次运行时间"))
       }} />
         : <Field>
           <FieldLabel htmlFor={`schedule-rule-${t.key}`}>{tr("自定义重复规则")}</FieldLabel>
-          <Textarea id={`schedule-rule-${t.key}`} value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })}
+          <Textarea id={`schedule-rule-${t.key}`} value={t.rrule} onChange={(e) => onChange({ schedule: null, rrule: e.target.value })}
             aria-describedby={`schedule-example-${t.key}`} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" />
           <div id={`schedule-example-${t.key}`} className="grid gap-1.5">
             <FieldDescription className="text-xs">{tr("示例：每天上午 9:00（{0}）运行。", [t.tz])}</FieldDescription>
             <pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">{buildRule({ freq: "daily", every: 1, days: [1], date: 1, time: "09:00", day: "", end: { kind: "never" }, start: "19700101T000000" }, t.tz)}</pre>
           </div>
           <RuleCheck rrule={t.rrule} />
-          <VisualBack rrule={t.rrule} onBack={(schedule, tz) => onChange({ schedule, tz })} />
+          <VisualBack rrule={t.rrule} draft={t.schedule} onBack={(schedule, tz) => onChange({ editingRule: false, schedule, tz })} />
         </Field>)}
       {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
         <Field className="sm:col-span-2">
@@ -704,8 +706,8 @@ function NumberSelect({ value, values, label, onChange, format }: { value: strin
 const MODE_BUTTON = "-ml-2 w-fit px-2 font-normal text-muted-foreground"
 
 // Back from the rule to frequency and time, only when the rule is one of those.
-function VisualBack({ rrule, onBack }: { rrule: string; onBack: (s: RulePlan, tz: string) => void }) {
-  const parsed = parseRule(rrule)
+function VisualBack({ rrule, draft, onBack }: { rrule: string; draft: RulePlan | null; onBack: (s: RulePlan, tz: string) => void }) {
+  const parsed = draft ?? parseRule(rrule)
   return (
     <div className="flex flex-wrap items-center gap-x-3">
       <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} disabled={!parsed} onClick={() => parsed && onBack(parsed, zoneOf(rrule) ?? localZone())}>{tr("切回可视化")}</Button>
