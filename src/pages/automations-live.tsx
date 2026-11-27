@@ -486,13 +486,14 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const builtinOptions = mcps.data?.builtin_tools ?? []
   return (
     <div className="flex flex-col gap-6">
-      <DetailHead media={React.createElement(KIND_ICON[triggers[0]?.type ?? ""] ?? Zap, { className: "text-muted-foreground" })} title={title || tr("新建自动化")}
-        editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim() }} />
+      {/* The name as wide as the column under it, the settings column beside. */}
+      <div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_300px]"><DetailHead title={title || tr("新建自动化")}
+        editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim(), field: true }} /></div>
       <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
       {/* The same page as the automation's own: what it does and its triggers on the page, each
-          trigger a pale block; its settings at the right, a small grey label over each. */}
+          trigger a pale block; its settings at the right, each field labelled as on the left. */}
       <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
-        <Facts className="[&_[data-slot=field-label]]:text-xs [&_[data-slot=field-label]]:font-normal [&_[data-slot=field-label]]:text-muted-foreground">
+        <Facts>
           {models?.can_choose_model && <Field>
             <FieldLabel>{tr("模型")}</FieldLabel>
             <MenuSelect value={model} onValueChange={setModel} label={tr("模型")} className="w-full" options={[
@@ -575,6 +576,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
             <pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">{buildRule({ freq: "daily", days: [], date: 1, time: "09:00" }, t.tz)}</pre>
           </div>
           <RuleCheck rrule={t.rrule} />
+          <VisualBack rrule={t.rrule} onBack={(schedule, tz) => onChange({ schedule, tz })} />
         </Field>)}
       {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
         <Field className="sm:col-span-2">
@@ -623,6 +625,19 @@ function NumberSelect({ value, values, label, onChange, format }: { value: strin
   )
 }
 
+const MODE_BUTTON = "-ml-2 w-fit px-2 font-normal text-muted-foreground"
+
+// Back from the rule to frequency and time, only when the rule is one of those.
+function VisualBack({ rrule, onBack }: { rrule: string; onBack: (s: Schedule, tz: string) => void }) {
+  const parsed = parseRule(rrule)
+  return (
+    <div className="flex flex-wrap items-center gap-x-3">
+      <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} disabled={!parsed} onClick={() => parsed && onBack(parsed, zoneOf(rrule) ?? localZone())}>{tr("切回可视化")}</Button>
+      {!parsed && <FieldDescription className="text-xs">{tr("只有每天、工作日、每周、每月这类规则能切回可视化。")}</FieldDescription>}
+    </div>
+  )
+}
+
 function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; onChange: (s: Schedule) => void; onRaw: () => void }) {
   return (
     <div className="flex flex-col gap-3">
@@ -641,7 +656,7 @@ function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; o
       {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
       </div>}
-      <Button type="button" variant="link" size="sm" className="w-fit px-0 text-xs text-muted-foreground" onClick={onRaw}>{tr("高级：自定义重复规则")}</Button>
+      <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} onClick={onRaw}>{tr("用 RRULE 编辑")}</Button>
     </div>
   )
 }
