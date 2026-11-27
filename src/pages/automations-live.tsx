@@ -31,11 +31,12 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
+import { DAY_LABEL, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { triggerText, triggersSummary } from "@/lib/trigger-copy"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
@@ -51,19 +52,6 @@ const eventsQuery = (id: string) => ({ queryKey: ["automations", "events", id], 
 const KIND_ICON: Record<string, typeof Zap> = { schedule: CalendarClock, github: GitBranch, custom: Webhook, feishu_base: Table2 }
 const KIND_LABEL: Record<string, string> = { schedule: tr("按时间"), github: "GitHub", custom: "Webhook", feishu_base: tr("多维表格") }
 const kindOf = (a: { triggers: CoreTrigger[] }) => a.triggers[0]?.type ?? "custom"
-// The list's one line: the kind in the reader's words, then what sets it off. A rule that names no
-// hour fires at midnight; a GitHub trigger is its repository and event, the owner left out.
-const triggerBrief = (t: CoreTrigger, described?: string) => {
-  const label = KIND_LABEL[t.type] ?? t.type
-  if (t.type === "schedule") {
-    const rule = String((t as { rrule: string }).rrule)
-    const s = parseRule(rule) ?? (/BYHOUR|BYMINUTE/.test(rule) ? null : parseRule(`${rule.trim()};BYHOUR=0;BYMINUTE=0`))
-    return `${label} · ${s ? scheduleText(s) : rule.split("RRULE:").pop()!.trim()}`
-  }
-  if (t.type === "github") { const g = t as { repo?: string; event?: string }; if (g.repo) return [label, g.repo.split("/").pop(), g.event].filter(Boolean).join(" · ") }
-  const rest = (described ?? "").split(" · ").slice(1).join(" · ")
-  return rest ? `${label} · ${rest}` : label
-}
 const count = (d: Record<string, string | number>, k: string) => Number(d[k]) || 0
 // core's daily counts as the strip reads them; a delivery it turned away counts as skipped.
 const stripDays = (days?: Record<string, string | number>[]) => days?.map((d) => ({ key: String(d.day), ok: count(d, "succeeded"), failed: count(d, "failed"), skipped: count(d, "skipped") + count(d, "rejected") }))
@@ -143,7 +131,7 @@ function LiveAutomationList() {
             return (
               <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)} onIntent={() => { warm(automationQuery(a.id)); warm(eventsQuery(a.id)) }}
                 media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning}
-                meta={a.triggers.length ? `${triggerBrief(a.triggers[0], a.describe[0])}${a.triggers.length > 1 ? tr(" 等 {0} 个触发条件", [a.triggers.length]) : ""}` : undefined}
+                meta={a.triggers.length ? triggersSummary(a.triggers) : undefined}
                 // No column heads: the strip says what it is on hover.
                 status={<ItemFacts>
                   <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
@@ -365,7 +353,7 @@ function LiveAutomation({ id }: { id: string }) {
           <Panel role="list">
             {a.triggers.map((t, i) => { const I = KIND_ICON[t.type] ?? Zap; return <PanelRow key={i} role="listitem">
               <I className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{triggerBrief(t, a.describe[i])}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{triggerText(t)}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{KIND_LABEL[t.type] ?? t.type}</span>
             </PanelRow> })}
           </Panel>
