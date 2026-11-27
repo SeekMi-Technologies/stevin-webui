@@ -364,6 +364,7 @@ export const en: Record<string, string> = {
   "新加坡": "Singapore",
   "东京": "Tokyo",
   "时间规则不能为空": "The schedule rule can’t be empty",
+  "找不到下一次运行时间": "Couldn’t find the next run time",
   "显示": "Show",
   "更换": "Replace",
   "更换密钥": "Replace key",

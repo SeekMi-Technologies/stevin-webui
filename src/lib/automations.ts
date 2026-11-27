@@ -2,7 +2,7 @@
 // a schedule's fields ⇄ the RRULE core stores ("DTSTART;TZID=<zone>:19700101T000000\nRRULE:…").
 // The test for showing a stored rule as fields is ROUND TRIP EQUALITY, as core's own editor:
 // a rule these fields cannot say exactly stays verbatim (edited as text), never approximated.
-import { untilDate, untilUtc } from "@/lib/timezones"
+import { untilDate, untilUtc, wallTimeIn, wallTimeToInstant } from "@/lib/timezones"
 
 export type CoreTrigger =
   | { type: "schedule"; rrule: string }
@@ -69,7 +69,7 @@ export const zoneOf = (rrule: string) => (rrule.match(/TZID=([^:;\s]+)/) || [])[
 const two = (n: number) => String(n).padStart(2, "0")
 const dayStamp = (day: string) => day.replace(/-/g, "")
 
-export function buildRule(p: RulePlan, tz: string): string {
+export function buildRule(p: RulePlan, tz: string, now?: Date): string {
   const [rawHour, rawMinute] = p.time.split(":")
   const hour = Number(rawHour) || 0
   const minute = Number(rawMinute) || 0
@@ -86,8 +86,44 @@ export function buildRule(p: RulePlan, tz: string): string {
     : p.end.kind === "until" ? `;UNTIL=${untilUtc(p.end.date, tz)}`
     : ""
   const stamp = p.freq === "once" ? `${dayStamp(p.day)}T${two(hour)}${two(minute)}00`
-    : p.end.kind === "count" ? p.start : "19700101T000000"
+    : p.end.kind === "count" ? p.start || (now ? nextCountStart(p, tz, now) : "") : "19700101T000000"
+  // A blank start marks a draft count limit. A stored DTSTART is kept on edits.
+  if (now && !stamp) return ""
   return `DTSTART;TZID=${tz}:${stamp}\nRRULE:${rule}${end}`
+}
+
+// Adding COUNT moves DTSTART to the first remaining occurrence. For intervals,
+// the candidate still has to belong to the same cycle as the recurring rule
+// written by buildRule, whose start is 1970-01-01 in the rule's own time zone.
+function nextCountStart(p: RulePlan, tz: string, now: Date): string {
+  const hour = 3_600_000
+  const day = 24 * hour
+  const [h, m] = p.time.split(":").map(Number)
+  const every = p.every
+  if (!Number.isInteger(every) || every < 1 || every > 99 ||
+      !Number.isInteger(h) || h < 0 || h > 23 || !Number.isInteger(m) || m < 0 || m > 59) return ""
+  const hourly = p.freq === "hourly"
+  const unit = hourly ? hour : day
+  // Start a day early so offsets near a transition can be compared as instants.
+  const first = Math.floor((wallTimeIn(now, tz) - day) / unit)
+  const stepLimit = hourly ? 24 + every + 2 : 2 + every * (p.freq === "monthly" ? 12 * 31 : 7)
+  for (let slot = first; slot <= first + stepLimit; slot++) {
+    const date = new Date(slot * unit)
+    const weekday = (date.getUTCDay() + 6) % 7 + 1
+    const week = Math.floor((slot + 3) / 7) // Monday of the week containing 1970-01-01.
+    const month = (date.getUTCFullYear() - 1970) * 12 + date.getUTCMonth()
+    const matches =
+      p.freq === "weekdays" ? weekday <= 5
+      : p.freq === "weekly" ? week % every === 0 && p.days.includes(weekday)
+      : p.freq === "monthly" ? month % every === 0 && date.getUTCDate() === p.date
+      : slot % every === 0
+    if (!matches) continue
+    const wall = slot * unit + (hourly ? 0 : h * hour) + m * 60_000
+    if (wallTimeToInstant(wall, tz) > now.getTime()) {
+      return new Date(wall).toISOString().slice(0, 19).replace(/[-:]/g, "")
+    }
+  }
+  return ""
 }
 
 function numberValue(value: string | undefined, min: number, max = Number.MAX_SAFE_INTEGER): number | null {

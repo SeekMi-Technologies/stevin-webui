@@ -44,7 +44,7 @@ import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
-import { nowIn, nowStampIn, todayIn, zoneChoices, zoneLabel } from "@/lib/timezones"
+import { nowIn, todayIn, zoneChoices, zoneLabel } from "@/lib/timezones"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 import { zhCN } from "react-day-picker/locale"
@@ -439,8 +439,8 @@ const draftOf = (t: CoreTrigger, zone: string): Draft => {
 // A new schedule runs on the zone core reads the person's clock in: their own, else the org's.
 const zoneFor = (me: Me) => me.user.timezone || me.org_timezone || me.default_timezone || localZone()
 const blankSchedule = (zone: string): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", every: 1, days: [1], date: 1, time: "09:00", day: "", end: { kind: "never" }, start: "19700101T000000" }, rrule: "", tz: zone })
-const toCore = (d: Draft): CoreTrigger =>
-  d.type === "schedule" ? { type: "schedule", rrule: d.schedule ? buildRule(d.schedule, d.tz) : d.rrule.trim() }
+const toCore = (d: Draft, now?: Date): CoreTrigger =>
+  d.type === "schedule" ? { type: "schedule", rrule: d.schedule ? buildRule(d.schedule, d.tz, now) : d.rrule.trim() }
     : d.type === "github" ? { type: "github", repo: d.repo.trim(), event: d.event.trim(), ...(d.action.trim() ? { action: d.action.trim() } : {}) }
     : d.type === "feishu_base" ? { ...d.extra, type: "feishu_base", base: d.base.trim(), table: d.table.trim(), watched_field: d.watched_field.trim() }
     : { type: "custom" }
@@ -479,7 +479,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const [maxPerHour, setMaxPerHour] = React.useState(() => String(maxRuns(initial?.rate_limit) ?? ""))
   const [tried, setTried] = React.useState(false)
   // Every field the save sends, so changing only a trigger, the model or the scope is guarded too.
-  const snapshot = () => JSON.stringify({ title, goal, t: triggers.map(toCore), model, scope, builtins, filter, maxPerHour })
+  const snapshot = () => JSON.stringify({ title, goal, t: triggers.map((t) => toCore(t)), model, scope, builtins, filter, maxPerHour })
   const [start] = React.useState(snapshot)
   const guard = useDraftGuard(snapshot() !== start)
   const reason = !title.trim() ? tr("请输入自动化名称") : !goal.trim() ? tr("请描述需要完成的工作") : !triggers.length ? tr("至少添加一个触发条件")
@@ -494,7 +494,10 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
     : triggers.some((t) => t.type === "feishu_base" && (!t.base.trim() || !t.table.trim() || !t.watched_field.trim())) ? tr("多维表格触发需要链接、数据表和字段") : undefined
   const save = useMutation({
     mutationFn: () => {
-      const body: Record<string, unknown> = { title: title.trim(), instructions: goal.trim(), triggers: triggers.map(toCore), mcp_scope: scope, webhook_filter: filter.trim(), max_runs_per_hour: Number(maxPerHour) || 0 }
+      const now = new Date()
+      const rules = triggers.map((t) => toCore(t, now))
+      if (rules.some((t) => t.type === "schedule" && !t.rrule)) throw new ApiError(400, tr("找不到下一次运行时间"))
+      const body: Record<string, unknown> = { title: title.trim(), instructions: goal.trim(), triggers: rules, mcp_scope: scope, webhook_filter: filter.trim(), max_runs_per_hour: Number(maxPerHour) || 0 }
       // Sent only when the core offers the choice, so an older core is not handed a field it does not know.
       if (builtinOptions.length) body.builtin_scope = builtins
       if (models?.can_choose_model) body.model = model === DEFAULT_MODEL ? null : model
@@ -586,7 +589,11 @@ function TriggerEditor({ t, filter, onFilter, onChange, onRemove }: { t: Draft; 
       <div className="flex min-h-8 items-center gap-2 text-sm font-medium"><Icon className="size-4 text-muted-foreground" />{KIND_LABEL[t.type]}
         <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label={tr("移除这个触发")} onClick={onRemove}><X /></Button>
       </div>
-      {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onZone={(tz) => onChange({ tz })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
+      {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onZone={(tz) => onChange({ tz })} onRaw={() => {
+        const rrule = buildRule(t.schedule!, t.tz, new Date())
+        if (rrule) onChange({ schedule: null, rrule })
+        else toast.error(tr("找不到下一次运行时间"))
+      }} />
         : <Field>
           <FieldLabel htmlFor={`schedule-rule-${t.key}`}>{tr("自定义重复规则")}</FieldLabel>
           <Textarea id={`schedule-rule-${t.key}`} value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })}
@@ -716,7 +723,7 @@ function ScheduleFields({ s, tz, onChange, onZone, onRaw }: { s: RulePlan; tz: s
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
       </div></Field>}
       {s.freq !== "once" && <div className="flex flex-wrap items-end gap-3">
-        <Field className="w-36"><FieldLabel>{tr("结束|计划结束方式")}</FieldLabel><MenuSelect value={s.end.kind} onValueChange={(v) => onChange(v === "count" ? { ...s, end: { kind: "count", count: 10 }, start: nowStampIn(tz) } : v === "until" ? { ...s, end: { kind: "until", date: nextMonth(todayIn(tz)) }, start: "19700101T000000" } : { ...s, end: { kind: "never" }, ...(s.end.kind === "count" ? { start: "19700101T000000" } : {}) })} label={tr("结束|计划结束方式")} className="w-full" options={END_OPTIONS} /></Field>
+        <Field className="w-36"><FieldLabel>{tr("结束|计划结束方式")}</FieldLabel><MenuSelect value={s.end.kind} onValueChange={(v) => onChange(v === "count" ? { ...s, end: { kind: "count", count: 10 }, start: "" } : v === "until" ? { ...s, end: { kind: "until", date: nextMonth(todayIn(tz)) }, start: "19700101T000000" } : { ...s, end: { kind: "never" }, ...(s.end.kind === "count" ? { start: "19700101T000000" } : {}) })} label={tr("结束|计划结束方式")} className="w-full" options={END_OPTIONS} /></Field>
         {s.end.kind === "count" && <Field className="w-auto"><FieldLabel>{tr("运行次数")}</FieldLabel><div className="flex items-center gap-1.5"><Input type="number" min={1} max={999} inputMode="numeric" aria-label={tr("运行次数")} value={Number.isNaN(s.end.count) ? "" : String(s.end.count)} onChange={(e) => onChange({ ...s, end: { kind: "count", count: e.target.value === "" ? Number.NaN : Number(e.target.value) } })} className="w-20 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" /><span className="text-xs text-muted-foreground">{tr("次|运行次数", [s.end.count])}</span></div></Field>}
         {s.end.kind === "until" && <Field className="w-44"><FieldLabel>{tr("结束日期")}</FieldLabel><DateField value={s.end.date} today={todayIn(tz)} label={tr("结束日期")} onChange={(date) => onChange({ ...s, end: { kind: "until", date } })} /></Field>}
       </div>}

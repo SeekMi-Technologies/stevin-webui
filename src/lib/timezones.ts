@@ -80,9 +80,10 @@ export function todayIn(tz: string): string {
   return dateText(partsAt(new Date(), tz))
 }
 
-export function nowStampIn(tz: string): string {
-  const p = partsAt(new Date(), tz)
-  return `${String(p.year).padStart(4, "0")}${two(p.month)}${two(p.day)}T${two(p.hour)}${two(p.minute)}00`
+// Represent local calendar fields on the UTC time axis for calendar arithmetic.
+export function wallTimeIn(date: Date, tz: string): number {
+  const { year, month, day, hour, minute, second } = partsAt(date, tz)
+  return utcMs(year, month, day, hour, minute, second)
 }
 
 export function nowIn(tz: string): string {
@@ -91,8 +92,18 @@ export function nowIn(tz: string): string {
 }
 
 function offsetAt(instant: number, tz: string): number {
-  const p = partsAt(new Date(instant), tz)
-  return utcMs(p.year, p.month, p.day, p.hour, p.minute, p.second) - instant
+  return wallTimeIn(new Date(instant), tz) - instant
+}
+
+export function wallTimeToInstant(wall: number, tz: string): number {
+  const day = 86_400_000
+  const offsets = [offsetAt(wall - day, tz), offsetAt(wall + day, tz)].sort((a, b) => b - a)
+  const first = wall - offsets[0]
+  if (offsets[0] === offsets[1] || wallTimeIn(new Date(first), tz) === wall) return first
+  const second = wall - offsets[1]
+  // Match core's dateutil interpretation: the first instant in a fold, the
+  // post-transition offset for a wall time in a gap.
+  return wallTimeIn(new Date(second), tz) === wall ? second : first
 }
 
 export function untilUtc(date: string, tz: string): string {
