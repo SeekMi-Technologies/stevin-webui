@@ -31,11 +31,11 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
+import { DAY_LABEL, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
-import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { buildRule, githubEventLabel, localZone, parseRule, recurrenceText, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
@@ -57,10 +57,17 @@ const triggerBrief = (t: CoreTrigger, described?: string) => {
   const label = KIND_LABEL[t.type] ?? t.type
   if (t.type === "schedule") {
     const rule = String((t as { rrule: string }).rrule)
-    const s = parseRule(rule) ?? (/BYHOUR|BYMINUTE/.test(rule) ? null : parseRule(`${rule.trim()};BYHOUR=0;BYMINUTE=0`))
-    return `${label} · ${s ? scheduleText(s) : rule.split("RRULE:").pop()!.trim()}`
+    return `${label} · ${recurrenceText(rule) ?? rule.split("RRULE:").pop()!.trim()}`
   }
-  if (t.type === "github") { const g = t as { repo?: string; event?: string }; if (g.repo) return [label, g.repo.split("/").pop(), g.event].filter(Boolean).join(" · ") }
+  if (t.type === "github") {
+    const g = t as { repo?: string; event?: string }
+    if (g.repo) return [label, g.repo.split("/").pop(), g.event ? githubEventLabel(g.event) : undefined].filter(Boolean).join(" · ")
+  }
+  if (t.type === "feishu_base") {
+    const f = t as { table?: string }
+    const table = f.table || (described ?? "").match(/表 ([^·]+)/)?.[1]?.trim()
+    return table ? `${label} · ${table}` : label
+  }
   const rest = (described ?? "").split(" · ").slice(1).join(" · ")
   return rest ? `${label} · ${rest}` : label
 }
@@ -597,7 +604,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
         </Field>
         <Field>
           <FieldLabel>{tr("事件")}</FieldLabel>
-          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} className="w-full" options={[...new Set([...GITHUB_EVENTS, t.event].filter(Boolean))].map((e) => ({ value: e, label: e }))} />
+          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} className="w-full" options={[...new Set([...GITHUB_EVENTS, t.event].filter(Boolean))].map((e) => ({ value: e, label: githubEventLabel(e) }))} />
         </Field>
         <Field className="sm:col-span-3">
           <FieldLabel htmlFor={`g-act-${t.key}`}>{tr("动作")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
