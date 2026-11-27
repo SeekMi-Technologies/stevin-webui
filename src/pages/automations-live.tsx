@@ -423,15 +423,16 @@ function EditAutomation({ id }: { id: string }) {
 
 // One trigger in the form: a schedule as fields (or its rule verbatim when the fields cannot say
 // it), a GitHub repository and event, a Feishu Base table and field, or a webhook of its own.
+type ScheduleDraft = { key: number; type: "schedule"; schedule: RulePlan | null; rrule: string; tz: string; originalRule?: string }
 type Draft =
-  | { key: number; type: "schedule"; schedule: RulePlan | null; rrule: string; tz: string }
+  | ScheduleDraft
   | { key: number; type: "github"; repo: string; event: string; action: string }
   | { key: number; type: "custom" }
   | { key: number; type: "feishu_base"; base: string; table: string; watched_field: string; extra: Record<string, unknown> }
 let draftKey = 1
 const draftOf = (t: CoreTrigger, zone: string): Draft => {
   const key = draftKey++
-  if (t.type === "schedule") { const rrule = String((t as { rrule: string }).rrule); return { key, type: "schedule", schedule: parseRule(rrule), rrule, tz: zoneOf(rrule) ?? zone } }
+  if (t.type === "schedule") { const rrule = String((t as { rrule: string }).rrule); return { key, type: "schedule", schedule: parseRule(rrule), rrule, tz: zoneOf(rrule) ?? zone, originalRule: rrule } }
   if (t.type === "github") { const g = t as { repo: string; event: string; action?: string }; return { key, type: "github", repo: g.repo, event: g.event, action: g.action ?? "" } }
   if (t.type === "feishu_base") { const { base, table, watched_field, ...extra } = t as { base: string; table: string; watched_field: string }; return { key, type: "feishu_base", base, table, watched_field, extra } }
   return { key, type: "custom" }
@@ -439,8 +440,13 @@ const draftOf = (t: CoreTrigger, zone: string): Draft => {
 // A new schedule runs on the zone core reads the person's clock in: their own, else the org's.
 const zoneFor = (me: Me) => me.user.timezone || me.org_timezone || me.default_timezone || localZone()
 const blankSchedule = (zone: string): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", every: 1, days: [1], date: 1, time: "09:00", day: "", end: { kind: "never" }, start: "19700101T000000" }, rrule: "", tz: zone })
+const scheduleDraftRule = (d: ScheduleDraft, now?: Date): string => {
+  const rule = d.schedule ? buildRule(d.schedule, d.tz, now) : d.rrule.trim()
+  const original = d.originalRule
+  return original !== undefined && original.trim().replace(/\r\n/g, "\n") === rule.replace(/\r\n/g, "\n") ? original : rule
+}
 const toCore = (d: Draft, now?: Date): CoreTrigger =>
-  d.type === "schedule" ? { type: "schedule", rrule: d.schedule ? buildRule(d.schedule, d.tz, now) : d.rrule.trim() }
+  d.type === "schedule" ? { type: "schedule", rrule: scheduleDraftRule(d, now) }
     : d.type === "github" ? { type: "github", repo: d.repo.trim(), event: d.event.trim(), ...(d.action.trim() ? { action: d.action.trim() } : {}) }
     : d.type === "feishu_base" ? { ...d.extra, type: "feishu_base", base: d.base.trim(), table: d.table.trim(), watched_field: d.watched_field.trim() }
     : { type: "custom" }
@@ -482,14 +488,16 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const snapshot = () => JSON.stringify({ title, goal, t: triggers.map((t) => toCore(t)), model, scope, builtins, filter, maxPerHour })
   const [start] = React.useState(snapshot)
   const guard = useDraftGuard(snapshot() !== start)
+  // An expired schedule can coexist with an active Webhook; unrelated edits keep its rule.
+  const editedSchedules = triggers.filter((t) => t.type === "schedule").filter((t) => scheduleDraftRule(t) !== t.originalRule)
   const reason = !title.trim() ? tr("请输入自动化名称") : !goal.trim() ? tr("请描述需要完成的工作") : !triggers.length ? tr("至少添加一个触发条件")
-    : triggers.some((t) => t.type === "schedule" && !t.schedule && !t.rrule.trim()) ? tr("时间规则不能为空")
-    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq === "weekly" && !t.schedule.days.length) ? tr("每周的触发至少选一天")
-    : triggers.some((t) => t.type === "schedule" && t.schedule && INTERVAL_FREQS.includes(t.schedule.freq) && (!Number.isInteger(t.schedule.every) || t.schedule.every < 1 || t.schedule.every > 99)) ? tr("间隔要在 1 到 99 之间")
-    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq === "once" && !t.schedule.day) ? tr("请选择运行日期")
-    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq === "once" && !!t.schedule.day && `${t.schedule.day}T${t.schedule.time}` <= nowIn(t.tz)) ? tr("运行时间已经过去了")
-    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq !== "once" && t.schedule?.end.kind === "count" && (!Number.isInteger(t.schedule.end.count) || t.schedule.end.count < 1 || t.schedule.end.count > 999)) ? tr("运行次数要在 1 到 999 之间")
-    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq !== "once" && t.schedule?.end.kind === "until" && (!t.schedule.end.date || t.schedule.end.date < todayIn(t.tz))) ? tr("结束日期不能早于今天")
+    : editedSchedules.some((t) => !t.schedule && !t.rrule.trim()) ? tr("时间规则不能为空")
+    : editedSchedules.some((t) => t.schedule?.freq === "weekly" && !t.schedule.days.length) ? tr("每周的触发至少选一天")
+    : editedSchedules.some((t) => t.schedule && INTERVAL_FREQS.includes(t.schedule.freq) && (!Number.isInteger(t.schedule.every) || t.schedule.every < 1 || t.schedule.every > 99)) ? tr("间隔要在 1 到 99 之间")
+    : editedSchedules.some((t) => t.schedule?.freq === "once" && !t.schedule.day) ? tr("请选择运行日期")
+    : editedSchedules.some((t) => t.schedule?.freq === "once" && !!t.schedule.day && `${t.schedule.day}T${t.schedule.time}` <= nowIn(t.tz)) ? tr("运行时间已经过去了")
+    : editedSchedules.some((t) => t.schedule?.freq !== "once" && t.schedule?.end.kind === "count" && (!Number.isInteger(t.schedule.end.count) || t.schedule.end.count < 1 || t.schedule.end.count > 999)) ? tr("运行次数要在 1 到 999 之间")
+    : editedSchedules.some((t) => t.schedule?.freq !== "once" && t.schedule?.end.kind === "until" && (!t.schedule.end.date || t.schedule.end.date < todayIn(t.tz))) ? tr("结束日期不能早于今天")
     : triggers.some((t) => t.type === "github" && (!/^[^/\s]+\/[^/\s]+$/.test(t.repo.trim()) || !t.event.trim())) ? tr("GitHub 触发需要 owner/name 和事件")
     : triggers.some((t) => t.type === "feishu_base" && (!t.base.trim() || !t.table.trim() || !t.watched_field.trim())) ? tr("多维表格触发需要链接、数据表和字段") : undefined
   const save = useMutation({
