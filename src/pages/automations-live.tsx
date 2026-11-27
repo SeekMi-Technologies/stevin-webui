@@ -486,9 +486,6 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const builtinOptions = mcps.data?.builtin_tools ?? []
   return (
     <div className="flex flex-col gap-6">
-      {/* The name as wide as the column under it, the settings column beside. */}
-      <div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_300px]"><DetailHead title={title || tr("新建自动化")}
-        editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim(), field: true }} /></div>
       <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
       {/* The same page as the automation's own: what it does and its triggers on the page, each
           trigger a pale block; its settings at the right, each field labelled as on the left. */}
@@ -528,6 +525,9 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
           </Field>
         </Facts>
       }>
+        {/* The name heads the main column, level with 模型 at the right. */}
+        <DetailHead title={title || tr("新建自动化")}
+          editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim(), field: true }} />
         <Field data-invalid={tried && !goal.trim() || undefined}>
           <FieldLabel htmlFor="a-goal">{tr("要做什么")}</FieldLabel>
           <Textarea id="a-goal" value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} />
