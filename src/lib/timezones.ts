@@ -123,7 +123,7 @@ export function untilUtc(date: string, tz: string): string {
   }
 }
 
-export function untilDate(utcStamp: string, tz: string): string {
+export function untilLocal(utcStamp: string, tz: string): string {
   const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(utcStamp)
   if (!match) return ""
   const [year, month, day, hour, minute, second] = match.slice(1).map(Number)
@@ -132,8 +132,11 @@ export function untilDate(utcStamp: string, tz: string): string {
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day ||
     hour > 23 || minute > 59 || second > 59) return ""
   try {
-    return dateText(partsAt(check, tz))
+    const local = partsAt(check, tz)
+    return `${dateText(local)}T${two(local.hour)}:${two(local.minute)}:${two(local.second)}`
   } catch {
     return ""
   }
 }
+
+export const untilDate = (utcStamp: string, tz: string) => untilLocal(utcStamp, tz).slice(0, 10)

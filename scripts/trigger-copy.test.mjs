@@ -3,15 +3,20 @@ import { readFile } from "node:fs/promises"
 import test from "node:test"
 import ts from "typescript"
 
+const compile = (source) => {
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } })
+  return "data:text/javascript;base64," + Buffer.from(outputText).toString("base64")
+}
+const zones = await readFile(new URL("../src/lib/timezones.ts", import.meta.url), "utf8")
+const zoneModule = compile(zones.replace('import { tr } from "@/i18n"', 'const tr = (key) => key'))
 const original = await readFile(new URL("../src/lib/trigger-copy.ts", import.meta.url), "utf8")
 const source = original
   .replace('import { tr } from "@/i18n"', 'const tr = (s, a = []) => s.split("|")[0].replace(/\\{(\\d)\\}/g, (_, i) => String(a[i]))')
   .replace('import { dayOf } from "@/lib/time"', 'const dayOf = (d) => `${d.getMonth() + 1}月${d.getDate()}日`')
-  .replace('import { untilDate } from "@/lib/timezones"', 'const untilDate = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`')
+  .replace('"@/lib/timezones"', JSON.stringify(zoneModule))
 assert.notEqual(source, original)
 
-const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } })
-const lib = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
+const lib = await import(compile(source))
 
 const rule = (body, start = "19700101T000000") => `DTSTART;TZID=Asia/Shanghai:${start}\nRRULE:${body}`
 
@@ -40,21 +45,23 @@ test("recurrenceText describes finite schedules and their local end dates", () =
   assert.equal(lib.recurrenceText(rule("FREQ=DAILY;BYHOUR=10;BYMINUTE=0;COUNT=10")), "每天 10:00，共 10 次")
   assert.equal(lib.recurrenceText(rule("FREQ=DAILY;BYHOUR=10;BYMINUTE=0;UNTIL=20261231T155959Z")), "每天 10:00，到 12月31日 为止")
   assert.equal(lib.recurrenceText(rule("FREQ=DAILY;INTERVAL=2;BYHOUR=10;BYMINUTE=0;UNTIL=20261231T155959Z")), "每 2 天 10:00，到 12月31日 为止")
+  assert.equal(lib.recurrenceText(rule("FREQ=DAILY;BYHOUR=22;BYMINUTE=0;UNTIL=20261231T130000Z")), "每天 22:00，到 12月31日 21:00 为止")
+  assert.equal(lib.recurrenceText(rule("FREQ=DAILY;BYHOUR=22;BYMINUTE=0;UNTIL=20261230T163001Z")), "每天 22:00，到 12月31日 00:30:01 为止")
 })
 
 test("triggerText writes Base, GitHub, and raw schedule triggers", () => {
   assert.equal(lib.triggerText({ type: "feishu_base", base: "https://example.feishu.cn/base/x", table: "客户线索", watched_field: "状态" }), "「客户线索」的「状态」被填写时")
-  assert.equal(lib.triggerText({ type: "github", repo: "owner/stevin-webui", event: "pull_request", action: "opened" }), "stevin-webui 有新 PR 时")
-  assert.equal(lib.triggerText({ type: "github", repo: "owner/x", event: "check_run" }), "x 发生 check_run 事件时")
+  assert.equal(lib.triggerText({ type: "github", repo: "owner/stevin-webui", event: "pull_request", action: "opened" }), "owner/stevin-webui 有新 PR 时")
+  assert.equal(lib.triggerText({ type: "github", repo: "owner/x", event: "check_run" }), "owner/x 发生 check_run 事件时")
   assert.equal(lib.triggerText({ type: "schedule", rrule: "RRULE:FREQ=YEARLY" }), "FREQ=YEARLY")
 })
 
 test("triggerPhrases groups GitHub repos and summaries keep the first phrase", () => {
   const workflows = [
-    { type: "github", repo: "org/Hidden_Layer_Internal", event: "workflow_run" },
-    { type: "github", repo: "org/hl-ops", event: "workflow_run" },
+    { type: "github", repo: "org-one/webui", event: "workflow_run", action: "completed" },
+    { type: "github", repo: "org-two/webui", event: "workflow_run", action: "completed" },
   ]
-  assert.deepEqual(lib.triggerPhrases(workflows), ["Hidden_Layer_Internal、hl-ops 的工作流运行有更新时"])
+  assert.deepEqual(lib.triggerPhrases([...workflows, workflows[0]]), ["org-one/webui、org-two/webui 的工作流运行完成时"])
   const both = [
     { type: "schedule", rrule: rule("FREQ=DAILY;BYHOUR=10;BYMINUTE=0") },
     { type: "github", repo: "owner/x", event: "check_run" },

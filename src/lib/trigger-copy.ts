@@ -1,6 +1,6 @@
 import { tr } from "@/i18n"
 import { dayOf } from "@/lib/time"
-import { untilDate } from "@/lib/timezones"
+import { untilLocal } from "@/lib/timezones"
 import type { CoreTrigger } from "@/lib/automations"
 
 const RULE_KEYS = new Set(["FREQ", "INTERVAL", "COUNT", "UNTIL", "BYHOUR", "BYMINUTE", "BYSECOND", "BYDAY", "BYMONTHDAY"])
@@ -85,11 +85,13 @@ export function recurrenceText(rrule: string): string | null {
   if (count !== undefined) endText = tr("，共 {0} 次", [count])
   else if (parts.UNTIL !== undefined) {
     if (!zone) return null
-    const date = untilDate(parts.UNTIL, zone)
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
-    if (!match) return null
-    const localDate = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-    endText = tr("，到 {0} 为止", [dayOf(localDate, false)])
+    const local = untilLocal(parts.UNTIL, zone)
+    if (!local) return null
+    const [date, time] = local.split("T")
+    const [year, month, day] = date.split("-").map(Number)
+    const localDate = dayOf(new Date(year, month - 1, day), false)
+    const cutoff = time === "23:59:59" ? localDate : `${localDate} ${time.endsWith(":00") ? time.slice(0, 5) : time}`
+    endText = tr("，到 {0} 为止", [cutoff])
   }
 
   if (parts.BYSECOND !== undefined) {
@@ -139,7 +141,7 @@ export function recurrenceText(rrule: string): string | null {
 
 function repoName(value: unknown): string {
   if (typeof value !== "string") return "GitHub"
-  return value.trim().split("/").filter(Boolean).at(-1) || "GitHub"
+  return value.trim() || "GitHub"
 }
 
 function githubText(repos: string[], event: string, action: string): string {

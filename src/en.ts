@@ -701,6 +701,7 @@ export const en: Record<string, string> = {
   "间隔要在 1 到 99 之间": "Every must be between 1 and 99",
   "请选择运行日期": "Choose a date to run",
   "运行时间已经过去了": "That time has already passed",
+  "下一次运行时间已更新，请核对规则后再保存。": "The next run time changed. Review the updated rule and save again.",
   "运行次数要在 1 到 999 之间": "Runs must be between 1 and 999",
   "结束日期不能早于今天": "The end date can't be before today",
   "这条规则太复杂，只能用 RRULE 编辑。": "This rule can only be edited as RRULE.",

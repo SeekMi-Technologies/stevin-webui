@@ -23,6 +23,13 @@ test("schedule fields build the rule core's editor writes", () => {
   assert.equal(lib.buildRule(plan("monthly", { date: 15, time: "00:00" }), tz), rule("FREQ=MONTHLY;BYMONTHDAY=15;BYHOUR=0;BYMINUTE=0"))
 })
 
+test("an empty or invalid repeat interval cannot serialize as every one period", () => {
+  assert.equal(lib.buildRule(plan("daily", { every: NaN }), tz), "")
+  assert.equal(lib.buildRule(plan("weekly", { every: 0 }), tz), "")
+  assert.equal(lib.buildRule(plan("daily"), tz), rule("FREQ=DAILY;BYHOUR=9;BYMINUTE=0"))
+  assert.equal(lib.buildRule(plan("weekdays", { every: NaN }), tz), rule("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0"))
+})
+
 test("a new count limit takes its start from the final time zone", () => {
   const p = plan("hourly", { time: "00:00", end: { kind: "count", count: 3 }, start: "" })
   const now = new Date("2026-11-27T09:00:20Z")

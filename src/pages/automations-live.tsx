@@ -501,10 +501,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
     : triggers.some((t) => t.type === "github" && (!/^[^/\s]+\/[^/\s]+$/.test(t.repo.trim()) || !t.event.trim())) ? tr("GitHub 触发需要 owner/name 和事件")
     : triggers.some((t) => t.type === "feishu_base" && (!t.base.trim() || !t.table.trim() || !t.watched_field.trim())) ? tr("多维表格触发需要链接、数据表和字段") : undefined
   const save = useMutation({
-    mutationFn: () => {
-      const now = new Date()
-      const rules = triggers.map((t) => toCore(t, now))
-      if (rules.some((t) => t.type === "schedule" && !t.rrule)) throw new ApiError(400, tr("找不到下一次运行时间"))
+    mutationFn: (rules: CoreTrigger[]) => {
       const body: Record<string, unknown> = { title: title.trim(), instructions: goal.trim(), triggers: rules, mcp_scope: scope, webhook_filter: filter.trim(), max_runs_per_hour: Number(maxPerHour) || 0 }
       // Sent only when the core offers the choice, so an older core is not handed a field it does not know.
       if (builtinOptions.length) body.builtin_scope = builtins
@@ -515,13 +512,33 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
+  const saveDraft = () => {
+    const now = new Date()
+    const rules = triggers.map((t) => toCore(t, now))
+    if (rules.some((t) => t.type === "schedule" && !t.rrule)) {
+      toast.warning(tr("找不到下一次运行时间"))
+      return
+    }
+    // Reconfirm a generated preview if its first occurrence passed before saving.
+    const refreshed = triggers.map((t, i) => {
+      const rule = rules[i]
+      const rrule = rule.type === "schedule" ? rule.rrule : undefined
+      return t.type === "schedule" && t.editingRule && t.schedule && typeof rrule === "string" && rrule !== t.rrule ? { ...t, rrule } : t
+    })
+    if (refreshed.some((t, i) => t !== triggers[i])) {
+      setTriggers(refreshed)
+      toast.warning(tr("下一次运行时间已更新，请核对规则后再保存。"))
+      return
+    }
+    save.mutate(rules)
+  }
   const set = (key: number, patch: Partial<Draft>) => setTriggers((all) => all.map((t) => t.key === key ? { ...t, ...patch } as Draft : t))
   const hasCustom = triggers.some((t) => t.type === "custom")
   const options = mcps.data?.resources ?? []
   const builtinOptions = mcps.data?.builtin_tools ?? []
   return (
     <div className="flex flex-col gap-6">
-      <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
+      <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={saveDraft} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
       {/* The same page as the automation's own: what it does and its triggers on the page, each
           trigger a pale block; its settings at the right, each field labelled as on the left. */}
       <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
@@ -599,7 +616,7 @@ function TriggerEditor({ t, filter, onFilter, onChange, onRemove }: { t: Draft; 
         <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label={tr("移除这个触发")} onClick={onRemove}><X /></Button>
       </div>
       {t.type === "schedule" && (visualSchedule ? <ScheduleFields s={visualSchedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onZone={(tz) => onChange({ tz })} onRaw={() => {
-        const rrule = buildRule(visualSchedule, t.tz, new Date())
+        const rrule = scheduleDraftRule(t, new Date())
         // Keep the visual draft until the generated rule is actually edited.
         if (rrule) onChange({ editingRule: true, rrule })
         else toast.error(tr("找不到下一次运行时间"))

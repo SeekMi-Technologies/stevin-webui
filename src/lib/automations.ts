@@ -70,6 +70,7 @@ const two = (n: number) => String(n).padStart(2, "0")
 const dayStamp = (day: string) => day.replace(/-/g, "")
 
 export function buildRule(p: RulePlan, tz: string, now?: Date): string {
+  if (p.freq !== "once" && p.freq !== "weekdays" && (!Number.isSafeInteger(p.every) || p.every < 1)) return ""
   const [rawHour, rawMinute] = p.time.split(":")
   const hour = Number(rawHour) || 0
   const minute = Number(rawMinute) || 0
@@ -99,7 +100,7 @@ function nextCountStart(p: RulePlan, tz: string, now: Date): string {
   const hour = 3_600_000
   const day = 24 * hour
   const [h, m] = p.time.split(":").map(Number)
-  const every = p.every
+  const every = p.freq === "weekdays" ? 1 : p.every
   if (!Number.isInteger(every) || every < 1 || every > 99 ||
       !Number.isInteger(h) || h < 0 || h > 23 || !Number.isInteger(m) || m < 0 || m > 59) return ""
   const hourly = p.freq === "hourly"
