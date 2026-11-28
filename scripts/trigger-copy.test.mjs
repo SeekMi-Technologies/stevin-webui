@@ -38,17 +38,20 @@ test("recurrenceText leaves unsupported or malformed rules unparsed", () => {
 
 test("triggerText writes Base, GitHub, and raw schedule triggers", () => {
   assert.equal(lib.triggerText({ type: "feishu_base", base: "https://example.feishu.cn/base/x", table: "客户线索", watched_field: "状态" }), "「客户线索」的「状态」被填写时")
-  assert.equal(lib.triggerText({ type: "github", repo: "owner/stevin-webui", event: "pull_request", action: "opened" }), "stevin-webui 有新 PR 时")
-  assert.equal(lib.triggerText({ type: "github", repo: "owner/x", event: "check_run" }), "x 发生 check_run 事件时")
+  assert.equal(lib.triggerText({ type: "github", repo: "owner/stevin-webui", event: "pull_request", action: "opened" }), "owner/stevin-webui 有新 PR 时")
+  assert.equal(lib.triggerText({ type: "github", repo: "owner/x", event: "check_run" }), "owner/x 发生 check_run 事件时")
   assert.equal(lib.triggerText({ type: "schedule", rrule: "RRULE:FREQ=YEARLY" }), "FREQ=YEARLY")
+  const cutoff = "FREQ=DAILY;BYHOUR=22;UNTIL=20261205T130000Z"
+  assert.equal(lib.triggerText({ type: "schedule", rrule: rule(cutoff) }), cutoff)
 })
 
-test("triggerPhrases groups GitHub repos and summaries keep the first phrase", () => {
+test("summaries keep separate conditions for same-named GitHub repositories", () => {
   const workflows = [
-    { type: "github", repo: "org/Hidden_Layer_Internal", event: "workflow_run" },
-    { type: "github", repo: "org/hl-ops", event: "workflow_run" },
+    { type: "github", repo: "org-one/webui", event: "workflow_run" },
+    { type: "github", repo: "org-two/webui", event: "workflow_run" },
   ]
-  assert.deepEqual(lib.triggerPhrases(workflows), ["Hidden_Layer_Internal、hl-ops 的工作流运行有更新时"])
+  assert.equal(lib.triggersSummary(workflows), "org-one/webui 的工作流运行有更新时，另有 1 个条件")
+  assert.equal(lib.triggerText(workflows[1]), "org-two/webui 的工作流运行有更新时")
   const both = [
     { type: "schedule", rrule: rule("FREQ=DAILY;BYHOUR=10;BYMINUTE=0") },
     { type: "github", repo: "owner/x", event: "check_run" },

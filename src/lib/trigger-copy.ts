@@ -124,34 +124,33 @@ export function recurrenceText(rrule: string): string | null {
 
 function repoName(value: unknown): string {
   if (typeof value !== "string") return "GitHub"
-  return value.trim().split("/").filter(Boolean).at(-1) || "GitHub"
+  return value.trim() || "GitHub"
 }
 
-function githubText(repos: string[], event: string, action: string): string {
-  const names = repos.join(tr("、")) || "GitHub"
-  if (!event) return tr("{0} 有动态时", [names])
+function githubText(repo: string, event: string, action: string): string {
+  if (!event) return tr("{0} 有动态时", [repo])
   if (event === "workflow_run") {
-    if (!action) return tr("{0} 的工作流运行有更新时", [names])
-    if (action === "completed") return tr("{0} 的工作流运行完成时", [names])
-    if (action === "requested") return tr("{0} 有工作流开始运行时", [names])
+    if (!action) return tr("{0} 的工作流运行有更新时", [repo])
+    if (action === "completed") return tr("{0} 的工作流运行完成时", [repo])
+    if (action === "requested") return tr("{0} 有工作流开始运行时", [repo])
   } else if (event === "pull_request") {
-    if (!action) return tr("{0} 的 PR 有更新时", [names])
-    if (action === "opened") return tr("{0} 有新 PR 时", [names])
-    if (action === "closed") return tr("{0} 的 PR 关闭时", [names])
+    if (!action) return tr("{0} 的 PR 有更新时", [repo])
+    if (action === "opened") return tr("{0} 有新 PR 时", [repo])
+    if (action === "closed") return tr("{0} 的 PR 关闭时", [repo])
   } else if (event === "push" && !action) {
-    return tr("{0} 有新提交时", [names])
+    return tr("{0} 有新提交时", [repo])
   } else if (event === "issues") {
-    if (!action) return tr("{0} 的 Issue 有更新时", [names])
-    if (action === "opened") return tr("{0} 有新 Issue 时", [names])
+    if (!action) return tr("{0} 的 Issue 有更新时", [repo])
+    if (action === "opened") return tr("{0} 有新 Issue 时", [repo])
   } else if (event === "issue_comment" && !action) {
-    return tr("{0} 的 Issue 或 PR 有评论时", [names])
+    return tr("{0} 的 Issue 或 PR 有评论时", [repo])
   } else if (event === "release") {
-    if (!action) return tr("{0} 的发布有更新时", [names])
-    if (action === "published") return tr("{0} 发布新版本时", [names])
+    if (!action) return tr("{0} 的发布有更新时", [repo])
+    if (action === "published") return tr("{0} 发布新版本时", [repo])
   }
   return action
-    ? tr("{0} 发生 {1}（{2}）事件时", [names, event, action])
-    : tr("{0} 发生 {1} 事件时", [names, event])
+    ? tr("{0} 发生 {1}（{2}）事件时", [repo, event, action])
+    : tr("{0} 发生 {1} 事件时", [repo, event])
 }
 
 function githubFields(t: CoreTrigger): { repo: string; event: string; action: string } {
@@ -179,35 +178,14 @@ export function triggerText(t: CoreTrigger): string {
   if (t.type === "custom") return tr("收到 Webhook 请求时")
   if (t.type === "github") {
     const { repo, event, action } = githubFields(t)
-    return githubText([repo], event, action)
+    return githubText(repo, event, action)
   }
   return t.type
 }
 
-export function triggerPhrases(ts: CoreTrigger[]): string[] {
-  const phrases: string[] = []
-  const groups = new Map<string, { index: number; repos: string[]; event: string; action: string }>()
-  for (const t of ts) {
-    if (t.type !== "github") {
-      phrases.push(triggerText(t))
-      continue
-    }
-    const { repo, event, action } = githubFields(t)
-    const key = JSON.stringify([event, action])
-    const group = groups.get(key)
-    if (!group) {
-      groups.set(key, { index: phrases.length, repos: [repo], event, action })
-      phrases.push(githubText([repo], event, action))
-    } else if (!group.repos.includes(repo)) {
-      group.repos.push(repo)
-      phrases[group.index] = githubText(group.repos, event, action)
-    }
-  }
-  return phrases
-}
-
 export function triggersSummary(ts: CoreTrigger[]): string {
-  const phrases = triggerPhrases(ts)
-  if (!phrases.length) return ""
-  return phrases.length === 1 ? phrases[0] : `${phrases[0]}${tr("，另有 {0} 个条件", [phrases.length - 1])}`
+  const [first, ...rest] = ts
+  if (!first) return ""
+  const phrase = triggerText(first)
+  return rest.length ? `${phrase}${tr("，另有 {0} 个条件", [rest.length])}` : phrase
 }
