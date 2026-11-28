@@ -29,6 +29,15 @@ export function micConstraints(id: string, plain: boolean): MediaTrackConstraint
   return { channelCount: 1, noiseSuppression: plain, autoGainControl: plain, echoCancellation: plain, ...(id === DEFAULT_MIC ? {} : { deviceId: { exact: id } }) }
 }
 
+export const DUCK_KEY = "stevin.live.duck"
+// On unless turned off in settings.
+export function savedDuck(): boolean {
+  try { return localStorage.getItem(DUCK_KEY) !== "off" } catch { return true }
+}
+export function saveDuck(on: boolean) {
+  try { if (on) localStorage.removeItem(DUCK_KEY); else localStorage.setItem(DUCK_KEY, "off") } catch { /* private mode */ }
+}
+
 // Stevin's voice drops the moment you speak, before core has heard enough to stop it, and
 // comes back once you have been quiet. `level` is the microphone's RMS (0..1).
 export const DUCK = { level: 0.04, attackMs: 120, releaseMs: 600, volume: 0.15 }

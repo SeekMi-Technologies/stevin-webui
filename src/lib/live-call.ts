@@ -10,7 +10,7 @@
 import * as React from "react"
 
 import { restoreSession } from "@/lib/auth-api"
-import { DEFAULT_MIC, DUCK, duckStart, duckStep, micConstraints, pickMic, savedMic } from "@/lib/mic"
+import { DEFAULT_MIC, DUCK, duckStart, duckStep, micConstraints, pickMic, savedDuck, savedMic } from "@/lib/mic"
 
 export type CallState = "idle" | "connecting" | "live" | "ending"
 // at: when the line began (its place in the record); seen: when it last changed (the one being said now).
@@ -195,7 +195,7 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       c.out = dest.stream
       // Stevin's voice gives way as soon as you speak; core stops it a moment later. Only with
       // echo cancellation on: without it the microphone hears Stevin and would duck him for himself.
-      if (plain) {
+      if (plain && savedDuck()) {
         const meter = c.ctx.createAnalyser()
         meter.fftSize = 1024
         lower.connect(meter)

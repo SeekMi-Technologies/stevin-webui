@@ -11,7 +11,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Briefcase, Copy, CreditCard, Eye, EyeOff, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
-import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
+import { Switch } from "@/components/ui/switch"
+import { DEFAULT_MIC, micOptions, pickMic, saveDuck, saveMic, savedDuck, savedMic } from "@/lib/mic"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
@@ -529,6 +530,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   if (id === "voice") return <>
     <Block title={tr("通话设置")} description={tr("只保存在这台设备的浏览器里。")}>
       <MicChoice />
+      <DuckChoice />
       <MicPermission />
     </Block>
   </>
@@ -745,6 +747,15 @@ function MicChoice() {
   return (
     <SettingRow label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。下次通话生效。")}>
       <MenuSelect value={pickMic(saved, devices)} onValueChange={(id) => { saveMic(id); setSaved(id); toast.success(tr("已保存")) }} label={tr("麦克风")} className={SETTING_CONTROL} options={options} />
+    </SettingRow>
+  )
+}
+
+function DuckChoice() {
+  const [on, setOn] = React.useState(savedDuck)
+  return (
+    <SettingRow inline label={tr("你开口时压低 Stevin 的声音")} description={tr("高保真音频下不生效。下次通话生效。")}>
+      <Switch checked={on} onCheckedChange={(next) => { saveDuck(next); setOn(next) }} aria-label={tr("你开口时压低 Stevin 的声音")} />
     </SettingRow>
   )
 }
