@@ -20,7 +20,7 @@ export type Line = {
 }
 export type Job = {
   id: string; title: string; request?: string; state: string; effect?: string; mode?: string
-  approval_id?: string; parent?: string; steps: { key: string; text: string; state?: string }[]
+  approval_id?: string; task_id?: string; parent?: string; steps: { key: string; text: string; state?: string }[]
   // When it began here, so the record keeps it in order among the lines.
   at: number
   deciding?: "yes" | "no" | ""; error?: string
@@ -76,6 +76,10 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     if (!alive.current) return
     setMutedState(false)
     setStartedAt(null)
+    // Only this call's screen could decide these, and core drops them when the call ends.
+    // An approval behind a board task stays: the tasks board can still decide it.
+    setJobs((all) => all.map((j) => j.state === "confirm" || (j.state === "approval" && !j.task_id)
+      ? { ...j, state: "cancelled", approval_id: "", deciding: "", error: "" } : j))
   }, [release])
 
   const fail = React.useCallback((why: CallError, c: Call = r.current) => {
@@ -148,6 +152,8 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
         const step = { key: String(msg.step.key), text, state: msg.step.state ? String(msg.step.state) : undefined }
         return all.map((j) => j.id !== String(msg.job_id) ? j : { ...j, steps: [...j.steps.filter((s) => s.key !== step.key), step] })
       }
+      // A turn that only carried a spoken approve or decline: the job it decided shows the outcome.
+      if (msg.op === "drop" && msg.job_id) return all.filter((j) => j.id !== String(msg.job_id))
       if (msg.op === "decision" && msg.job_id) return all.map((j) => j.id === String(msg.job_id) ? { ...j, deciding: "", error: msg.error || "" } : j)
       return all
     })

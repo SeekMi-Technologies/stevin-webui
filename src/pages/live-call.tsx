@@ -42,7 +42,7 @@ const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).pad
 function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void; compact?: boolean }) {
   const waiting = job.state === "confirm" || (job.state === "approval" && !!job.approval_id)
   const running = job.state === "running"
-  const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : <Check className="text-chart-2" />
+  const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : job.state === "cancelled" ? <X className="text-muted-foreground" /> : <Check className="text-chart-2" />
   const last = job.steps[job.steps.length - 1]
   const step = last?.text && last.text !== "…" ? last.text : ""
   const title = job.title || job.request
