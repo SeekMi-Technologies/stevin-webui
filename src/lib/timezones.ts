@@ -43,7 +43,8 @@ export const zoneName = (zone: string) => COMMON_ZONES.find(([z]) => z === zone)
 export const zoneLabel = (zone: string) => {
   const name = zoneName(zone)
   const offset = zoneOffset(zone)
-  return offset ? `${name} · ${offset}` : name
+  // UTC is its own offset: written once.
+  return !offset ? name : offset.startsWith(name) ? offset : `${name} · ${offset}`
 }
 
 // The common zones by current UTC offset, plus a saved zone outside the list so it still shows.

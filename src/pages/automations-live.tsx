@@ -31,11 +31,12 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { DAY_LABEL, scheduleText, type Freq, type Schedule } from "@/data"
+import { DAY_LABEL, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
 import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { triggerText, triggersSummary } from "@/lib/trigger-copy"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
@@ -51,19 +52,6 @@ const eventsQuery = (id: string) => ({ queryKey: ["automations", "events", id], 
 const KIND_ICON: Record<string, typeof Zap> = { schedule: CalendarClock, github: GitBranch, custom: Webhook, feishu_base: Table2 }
 const KIND_LABEL: Record<string, string> = { schedule: tr("按时间"), github: "GitHub", custom: "Webhook", feishu_base: tr("多维表格") }
 const kindOf = (a: { triggers: CoreTrigger[] }) => a.triggers[0]?.type ?? "custom"
-// The list's one line: the kind in the reader's words, then what sets it off. A rule that names no
-// hour fires at midnight; a GitHub trigger is its repository and event, the owner left out.
-const triggerBrief = (t: CoreTrigger, described?: string) => {
-  const label = KIND_LABEL[t.type] ?? t.type
-  if (t.type === "schedule") {
-    const rule = String((t as { rrule: string }).rrule)
-    const s = parseRule(rule) ?? (/BYHOUR|BYMINUTE/.test(rule) ? null : parseRule(`${rule.trim()};BYHOUR=0;BYMINUTE=0`))
-    return `${label} · ${s ? scheduleText(s) : rule.split("RRULE:").pop()!.trim()}`
-  }
-  if (t.type === "github") { const g = t as { repo?: string; event?: string }; if (g.repo) return [label, g.repo.split("/").pop(), g.event].filter(Boolean).join(" · ") }
-  const rest = (described ?? "").split(" · ").slice(1).join(" · ")
-  return rest ? `${label} · ${rest}` : label
-}
 const count = (d: Record<string, string | number>, k: string) => Number(d[k]) || 0
 // core's daily counts as the strip reads them; a delivery it turned away counts as skipped.
 const stripDays = (days?: Record<string, string | number>[]) => days?.map((d) => ({ key: String(d.day), ok: count(d, "succeeded"), failed: count(d, "failed"), skipped: count(d, "skipped") + count(d, "rejected") }))
@@ -143,7 +131,7 @@ function LiveAutomationList() {
             return (
               <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)} onIntent={() => { warm(automationQuery(a.id)); warm(eventsQuery(a.id)) }}
                 media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning}
-                meta={a.triggers.length ? `${triggerBrief(a.triggers[0], a.describe[0])}${a.triggers.length > 1 ? tr(" 等 {0} 个触发条件", [a.triggers.length]) : ""}` : undefined}
+                meta={a.triggers.length ? triggersSummary(a.triggers) : undefined}
                 // No column heads: the strip says what it is on hover.
                 status={<ItemFacts>
                   <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
@@ -365,7 +353,7 @@ function LiveAutomation({ id }: { id: string }) {
           <Panel role="list">
             {a.triggers.map((t, i) => { const I = KIND_ICON[t.type] ?? Zap; return <PanelRow key={i} role="listitem">
               <I className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{triggerBrief(t, a.describe[i])}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{triggerText(t)}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{KIND_LABEL[t.type] ?? t.type}</span>
             </PanelRow> })}
           </Panel>
@@ -498,13 +486,11 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const builtinOptions = mcps.data?.builtin_tools ?? []
   return (
     <div className="flex flex-col gap-6">
-      <DetailHead media={React.createElement(KIND_ICON[triggers[0]?.type ?? ""] ?? Zap, { className: "text-muted-foreground" })} title={title || tr("新建自动化")}
-        editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim() }} />
       <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
       {/* The same page as the automation's own: what it does and its triggers on the page, each
-          trigger a pale block; its settings at the right, a small grey label over each. */}
+          trigger a pale block; its settings at the right, each field labelled as on the left. */}
       <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
-        <Facts className="[&_[data-slot=field-label]]:text-xs [&_[data-slot=field-label]]:font-normal [&_[data-slot=field-label]]:text-muted-foreground">
+        <Facts>
           {models?.can_choose_model && <Field>
             <FieldLabel>{tr("模型")}</FieldLabel>
             <MenuSelect value={model} onValueChange={setModel} label={tr("模型")} className="w-full" options={[
@@ -539,6 +525,9 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
           </Field>
         </Facts>
       }>
+        {/* The name heads the main column, level with 模型 at the right. */}
+        <DetailHead title={title || tr("新建自动化")}
+          editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim(), field: true }} />
         <Field data-invalid={tried && !goal.trim() || undefined}>
           <FieldLabel htmlFor="a-goal">{tr("要做什么")}</FieldLabel>
           <Textarea id="a-goal" value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} />
@@ -587,6 +576,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
             <pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">{buildRule({ freq: "daily", days: [], date: 1, time: "09:00" }, t.tz)}</pre>
           </div>
           <RuleCheck rrule={t.rrule} />
+          <VisualBack rrule={t.rrule} onBack={(schedule, tz) => onChange({ schedule, tz })} />
         </Field>)}
       {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
         <Field className="sm:col-span-2">
@@ -635,6 +625,19 @@ function NumberSelect({ value, values, label, onChange, format }: { value: strin
   )
 }
 
+const MODE_BUTTON = "-ml-2 w-fit px-2 font-normal text-muted-foreground"
+
+// Back from the rule to frequency and time, only when the rule is one of those.
+function VisualBack({ rrule, onBack }: { rrule: string; onBack: (s: Schedule, tz: string) => void }) {
+  const parsed = parseRule(rrule)
+  return (
+    <div className="flex flex-wrap items-center gap-x-3">
+      <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} disabled={!parsed} onClick={() => parsed && onBack(parsed, zoneOf(rrule) ?? localZone())}>{tr("切回可视化")}</Button>
+      {!parsed && <FieldDescription className="text-xs">{tr("只有每天、工作日、每周、每月这类规则能切回可视化。")}</FieldDescription>}
+    </div>
+  )
+}
+
 function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; onChange: (s: Schedule) => void; onRaw: () => void }) {
   return (
     <div className="flex flex-col gap-3">
@@ -653,7 +656,7 @@ function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; o
       {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
       </div>}
-      <Button type="button" variant="link" size="sm" className="w-fit px-0 text-xs text-muted-foreground" onClick={onRaw}>{tr("高级：自定义重复规则")}</Button>
+      <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} onClick={onRaw}>{tr("用 RRULE 编辑")}</Button>
     </div>
   )
 }

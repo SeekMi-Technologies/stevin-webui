@@ -183,7 +183,7 @@ function TriggerRow({ d, set, onRemove }: { d: TriggerDraft; set: (p: Partial<Tr
 // integrations it may use and who hears when it finishes, each a heading on the page (its add
 // button at the right) over pale blocks; the settings at the side (model, rate limit, who it
 // runs as) and 高级. The page head (the name) and 取消 / 创建 or 保存 in the top bar are the page's.
-function AutomationForm({ d, set, strict, owner, onEnabled }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; owner: string; onEnabled?: (on: boolean) => void }) {
+function AutomationForm({ d, set, strict, owner, onEnabled, head }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; owner: string; onEnabled?: (on: boolean) => void; head?: React.ReactNode }) {
   const setTrigger = (key: number, p: Partial<TriggerDraft>) => set({ triggers: d.triggers.map((t) => (t.key === key ? { ...t, ...p } : t)) })
   const [q, setQ] = useState("")
   const tools = TOOLS.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
@@ -194,7 +194,7 @@ function AutomationForm({ d, set, strict, owner, onEnabled }: { d: Draft; set: (
     // right, 高级 below a line.
     <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
       <Facts className="max-lg:flex!">
-        <FieldGroup className="[&_[data-slot=field-label]]:text-xs [&_[data-slot=field-label]]:font-normal [&_[data-slot=field-label]]:text-muted-foreground">
+        <FieldGroup>
             <Field>
               <FieldLabel>{tr("模型")}</FieldLabel>
               <MenuSelect value={d.model} onValueChange={(v) => set({ model: v })} label={tr("模型")} className="w-full" options={MODELS} />
@@ -224,6 +224,7 @@ function AutomationForm({ d, set, strict, owner, onEnabled }: { d: Draft; set: (
           </FieldGroup>
       </Facts>
     }>
+      {head}
       <Field data-invalid={strict && !d.goal.trim() || undefined}>
         <FieldLabel htmlFor="a-goal">{tr("做什么")}</FieldLabel>
         <Textarea id="a-goal" value={d.goal} onChange={(e) => set({ goal: e.target.value })} aria-invalid={strict && !d.goal.trim() || undefined}
@@ -527,17 +528,16 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
   const missing = missingOf(d, "create")
   // After a blocked 创建, the fields still empty are marked.
   const [tried, setTried] = useState(false)
-  const Icon = d.triggers.length ? TRIGGER_ICON[d.triggers[0].trigger] : Zap
   return (
     <div className="flex flex-col gap-6">
-      <DetailHead
-        media={<Icon className={d.triggers.length ? undefined : "text-muted-foreground"} />}
-        title={d.name}
-        editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !d.name.trim() }}
-      />
       {/* 取消 and 创建 sit in the sticky top bar, in reach however far the form scrolls. */}
       <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { navigate("automations") })} onSave={() => guard.commit(() => onCreate(d))} onBlocked={() => setTried(true)} reason={missing} /></TopBar>
-      <AutomationForm d={d} set={set} strict={tried} owner={tr("陈思远")} onEnabled={(on) => set({ enabled: on })} />
+      <AutomationForm d={d} set={set} strict={tried} owner={tr("陈思远")} onEnabled={(on) => set({ enabled: on })} head={
+        <DetailHead
+          title={d.name}
+          editTitle={{ value: d.name, onChange: (v) => set({ name: v }), label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !d.name.trim(), field: true }}
+        />
+      } />
     </div>
   )
 }
