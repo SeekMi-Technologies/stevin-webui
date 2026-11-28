@@ -287,6 +287,8 @@ export const en: Record<string, string> = {
   "通话后继续": "Continues after the call",
   "正在结束…": "Ending…",
   "完整回答": "Full answer",
+  "最近的通话": "Recent calls",
+  "（没有说话）": "(nothing said)",
   "高保真音频下不生效。下次通话生效。": "Has no effect with high-fidelity audio. Applies from the next call.",
   "网络不稳，正在重连…": "Unstable network, reconnecting…",
   "允许使用麦克风后才能看到设备名称。下次通话生效。": "Device names appear once the microphone is allowed. Applies from the next call.",

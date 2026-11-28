@@ -23,6 +23,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { tr } from "@/i18n"
 import { api } from "@/lib/api"
 import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
+
+// A past call as core serves it (console/routers/live.py): one row in the list, the
+// read-back timeline when one is opened. Both are the operator's own calls only.
+type CallRow = { call_sid: string; started_at: string; duration_s: number | null; end_reason: string; turns: number | null; first_words: string }
+type CallItem = { at: string; who: "you" | "stevin" | "job"; text?: string; job?: { id: string; title: string; state: string; result: string; request?: string } }
+type CallDetail = { call_sid: string; items: CallItem[]; duration_s: number | null; end_reason: string; turns: number | null }
 import { brand, cn } from "@/lib/utils"
 
 type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
@@ -85,6 +91,61 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
         </details>
       )}
     </Item>
+  )
+}
+
+function CallHistory({ name }: { name: string }) {
+  const [open, setOpen] = React.useState<string | null>(null)
+  const calls = useQuery({ queryKey: ["live", "calls"], queryFn: () => api<{ calls: CallRow[] }>("/api/live/calls"), staleTime: 30_000 })
+  const detail = useQuery({
+    queryKey: ["live", "calls", open],
+    queryFn: () => api<CallDetail>(`/api/live/calls/${open}`),
+    enabled: open !== null,
+  })
+  if (!calls.data?.calls.length) return null
+  const fmt = new Intl.DateTimeFormat(undefined, { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })
+  if (open !== null) return (
+    <div className="flex w-full max-w-[34rem] flex-col gap-2 text-left">
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setOpen(null)}>{tr("返回")}</Button>
+        {detail.data?.duration_s != null && <span className="text-xs text-muted-foreground">{tr("用时 {0}", [mmss(Math.round(detail.data.duration_s))])}</span>}
+      </div>
+      <ScrollArea className="max-h-[50vh]">
+        <div className="flex flex-col gap-3 pr-3">
+          {(detail.data?.items ?? []).map((item, i) => item.who === "job" ? (
+            <div key={i} className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+              {item.job!.state === "done" ? <Check className="size-3.5 shrink-0 text-chart-2" /> : item.job!.state === "cancelled" || item.job!.state === "failed" ? <X className="size-3.5 shrink-0 text-muted-foreground" /> : <Circle className="size-2.5 shrink-0 fill-chart-3 text-chart-3" />}
+              <span className="min-w-0 flex-1 truncate">{item.job!.title || item.job!.request}</span>
+              {item.job!.result && (
+                <details className="shrink-0 text-xs text-muted-foreground">
+                  <summary className="cursor-pointer select-none">{tr("完整回答")}</summary>
+                  <p className="mt-1 max-w-[28rem] whitespace-pre-wrap break-words text-foreground">{item.job!.result}</p>
+                </details>
+              )}
+            </div>
+          ) : (
+            <div key={i} className={cn("flex flex-col gap-0.5", item.who === "you" && "items-end")}>
+              <span className="text-xs text-muted-foreground">{item.who === "you" ? tr("你") : name}</span>
+              <p className={cn("max-w-[85%] text-sm leading-6", item.who === "you" && "rounded-2xl bg-muted px-3.5 py-2")}>{item.text}</p>
+            </div>
+          ))}
+          {detail.isLoading && <Spinner className="self-center" />}
+        </div>
+      </ScrollArea>
+    </div>
+  )
+  return (
+    <div className="flex w-full max-w-[34rem] flex-col gap-1 text-left">
+      <span className="text-xs text-muted-foreground">{tr("最近的通话")}</span>
+      {calls.data.calls.map((c) => (
+        <button key={c.call_sid} type="button" onClick={() => setOpen(c.call_sid)}
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted">
+          <span className="shrink-0 text-xs text-muted-foreground">{fmt.format(new Date(c.started_at))}</span>
+          <span className="min-w-0 flex-1 truncate">{c.first_words || tr("（没有说话）")}</span>
+          {c.duration_s != null && <span className="shrink-0 text-xs text-muted-foreground">{mmss(Math.round(c.duration_s))}</span>}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -242,6 +303,7 @@ export function LiveCallPage() {
               {!inCall && <>
                 {controls}
                 {errorNote ? <div className="w-full max-w-[34rem]">{errorNote}</div> : <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
+                <CallHistory name={name} />
               </>}
             </div>
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
