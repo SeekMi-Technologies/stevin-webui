@@ -286,6 +286,8 @@ export const en: Record<string, string> = {
   "转飞书": "Moved to Feishu",
   "通话后继续": "Continues after the call",
   "正在结束…": "Ending…",
+  "网络不稳，正在重连…": "Unstable network, reconnecting…",
+  "允许使用麦克风后才能看到设备名称。下次通话生效。": "Device names appear once the microphone is allowed. Applies from the next call.",
   "实时对话还没准备好": "Live calls aren’t set up yet",
   "这个工作区的语音服务还没配置好。请联系管理员。": "Voice isn’t set up for this workspace yet. Ask an admin.",
   "直接跟 {0} 说要做什么。": "Just tell {0} what you need.",

@@ -119,7 +119,7 @@ export function LiveCallPage() {
   // The model hears and speaks at once (full duplex), so a call has no "listening" or "speaking"
   // turn to show: only what stands apart from the talk itself — a decision it waits on, work running.
   const phase = waiting.length ? "waiting" : running.length ? "thinking" : "open"
-  const label = call.state === "connecting" ? tr("正在接通…") : call.state === "ending" ? tr("正在结束…") : !live ? tr("就绪") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("处理中"), open: tr("通话中") }[phase]
+  const label = call.state === "connecting" ? tr("正在接通…") : call.state === "ending" ? tr("正在结束…") : live && call.unstable ? tr("网络不稳，正在重连…") : !live ? tr("就绪") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("处理中"), open: tr("通话中") }[phase]
   // The line being said now: the one that changed last, not the one that began last — your
   // words keep arriving on a line that began before Stevin's reply did.
   const last = call.lines.reduce<typeof call.lines[number] | undefined>((a, l) => !a || (l.seen ?? l.at) >= (a.seen ?? a.at) ? l : a, undefined)

@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Briefcase, Copy, CreditCard, Eye, EyeOff, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
+import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
@@ -527,9 +528,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <><StatusBadge tone="idle">{tr("未关联")}</StatusBadge><Button variant="secondary" className={SETTING_BUTTON} onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button></>}</SettingRow>)}</Block>
   if (id === "voice") return <>
     <Block title={tr("通话设置")} description={tr("只保存在这台设备的浏览器里。")}>
-      <ConfirmSetting label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。")} value={data.mic} display={() => tr("系统默认")} onSave={(mic) => setData((d) => ({ ...d, mic }))}>
-        {(value, select) => <MenuSelect value={value} onValueChange={select} label={tr("麦克风")} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={[{ value: "default", label: tr("系统默认") }]} />}
-      </ConfirmSetting>
+      <MicChoice />
       <MicPermission />
     </Block>
   </>
@@ -726,6 +725,30 @@ function PhoneRow() {
 // Live's own address as a QR code: scanned, it opens 实时对话 on the phone, which signs in like
 // any other device. Core gives the address (voice.live_url); the page draws the code.
 // The browser's own answer for the microphone, kept current; 允许 asks for it and lets it go.
+// The call's microphone: the browser's own list (named only once permission is given), the
+// choice kept in this browser. A saved one that is unplugged shows, and is used, as the default.
+function MicChoice() {
+  const [devices, setDevices] = React.useState<MediaDeviceInfo[]>([])
+  const [saved, setSaved] = React.useState(savedMic)
+  React.useEffect(() => {
+    const media = navigator.mediaDevices
+    if (!media?.enumerateDevices) return
+    const read = () => { void media.enumerateDevices().then(setDevices).catch(() => {}) }
+    read()
+    media.addEventListener("devicechange", read)
+    // Permission given in the row below names the devices: read them again.
+    let status: PermissionStatus | undefined
+    navigator.permissions?.query({ name: "microphone" as PermissionName }).then((s) => { status = s; s.addEventListener("change", read) }).catch(() => {})
+    return () => { media.removeEventListener("devicechange", read); status?.removeEventListener("change", read) }
+  }, [])
+  const options = [{ value: DEFAULT_MIC, label: tr("系统默认") }, ...micOptions(devices)]
+  return (
+    <SettingRow label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。下次通话生效。")}>
+      <MenuSelect value={pickMic(saved, devices)} onValueChange={(id) => { saveMic(id); setSaved(id); toast.success(tr("已保存")) }} label={tr("麦克风")} className={SETTING_CONTROL} options={options} />
+    </SettingRow>
+  )
+}
+
 function MicPermission() {
   const [state, setState] = React.useState<PermissionState | "unknown">("unknown")
   React.useEffect(() => {
