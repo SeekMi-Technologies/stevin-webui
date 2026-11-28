@@ -77,6 +77,13 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
         </ItemActions>
       </div>
       {error && <span className="pl-7 text-xs text-destructive">{error}</span>}
+      {/* The whole answer: what was said aloud may have been cut short. */}
+      {!running && !waiting && job.result?.trim() && (
+        <details className="pl-7 text-xs text-muted-foreground">
+          <summary className="cursor-pointer select-none">{tr("完整回答")}</summary>
+          <p className="mt-1 whitespace-pre-wrap break-words text-foreground">{job.result}</p>
+        </details>
+      )}
     </Item>
   )
 }

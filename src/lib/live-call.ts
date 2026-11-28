@@ -21,7 +21,7 @@ export type Line = {
 }
 export type Job = {
   id: string; title: string; request?: string; state: string; effect?: string; mode?: string
-  approval_id?: string; task_id?: string; parent?: string; steps: { key: string; text: string; state?: string }[]
+  approval_id?: string; task_id?: string; parent?: string; result?: string; steps: { key: string; text: string; state?: string }[]
   // When it began here, so the record keeps it in order among the lines.
   at: number
   deciding?: "yes" | "no" | ""; error?: string
