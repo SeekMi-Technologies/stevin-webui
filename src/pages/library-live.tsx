@@ -5,7 +5,7 @@
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
+import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
@@ -255,7 +255,7 @@ function LiveArtifact({ id }: { id: string }) {
               <span className="font-mono text-xs">v{v.version}</span>
               <When value={v.created} className="text-xs text-muted-foreground tabular-nums" />
               {v.id === a.id ? <FactTag className="ml-auto bg-background">{tr("当前")}</FactTag>
-                : <a href={`/library/${v.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowUpRight /></a>}
+                : <a href={`/library/${v.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowRight /></a>}
             </PanelRow>)}
           </Panel>
         </Section>}

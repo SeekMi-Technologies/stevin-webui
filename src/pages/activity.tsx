@@ -4,7 +4,7 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
@@ -574,7 +574,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                       <TableRow className={cn(NESTED, "h-10! hover:bg-transparent")}>
                         {/* Two columns on a phone, three above: the cell spans two and the third is the status's, which a phone hides. */}
                         <TableCell colSpan={2} className="py-0 sm:pl-18! max-sm:pl-13!">
-                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
+                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowRight className="size-3.5" /></a>
                         </TableCell>
                         <TableCell aria-hidden="true" className="hidden py-0 sm:table-cell" />
                       </TableRow>
@@ -698,7 +698,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     <Prop label={tr("来源")}>
                       {/* The list has no source column: the automation that fired the task is opened from here. */}
                       <a href={`/automations/${taskOpen.automation}`} className={cn(ICON_LINK, "rounded-sm focus-visible:outline-1 focus-visible:outline-info-border")}>
-                        <span className="truncate">{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span><ArrowUpRight />
+                        <span className="truncate">{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span><ArrowRight />
                       </a>
                     </Prop>
                   ) : <>
@@ -716,7 +716,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto -ml-2.5 max-sm:w-full max-sm:justify-start" asChild>
-                  <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowRight data-icon="inline-end" /></a>
                 </Button>
               )}
               {taskOpen.status === "review" ? (

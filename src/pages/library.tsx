@@ -4,7 +4,7 @@ import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import { toast } from "@/lib/toast"
 import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
+import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -250,7 +250,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Section title={tr("版本")} hint={tr("{0} 个", [2])}>
             <Panel role="list">
               <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v2</span><Written text={l.created} className="text-xs text-muted-foreground tabular-nums" /><FactTag className="ml-auto bg-background">{tr("当前")}</FactTag></PanelRow>
-              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><Written text={tr("10月20日 09:12")} className="text-xs text-muted-foreground tabular-nums" /><a href={`/library/${l.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowUpRight /></a></PanelRow>
+              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><Written text={tr("10月20日 09:12")} className="text-xs text-muted-foreground tabular-nums" /><a href={`/library/${l.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowRight /></a></PanelRow>
             </Panel>
           </Section>
         </DetailGrid>

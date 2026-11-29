@@ -5,7 +5,7 @@ import { RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { byName, InlineEmpty, ItemCard, ItemFacts, ItemGrid, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { useState } from "react"
-import { ArrowUpRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
+import { ArrowRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "@/lib/toast"
@@ -701,7 +701,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         </Facts>
       }>
         {!a.lastOk && <InfoPanel tone="bad" title={tr("上次运行失败")} body={tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。")}
-          actions={failedTask && <a href={`/activity/${failedTask.id}`} className={ICON_LINK}>{tr("查看对话")}<ArrowUpRight /></a>} />}
+          actions={failedTask && <a href={`/activity/${failedTask.id}`} className={ICON_LINK}>{tr("查看对话")}<ArrowRight /></a>} />}
         {/* What it does opens the page, as a skill's 做什么 and a plugin's 简介. */}
         <p className="max-w-3xl text-sm leading-6 whitespace-pre-line [overflow-wrap:anywhere]">{a.goal}</p>
         <Section title={tr("触发条件")} hint={ts.length > 1 ? tr("满足任意一个就运行") : undefined}>

@@ -2,7 +2,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Button } from "@/components/ui/button"
 import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { useMemo, useState } from "react"
-import { ArrowUpRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Power, RefreshCw, ShieldCheck } from "lucide-react"
+import { ArrowRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Power, RefreshCw, ShieldCheck } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
 import { Switch } from "@/components/ui/switch"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
@@ -96,7 +96,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
           {renderSection("team", tr("团队技能"), teamRows)}
           {mineRows.length ? renderSection("mine", tr("我的技能"), mineRows) : !tools.searching && (
             <ListSection id="mine" title={tr("我的技能")} count={0}>
-              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowUpRight /></button></p>
+              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowRight /></button></p>
             </ListSection>
           )}
           {renderSection("others", tr("成员的技能"), othersRows)}
