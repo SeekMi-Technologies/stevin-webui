@@ -4,7 +4,7 @@
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Power, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowRight, ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Power, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
@@ -116,10 +116,12 @@ function LiveMcpList() {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar loading={!installed.data || catalogLoading} primary={<CustomizeNav current="mcps" counts={counts.counts} loading={counts.loading} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
-        </ListIcons>
+        {(!installed.data || catalogLoading || installedRows.length > 0 || availableRows.length > 0 || tools.searching) && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
+          </ListIcons>
+        )}
         <CustomizeAdd canAddMcp={write} canAddSkill={can("skills:write")} onAddMcp={() => setCustom(true)} />
       </ListToolbar>
       {catalogFailed && !showCatalogError && (
@@ -243,7 +245,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
             <DialogDescription>
               {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowUpRight /></button>
+            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowRight /></button>
             {tr("里安装。")}
           </DialogDescription>
         </DialogHeader>

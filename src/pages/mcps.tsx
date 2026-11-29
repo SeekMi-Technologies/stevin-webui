@@ -1,7 +1,7 @@
 import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
-import { ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowRight, ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -77,10 +77,12 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar primary={<CustomizeNav current="mcps" counts={navCounts} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
-        </ListIcons>
+        {(connected.length > 0 || available.length > 0 || tools.searching) && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
+          </ListIcons>
+        )}
         <CustomizeAdd onAddMcp={() => setCustom(true)} />
       </ListToolbar>
       {!connected.length && !available.length && !tools.searching ? (
@@ -175,7 +177,7 @@ export function DemoCustomMcpDialog({ open, onOpenChange, taken, onAdd, onBrowse
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
           <DialogDescription>
             {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowUpRight /></button>
+            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowRight /></button>
             {tr("里安装。")}
           </DialogDescription>
         </DialogHeader>

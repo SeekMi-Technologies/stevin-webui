@@ -123,10 +123,12 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar primary={<CustomizeNav current="integrations" counts={navCounts} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
-        </ListIcons>
+        {items.length > 0 && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
+          </ListIcons>
+        )}
         <CustomizeAdd onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
       {!items.length ? <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
@@ -137,9 +139,9 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
             {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((i) => {
               const state = stateOf(i)
               const issue = i.status === "error" && i.issue?.summary
-              const meta = i.short ?? (isBuiltin(i) ? tr("内置")
-                : [i.caps ? tr("{0} 项能力", [i.caps]) : "", i.lastUsed ? tr("最近使用 {0}", [i.lastUsed]) : ""].filter(Boolean).join(" · ")
-              )
+              const meta = isBuiltin(i)
+                ? [i.short, tr("内置")].filter(Boolean).join(" · ")
+                : i.short ?? [i.caps ? tr("{0} 项能力", [i.caps]) : "", i.lastUsed ? tr("最近使用 {0}", [i.lastUsed]) : ""].filter(Boolean).join(" · ")
               return <ItemRow key={i.id} media={<IntegrationLogo i={i} />} title={i.name} {...stated(state, meta, issue)}
                 onOpen={() => openDetail("integrations", i.id)}
                 menu={<RowMenu items={[
@@ -151,10 +153,27 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           </ListSection>}
           {available.length > 0 && <ListSection id="available" title={tr("可接入")} count={available.length} action={available.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [available.length])}</Button> : undefined}>
-            <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((i) => (
-              <ItemCard key={i.id} media={<IntegrationLogo i={i} />} title={i.name} desc={i.short ?? i.desc} meta={isBuiltin(i) ? tr("内置") : tr("{0} 项能力", [i.caps])}
-                onOpen={() => openDetail("integrations", i.id)} action={{ label: tr("连接 {0}", [i.name]), onClick: () => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i) }} />
-            ))}</ItemGrid>
+            <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((i) => {
+              const blocker = (i.id === "lark" && items.find((x) => x.id === "feishu" && x.status !== "off"))
+                || (i.id === "feishu" && items.find((x) => x.id === "lark" && x.status !== "off"))
+                || undefined
+              const disabledReason = blocker
+                ? tr("已经连了{0}，{1} 和{0}只能连一个。先断开{0}才能添加。", [blocker.name, i.name])
+                : undefined
+              const cardMeta = [
+                isBuiltin(i) || i.id === "code_packages" ? tr("内置") : i.short ? "" : tr("{0} 项能力", [i.caps]),
+                blocker ? tr("与{0}互斥", [blocker.name]) : "",
+              ].filter(Boolean).join(" · ") || undefined
+              return (
+                <ItemCard key={i.id}
+                  media={<span className={cn(blocker && "opacity-60")}><IntegrationLogo i={i} /></span>}
+                  title={i.name}
+                  desc={i.short ?? i.desc}
+                  meta={cardMeta}
+                  onOpen={() => openDetail("integrations", i.id)}
+                  action={{ label: tr("连接 {0}", [i.name]), onClick: blocker ? () => {} : () => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i), disabledReason }} />
+              )
+            })}</ItemGrid>
           </ListSection>}
         </div>}
 

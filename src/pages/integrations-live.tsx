@@ -187,8 +187,14 @@ function kindOf(p: Provider): string {
   if (p.id in BUILTIN_ICON) return tr("内置")
   return p.kind === "channel" ? tr("聊天渠道") : p.kind === "toolkit" ? tr("工具") : ""
 }
+const BUILTIN_SHORT: Record<string, string> = {
+  code_exec: "运行 Python 代码处理数据与计算",
+  code_packages: "在代码沙箱中安装 Python 软件包",
+  stevin_tools: "搜索公开网页与读取网页内容",
+}
 // The grey line under a plugin's name in a list: its kind and how much it can do.
 function metaOf(p: Provider): string {
+  if (BUILTIN_SHORT[p.id]) return [tr(BUILTIN_SHORT[p.id]), tr("内置")].join(" · ")
   if (p.id !== "slack" && SHORT[p.id]) return tr(SHORT[p.id])
   return [kindOf(p), !(p.id in BUILTIN_ICON) && p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
 }
@@ -220,10 +226,12 @@ function LiveIntegrationList() {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar loading={!list.data} primary={<CustomizeNav current="integrations" counts={counts.counts} loading={counts.loading} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
-        </ListIcons>
+        {(!list.data || connected.length > 0 || available.length > 0 || tools.searching) && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
+          </ListIcons>
+        )}
         <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
       {!list.data ? <SectionedListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
@@ -248,9 +256,17 @@ function LiveIntegrationList() {
             <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((p) => {
               const canAdd = write && p.connectable && (p.id !== "slack" || me.user.role === "owner")
               const actionLabel = tr("连接 {0}", [p.title])
+              const blockedTitle = p.blocked_by ? blockedProviderTitle(p.blocked_by, items) : ""
               const disabledReason = p.blocked_by ? blockedReasonFor(p, items) : undefined
-              return <ItemCard key={p.id} media={<Logo p={p} />} title={p.title} desc={SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
-                meta={p.id !== "slack" && SHORT[p.id] ? undefined : metaOf(p)}
+              const cardMeta = [
+                BUILTIN_SHORT[p.id] ? tr("内置") : (p.id !== "slack" && SHORT[p.id]) ? "" : metaOf(p),
+                blockedTitle ? tr("与{0}互斥", [blockedTitle]) : "",
+              ].filter(Boolean).join(" · ") || undefined
+              return <ItemCard key={p.id}
+                media={<span className={cn(p.blocked_by && "opacity-60")}><Logo p={p} /></span>}
+                title={p.title}
+                desc={BUILTIN_SHORT[p.id] ? tr(BUILTIN_SHORT[p.id]) : SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
+                meta={cardMeta}
                 onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
                 action={canAdd ? { label: actionLabel, onClick: p.blocked_by ? () => {} : () => openDetail("integrations", p.id), disabledReason } : undefined} />
             })}</ItemGrid>
