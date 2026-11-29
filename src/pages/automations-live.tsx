@@ -16,7 +16,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
-import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -87,7 +87,7 @@ function LiveAutomationList() {
   ]
   const rows = items.filter((a) => kinds.length === 0 || (kinds.includes("schedule") && hasSchedule(a)) || (kinds.includes("event") && eventDriven(a)))
   const tools = useListTools(rows, (a) => `${a.title} ${a.goal}`, byName((a: CoreAutomation) => a.title))
-  const paged = usePaged(tools.rows, `${kindKey}|${tools.key}`)
+  const paged = usePaged(tools.rows, `${kindKey}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
   useListed("automations", tools.rows.map((a) => `/automations/${a.id}`))
   const write = can("tasks:write")
   const [running, setRunning] = React.useState<CoreAutomation | null>(null)

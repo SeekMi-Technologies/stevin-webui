@@ -23,7 +23,7 @@ import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from "@/componen
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel, PanelRow, Prop, Section, DetailHead, EditActions, HeadMore, openDetail } from "@/components/detail"
-import { FilterSelect, PAGE_SIZE } from "@/components/page-table"
+import { FilterSelect, MAIN_LIST_PAGE_SIZE, PAGE_SIZE } from "@/components/page-table"
 import { pageSpan } from "@/lib/paging"
 import { TopBar } from "@/components/top-bar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -412,7 +412,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
   const catalog = automationCatalog.filter((t) => !added.includes(t.key))
   type Row = Automation | (typeof automationCatalog)[number]
   const tools = useListTools<Row>(view === "added" ? items : catalog, (r) => `${r.name} ${r.goal}`, byName((r: Row) => r.name))
-  const paged = usePaged<Row>(tools.rows, `${view}|${tools.key}`)
+  const paged = usePaged<Row>(tools.rows, `${view}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
   const save = (a: Automation, patch: Partial<Automation>) => { Object.assign(a, patch); const source = seed.find((x) => x.id === a.id); if (source) Object.assign(source, patch); setItems((all) => [...all]); announceSaved() }

@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, PAGE_SIZE } from "@/components/page-table"
+import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -57,7 +57,7 @@ const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: mem
 // The status column: as wide as the longest status in each language (已完成, Needs approval), so
 // every status starts on one line and the column sits against the ⋯.
 const STATUS_W = lang === "en" ? "w-34" : "w-20"
-const LIVE_PAGE = PAGE_SIZE
+const LIVE_PAGE = MAIN_LIST_PAGE_SIZE
 
 // Neighbouring finished runs of one automation, as one row: a routine firing every few minutes
 // would otherwise fill the page with its own name. Anything still asking for attention (running,
@@ -317,7 +317,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     ? statuses.length === 0 ? count("routine") : undefined
     : statuses.length === 0 ? total : statuses.reduce((sum, status) => sum + count(status as TaskFilter), 0)
   // Live pages come from the task feed, not from the address: `page` is left alone there.
-  const clientPaged = usePaged(live ? [] : tools.rows, `${filterKey}|${tools.key}`)
+  const clientPaged = usePaged(live ? [] : tools.rows, `${filterKey}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
 
   const ids = tools.rows.map((t) => String(t.id))

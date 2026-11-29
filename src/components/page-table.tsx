@@ -791,9 +791,10 @@ export function SegmentEmpty() {
 }
 
 
-// By default lists page at 12 rows; a last page of 6 or fewer joins the one before it.
+// By default lists page at 10 rows; a last page of 5 or fewer joins the one before it.
 // `resetKey` (the segment, a filter) sends it back to page 1.
-export const PAGE_SIZE = 12
+export const PAGE_SIZE = 10
+export const MAIN_LIST_PAGE_SIZE = 12
 export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {
   const [stored, store] = useUrlState("page", "1")
   // A changed filter starts again at page 1, in the address too.
