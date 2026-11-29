@@ -3,7 +3,6 @@ import type React from "react"
 import { ArrowLeft, Building2, ChevronDown, Folder, Inbox, Languages, LayoutGrid, Lightbulb, Lock, LogOut, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
@@ -271,19 +270,24 @@ function AppSidebar({ route }: { route: string }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-2">
+      <SidebarFooter className="border-t border-sidebar-border p-2 group-data-[collapsible=icon]:border-t-0">
         <SidebarMenu>
-          {/* The footer is one line: you and your plan with a ⌄ (the menu), and a gear at
-              the right that opens 设置. The organisation is the menu's first line, under your
-              name. Collapsed, settings sits above the avatar. */}
+          {/* Single-line Claude-style footer: compact avatar, name · plan ⌄ on the left, settings
+              gear pinned to the right. Collapsed, settings sits above the avatar. */}
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" tooltip={tr("账号")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar aria-hidden="true" className="size-7"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium group-data-[collapsible=icon]:hidden">{displayName}</span>
-                  {me.plan_name && <Badge variant="secondary" className="shrink-0 font-normal group-data-[collapsible=icon]:hidden">{planLabel(me.plan_name)}</Badge>}
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+                <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
+                  <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+                  <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
+                    <span className="truncate text-[13px] font-medium text-foreground">{displayName}</span>
+                    {me.plan_name && (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        <span aria-hidden="true" className="mr-1">·</span>{planLabel(me.plan_name)}
+                      </span>
+                    )}
+                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                  </span>
                   <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
