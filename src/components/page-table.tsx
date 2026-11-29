@@ -423,15 +423,10 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
   )
 }
 
-// A list's own buttons (search, filter, sort, 新建…): at the right end of the segments' line; on a
-// phone or a tablet, where they would wrap to a line of their own, in the top bar instead. Lists
-// without segments use the top bar at every width.
-const NARROW = "(max-width: 1023px)"
-const onNarrow = (on: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener("change", on); return () => m.removeEventListener("change", on) }
-export function ListActions({ children, titleRow = false }: { children: React.ReactNode; titleRow?: boolean }) {
-  const narrow = React.useSyncExternalStore(onNarrow, () => window.matchMedia(NARROW).matches, () => false)
-  if (titleRow || narrow) return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
-  return <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 has-[[data-slot=input-group]]:flex-nowrap [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink">{children}</div>
+// A list's own buttons (search, filter, sort, 新建…): always anchored in the top PageHeader bar
+// so primary actions and search stay in a consistent visual position across every list page.
+export function ListActions({ children }: { children: React.ReactNode; titleRow?: boolean }) {
+  return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
 }
 
 // The segments' line and a segment's count. Beside an open sidebar (an iPad held sideways) the
