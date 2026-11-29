@@ -327,7 +327,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   const session = React.useContext(EditContext)!
   if (id === "account") return <>
     <Block title={tr("个人资料")}>
-      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1)}</AvatarFallback></Avatar></SettingRow>
+      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
       {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />

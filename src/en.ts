@@ -1135,6 +1135,7 @@ export const en: Record<string, string> = {
   "已断开 {0}": "Disconnected {0}",
   "断开连接": "Disconnect",
   "连接": "Connect",
+  "连接字符串": "Connection string",
   "来自开发者后台": "From the developer console",
   "只保存在服务器上，永远不会回传到浏览器。": "Kept only on the server, never sent back to the browser.",
   "还没有应用？创建一个": "No app yet? Create one",

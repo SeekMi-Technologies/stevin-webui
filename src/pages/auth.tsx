@@ -320,8 +320,9 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
       setError("")
     }
     window.addEventListener("popstate", onPopState)
+    const revisionRef = navigationRevision
     return () => {
-      navigationRevision.current++
+      revisionRef.current++
       window.removeEventListener("popstate", onPopState)
     }
   }, [])

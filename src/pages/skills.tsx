@@ -2,7 +2,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Button } from "@/components/ui/button"
 import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { useMemo, useState } from "react"
-import { ArrowRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Power, RefreshCw, ShieldCheck } from "lucide-react"
+import { ArrowRight, Blocks, Calendar, ChevronRight, CirclePause, CirclePlay, Code2, Copy, Eye, FileText, Globe, Lightbulb, Mail, MessageSquare, Power, Presentation, RefreshCw, ShieldCheck, Sparkles, Table2, Users } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { toast } from "@/lib/toast"
@@ -20,7 +20,24 @@ import { DemoCustomMcpDialog } from "@/pages/mcps"
 import { CustomizeNav, demoCustomizeCounts, scrollToAvailableWhenReady } from "@/components/customize"
 import { navigate } from "@/lib/router"
 import { FilesEditor, LiveSkillsPage, type Ref } from "@/pages/skills-live"
+import { skillDisplayTitle, skillIconKind, type SkillIconKind } from "@/lib/skills"
 import { useSession } from "@/session"
+
+const SKILL_ICON: Record<SkillIconKind, typeof Lightbulb> = {
+  contacts: Users,
+  mail: Mail,
+  chat: MessageSquare,
+  slides: Presentation,
+  doc: FileText,
+  table: Table2,
+  code: Code2,
+  calendar: Calendar,
+  web: Globe,
+  media: Sparkles,
+  personal: Sparkles,
+  team: Blocks,
+  default: Lightbulb,
+}
 
 export function SkillsPage({ sub }: { sub?: string }) {
   const { live } = useSession()
@@ -66,8 +83,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
       ? <Button variant="ghost" size="sm" onClick={() => setExpanded((state) => ({ ...state, [section]: !state[section] }))}>{expanded[section] ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
       {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
         const owner = s.owner ? people.find((p) => p.email === s.owner)?.name ?? s.owner : ""
-        const meta = s.title ? `${s.name} · ${s.what}` : s.what
-        return <ItemRow key={s.id} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
+        const displayTitle = skillDisplayTitle(s.title, s.name)
+        const meta = displayTitle !== s.name ? `${s.name} · ${s.what}` : s.what
+        const Icon = SKILL_ICON[skillIconKind(s.name, section)]
+        return <ItemRow key={s.id} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
           {...stated(s.on ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${owner} · ${meta}` : meta)}
           onOpen={() => openDetail("skills", s.id)} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("skills", s.id) },

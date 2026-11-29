@@ -4,7 +4,7 @@
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, ArrowUpRight, ChevronRight, Code, CirclePause, CirclePlay, Eye, FileText, History, Lightbulb, Plus, Power, RefreshCw, RotateCw, Share2, ShieldCheck, Trash2, Upload } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Blocks, Calendar, ChevronRight, Code, Code2, CirclePause, CirclePlay, Eye, FileText, Globe, History, Lightbulb, Mail, MessageSquare, Plus, Power, Presentation, RefreshCw, RotateCw, Share2, ShieldCheck, Sparkles, Table2, Trash2, Upload, Users } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
@@ -28,13 +28,29 @@ import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
-import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
+import { skillApi, skillDisplayTitle, skillIconKind, skillPath, type SkillDetail, type SkillIconKind, type SkillRow } from "@/lib/skills"
 import { When } from "@/components/when"
 import { brand, cn, ICON_LINK, MUTED_LINK, WRAP_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
+
+const SKILL_ICON: Record<SkillIconKind, typeof Lightbulb> = {
+  contacts: Users,
+  mail: Mail,
+  chat: MessageSquare,
+  slides: Presentation,
+  doc: FileText,
+  table: Table2,
+  code: Code2,
+  calendar: Calendar,
+  web: Globe,
+  media: Sparkles,
+  personal: Sparkles,
+  team: Blocks,
+  default: Lightbulb,
+}
 
 const skillQuery = (id: { publisher: string; name: string }, owner: string) => ({ queryKey: ["skills", "one", id.publisher, id.name, owner, lang], queryFn: () => api<SkillDetail>(`${skillApi(id, owner)}${owner ? "&" : "?"}lang=${lang}`) })
 const ownerParam = () => new URLSearchParams(window.location.search).get("owner") ?? ""
@@ -127,8 +143,10 @@ function LiveSkillList() {
       ? <Button variant="ghost" size="sm" onClick={() => setExpanded((state) => ({ ...state, [section]: !state[section] }))}>{expanded[section] ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
       {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
         const blurb = brand(s.blurb)
-        const meta = s.title ? `${s.name} · ${blurb}` : blurb
-        return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
+        const displayTitle = skillDisplayTitle(s.title, s.name)
+        const meta = displayTitle !== s.name ? `${s.name} · ${blurb}` : blurb
+        const Icon = SKILL_ICON[skillIconKind(s.name, section)]
+        return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
           {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${s.owner} · ${meta}` : meta)}
           onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },

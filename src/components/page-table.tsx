@@ -99,7 +99,7 @@ export function LogoTile({ children, className, size = "default", framed = false
       "rounded-lg after:rounded-[inherit] after:mix-blend-normal",
       framed
         ? "bg-background after:border-border dark:bg-background dark:after:border-border"
-        : "bg-[#f5f5f4] after:border-black/10 dark:bg-[#0f0f0e] dark:after:border-white/10 has-[[data-logo]]:bg-transparent! has-[[data-logo]]:after:border-transparent!",
+        : "bg-muted after:border-border has-[[data-logo]]:bg-transparent! has-[[data-logo]]:after:border-transparent!",
       size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] bg-transparent font-medium text-muted-foreground", size === "sm" ? "text-xs [&_svg:not([data-logo])]:size-3.5" : size === "lg" ? "text-base [&_svg:not([data-logo])]:size-5" : "text-sm [&_svg:not([data-logo])]:size-4")}>{children}</AvatarFallback></Avatar>
   )
 }

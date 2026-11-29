@@ -247,7 +247,7 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
         {m && <>
           <DialogHeader className="flex-row items-center gap-3">
             {pending
-              ? <Avatar className="size-10"><AvatarFallback className={cn("text-xs uppercase", AVATAR_TONE.invited)}>{m.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
+              ? <Avatar className="size-10"><AvatarFallback className={AVATAR_TONE.invited}>{m.email.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
               : <Avatar className={cn("size-10", m.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[m.account]}>{m.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
             <div className="flex min-w-0 flex-col gap-0.5 pr-8">
               <DialogTitle className="flex min-w-0 items-center gap-1.5 leading-snug"><span className="truncate">{pending ? m.email : m.name}</span>{m.self && <Badge variant="outline">{tr("你")}</Badge>}</DialogTitle>
@@ -663,7 +663,7 @@ export function PeoplePage() {
                           {visibleRows.map((p) => PENDING(p) ? (
                             <OpenableTableRow key={`invite-${p.id ?? p.email}`} className="group/row" onOpen={() => openMember(p)}>
                               <TableCell className="max-w-0">
-                                <NameCell media={<Avatar><AvatarFallback className={cn("text-xs uppercase", AVATAR_TONE.invited)}>{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
+                                <NameCell media={<Avatar><AvatarFallback className={AVATAR_TONE.invited}>{p.email.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
                                   title={p.email} subTitle={p.email} sub={tr("已邀请，尚未登录")} />
                               </TableCell>
                               <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>

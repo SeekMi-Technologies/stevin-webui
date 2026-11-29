@@ -142,7 +142,7 @@ function usePathRoute() {
   }
   const [route, setRoute] = useState(read)
   const current = useRef(route)
-  const guard = useNavigationGuard()
+  const { dirty, request } = useNavigationGuard()
   useEffect(() => interceptLinks(), [])
   useEffect(() => {
     const key = "stevinRouteIndex"
@@ -159,21 +159,21 @@ function usePathRoute() {
       if (restoring) {
         const { delta } = restoring
         restoring = null
-        guard.request(() => { approved = true; history.go(delta) })
+        request(() => { approved = true; history.go(delta) })
         return
       }
       if (approved) { approved = false; accept(next, index); return }
-      if (next === current.current || !guard.dirty.current) { accept(next, index); return }
+      if (next === current.current || !dirty.current) { accept(next, index); return }
       const delta = index - position
       if (delta) { restoring = { delta }; history.go(-delta); return }
       // A replaceState-driven navigation has no history step to undo.
       const target = location.pathname + location.search
       history.replaceState({ ...history.state, [key]: position }, "", pathOf(current.current))
-      guard.request(() => { history.replaceState({ ...history.state, [key]: index }, "", target); accept(next, index) })
+      request(() => { history.replaceState({ ...history.state, [key]: index }, "", target); accept(next, index) })
     }
     window.addEventListener("popstate", on)
     return () => window.removeEventListener("popstate", on)
-  }, [guard.dirty, guard.request])
+  }, [dirty, request])
   return route
 }
 

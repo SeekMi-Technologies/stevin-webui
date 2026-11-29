@@ -22,7 +22,7 @@ import { InputGroup, InputGroupAddon } from "@/components/ui/input-group"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
-import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel, PanelRow, Prop, Section, DetailHead, EditActions, HeadIcon, HeadMore, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel, PanelRow, Prop, Section, DetailHead, EditActions, HeadMore, openDetail } from "@/components/detail"
 import { FilterSelect, PAGE_SIZE } from "@/components/page-table"
 import { pageSpan } from "@/lib/paging"
 import { TopBar } from "@/components/top-bar"
@@ -551,6 +551,7 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
 // and what it does, as a quote.
 function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: Automation; onToggle: (on: boolean) => void; onSave: (p: Partial<Automation>) => void; onCancel: () => void; onDuplicate: () => void }) {
   const [confirm, setConfirm] = useState(false)
+  const [confirmRun, setConfirmRun] = useState(false)
   const [edit, setEdit] = useState<Draft | null>(null)
   const set = (p: Partial<Draft>) => setEdit((d) => d && { ...d, ...p })
   const [base, setBase] = useState("")
@@ -601,9 +602,9 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
           <span>{tr("{0}更新", [dayOf(new Date(TODAY[0], TODAY[1], Math.min(TODAY[2], a.id - 20 + (a.id % 5))), false)])}</span>
         </>}
-        actions={edit ? undefined : <>
-          <HeadIcon label={tr("立即运行")} onClick={run}><Play /></HeadIcon>
+        actions={edit ? undefined : (
           <HeadMore>
+              <DropdownMenuItem onSelect={() => setConfirmRun(true)}><Play />{tr("立即运行")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onToggle(!a.enabled)}>{a.enabled ? <CirclePause /> : <CirclePlay />}{a.enabled ? tr("停用") : tr("启用")}</DropdownMenuItem>
@@ -611,7 +612,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}><Trash2 />{tr("删除")}</DropdownMenuItem>
           </HeadMore>
-        </>}
+        )}
       />
 
       {/* Edit mode: the page becomes the same form as 新建自动化; the run history steps aside
@@ -763,6 +764,19 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       )}
       </>
       )}
+
+      <AlertDialog open={confirmRun} onOpenChange={setConfirmRun}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("立即运行")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("运行一次「{0}」，结果照常发送。", [a.name])}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction onClick={run}>{tr("运行")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
