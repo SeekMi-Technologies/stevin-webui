@@ -270,20 +270,24 @@ function AppSidebar({ route }: { route: string }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-2">
+      <SidebarFooter className="border-t border-sidebar-border p-2 group-data-[collapsible=icon]:border-t-0">
         <SidebarMenu>
-          {/* The footer pairs a two-line account trigger (name + plan/role) with a settings gear
-              at the right. Collapsed, settings sits above the avatar. */}
+          {/* Single-line Claude-style footer: compact avatar, name · plan ⌄ on the left, settings
+              gear pinned to the right. Collapsed, settings sits above the avatar. */}
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" tooltip={tr("账号")} className="h-12 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar aria-hidden="true" className="size-8 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="flex min-w-0 flex-1 flex-col text-left leading-tight group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
-                    {(me.plan_name || role) && <span className="truncate text-xs text-muted-foreground">{me.plan_name ? planLabel(me.plan_name) : role}</span>}
+                <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
+                  <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+                  <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
+                    <span className="truncate text-[13px] font-medium text-foreground">{displayName}</span>
+                    {me.plan_name && (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        <span aria-hidden="true" className="mr-1">·</span>{planLabel(me.plan_name)}
+                      </span>
+                    )}
+                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
                   </span>
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
                   <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
