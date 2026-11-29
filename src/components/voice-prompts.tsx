@@ -238,7 +238,7 @@ function HandoffSetting({ value, defaults, owner, pending, onSave }: { value: Ha
     renderEditor={(draft, setDraft) => <fieldset disabled={pending} className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-muted-foreground">
-          {draft.handoff_editable ? tr("自定义模式:默认规则不生效") : tr("追加模式:默认规则仍然生效")}
+          {draft.handoff_editable ? tr("自定义模式：默认规则不生效") : tr("追加模式：默认规则仍然生效")}
           {!owner && <span> · {tr("只有工作区所有者可以切换")}</span>}
         </span>
         <Switch checked={draft.handoff_editable} disabled={!owner} onCheckedChange={(checked) => setDraft({ ...draft, handoff_editable: checked })} aria-label={tr("自定义转交规则")} />
@@ -263,7 +263,7 @@ function PromptForm({ audience, head, view, reload }: { audience: Audience; head
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.status === 409) {
-      toast.error(tr("提示词刚被其他人修改,已加载最新版本。"))
+      toast.error(tr("提示词已被其他成员更新，已自动加载最新版本。"))
       reload()
     } else toast.error(errorText(e))
   }
@@ -273,7 +273,7 @@ function PromptForm({ audience, head, view, reload }: { audience: Audience; head
   }
   const save = useMutation({
     mutationFn: (patch: Partial<Draft>) => api<SavedPrompt>(`/api/voice/prompts/${audience}`, { method: "PUT", body: { ...toSpec({ ...draft, ...patch }), expected_revision: view.revision } }),
-    onSuccess: (next) => { toast.success(tr("已保存,对新通话生效")); saved(next) },
+    onSuccess: (next) => { toast.success(tr("已保存，对新通话生效")); saved(next) },
     onError: fail,
   })
   const reset = useMutation({

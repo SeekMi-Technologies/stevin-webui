@@ -116,7 +116,7 @@ function LiveAutomationList() {
         {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
       </ListToolbar>
       {!list.data ? <ListSkeleton meta="w-32" /> : items.length === 0 ? (
-        <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
+        <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按计划时间或外部事件自动执行任务。你可以在此创建，或在对话中直接让 Stevin 配置。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
         </PageEmpty>
       ) : !rows.length && !tools.searching ? (
@@ -179,7 +179,7 @@ function RunDialog({ a, onOpenChange }: { a: { id: string; title: string; trigge
           <Field>
             <FieldLabel htmlFor="run-context">{tr("这次运行的内容")}</FieldLabel>
             <Textarea id="run-context" value={context} onChange={(e) => setContext(e.target.value)} maxLength={4000} placeholder={tr("例如：acme/web 的 issue #42 刚被打上 bug 标签")} className="min-h-24" />
-            <FieldDescription className="text-xs">{tr("这次运行没有真正的事件。可以写下它本该带来的内容（比如哪个 issue、改了什么），Stevin 会据此处理；留空也行。")}</FieldDescription>
+            <FieldDescription className="text-xs">{tr("手动运行不会附带真实触发事件。你可以补充模拟的事件上下文（例如涉及的 Issue 或变更内容），也可留空直接运行。")}</FieldDescription>
           </Field>
         )}
         <DialogFooter>
@@ -252,7 +252,7 @@ function LiveAutomation({ id }: { id: string }) {
   })
   const a = detail.data
   if (detail.error && !a) return (
-    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个自动化") : tr("自动化加载失败")} error={detail.error} />
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该自动化") : tr("自动化加载失败")} error={detail.error} />
   )
   if (!a) return <DetailSkeleton />
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
@@ -267,7 +267,7 @@ function LiveAutomation({ id }: { id: string }) {
       <DetailHead
         media={<Icon className="size-5" />}
         title={a.title}
-        meta={<><span>{KIND_LABEL[kindOf(a)] ?? tr("自动化")}</span><span title={a.last_run_at ? whenExact(a.last_run_at) : undefined}>{a.last_run_at ? tr("上次运行 {0}", [when(a.last_run_at)]) : tr("还没运行过")}</span></>}
+        meta={<><span>{KIND_LABEL[kindOf(a)] ?? tr("自动化")}</span><span title={a.last_run_at ? whenExact(a.last_run_at) : undefined}>{a.last_run_at ? tr("上次运行 {0}", [when(a.last_run_at)]) : tr("尚未运行")}</span></>}
         status={a.stalled ? { tone: "warn", label: tr("已停止触发") } : { tone: "ok", label: tr("运行中") }}
         actions={a.can_write ? <>
           <HeadIcon label={tr("立即运行")} onClick={() => setRunning(true)}><Play /></HeadIcon>
@@ -286,7 +286,7 @@ function LiveAutomation({ id }: { id: string }) {
         <div className="flex flex-col gap-3">
           {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p>
             : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
-            : paged.total === 0 ? <InlineEmpty>{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("还没运行过。")}</InlineEmpty> : (
+            : paged.total === 0 ? <InlineEmpty>{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("尚未运行。")}</InlineEmpty> : (
               // Pulled up by a row's own padding: the first run's words sit as far under the tabs as the overview's.
               <div className="-mt-3"><ListTable bare className={RUN_TABLE}>
                 <TableHeader>
@@ -324,15 +324,15 @@ function LiveAutomation({ id }: { id: string }) {
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
-          <Prop label={tr("上次触发")}><When value={a.last_run_at} none={tr("还没运行过")} /></Prop>
+          <Prop label={tr("上次触发")}><When value={a.last_run_at} none={tr("尚未运行")} /></Prop>
           {a.triggers.some((t) => t.type === "schedule") && <Prop label={tr("时区")}><span>{a.triggers.map((t) => t.type === "schedule" ? zoneOf(String((t as { rrule: string }).rrule)) : null).filter((z): z is string => !!z).map(zoneLabel).join("、")}</span></Prop>}
           <Prop label={tr("模型")}><span>{a.model_display_name}{a.model_uses_default && <span className="text-muted-foreground"> · {tr("跟随默认")}</span>}{!a.model_available && <span className="text-destructive"> · {tr("不可用")}</span>}</span></Prop>
-          <Prop label={tr("可用的 MCP")}>
+          <Prop label={tr("允许使用的 MCP")}>
             {a.mcp_scope === null ? <span className="text-muted-foreground">{tr("所有已接入的")}</span>
               : a.mcp_scope.length === 0 ? <span className="text-muted-foreground">{tr("不使用 MCP")}</span>
               : <div className="flex flex-wrap gap-1.5">{a.mcp_scope_resources.map((r) => <FactTag key={r.resource_id}>{r.logo ? <img src={r.logo} alt="" className="size-3.5" /> : <Server />}{r.title}</FactTag>)}</div>}
           </Prop>
-          {a.builtin_scope != null && <Prop label={tr("可用的 Stevin Tools")}>
+          {a.builtin_scope != null && <Prop label={tr("允许使用的 Stevin Tools")}>
             {a.builtin_scope.length === 0 ? <span className="text-muted-foreground">{tr("不使用 Stevin Tools")}</span>
               : <div className="flex flex-wrap gap-1.5">{a.builtin_scope.map((name) => <FactTag key={name}>{builtinLabel(name)}</FactTag>)}</div>}
           </Prop>}
@@ -373,7 +373,7 @@ function LiveAutomation({ id }: { id: string }) {
             </div>
           </Section>
         )}
-        <Section title={tr("运行情况")} hint={!events.data ? tr("加载中") : [tr("近 {0} 天", [events.data.window_days]), stats?.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires, stats.success_rate]) : tr("{0} 次", [stats.fires]) : tr("还没运行过")].join(" · ")}
+        <Section title={tr("运行情况")} hint={!events.data ? tr("加载中") : [tr("近 {0} 天", [events.data.window_days]), stats?.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires, stats.success_rate]) : tr("{0} 次", [stats.fires]) : tr("尚未运行")].join(" · ")}
           action={paged.total > 0 ? <Button variant="ghost" size="sm" className="-mr-2 text-muted-foreground" onClick={() => setTab("runs")}>{tr("运行记录")}<ChevronRight data-icon="inline-end" /></Button> : undefined}>
           <Panel className="py-4">
             {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p> : !events.data ? <Skeleton className="h-36 w-full" /> : (
@@ -399,7 +399,7 @@ function LiveAutomation({ id }: { id: string }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("更换密钥？")}</AlertDialogTitle>
-            <AlertDialogDescription>{tr("旧密钥立即失效。所有已经指向这个地址的发送方都会收到 401，直到你把新密钥填进去。")}</AlertDialogDescription>
+            <AlertDialogDescription>{tr("旧密钥将立即失效。使用旧密钥的 Webhook 请求会返回 401，请及时更新为新密钥。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
@@ -500,8 +500,8 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
             ]} />
           </Field>}
           <Field>
-            <FieldLabel>{tr("可用的 MCP")}</FieldLabel>
-            <MenuSelect value={scope === null ? "all" : "some"} onValueChange={(v) => setScope(v === "all" ? null : scope ?? [])} label={tr("可用的 MCP")} className="w-full" options={[{ value: "all", label: tr("所有已接入的") }, { value: "some", label: tr("只用选中的") }]} />
+            <FieldLabel>{tr("允许使用的 MCP")}</FieldLabel>
+            <MenuSelect value={scope === null ? "all" : "some"} onValueChange={(v) => setScope(v === "all" ? null : scope ?? [])} label={tr("允许使用的 MCP")} className="w-full" options={[{ value: "all", label: tr("所有已接入的") }, { value: "some", label: tr("只用选中的") }]} />
             {scope !== null && <div className="flex flex-col gap-2 pt-1">
               {options.length ? options.map((o) => <label key={o.resource_id} className="flex items-center gap-2 text-sm">
                 <Checkbox checked={scope.includes(o.resource_id)} onCheckedChange={(v) => setScope(v ? [...scope, o.resource_id] : scope.filter((x) => x !== o.resource_id))} />{o.title}
@@ -509,19 +509,19 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
             </div>}
           </Field>
           {builtinOptions.length > 0 && <Field>
-            <FieldLabel>{tr("可用的 Stevin Tools")}</FieldLabel>
-            <MenuSelect value={builtins === null ? "all" : "some"} onValueChange={(v) => setBuiltins(v === "all" ? null : builtins ?? [])} label={tr("可用的 Stevin Tools")} className="w-full" options={[{ value: "all", label: tr("组织开启的全部") }, { value: "some", label: tr("只用选中的") }]} />
+            <FieldLabel>{tr("允许使用的 Stevin Tools")}</FieldLabel>
+            <MenuSelect value={builtins === null ? "all" : "some"} onValueChange={(v) => setBuiltins(v === "all" ? null : builtins ?? [])} label={tr("允许使用的 Stevin Tools")} className="w-full" options={[{ value: "all", label: tr("跟随工作区配置") }, { value: "some", label: tr("只用选中的") }]} />
             {builtins !== null && <div className="flex flex-col gap-2 pt-1">
               {builtinOptions.map((o) => <label key={o.name} className="flex items-center gap-2 text-sm">
                 <Checkbox checked={builtins.includes(o.name)} onCheckedChange={(v) => setBuiltins(v ? [...builtins, o.name] : builtins.filter((x) => x !== o.name))} />{builtinLabel(o.name)}
               </label>)}
-              <span className="text-xs text-muted-foreground">{tr("组织关掉的工具，在这里选了也不会带上。")}</span>
+              <span className="text-xs text-muted-foreground">{tr("工作区级别已停用的工具，即使在此勾选也不会生效。")}</span>
             </div>}
           </Field>}
           <Field>
             <FieldLabel htmlFor="a-max">{tr("每小时最多运行")}</FieldLabel>
             <Input id="a-max" inputMode="numeric" value={maxPerHour} onChange={(e) => setMaxPerHour(e.target.value.replace(/\D/g, ""))} placeholder={tr("不限")} />
-            <FieldDescription className="text-xs">{tr("事件太多时多出来的会被跳过。")}</FieldDescription>
+            <FieldDescription className="text-xs">{tr("超出频率上限的触发事件将被自动跳过。")}</FieldDescription>
           </Field>
         </Facts>
       }>
@@ -529,7 +529,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
         <DetailHead title={title || tr("新建自动化")}
           editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim(), field: true }} />
         <Field data-invalid={tried && !goal.trim() || undefined}>
-          <FieldLabel htmlFor="a-goal">{tr("要做什么")}</FieldLabel>
+          <FieldLabel htmlFor="a-goal">{tr("执行指令")}</FieldLabel>
           <Textarea id="a-goal" value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} />
           {tried && !goal.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("每次触发时 Stevin 按这段说明去做，结果发给你。")}</FieldDescription>}
         </Field>
@@ -598,7 +598,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
         <Field><FieldLabel htmlFor={`b-base-${t.key}`}>{tr("多维表格链接")}</FieldLabel><Input id={`b-base-${t.key}`} value={t.base} onChange={(e) => onChange({ base: e.target.value })} placeholder="https://….feishu.cn/base/…" /></Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field><FieldLabel htmlFor={`b-table-${t.key}`}>{tr("数据表")}</FieldLabel><Input id={`b-table-${t.key}`} value={t.table} onChange={(e) => onChange({ table: e.target.value })} /></Field>
-          <Field><FieldLabel htmlFor={`b-field-${t.key}`}>{tr("盯住的字段")}</FieldLabel><Input id={`b-field-${t.key}`} value={t.watched_field} onChange={(e) => onChange({ watched_field: e.target.value })} /></Field>
+          <Field><FieldLabel htmlFor={`b-field-${t.key}`}>{tr("监听字段")}</FieldLabel><Input id={`b-field-${t.key}`} value={t.watched_field} onChange={(e) => onChange({ watched_field: e.target.value })} /></Field>
         </div>
         <FieldDescription className="text-xs">{tr("这个字段有了值就运行一次。")}</FieldDescription>
       </FieldGroup>}

@@ -385,7 +385,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
     onSuccess: (result, { task, ok }) => {
       closeTask()
-      toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
+      toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
@@ -395,7 +395,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     if (live) { decision.mutate({ task, ok, remember }); return }
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     closeTask()
-    toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
+    toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
   }
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
@@ -499,7 +499,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (
           <div role="status" className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-1.5 text-sm text-warning">
-            <CircleAlert className="size-4 shrink-0" />{tr("刷新失败，下面是之前的内容。恢复后会自动更新。")}
+            <CircleAlert className="size-4 shrink-0" />{tr("刷新失败，当前显示的是上次加载的数据，恢复连接后将自动更新。")}
             <Button variant="ghost" size="sm" className="ml-auto" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
           </div>
         )}
@@ -607,7 +607,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
             {detail.error
-              ? <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-5"><LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} /></div>
+              ? <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-5"><LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} /></div>
               : <TaskSkeleton wholeBody />}
           </>}
           {taskOpen && <>
@@ -654,7 +654,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     </Part>
                   )}
                   {live && openKey && detail.error && !detail.data && (
-                    <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
+                    <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
                   {/* The list row is all there is until the task's own answer arrives. */}
                   {live && detail.isPending && <TaskSkeleton />}
@@ -662,15 +662,15 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     <div role="status">
                       <Part title={<>
                         {taskOpen.status === "running" ? <Spinner aria-hidden="true" className={cn(BESIDE_TEXT, "text-info-border")} /> : <Clock className={cn(BESIDE_TEXT, "text-muted-foreground")} aria-hidden="true" />}
-                        {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，轮到后自动开始")}
+                        {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，将自动开始执行")}
                       </>}>
-                        <p className="text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
+                        <p className="text-sm text-muted-foreground">{tr("完成后结果将显示在此处，你可以安全关闭此窗口。")}</p>
                       </Part>
                     </div>
                   )}
                   {taskOpen.result && (taskOpen.approval || taskOpen.error ? <Part title={tr("结果")}><Markdown text={taskOpen.result} breaks /></Part> : <Markdown text={taskOpen.result} breaks />)}
                   {taskOpen.error && (
-                    <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("没有完成")}</>}>
+                    <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("未完成")}</>}>
                       {taskOpen.errorNote && <p className="text-sm">{taskOpen.errorNote}</p>}
                       <pre className={cn("text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote && "text-muted-foreground")}>{taskOpen.error}</pre>
                     </Part>
@@ -742,7 +742,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
             <DialogTitle className="text-base font-medium">{tr("新建任务")}</DialogTitle>
-            <DialogDescription className="sr-only">{tr("Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</DialogDescription>
+            <DialogDescription className="sr-only">{tr("Stevin 将在后台执行；涉及敏感操作时会先暂停并请求你的审批。")}</DialogDescription>
             <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
           </div>
           <ScrollBox className="min-h-0 flex-1">
@@ -770,7 +770,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="f-goal">{tr("想让 Stevin 做什么？")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("具体说明目标、范围和结果要送到哪里。Stevin 会在后台完成，需要审批的操作会先停下来问你。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("具体说明目标、范围和结果输出位置。Stevin 将在后台执行，涉及敏感操作时会先暂停并请求你的审批。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
                 {goalMissing && <FieldError>{tr("请先描述要做什么。")}</FieldError>}
               </Field>
               {/* Core runs a console task on the org's task model as the signed-in person, with no

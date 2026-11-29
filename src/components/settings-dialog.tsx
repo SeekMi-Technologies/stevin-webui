@@ -174,7 +174,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
             <div className="flex flex-col gap-10 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
               {loadingSection ? <SettingsSkeleton /> : !canShowSection
-                ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限查看这里。")}</p>
+                ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限访问此内容。")}</p>
                 : live && LIVE_SECTIONS.includes(section)
                 ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
                 : <SectionBody key={section} id={section} data={data} setData={setData} />}
@@ -547,7 +547,7 @@ function MicPermission() {
   return (
     <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始通话时浏览器会询问，也可以现在先允许。")}>
       {state === "granted" ? <StatusBadge tone="ok">{tr("已允许")}</StatusBadge> : state === "denied" ? <StatusBadge tone="bad">{tr("已拒绝")}</StatusBadge> : <>
-        <StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="secondary" onClick={() => void ask()}>{tr("允许")}</Button>
+        <StatusBadge tone="warn">{tr("未授权")}</StatusBadge><Button variant="secondary" onClick={() => void ask()}>{tr("允许")}</Button>
       </>}
     </SettingRow>
   )

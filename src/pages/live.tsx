@@ -92,7 +92,7 @@ function Words({ parts, n }: { parts: string[]; n: number }) {
   return <span aria-hidden="true">{parts.slice(0, n).map((w, i) => <span key={i} className="motion-safe:animate-word-in">{w}</span>)}</span>
 }
 
-const PHASE_LABEL: Record<Phase, string> = { listening: "", thinking: tr("在处理"), speaking: "", waiting: tr("等你确认") }
+const PHASE_LABEL: Record<Phase, string> = { listening: "", thinking: tr("处理中"), speaking: "", waiting: tr("等你确认") }
 // The turn where Stevin asks before it acts (rescheduling the client weekly): when it has said
 // so, the call waits on you, and what it wants to do takes the transcript's place.
 const ASK_TURN = 1
@@ -179,7 +179,7 @@ function DemoLivePage() {
   }
   const end = () => { moved.current = true; setEnded(secs); setState("idle") }
   const answer = (ok: boolean) => {
-    toast.success(ok ? tr("已确认，正在执行") : tr("已放弃，什么都没做"), { description: asks[at].title })
+    toast.success(ok ? tr("已确认，正在执行") : tr("已取消，未执行任何操作"), { description: asks[at].title })
     const next = asks.filter((_, i) => i !== at)
     setAsks(next)
     setAt((a) => Math.min(a, Math.max(0, next.length - 1)))
@@ -192,7 +192,7 @@ function DemoLivePage() {
   const heard = phase === "listening" ? demo.n : you.length
   // State text remains shared by voice and transcript; the lens is voice-only.
   const waiting = live && phase === "waiting" && asks.length > 0
-  const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("正在接通…") : tr("准备好")
+  const label = live ? (muted && phase === "listening" ? tr("已静音") : PHASE_LABEL[phase]) : state === "connecting" ? tr("正在接通…") : tr("就绪")
   // Who the transcript line belongs to: you while it listens (and while it thinks, if it
   // started nothing), the work while it runs, Stevin while it speaks.
   const speaker = phase === "speaking" || phase === "waiting" ? "stevin" : phase === "thinking" && turn.work ? "work" : "you"
@@ -308,7 +308,7 @@ function DemoLivePage() {
         <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
           <TabsList className="max-sm:group-data-horizontal/tabs:h-10">
             <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><Mic />{tr("语音")}</TabsTrigger>
-            <TabsTrigger value="transcript" aria-label={tr("文字记录")} aria-controls={undefined}><BookOpen />{tr("文字记录")}</TabsTrigger>
+            <TabsTrigger value="transcript" aria-label={tr("逐字稿")} aria-controls={undefined}><BookOpen />{tr("逐字稿")}</TabsTrigger>
           </TabsList>
         </Tabs>
         <div className="ml-auto">

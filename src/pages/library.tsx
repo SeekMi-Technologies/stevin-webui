@@ -68,7 +68,7 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
       </ListToolbar>
 
       {all.length === 0 ? (
-        <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+        <PageEmpty title={tr("还没有资料")} description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
       ) : tools.rows.length ? (
           <ItemList filler={paged.filler}>
             {paged.rows.map((l) => (
@@ -83,7 +83,7 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
           </ItemList>
         ) : !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
           <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
-            description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+            description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
         ) : <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的资料", [tools.q.trim()]) : tr("没有符合筛选条件的资料")}</NoMatch>}
       <TablePager paged={paged} />
 
@@ -205,7 +205,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           {edit
             ? <Section title={tr("摘要")}><Textarea value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} aria-label={tr("摘要")} className="min-h-28" /></Section>
             : <p className="max-w-3xl text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{l.summary ?? SUMMARY}</p>}
-          {!edit && <Section title={tr("章节")} hint={tr("{0} 段", [l.parts ?? 1])}>
+          {!edit && <Section title={tr("章节")} hint={tr("{0} 轮对话", [l.parts ?? 1])}>
             <Panel role="list">
               {Array.from({ length: l.parts ?? 1 }, (_, i) => (
                 <PanelRow key={i} role="listitem" className="p-0">
@@ -222,7 +222,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           {!edit && <Section title={tr("说话人")} hint={tr("{0} 位", [speakers.length])}>
             <Panel role="list">
               {speakers.map((w) => (
-                <PanelRow key={w} role="listitem"><span className="min-w-0 flex-1 truncate">{w}</span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tr("{0} 段", [transcriptPreview.filter((t) => t.who === w).length])}</span></PanelRow>
+                <PanelRow key={w} role="listitem"><span className="min-w-0 flex-1 truncate">{w}</span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tr("{0} 轮对话", [transcriptPreview.filter((t) => t.who === w).length])}</span></PanelRow>
               ))}
             </Panel>
           </Section>}

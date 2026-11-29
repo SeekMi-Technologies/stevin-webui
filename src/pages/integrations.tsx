@@ -84,7 +84,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
                 <DialogDescription>{connecting.desc}</DialogDescription>
               </DialogHeader>
               {connecting.id === "lark" && (
-                <Alert><AlertDescription>{tr("已经连了{0}，{1} 和{0}只能连一个。先断开{0}才能添加。", [items.find((i) => i.id === "feishu")?.name ?? tr("飞书"), connecting.name])}</AlertDescription></Alert>
+                <Alert><AlertDescription>{tr("已接入 {0}，{1} 与 {0} 不可同时启用。请先断开 {0} 再添加。", [items.find((i) => i.id === "feishu")?.name ?? tr("飞书"), connecting.name])}</AlertDescription></Alert>
               )}
               <FieldGroup>
                 <Field>

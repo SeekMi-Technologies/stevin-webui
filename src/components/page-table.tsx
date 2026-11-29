@@ -658,7 +658,7 @@ export function ListFilterSort({ label, sort, menus, toggles = [], onClear }: {
                   ? tr("全部|筛选")
                   : menu.values.length === 1
                     ? menu.options.find((option) => option.value === menu.values[0])?.label ?? menu.values[0]
-                    : tr("已选 {0} 个|筛选", [menu.values.length])}
+                    : tr("已选 {0} 项|筛选", [menu.values.length])}
               </span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent sideOffset={4} collisionPadding={8} className="min-w-40 w-max max-w-[calc(100vw-2rem)]">
