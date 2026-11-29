@@ -4,13 +4,13 @@ import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, L
 import { useMemo, useState } from "react"
 import { ArrowRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Power, RefreshCw, ShieldCheck } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
-import { Switch } from "@/components/ui/switch"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { toast } from "@/lib/toast"
 
 import { mcpCatalog, mcpInstalled, people, skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
-import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { MenuSelect } from "@/components/menu-select"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { tr } from "@/i18n"
 import { dayOf } from "@/lib/time"
@@ -149,30 +149,44 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
     const files = refs.filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), text: f.text }))
     guard.commit(() => onCreate({ id: n, name: n, on: true, perms: 0, refs: files.length, what: what.trim(), access: [], doc, team, files }))
   }
+  const nameInvalid = (tried || !!n) && (!NAME.test(n) || taken.includes(n))
   return (
     <div className="flex flex-col gap-6">
-      <DetailHead
-        media={<Lightbulb />}
-        title={n}
-        editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && (!NAME.test(n) || taken.includes(n)) }}
-        meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
-      />
       <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { navigate("skills") })} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
-      <FieldGroup className="gap-6">
+      <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
+        <Facts>
+          <Field>
+            <FieldLabel>{tr("可见范围")}</FieldLabel>
+            <MenuSelect
+              value={team ? "team" : "mine"}
+              onValueChange={(v) => setTeam(v === "team")}
+              label={tr("可见范围")}
+              className="w-full"
+              options={[
+                { value: "mine", label: tr("个人技能") },
+                { value: "team", label: tr("团队技能") },
+              ]}
+            />
+            <FieldDescription className="text-xs">
+              {team ? tr("工作区所有成员均可使用。") : tr("仅你自己可使用。")}
+            </FieldDescription>
+          </Field>
+        </Facts>
+      }>
+        <DetailHead
+          title={n || tr("新建技能")}
+          editTitle={{ value: name, onChange: setName, label: tr("技能名称"), showLabel: true, placeholder: "my-skill", invalid: nameInvalid, field: true }}
+          meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
+        />
         <Field className="min-w-0" data-invalid={tried && !what.trim() || undefined}>
           <FieldLabel htmlFor="k-what">{tr("做什么")}</FieldLabel>
-          <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-16" />
+          <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="max-h-96 min-h-24" />
           {tried && !what.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
         </Field>
-        <Field orientation="horizontal">
-          <FieldContent>
-            <FieldLabel htmlFor="k-team">{tr("团队技能")}</FieldLabel>
-            <FieldDescription>{tr("启用后，工作区所有成员均可使用；未启用时仅你可使用。")}</FieldDescription>
-          </FieldContent>
-          <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
-        </Field>
-      </FieldGroup>
-      <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} />
+        <Section title={tr("文件")}>
+          <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} bleed={false} />
+        </Section>
+      </DetailGrid>
     </div>
   )
 }
@@ -219,15 +233,8 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件") }]} />
       {tab === "files" ? (
         <div className="flex flex-col gap-3">
-          <FilesEditor key={opened ?? ""} main={draft.doc} onMain={(doc) => setEdit({ ...draft, doc })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading bottomOffset={dirty ? 88 : 0} />
-          {dirty && <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 sm:gap-4 sm:px-5">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("有未保存的修改")}</p>
-              <p className="truncate text-xs text-muted-foreground max-sm:hidden">{tr("保存后成为新版本并立即生效。")}</p>
-            </div>
-            <Button variant="secondary" onClick={() => guard.discard(() => setEdit(null))}>{tr("放弃修改")}</Button>
-            <Button onClick={saveEdit}>{tr("保存")}</Button>
-          </div>}
+          {dirty && <TopBar slot="actions"><EditActions saveLabel={tr("保存")} onCancel={() => guard.discard(() => setEdit(null))} onSave={saveEdit} /></TopBar>}
+          <FilesEditor key={opened ?? ""} main={draft.doc} onMain={(doc) => setEdit({ ...draft, doc })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading />
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>

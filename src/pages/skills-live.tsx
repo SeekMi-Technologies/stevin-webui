@@ -12,6 +12,7 @@ import { LiveCustomMcpDialog } from "@/pages/mcps-live"
 import { CustomizeNav, scrollToAvailableWhenReady, useCustomizeCounts } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
+import { MenuSelect } from "@/components/menu-select"
 import { useDraftGuard } from "@/components/draft-guard"
 import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
@@ -19,9 +20,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Textarea } from "@/components/ui/textarea"
 import { lang, tr } from "@/i18n"
@@ -261,15 +261,8 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       {tab === "files" ? (
         s.writable && s.content ? (
           <div className="flex flex-col gap-3">
-            <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} bottomOffset={dirty ? 88 : 0} />
-            {dirty && <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 sm:gap-4 sm:px-5">
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("有未保存的修改")}</p>
-                <p className="truncate text-xs text-muted-foreground max-sm:hidden">{tr("保存后成为新版本并立即生效。")}</p>
-              </div>
-              <Button variant="secondary" onClick={() => guard.discard(() => setEdit(null))}>{tr("放弃修改")}</Button>
-              <Button onClick={save}>{tr("保存")}</Button>
-            </div>}
+            {dirty && <TopBar slot="actions"><EditActions saveLabel={tr("保存")} onCancel={() => guard.discard(() => setEdit(null))} onSave={save} /></TopBar>}
+            <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} />
           </div>
         ) : <div className="flex flex-col gap-3">
           <p className="text-xs text-muted-foreground">{tr("这里还不能编辑：需要更新服务端。")}</p>
@@ -360,7 +353,7 @@ function useFill(min = 384, bottomOffset = 0) {
 // files: a path inside the skill and its text; uploads are read as text; .py files become
 // helpers in the sandbox), the chosen file at the right, as text or, for Markdown, as it
 // reads. Without onMain/onRefs it only shows them. On a phone the list goes over the file.
-export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0 }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number }) {
+export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0, bleed = true }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number; bleed?: boolean }) {
   const upload = React.useRef<HTMLInputElement>(null)
   const [frame, fill] = useFill(384, bottomOffset)
   const [at, setAt] = React.useState<number | null>(() => refs.find((r) => r.name === open)?.key ?? null)
@@ -374,7 +367,7 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
   return (
     // -mb-12: the page's own 72 under its last block would leave the frame short of the foot. With
     // the save bar up the 48 comes off the height instead: under the margin the bar covers the last lines.
-    <div ref={frame} style={fill} className={cn("flex min-w-0 overflow-hidden rounded-xl border max-md:flex-col", bottomOffset ? "md:h-[calc(var(--fill)-3rem)]" : "md:-mb-12 md:h-(--fill)")}>
+    <div ref={frame} style={fill} className={cn("flex min-w-0 overflow-hidden rounded-xl border max-md:flex-col", bottomOffset ? "md:h-[calc(var(--fill)-3rem)]" : bleed ? "md:-mb-12 md:h-(--fill)" : "md:h-(--fill)")}>
       <div className="flex shrink-0 flex-col md:w-60 md:border-r max-md:border-b">
         <ScrollBox className="min-h-0 md:flex-1">
           <div role="tablist" aria-label={tr("文件")} aria-orientation="vertical" className="flex flex-col gap-0.5 p-2 max-md:flex-row max-md:overflow-x-auto">
@@ -468,33 +461,48 @@ function LiveNewSkill() {
       (row) => guard.commit(() => { toast.success(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`) }),
     )
   }
+  const nameInvalid = (tried || !!n) && !NAME.test(n)
   return (
     <div className="flex flex-col gap-6">
-      <DetailHead
-        media={<Lightbulb />}
-        title={n}
-        editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && !NAME.test(n) }}
-        meta={<span>{tr("小写字母、数字和 -")}</span>}
-      />
       <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => navigate("skills"))} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
-      {/* What it is for (and, for an administrator, whose it is) on one line, as fields; then its files. */}
-      <FieldGroup className="gap-6">
+      <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
+        <Facts>
+          {admin ? (
+            <Field>
+              <FieldLabel>{tr("可见范围")}</FieldLabel>
+              <MenuSelect
+                value={team ? "team" : "mine"}
+                onValueChange={(v) => setTeam(v === "team")}
+                label={tr("可见范围")}
+                className="w-full"
+                options={[
+                  { value: "mine", label: tr("个人技能") },
+                  { value: "team", label: tr("团队技能") },
+                ]}
+              />
+              <FieldDescription className="text-xs">
+                {team ? tr("工作区所有成员均可使用。") : tr("仅你自己可使用。")}
+              </FieldDescription>
+            </Field>
+          ) : (
+            <Prop label={tr("可见范围")}>{tr("个人技能")}</Prop>
+          )}
+        </Facts>
+      }>
+        <DetailHead
+          title={n || tr("新建技能")}
+          editTitle={{ value: name, onChange: setName, label: tr("技能名称"), showLabel: true, placeholder: "my-skill", invalid: nameInvalid, field: true }}
+          meta={<span>{tr("小写字母、数字和 -")}</span>}
+        />
         <Field className="min-w-0" data-invalid={tried && !what.trim() || undefined}>
           <FieldLabel htmlFor="k-what">{tr("做什么")}</FieldLabel>
-          <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-16" />
+          <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="max-h-96 min-h-24" />
           {tried && !what.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
         </Field>
-        {admin && (
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="k-team">{tr("团队技能")}</FieldLabel>
-              <FieldDescription>{tr("启用后，工作区所有成员均可使用；未启用时仅你可使用。")}</FieldDescription>
-            </FieldContent>
-            <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
-          </Field>
-        )}
-      </FieldGroup>
-      <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} />
+        <Section title={tr("文件")}>
+          <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} bleed={false} />
+        </Section>
+      </DetailGrid>
       {consent.dialog}
     </div>
   )
