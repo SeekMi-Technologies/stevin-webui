@@ -1,9 +1,8 @@
 import { useDraftGuard } from "@/components/draft-guard"
-import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
-import { byName, InlineEmpty, ItemCard, ItemFacts, ItemGrid, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { byName, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { useState } from "react"
 import { ArrowRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -27,7 +26,7 @@ import { FilterSelect, MAIN_LIST_PAGE_SIZE, PAGE_SIZE } from "@/components/page-
 import { pageSpan } from "@/lib/paging"
 import { TopBar } from "@/components/top-bar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { automationCatalog, automations as seed, DAY_LABEL, integrations, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
+import { automations as seed, DAY_LABEL, integrations, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -406,13 +405,8 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     setItems((all) => all.filter((a) => a.id !== id))
     toast.success(tr("已删除这条自动化"))
   }
-  // As skills and MCP: 已添加 (yours) and 可添加 (templates the workspace can add).
-  const [view, setView] = useUrlState("view", "added")
-  const [added, setAdded] = useState<string[]>([])
-  const catalog = automationCatalog.filter((t) => !added.includes(t.key))
-  type Row = Automation | (typeof automationCatalog)[number]
-  const tools = useListTools<Row>(view === "added" ? items : catalog, (r) => `${r.name} ${r.goal}`, byName((r: Row) => r.name))
-  const paged = usePaged<Row>(tools.rows, `${view}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
+  const tools = useListTools<Automation>(items, (r) => `${r.name} ${r.goal}`, byName((r: Automation) => r.name))
+  const paged = usePaged<Automation>(tools.rows, tools.key, MAIN_LIST_PAGE_SIZE)
   const shown = sub ? items.find((a) => String(a.id) === sub) : undefined
   // A save writes into the automation itself (the shell's breadcrumb and ⌘K read the same list).
   const save = (a: Automation, patch: Partial<Automation>) => { Object.assign(a, patch); const source = seed.find((x) => x.id === a.id); if (source) Object.assign(source, patch); setItems((all) => [...all]); announceSaved() }
@@ -431,57 +425,30 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
     navigate(`automations/${a.id}`)
     toast.success(tr("副本已创建，默认停用"), { description: a.name })
   }
-  // 添加 a template: it joins yours switched off, so its triggers and recipients get a look first.
-  const add = (t: (typeof automationCatalog)[number]) => {
-    const { key, ...rest } = t
-    const a: Automation = { ...rest, id: Math.max(0, ...items.map((x) => x.id), ...seed.map((x) => x.id)) + 1, enabled: false, last: tr("尚未运行"), lastOk: true, runs7d: 0, owner: tr("陈思远") }
-    seed.unshift(a)
-    setItems((all) => [a, ...all])
-    setAdded((k) => [...k, key])
-    toast.success(tr("已添加 {0}", [a.name]), {
-      description: tr("默认停用，请先检查触发条件"),
-      link: { label: tr("查看"), onClick: () => openDetail("automations", a.id) },
-    })
-  }
   if (sub === "new") return <NewAutomation onCreate={create} />
   if (shown) return <AutomationDetail key={shown.id} a={shown} onToggle={(on) => toggle(shown.id, on)} onSave={(p) => save(shown, p)} onCancel={() => { remove(shown.id); navigate("automations") }} onDuplicate={() => duplicate(shown)} />
 
   const empty = (
-    <PageEmpty title={tr("创建第一个自动化")} description={tr("选择模板，设置时间或触发条件，再启用自动化。")}>
-      <Button variant="secondary" onClick={() => setView("available")}>{tr("查看可添加的自动化")}</Button>
+    <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按计划时间或外部事件自动执行任务。你可以在此创建，或在对话中直接让 Stevin 配置。")}>
+      <Button variant="secondary" onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>
     </PageEmpty>
   )
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={setView} tabs={[
-        { value: "added", label: tr("已添加|自动化"), count: items.length },
-        { value: "available", label: tr("可添加|自动化"), count: catalog.length },
-      ]}>
-        {/* 🔍 and ⇅, then 新建自动化, on the segments' line at its right end. */}
-        {!(view === "added" && !items.length) && (
+      {items.length > 0 && (
+        <ListToolbar>
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
-            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
-            {view === "added" && <RunStripHelp />}
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Automation) => r.name)} />
+            <RunStripHelp />
           </ListIcons>
-        )}
-        <Button aria-label={tr("新建自动化")} onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>
-      </ListToolbar>
-      {view === "added" && !items.length ? empty : !paged.rows.length ? (tools.searching ? <NoMatch>{tr("没有与「{0}」匹配的自动化", [tools.q.trim()])}</NoMatch> : <SegmentEmpty />) : (
-      view === "available" ? (
-        // What can be added, as 自定义's 可接入: two columns of cards, + at each one's right.
-        <ItemGrid>{paged.rows.map((r) => {
-          if ("id" in r) return null
-          const Icon = TRIGGER_ICON[r.trigger]
-          return <ItemCard key={r.key} media={<LogoTile><Icon /></LogoTile>} title={r.name} desc={r.goal} meta={`${TRIGGER_LABEL[r.trigger]} · ${triggerText(r)}`}
-            onOpen={() => add(r)} action={{ label: tr("添加 {0}", [r.name]), onClick: () => add(r) }} />
-        })}</ItemGrid>
-      ) : (
+          <Button aria-label={tr("新建自动化")} onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>
+        </ListToolbar>
+      )}
+      {!items.length ? empty : !paged.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的自动化", [tools.q.trim()])}</NoMatch> : (
       <ItemList filler={paged.filler}>
-        {paged.rows.map((r) => {
-          if (!("id" in r)) return null
-          const a = r
+        {paged.rows.map((a) => {
           const Icon = TRIGGER_ICON[a.trigger]
           return (
             <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)}
@@ -501,7 +468,6 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
           )
         })}
       </ItemList>
-      )
       )}
       <TablePager paged={paged} />
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
