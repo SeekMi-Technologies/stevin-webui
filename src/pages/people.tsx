@@ -65,7 +65,7 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
   const channels = [...linked, ...(linked.some((c) => c.id === "whatsapp") ? [] : (p.wa ?? []).map((n) => ({ id: "whatsapp", account: n })))]
   return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: PLACEHOLDER.test(p.email ?? "") ? "" : p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
 }
-const ACCOUNT = { active: { tone: "ok", label: tr("可登录") }, disabled: { tone: "bad", label: tr("已停用") }, none: { tone: "idle", label: tr("未开账号") }, invited: { tone: "info", label: tr("已邀请") } } as const
+const ACCOUNT = { active: { tone: "ok", label: tr("已激活") }, disabled: { tone: "bad", label: tr("已停用|成员") }, none: { tone: "idle", label: tr("仅聊天") }, invited: { tone: "info", label: tr("已邀请") } } as const
 // The demo's join dates, so the column reads as it will live: hours to months ago, by row.
 const DEMO_JOINED = [400, 390, 380, 120, 95, 60, 0.05, 30, 21, 200, 9, 1.2, 0.002, 3, 150, 140, 130, 110, 100, 90, 80, 70, 50, 40, 20, 12, 6, 2, 0.5, 0.3]
 const demoCreated = (i: number) => new Date(Date.now() - (DEMO_JOINED[i] ?? 100) * 86400000).toISOString()
@@ -102,13 +102,22 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
     setRows((r) => r.map((x) => (x.key === key ? { ...x, ...patch } : x)))
     setErrors((e) => { const rest = { ...e }; delete rest[key]; return rest })
   }
-  const splitIntoRows = (key: number, raw: string, role: Role) => {
-    if (!/[\s,;，；]/.test(raw)) {
+  const composing = useRef(false)
+  const splitIntoRows = (key: number, raw: string, role: Role, fromPaste = false) => {
+    const hasExplicitDelim = /[,;，；\n]/.test(raw)
+    const hasSpaceAfterEmail = /\S+@\S+\s/.test(raw)
+    if (!fromPaste && !hasExplicitDelim && !hasSpaceAfterEmail) {
       set(key, { email: raw })
       return
     }
-    const trailingDelim = /[\s,;，；]+$/.test(raw)
-    const parts = raw.split(/[\s,;，；]+/).map((s) => s.trim()).filter(Boolean)
+    if (fromPaste && !/[\s,;，；]/.test(raw)) {
+      set(key, { email: raw })
+      return
+    }
+    const splitRe = fromPaste || hasSpaceAfterEmail ? /[\s,;，；]+/ : /[,;，；\n]+/
+    const trailRe = fromPaste || hasSpaceAfterEmail ? /[\s,;，；]+$/ : /[,;，；\n]+$/
+    const trailingDelim = trailRe.test(raw)
+    const parts = raw.split(splitRe).map((s) => s.trim()).filter(Boolean)
     if (!parts.length) {
       set(key, { email: "" })
       return
@@ -171,14 +180,19 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
                 <InputGroupAddon><Mail /></InputGroupAddon>
                 <InputGroupInput id={`invite-${r.key}`} type="text" inputMode="email" autoComplete="off" spellCheck={false} placeholder="jane@example.com"
                   aria-invalid={!!errors[r.key] || undefined} value={r.email}
-                  onChange={(e) => splitIntoRows(r.key, e.target.value, r.role)}
+                  onCompositionStart={() => { composing.current = true }}
+                  onCompositionEnd={(e) => { composing.current = false; splitIntoRows(r.key, e.currentTarget.value, r.role) }}
+                  onChange={(e) => {
+                    if (composing.current || (e.nativeEvent as InputEvent).isComposing) set(r.key, { email: e.target.value })
+                    else splitIntoRows(r.key, e.target.value, r.role)
+                  }}
                   onPaste={(e) => {
                     const text = e.clipboardData.getData("text")
                     if (!/[\s,;，；]/.test(text)) return
                     e.preventDefault()
                     const el = e.currentTarget
                     const merged = r.email.slice(0, el.selectionStart ?? r.email.length) + text + r.email.slice(el.selectionEnd ?? r.email.length)
-                    splitIntoRows(r.key, merged, r.role)
+                    splitIntoRows(r.key, merged, r.role, true)
                   }}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) invite() }} />
                 {rows.length > 1 && (
@@ -440,7 +454,7 @@ export function PeoplePage() {
   const searching = tools.q.trim().length > 0 || filterActive
   const sections = withAccounts
     ? ([
-        { id: "invited", title: tr("待接受邀请"), rows: tools.rows.filter((p) => PENDING(p)), limit: 5 },
+        { id: "invited", title: ACCOUNT.invited.label, rows: tools.rows.filter((p) => PENDING(p)), limit: 5 },
         { id: "active", title: ACCOUNT.active.label, rows: tools.rows.filter((p) => !PENDING(p) && p.account === "active"), limit: 8 },
         { id: "none", title: ACCOUNT.none.label, rows: tools.rows.filter((p) => !PENDING(p) && p.account === "none"), limit: 8 },
         { id: "disabled", title: ACCOUNT.disabled.label, rows: tools.rows.filter((p) => !PENDING(p) && p.account === "disabled"), limit: 8 },

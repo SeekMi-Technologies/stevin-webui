@@ -30,7 +30,7 @@ import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
 import { skillApi, skillPath, type SkillDetail, type SkillRow } from "@/lib/skills"
 import { When } from "@/components/when"
-import { cn, ICON_LINK, MUTED_LINK, WRAP_LINK } from "@/lib/utils"
+import { brand, cn, ICON_LINK, MUTED_LINK, WRAP_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
@@ -98,7 +98,7 @@ function LiveSkillList() {
   type Row = SkillRow & { section: Section }
   const inSection = (rows: SkillRow[] | undefined, section: Section): Row[] => (rows ?? []).map((s) => ({ ...s, section }))
   const allRows = [...inSection(data?.team, "team"), ...inSection(data?.mine, "mine"), ...inSection(data?.others, "others")]
-  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${s.blurb} ${s.section === "others" ? s.owner : ""}`, byName((s: Row) => s.title || s.name))
+  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${s.section === "others" ? s.owner : ""}`, byName((s: Row) => s.title || s.name))
   const sectionRows = (section: Section) => tools.rows.filter((s) => s.section === section)
   const [expanded, setExpanded] = React.useState({ team: false, mine: false, others: false })
   const counts = useCustomizeCounts()
@@ -126,7 +126,8 @@ function LiveSkillList() {
     <ListSection id={section} title={title} count={rows.length} action={rows.length > 8 && !tools.searching
       ? <Button variant="ghost" size="sm" onClick={() => setExpanded((state) => ({ ...state, [section]: !state[section] }))}>{expanded[section] ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
       {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
-        const meta = s.title ? `${s.name} · ${s.blurb}` : s.blurb
+        const blurb = brand(s.blurb)
+        const meta = s.title ? `${s.name} · ${blurb}` : blurb
         return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
           {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${s.owner} · ${meta}` : meta)}
           onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={[
@@ -162,7 +163,7 @@ function LiveSkillList() {
         </PageEmpty>
       ) : tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
-          {renderSection("team", tr("团队技能"))}
+          {renderSection("team", tr("团队技能|分组"))}
           {sectionRows("mine").length ? renderSection("mine", tr("我的技能")) : !tools.searching && (
             <ListSection id="mine" title={tr("我的技能")} count={0}>
               <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} {can("skills:write") && <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowRight /></button>}</p>
@@ -243,7 +244,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{s.blurb}</span></>}
+        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{brand(s.blurb)}</span></>}
         status={{ tone: s.enabled ? "ok" : "idle", label: tr(s.enabled ? "已启用" : "已停用") }}
         actions={s.writable ? <>
           <HeadMore>
@@ -284,14 +285,14 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
           {s.required_by.length > 0 && <Prop label={tr("被这些依赖")}><div className="flex flex-wrap gap-1.5">{s.required_by.map((n) => <FactTag key={n}>{n}</FactTag>)}</div></Prop>}
         </Facts>
       }>
-          {s.blurb && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{s.blurb}</p>}
+          {s.blurb && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{brand(s.blurb)}</p>}
           <Section title={tr("技能|技能详情")}>
             <Panel role="list">
               <PanelRow role="listitem" className="p-0">
                 <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => { setOpened(undefined); setTab("files") }}>
                   <FileText className="size-4 shrink-0 text-muted-foreground" />
                   <span className="max-w-[40%] shrink-0 truncate">{s.name}</span>
-                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.blurb}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{brand(s.blurb)}</span>
                   <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
                 </button>
               </PanelRow>

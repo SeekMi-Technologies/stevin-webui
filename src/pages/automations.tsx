@@ -485,7 +485,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
             <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)}
               media={<span className={cn(!a.enabled && "opacity-60 grayscale")}><LogoTile><Icon /></LogoTile></span>}
               title={<span className={cn(!a.enabled && "text-muted-foreground")}>{a.name}</span>}
-              meta={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : ` · ${tr("已停用")}`}`}
+              meta={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : ` · ${tr("已停用|自动化")}`}`}
               status={<ItemFacts>
                 <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></span>
               </ItemFacts>}
@@ -593,7 +593,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         editTitle={edit ? { value: edit.name, onChange: (v) => set({ name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
         // As the console's skill and plugin pages: who made it · its triggers · when it changed
         // on one grey line; its state as a pill, then 立即运行 and ⋯ (编辑, 停用 / 启用 are in it).
-        status={edit ? undefined : a.enabled ? { tone: "ok", label: tr("运行中") } : { tone: "idle", label: tr("已停用") }}
+        status={edit ? undefined : a.enabled ? { tone: "ok", label: tr("运行中") } : { tone: "idle", label: tr("已停用|自动化") }}
         meta={<>
           {!a.lastOk && <span className="text-destructive">{tr("上次失败 · {0}", [brief(a.last)])}</span>}
           <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
@@ -626,7 +626,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       {tab === "runs" ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground tabular-nums">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("尚无运行记录")}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length.toLocaleString()]) : tr("尚无运行记录")}</span>
             <span className="ml-auto flex items-center gap-2">
               {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
                 options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
@@ -718,7 +718,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         </Section>
         <Section title={chart === "runs" ? tr("运行情况") : tr("用量")}
           hint={chart === "runs"
-            ? total ? tr("{0} · {1} 次 · 成功率 {2}%", [rangeLabel, total, okRate]) : tr("{0}没有运行", [rangeLabel])
+            ? total ? tr("{0} · {1} 次 · 成功率 {2}%", [rangeLabel, total.toLocaleString(), okRate]) : tr("{0}没有运行", [rangeLabel])
             : tr("{0} · {1} 积分 · 平均每次 {2}", [rangeLabel, credits.toLocaleString(), total ? Math.round(credits / total) : 0])}
           action={<span className="flex items-center gap-2">
             <Tabs value={chart} onValueChange={setChart}>
