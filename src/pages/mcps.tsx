@@ -77,10 +77,12 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar primary={<CustomizeNav current="mcps" counts={navCounts} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
-        </ListIcons>
+        {(connected.length > 0 || available.length > 0 || tools.searching) && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
+          </ListIcons>
+        )}
         <CustomizeAdd onAddMcp={() => setCustom(true)} />
       </ListToolbar>
       {!connected.length && !available.length && !tools.searching ? (

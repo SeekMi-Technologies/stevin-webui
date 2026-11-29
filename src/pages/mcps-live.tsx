@@ -116,10 +116,12 @@ function LiveMcpList() {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar loading={!installed.data || catalogLoading} primary={<CustomizeNav current="mcps" counts={counts.counts} loading={counts.loading} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
-        </ListIcons>
+        {(!installed.data || catalogLoading || installedRows.length > 0 || availableRows.length > 0 || tools.searching) && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
+          </ListIcons>
+        )}
         <CustomizeAdd canAddMcp={write} canAddSkill={can("skills:write")} onAddMcp={() => setCustom(true)} />
       </ListToolbar>
       {catalogFailed && !showCatalogError && (

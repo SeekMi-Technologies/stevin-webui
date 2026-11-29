@@ -145,8 +145,10 @@ function LiveSkillList() {
     <div className="flex flex-col gap-4">
       <ListToolbar loading={!list.data} primary={<CustomizeNav current="skills" counts={counts.counts} loading={counts.loading} />}>
         <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: Row) => s.title || s.name)} />
+          {(!data || allRows.length > 0) && <>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: Row) => s.title || s.name)} />
+          </>}
           {admin && (
             <IconTip label={tr("同步仓库")}>
               <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} disabled={sync.isPending} onClick={() => sync.mutate()}>

@@ -53,19 +53,21 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-          <ListFilterSort
-            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((l: LibItem) => l.name), onValueChange: tools.setSort }}
-            menus={[
-              { label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 },
-              { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
-            ]}
-            onClear={clearLibraryFilters}
-          />
-        </ListIcons>
-      </ListToolbar>
+      {all.length > 0 && (
+        <ListToolbar>
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+            <ListFilterSort
+              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((l: LibItem) => l.name), onValueChange: tools.setSort }}
+              menus={[
+                { label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 },
+                { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
+              ]}
+              onClear={clearLibraryFilters}
+            />
+          </ListIcons>
+        </ListToolbar>
+      )}
 
       {all.length === 0 ? (
         <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />

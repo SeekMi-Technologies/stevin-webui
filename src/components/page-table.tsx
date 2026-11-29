@@ -359,9 +359,9 @@ export function ItemCard({ media, title, desc, meta, onOpen, action, menu, onInt
         {meta && <div className="truncate text-xs text-muted-foreground">{meta}</div>}
       </div>
       {(action || menu) && <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
-        {action && <div className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+        {action && <div className={cn("transition-opacity", action.disabledReason ? "opacity-45" : "opacity-75 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100")}>
           <IconTip label={action.disabledReason ?? action.label}>
-            <Button size="icon" variant="secondary" className="size-8 rounded-lg" aria-label={action.label}
+            <Button size="icon" variant="secondary" className={cn("size-8 rounded-lg", action.disabledReason && "cursor-not-allowed")} aria-label={action.label}
               aria-disabled={action.disabledReason ? "true" : undefined} data-disabled={action.disabledReason ? "" : undefined}
               disabled={action.disabledReason ? undefined : action.pending}
               onClick={(e) => { e.stopPropagation(); if (!action.disabledReason) action.onClick() }}>

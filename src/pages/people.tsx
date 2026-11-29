@@ -66,6 +66,12 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
   return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: PLACEHOLDER.test(p.email ?? "") ? "" : p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("已激活") }, disabled: { tone: "bad", label: tr("已停用|成员") }, none: { tone: "idle", label: tr("仅聊天") }, invited: { tone: "info", label: tr("已邀请") } } as const
+const AVATAR_TONE: Record<Person["account"], string> = {
+  invited: "bg-background text-info ring-1 ring-inset ring-info/35",
+  active: "bg-background text-success ring-1 ring-inset ring-success/35",
+  none: "bg-background text-violet ring-1 ring-inset ring-violet/35",
+  disabled: "bg-muted text-muted-foreground",
+}
 // The demo's join dates, so the column reads as it will live: hours to months ago, by row.
 const DEMO_JOINED = [400, 390, 380, 120, 95, 60, 0.05, 30, 21, 200, 9, 1.2, 0.002, 3, 150, 140, 130, 110, 100, 90, 80, 70, 50, 40, 20, 12, 6, 2, 0.5, 0.3]
 const demoCreated = (i: number) => new Date(Date.now() - (DEMO_JOINED[i] ?? 100) * 86400000).toISOString()
@@ -241,8 +247,8 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
         {m && <>
           <DialogHeader className="flex-row items-center gap-3">
             {pending
-              ? <Avatar className="size-10 border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{m.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
-              : <Avatar className="size-10"><AvatarFallback>{m.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
+              ? <Avatar className="size-10"><AvatarFallback className={cn("text-xs uppercase", AVATAR_TONE.invited)}>{m.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
+              : <Avatar className={cn("size-10", m.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[m.account]}>{m.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
             <div className="flex min-w-0 flex-col gap-0.5 pr-8">
               <DialogTitle className="flex min-w-0 items-center gap-1.5 leading-snug"><span className="truncate">{pending ? m.email : m.name}</span>{m.self && <Badge variant="outline">{tr("你")}</Badge>}</DialogTitle>
               <DialogDescription className="truncate">{pending ? tr("已邀请，尚未登录") : m.email || tr("没有邮箱")}</DialogDescription>
@@ -549,40 +555,44 @@ export function PeoplePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={live && !view.data}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
-          <ListFilterSort
-            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: SORTS, onValueChange: tools.setSort }}
-            menus={[
-              {
-                label: tr("角色"),
-                values: role,
-                options: roleOptions,
-                onValuesChange: setRole,
-                isDefault: role.length === 0,
-              },
-              {
-                label: tr("已绑定渠道"),
-                values: chan,
-                options: channelOptions,
-                onValuesChange: setChan,
-                isDefault: chan.length === 0,
-              },
-            ]}
-            onClear={clearMemberFilters}
-          />
-          {/* 同步通讯录 is one of the list's icons, spaced as they are. */}
-          {live && view.data?.can_sync && <Tooltip>
-            <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}</Button></TooltipTrigger>
-            <TooltipContent>{tr("同步通讯录")}</TooltipContent>
-          </Tooltip>}
-        </ListIcons>
-        {/* 邀请成员 sits after the list's icons; the form unfolds under the toolbar. */}
-        {canEdit && <Button ref={inviteButton} aria-label={tr("邀请成员")} aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
-          <Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("邀请|成员")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180 max-sm:hidden" />
-        </Button>}
-      </ListToolbar>
+      {((live && !view.data) || items.length > 0 || (live && view.data?.can_sync)) && (
+        <ListToolbar loading={live && !view.data}>
+          <ListIcons>
+            {((live && !view.data) || items.length > 0) && <>
+              <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
+              <ListFilterSort
+                sort={{ label: tr("排序|成员列表"), value: tools.sort, options: SORTS, onValueChange: tools.setSort }}
+                menus={[
+                  {
+                    label: tr("角色"),
+                    values: role,
+                    options: roleOptions,
+                    onValuesChange: setRole,
+                    isDefault: role.length === 0,
+                  },
+                  {
+                    label: tr("已绑定渠道"),
+                    values: chan,
+                    options: channelOptions,
+                    onValuesChange: setChan,
+                    isDefault: chan.length === 0,
+                  },
+                ]}
+                onClear={clearMemberFilters}
+              />
+            </>}
+            {/* 同步通讯录 is one of the list's icons, spaced as they are. */}
+            {live && view.data?.can_sync && <Tooltip>
+              <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}</Button></TooltipTrigger>
+              <TooltipContent>{tr("同步通讯录")}</TooltipContent>
+            </Tooltip>}
+          </ListIcons>
+          {/* 邀请成员 sits after the list's icons; the form unfolds under the toolbar. */}
+          {canEdit && ((live && !view.data) || items.length > 0) && <Button ref={inviteButton} aria-label={tr("邀请成员")} aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
+            <Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("邀请|成员")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180 max-sm:hidden" />
+          </Button>}
+        </ListToolbar>
+      )}
       <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} onClose={() => { setInviting(false); inviteButton.current?.focus() }} />
       {filterActive && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -619,11 +629,10 @@ export function PeoplePage() {
               const isCollapsed = !searching && !!collapsed[sec.id]
               const showAll = searching || !!expandedAll[sec.id]
               const visibleRows = showAll ? sec.rows : sec.rows.slice(0, sec.limit)
-              const hiddenCount = sec.rows.length - visibleRows.length
               const isLast = secIdx === sections.length - 1
               return (
                 <section key={sec.id} className={cn("min-w-0", !isCollapsed && !isLast && "pb-5")}>
-                  <header className={cn("flex min-h-12 items-center", isCollapsed && !isLast && "border-b")}>
+                  <header className={cn("flex min-h-12 items-center gap-3", isCollapsed && !isLast && "border-b")}>
                     <Button
                       variant="ghost"
                       aria-expanded={!isCollapsed}
@@ -634,9 +643,13 @@ export function PeoplePage() {
                       <span>{sec.title}</span>
                       <span className="text-sm font-normal tabular-nums text-muted-foreground">{sec.rows.length}</span>
                     </Button>
+                    {!isCollapsed && !searching && sec.rows.length > sec.limit && (
+                      <Button variant="ghost" size="sm" className="ml-auto" onClick={() => toggleShowAll(sec.id)}>
+                        {showAll ? tr("收起") : tr("显示全部 {0} 个", [sec.rows.length])}
+                      </Button>
+                    )}
                   </header>
                   {!isCollapsed && (
-                    <>
                       <ListTable bare>
                         <TableHeader>
                           <TableRow className="hover:bg-transparent">
@@ -650,7 +663,7 @@ export function PeoplePage() {
                           {visibleRows.map((p) => PENDING(p) ? (
                             <OpenableTableRow key={`invite-${p.id ?? p.email}`} className="group/row" onOpen={() => openMember(p)}>
                               <TableCell className="max-w-0">
-                                <NameCell media={<Avatar className="border border-dashed border-muted-foreground/50"><AvatarFallback className="bg-transparent text-xs uppercase">{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
+                                <NameCell media={<Avatar><AvatarFallback className={cn("text-xs uppercase", AVATAR_TONE.invited)}>{p.email.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>}
                                   title={p.email} subTitle={p.email} sub={tr("已邀请，尚未登录")} />
                               </TableCell>
                               <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
@@ -661,7 +674,7 @@ export function PeoplePage() {
                             <OpenableTableRow key={p.id ?? p.email} className="group/row" onOpen={() => openMember(p)}>
                               <TableCell className="max-w-0">
                                 <NameCell
-                                  media={<Avatar className={cn(p.account === "disabled" && "opacity-60")}><AvatarFallback>{p.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
+                                  media={<Avatar className={cn(p.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[p.account]}>{p.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
                                   title={<span className={cn(p.account === "disabled" && "text-muted-foreground")}>{p.name}</span>}
                                   badge={<>{p.role === "owner" && <Badge variant="secondary" className="sm:hidden">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
                                   sub={p.email || undefined} subTitle={p.email || undefined} />
@@ -675,12 +688,6 @@ export function PeoplePage() {
                           ))}
                         </TableBody>
                       </ListTable>
-                      {!searching && sec.rows.length > sec.limit && (
-                        <Button variant="ghost" size="sm" className="-ml-2 mt-1 h-8 text-xs text-muted-foreground hover:text-foreground" onClick={() => toggleShowAll(sec.id)}>
-                          {hiddenCount > 0 ? tr("展开其余 {0} 人", [hiddenCount]) : tr("收起")}
-                        </Button>
-                      )}
-                    </>
                   )}
                 </section>
               )

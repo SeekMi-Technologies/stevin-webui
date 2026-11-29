@@ -468,33 +468,35 @@ export function ActivityPage({ sub }: { sub?: string }) {
       )}
 
       <div className="flex flex-col gap-3">
-        <ListToolbar loading={live && !feed.data}>
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
-            <ListFilterSort
-              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
-              menus={[{
-                label: tr("状态|筛选"),
-                values: statuses,
-                options: filterOptions,
-                onValuesChange: setStatuses,
-                isDefault: statuses.length === 0,
-              }]}
-              toggles={[{
-                label: tr("自动化|筛选"),
-                checked: automationsOnly,
-                onCheckedChange: setAutomationsOnly,
-              }]}
-              onClear={clearTaskFilters}
-            />
-          </ListIcons>
-          {mayCreate && <Tooltip>
-            <TooltipTrigger asChild>
-              <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
-            </TooltipTrigger>
-            <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
-          </Tooltip>}
-        </ListToolbar>
+        {((live && !feed.data) || total > 0) && (
+          <ListToolbar loading={live && !feed.data}>
+            <ListIcons>
+              <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+              <ListFilterSort
+                sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
+                menus={[{
+                  label: tr("状态|筛选"),
+                  values: statuses,
+                  options: filterOptions,
+                  onValuesChange: setStatuses,
+                  isDefault: statuses.length === 0,
+                }]}
+                toggles={[{
+                  label: tr("自动化|筛选"),
+                  checked: automationsOnly,
+                  onCheckedChange: setAutomationsOnly,
+                }]}
+                onClear={clearTaskFilters}
+              />
+            </ListIcons>
+            {mayCreate && <Tooltip>
+              <TooltipTrigger asChild>
+                <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
+              </TooltipTrigger>
+              <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
+            </Tooltip>}
+          </ListToolbar>
+        )}
 
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (

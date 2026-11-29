@@ -81,8 +81,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
     <div className="flex flex-col gap-4">
       <ListToolbar primary={<CustomizeNav current="skills" counts={navCounts} />}>
         <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.title || k.name)} />
+          {(teamRows.length > 0 || mineRows.length > 0 || tools.searching) && <>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.title || k.name)} />
+          </>}
           <IconTip label={tr("同步仓库")}>
             <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
               <RefreshCw />
