@@ -186,7 +186,7 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
 const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
 
 export function ActivityPage({ sub }: { sub?: string }) {
-  const { live, can } = useSession()
+  const { live, can, visible } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
   const [legacyFilter, setLegacyFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
@@ -511,7 +511,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           <PageEmpty title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
             {mayCreate && <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>}
-            <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+            {visible("live") && <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("和 Stevin 聊聊")}</a></Button>}
           </div>
         </PageEmpty>
         ) : !tools.rows.length ? (tools.searching ? (

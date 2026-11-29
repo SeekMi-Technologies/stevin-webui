@@ -1170,7 +1170,7 @@ export const en: Record<string, string> = {
   "已授权": "Authorized",
   "去授权": "Authorize",
   "还没有资料": "No content yet",
-  "开始一次实时对话": "Start a live conversation",
+  "和 Stevin 聊聊": "Talk to Stevin",
   "归属人": "Owner",
   "类型|资料": "Type",
   "分组": "Group",
