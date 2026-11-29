@@ -163,7 +163,7 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
   const reason = !n ? tr("请输入技能名称")
     : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -，最多 24 个字符。")
     : taken.includes(n) ? tr("已存在名为「{0}」的技能。", [n])
-    : !what.trim() ? tr("请描述需要完成的工作") : undefined
+    : !what.trim() ? tr("请描述该技能的用途") : undefined
   const create = () => {
     if (reason) return
     const doc = `---\nname: ${n}\ndescription: ${what.trim()}\n---\n${body}`
@@ -200,9 +200,9 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
           meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
         />
         <Field className="min-w-0" data-invalid={tried && !what.trim() || undefined}>
-          <FieldLabel htmlFor="k-what">{tr("做什么")}</FieldLabel>
+          <FieldLabel htmlFor="k-what">{tr("功能说明")}</FieldLabel>
           <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="max-h-96 min-h-24" />
-          {tried && !what.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
+          {tried && !what.trim() ? <FieldError>{tr("请描述该技能的用途")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
         </Field>
         <Section title={tr("文件")}>
           <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} bleed={false} />

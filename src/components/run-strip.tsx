@@ -43,8 +43,8 @@ export function RunStrip({ days, muted = false }: { days?: RunDay[]; muted?: boo
 
 const LEGEND = [
   { tone: "bg-chart-2", label: tr("全部完成") },
-  { tone: "bg-destructive", label: tr("有失败") },
-  { tone: "bg-chart-3", label: tr("有跳过") },
+  { tone: "bg-destructive", label: tr("存在失败") },
+  { tone: "bg-chart-3", label: tr("存在跳过") },
   { tone: "bg-background/30", label: tr("没有运行") },
 ]
 
@@ -52,8 +52,8 @@ const LEGEND = [
 // heads to hang it on), shown where the strip is.
 export function RunStripHelp() {
   return (
-    <HelpTip label={tr("色条说明")} className="max-md:hidden" contentClassName="flex-col items-start gap-1.5 py-2">
-      <span>{tr("近 30 天")}：{tr("每格是一天，颜色是当天最差的结果；右侧是成功率。")}</span>
+    <HelpTip label={tr("状态条说明")} className="max-md:hidden" contentClassName="flex-col items-start gap-1.5 py-2">
+      <span>{tr("近 30 天")}：{tr("每格代表一天，按当日最差执行状态着色；右侧为成功率。")}</span>
       <span className="flex flex-wrap gap-x-3 gap-y-1">
         {LEGEND.map((l) => <span key={l.tone} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn("size-2.5 rounded-[2px]", l.tone)} />{l.label}</span>)}
       </span>

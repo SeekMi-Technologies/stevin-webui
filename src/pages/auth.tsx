@@ -143,7 +143,7 @@ function AuthShell({ children }: { children: ReactNode }) {
         {children}
         <footer className="flex items-center justify-center gap-x-1.5 gap-y-2 text-center text-sm leading-5 text-muted-foreground max-[380px]:flex-col">
           <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 [&_a]:text-info [&_a]:underline [&_a]:decoration-info/35 [&_a]:underline-offset-4 [&_a:hover]:decoration-info">
-            <a className="relative inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap max-sm:after:absolute max-sm:after:top-1/2 max-sm:after:left-1/2 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:h-[max(100%,2.5rem)] max-sm:after:w-[max(100%,2.5rem)] max-sm:after:content-['']" href={marketingUrl("/signin")}>{tr("换个工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
+            <a className="relative inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap max-sm:after:absolute max-sm:after:top-1/2 max-sm:after:left-1/2 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:h-[max(100%,2.5rem)] max-sm:after:w-[max(100%,2.5rem)] max-sm:after:content-['']" href={marketingUrl("/signin")}>{tr("切换工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
             <span aria-hidden="true" className="opacity-65">·</span>
             <a className="relative inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap max-sm:after:absolute max-sm:after:top-1/2 max-sm:after:left-1/2 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:h-[max(100%,2.5rem)] max-sm:after:w-[max(100%,2.5rem)] max-sm:after:content-['']" href={marketingUrl("/get-started")}>{tr("创建工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
           </p>
@@ -433,7 +433,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     }
   }
 
-  const providerLabels = { feishu: tr("用飞书登录"), lark: tr("用 Lark 登录"), google: tr("用 Google 登录"), slack: tr("用 Slack 登录") }
+  const providerLabels = { feishu: tr("使用飞书登录"), lark: tr("使用 Lark 登录"), google: tr("使用 Google 登录"), slack: tr("使用 Slack 登录") }
   // The address read back on the later steps: a bordered row with its initials, 更改 at the right.
   const address = (step === "code" ? sentEmail : email).trim()
   const emailLine = (
@@ -450,7 +450,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
         <CardContent className="flex flex-col gap-5 px-[26px]">
           {step === "email" && <>
             <LoginHeading />
-            <form noValidate onSubmit={(event) => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(email.trim() ? tr("邮箱格式不对") : tr("请输入邮箱")); return } continueWithEmail() }}>
+            <form noValidate onSubmit={(event) => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(email.trim() ? tr("请输入有效的邮箱地址") : tr("请输入邮箱")); return } continueWithEmail() }}>
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="email">{tr("邮箱")}</FieldLabel>

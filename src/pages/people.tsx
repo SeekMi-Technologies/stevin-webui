@@ -497,13 +497,13 @@ export function PeoplePage() {
   }
   const actionsOf = (p: Person): MemberAction[] => {
     if (PENDING(p)) return canEdit ? [
-      { label: tr("重发邀请"), icon: Mail, onSelect: () => live
+      { label: tr("重新发送邀请"), icon: Mail, onSelect: () => live
         ? write.mutate({ path: `/api/people/${p.id}/invite/resend`, done: tr("已重新发送邀请"), detail: p.email })
         : toast.success(tr("已重新发送邀请"), { description: p.email }) },
-      { label: tr("收回邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
+      { label: tr("撤销邀请"), icon: X, destructive: true, onSelect: () => setRevoking(p) },
     ] : []
     if (!live) return p.account === "none"
-      ? [{ label: tr("开账号"), icon: UserPlus, onSelect: () => { update(p.email, { account: "active" }); toast.success(tr("已在飞书发送 {0} 和临时密码", [p.email])) } }]
+      ? [{ label: tr("开通账号"), icon: UserPlus, onSelect: () => { update(p.email, { account: "active" }); toast.success(tr("已通过飞书向 {0} 发送临时密码", [p.email])) } }]
       : [
           { label: tr("重发密码"), icon: KeyRound, onSelect: () => toast.success(tr("已重发密码")) },
           ...(p.account === "active"
@@ -520,7 +520,7 @@ export function PeoplePage() {
         : p.account !== "disabled" ? [{ label: tr("绑定 WhatsApp"), icon: WhatsAppIcon, onSelect: () => setWhatsApp({ person: p, act: "pair" }) }] : []) : []),
       ...(canEdit && !p.self && p.role !== "owner" ? (
         p.account === "none"
-          ? [{ label: tr("开账号"), icon: UserPlus, primary: true, onSelect: () => { setOpenEmail(p.email); setOpening(p) } }]
+          ? [{ label: tr("开通账号"), icon: UserPlus, primary: true, onSelect: () => { setOpenEmail(p.email); setOpening(p) } }]
           : p.account === "disabled"
           ? [{ label: tr("启用"), icon: UserCheck, onSelect: () => setStatusOf(p, "active") }]
           : [
@@ -714,7 +714,7 @@ export function PeoplePage() {
       <AlertDialog open={!!revoking} onOpenChange={(o) => !o && setRevoking(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("收回发给 {0} 的邀请？", [revoking?.email])}</AlertDialogTitle>
+            <AlertDialogTitle>{tr("撤销发给 {0} 的邀请？", [revoking?.email])}</AlertDialogTitle>
             <AlertDialogDescription>{tr("邀请链接会立即失效，之后可以重新邀请。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -724,9 +724,9 @@ export function PeoplePage() {
               if (!p) return
               setRevoking(null)
               // Core has no "uninvite": the account is closed instead, so the link stops working.
-              if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已收回发给 {0} 的邀请", [p.email]) }); return }
-              setItems((all) => all.filter((x) => x.email !== p.email)); toast.success(tr("已收回发给 {0} 的邀请", [p.email]))
-            }}>{tr("收回邀请")}</AlertDialogAction>
+              if (live) { write.mutate({ path: `/api/people/${p.id}/status`, method: "PUT", body: { status: "disabled" }, done: tr("已撤销发给 {0} 的邀请", [p.email]) }); return }
+              setItems((all) => all.filter((x) => x.email !== p.email)); toast.success(tr("已撤销发给 {0} 的邀请", [p.email]))
+            }}>{tr("撤销邀请")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -781,7 +781,7 @@ export function PeoplePage() {
       <AlertDialog open={!!opening} onOpenChange={(o) => !o && setOpening(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{opening?.account === "none" ? tr("给 {0} 开账号", [opening?.name]) : tr("修改 {0} 的邀请邮箱", [opening?.name])}</AlertDialogTitle>
+            <AlertDialogTitle>{opening?.account === "none" ? tr("为 {0} 开通账号", [opening?.name]) : tr("修改 {0} 的邀请邮箱", [opening?.name])}</AlertDialogTitle>
             <AlertDialogDescription>{tr("Stevin 会把登录链接发到这个邮箱，对方用邮箱验证码登录。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <Input type="email" aria-label={tr("邮箱地址")} placeholder="jane@example.com" value={openEmail} onChange={(e) => setOpenEmail(e.target.value)} autoFocus />

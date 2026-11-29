@@ -113,7 +113,7 @@ function LiveUsage() {
           {pct >= 100 && <p className="text-xs text-destructive">{tr("本期额度已用完，新的任务会被拒绝，直到升级或下个周期。")}</p>}
       </Panel>
       <div className="flex flex-col gap-6">
-        <Part title={tr("本期每日用量")} note={tr("今日 {0} credits", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])}>
+        <Part title={tr("本期每日用量")} note={tr("今日消耗 {0} 额度", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])}>
           <DailyChart days={days} />
         </Part>
         {u.by_model.length > 0 && <Part title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
@@ -154,7 +154,7 @@ function LivePlan() {
         <PanelHead action={<>
             {billing && plans.data?.manageable && <Button variant="outline" size="sm" disabled={pay.isPending} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
         </>}>{planLabel(u.plan_name)}<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [u.included_credits.toLocaleString()])}</p>
+        <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
       </Panel>
       {plans.data && plans.data.plans.length > 0 && <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
@@ -175,7 +175,7 @@ function PlanCards({ plans, onPick, disabled }: { plans: Plans["plans"]; onPick?
       {plans.map((p) => (
         <Panel key={p.name} className={cn("flex flex-col gap-1 py-4", p.state === "current" && "ring-1 ring-info-border ring-inset")}>
           <PanelHead>{planLabel(p.name)}{p.state === "current" && <Badge variant="secondary">{tr("当前套餐")}</Badge>}</PanelHead>
-          <span className="text-sm text-muted-foreground tabular-nums">{tr("每月 {0} credits", [p.credits_h])}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
           {onPick && p.action && <Button size="sm" className="mt-2" variant={p.state === "upgrade" ? "default" : "outline"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
         </Panel>
       ))}
@@ -208,7 +208,7 @@ function DemoUsage() {
       </Panel>
 
       <div className="flex flex-col gap-6">
-        <Part title={tr("本期每日用量")} note={tr("今日 {0} credits", [todayCredits.toLocaleString()])}>
+        <Part title={tr("本期每日用量")} note={tr("今日消耗 {0} 额度", [todayCredits.toLocaleString()])}>
           <DailyChart days={days} />
         </Part>
         <Part title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="flex flex-col gap-4">
@@ -241,7 +241,7 @@ function DemoPlan() {
               <Button size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
             </div>
         }>Pro<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [included.toLocaleString()])}</p>
+        <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
       </Panel>
       <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>

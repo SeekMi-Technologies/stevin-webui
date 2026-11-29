@@ -84,7 +84,7 @@ export function OfflinePage() {
   const [checking, setChecking] = useState(false)
   const retry = () => {
     setChecking(true)
-    setTimeout(() => { setChecking(false); if (navigator.onLine) location.reload(); else toast(tr("还是没有网络"), { description: tr("连上之后这一页会自动恢复。") }) }, 900)
+    setTimeout(() => { setChecking(false); if (navigator.onLine) location.reload(); else toast(tr("网络仍未连接"), { description: tr("网络恢复后页面将自动刷新。") }) }, 900)
   }
   return (
     <StatusPage icon={<WifiOff />} title={tr("网络已断开")} actions={
@@ -100,7 +100,7 @@ export function OfflinePage() {
 export function ErrorPage({ error }: { error?: unknown }) {
   const status = (error as { status?: unknown } | undefined)?.status
   return (
-    <StatusPage icon={<TriangleAlert />} code={typeof status === "number" && status >= 400 ? String(status) : undefined} title={tr("这一页没能加载")} actions={
+    <StatusPage icon={<TriangleAlert />} code={typeof status === "number" && status >= 400 ? String(status) : undefined} title={tr("页面加载失败")} actions={
       <Button onClick={() => location.reload()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
     }>
       {tr("可以重试一次。如果还是不行，请联系管理员。")}
@@ -114,7 +114,7 @@ export function OfflineBanner() {
     <Alert className="mb-4 border-transparent bg-warning-soft text-warning *:data-[slot=alert-description]:text-warning/90">
       <WifiOff />
       <AlertTitle>{tr("网络已断开")}</AlertTitle>
-      <AlertDescription>{tr("下面是断开前的内容，可能不是最新的；现在的修改保存不了。联网后自动恢复，后台任务不受影响。")}</AlertDescription>
+      <AlertDescription>{tr("当前显示的是断网前的缓存内容，可能并非最新，暂无法保存修改。联网后自动恢复，后台任务不受影响。")}</AlertDescription>
     </Alert>
   )
 }

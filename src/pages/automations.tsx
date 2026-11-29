@@ -226,7 +226,7 @@ function AutomationForm({ d, set, strict, owner, onEnabled, head }: { d: Draft; 
     }>
       {head}
       <Field data-invalid={strict && !d.goal.trim() || undefined}>
-        <FieldLabel htmlFor="a-goal">{tr("做什么")}</FieldLabel>
+        <FieldLabel htmlFor="a-goal">{tr("执行指令")}</FieldLabel>
         <Textarea id="a-goal" value={d.goal} onChange={(e) => set({ goal: e.target.value })} aria-invalid={strict && !d.goal.trim() || undefined}
           placeholder={tr("用平常说话的方式写，比如：每周五下午汇总各项目进展，写成周报草稿发给我审阅。")} className="min-h-28" />
         <FieldDescription>{tr("描述每次触发后需要完成的工作。")}</FieldDescription>

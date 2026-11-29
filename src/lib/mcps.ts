@@ -79,6 +79,6 @@ export function mcpNote(detail: string | null | undefined): { title: string; tex
 // Core's access groups, in its order, as the review groups them.
 export const ACCESS: Record<string, { label: string; hint: string }> = {
   "data:read": { label: tr("只读"), hint: tr("只读不写，Stevin 直接调用。") },
-  "data:write": { label: tr("写入"), hint: tr("会改动数据：默认每次先问你。") },
-  "data:delete": { label: tr("删除"), hint: tr("删除不能撤销：永远先问你，不能改成自动。") },
+  "data:write": { label: tr("写入"), hint: tr("涉及数据写入，默认每次执行前均需审批。") },
+  "data:delete": { label: tr("删除"), hint: tr("删除操作不可撤销，始终需要人工审批，无法设为自动放行。") },
 }

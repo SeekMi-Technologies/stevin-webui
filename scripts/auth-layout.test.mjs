@@ -14,7 +14,7 @@ test("auth shell centers its group with upward bias and safe scroll padding", ()
 test("workspace helpers share a centered wrapping row without question prefixes", () => {
   const source = readFileSync(new URL("../src/pages/auth.tsx", import.meta.url), "utf8")
   const row = source.slice(source.indexOf('<p className="flex flex-wrap'), source.indexOf('</p>', source.indexOf('<p className="flex flex-wrap')))
-  for (const token of ["justify-center", "whitespace-nowrap", 'marketingUrl("/signin")', 'marketingUrl("/get-started")', 'tr("换个工作区")', 'tr("创建工作区")', ">·</span>"]) {
+  for (const token of ["justify-center", "whitespace-nowrap", 'marketingUrl("/signin")', 'marketingUrl("/get-started")', 'tr("切换工作区")', 'tr("创建工作区")', ">·</span>"]) {
     assert.ok(row.includes(token), token)
   }
   assert.doesNotMatch(source, /tr\("不是你的工作区？"\)|tr\("需要新工作区？"\)/)

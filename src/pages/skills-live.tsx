@@ -80,8 +80,8 @@ function useConsent() {
     <AlertDialog open={!!ask} onOpenChange={(o) => !o && setAsk(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{tr("这个技能带有代码")}</AlertDialogTitle>
-          <AlertDialogDescription>{ask?.detail || tr("里面的 .py 辅助脚本会放进每个成员的沙箱。确认它们可信再继续。")}</AlertDialogDescription>
+          <AlertDialogTitle>{tr("此技能包含可执行代码")}</AlertDialogTitle>
+          <AlertDialogDescription>{ask?.detail || tr("其中包含的 .py 脚本将部署到所有成员的沙箱环境中，请确认来源可信后再继续。")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
@@ -178,7 +178,7 @@ function LiveSkillList() {
         <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
       {!data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
-        <PageEmpty title={tr("还没有技能")} description={tr("新建技能，告诉 Stevin 某类事情该怎么做。")}>
+        <PageEmpty title={tr("还没有技能")} description={tr("创建技能，定义 Stevin 处理特定任务的标准流程与规范。")}>
           {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
         </PageEmpty>
       ) : tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
@@ -233,7 +233,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   })
 
   if (detail.error && !s) return (
-    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个技能") : tr("技能加载失败")} error={detail.error} />
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该技能") : tr("技能加载失败")} error={detail.error} />
   )
   if (!s) return <DetailSkeleton />
   const personal = s.publisher === "person"
@@ -302,7 +302,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
               : <span className="text-muted-foreground">{tr("这个技能不读取任何飞书数据。")}</span>}
           </Prop>
           {current && <Prop label={tr("版本")}><span className="whitespace-nowrap"><span className="font-mono">{current.revision.slice(0, 10)}</span> <span className="text-xs text-muted-foreground">(<When value={current.created} none={current.created} dateOnly className="text-muted-foreground tabular-nums" />)</span></span></Prop>}
-          {s.required_by.length > 0 && <Prop label={tr("被这些依赖")}><div className="flex flex-wrap gap-1.5">{s.required_by.map((n) => <FactTag key={n}>{n}</FactTag>)}</div></Prop>}
+          {s.required_by.length > 0 && <Prop label={tr("依赖此技能的项目")}><div className="flex flex-wrap gap-1.5">{s.required_by.map((n) => <FactTag key={n}>{n}</FactTag>)}</div></Prop>}
         </Facts>
       }>
           {s.blurb && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{brand(s.blurb)}</p>}
@@ -471,7 +471,7 @@ function LiveNewSkill() {
   const guard = useDraftGuard(!!name || !!what || body !== TEMPLATE_BODY || team || refs.length > 0)
   const consent = useConsent()
   const n = name.trim()
-  const reason = !n ? tr("请输入技能名称") : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -。") : !what.trim() ? tr("请描述需要完成的工作") : undefined
+  const reason = !n ? tr("请输入技能名称") : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -。") : !what.trim() ? tr("请描述该技能的用途") : undefined
   const create = () => {
     if (reason) return
     // JSON's quoted string is a valid YAML double-quoted scalar: a ":" or "#" stays text.
@@ -516,9 +516,9 @@ function LiveNewSkill() {
           meta={<span>{tr("小写字母、数字和 -")}</span>}
         />
         <Field className="min-w-0" data-invalid={tried && !what.trim() || undefined}>
-          <FieldLabel htmlFor="k-what">{tr("做什么")}</FieldLabel>
+          <FieldLabel htmlFor="k-what">{tr("功能说明")}</FieldLabel>
           <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="max-h-96 min-h-24" />
-          {tried && !what.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
+          {tried && !what.trim() ? <FieldError>{tr("请描述该技能的用途")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
         </Field>
         <Section title={tr("文件")}>
           <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} bleed={false} />

@@ -74,38 +74,38 @@ const slackNote = (detail: string | null | undefined, result: string): SlackNote
   }
   if (detail === "Slack authorization expired. Try again." || (!detail && result === "expired")) return {
     title: tr("Slack 授权链接已失效"),
-    body: tr("授权没有在有效时间内完成，请重新开始。"),
+    body: tr("授权已超时，请重新发起。"),
     tone: "bad",
   }
   if (detail === "Slack authorization was not completed. Try again." || (!detail && result === "failed")) return {
-    title: tr("Slack 授权没有完成"),
+    title: tr("Slack 授权未完成"),
     body: tr("请重新开始授权。"),
     tone: "bad",
   }
   if (detail === "This Slack workspace is already connected to another Stevin organization. Uninstall Slack there first."
     || (!detail && result === "taken")) return {
-    title: tr("这个 Slack 工作区已连接到另一个 Stevin 组织"),
-    body: tr("请先在那个组织的 Slack 插件页卸载 Stevin，再回来添加。"),
+    title: tr("该 Slack 工作区已绑定到其他 Stevin 工作区"),
+    body: tr("请先在对应工作区的 Slack 插件页卸载 Stevin，再返回此处添加。"),
     tone: "bad",
   }
   if (detail === "Reconnect the Slack workspace this organization already installed.") return {
-    title: tr("授权的不是原来的 Slack 工作区"),
+    title: tr("授权的 Slack 工作区不匹配"),
     body: tr("请用这个组织已经安装的那个 Slack 工作区重新授权。"),
     tone: "bad",
   }
   if (detail === "Could not complete Slack installation.") return {
-    title: tr("没能完成 Slack 安装"),
+    title: tr("Slack 安装未完成"),
     body: tr("请重新开始授权。"),
     tone: "bad",
   }
   if (detail === "Slack installation saved. Retry connecting the channel.") return {
     title: tr("Slack 已安装，但还没有连上"),
-    body: tr("点「添加」再试一次。"),
+    body: tr("请点击「添加」重试。"),
     tone: "bad",
   }
   if (detail === "Slack no longer accepts this installation. Connect Slack again.") return {
     title: tr("Slack 不再接受这次安装"),
-    body: tr("点「添加」重新授权。"),
+    body: tr("请点击「添加」重新授权。"),
     tone: "bad",
   }
   if (detail === "Slack no longer accepts this installation. Uninstall Slack, then add it again.") return {
@@ -137,7 +137,7 @@ const blockedProviderTitle = (blockedBy: string, providers: Provider[] = []): st
   return match ? localized(match).title : blockedBy
 }
 const blockedReasonFor = (p: Provider, providers?: Provider[]): string => p.blocked_by
-  ? tr("已经连了{0}，{1} 和{0}只能连一个。先断开{0}才能添加。", [blockedProviderTitle(p.blocked_by, providers), p.title])
+  ? tr("已接入 {0}，{1} 与 {0} 不可同时启用。请先断开 {0} 再添加。", [blockedProviderTitle(p.blocked_by, providers), p.title])
   : ""
 const label = (zh: string) => tr(zh)
 const yours = (p: Provider) => p.connected || (!!p.session && p.session.state !== "error" && p.session.state !== "done")
@@ -309,7 +309,7 @@ function LiveIntegration({ id }: { id: string }) {
   })
 
   if (query.error && !p) return (
-    <LoadError title={query.error instanceof ApiError && query.error.status === 404 ? tr("没有这个插件") : tr("插件加载失败")} error={query.error} />
+    <LoadError title={query.error instanceof ApiError && query.error.status === 404 ? tr("未找到该插件") : tr("插件加载失败")} error={query.error} />
   )
   if (!p) return <DetailSkeleton />
   const slack = id === "slack"
@@ -462,7 +462,7 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
   const copy = p.link_mode === "copy"
   const summary = p.id === "slack" ? slackPendingSummary(s.detail) : null
   const body = copy ? tr("把链接复制到地址栏打开，或用 Lark 扫码，确认一次；这里会自动更新。")
-    : p.id === "slack" ? <>{summary && <span className="block">{summary}</span>}{tr("卡住了可以重新开始，任何所有者都可以接管，之前的授权链接会失效。")}</>
+    : p.id === "slack" ? <>{summary && <span className="block">{summary}</span>}{tr("若授权流程无响应，可重新发起；任意工作区所有者均可接管，旧链接将自动失效。")}</>
     : tr("请在对应应用中确认；这里会自动更新。")
   const children = copy && <>
     <Input readOnly value={s.url ?? ""} onFocus={(e) => e.currentTarget.select()} className="w-full font-mono text-xs" aria-label={tr("验证链接")} />
@@ -623,11 +623,11 @@ function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, si
 }
 
 const PUBLISH: Record<string, { title: string; body: (v: string, step: string) => string }> = {
-  unpublished: { title: tr("目前仅你可见"), body: () => tr("应用已带着全部所需权限创建完成，但新建的飞书应用默认只有创建者能用。发布后，公司里的所有人都能搜到并与机器人对话。") },
+  unpublished: { title: tr("目前仅你可见"), body: () => tr("应用已携全部所需权限创建完成，但新建的飞书应用默认仅创建者可见。发布后，工作区内的所有成员均可搜索并与机器人对话。") },
   review_pending: { title: tr("已提交，等待管理员审核"), body: (v) => tr("版本 {0} 正在等待飞书管理员审核通过，在此之前只有你能使用机器人。请在开放平台审核通过后点击「重新检查」。", [v]) },
   unverified: { title: tr("发布结果未确认"), body: (v) => tr("版本 {0} 已提交，但飞书未确认它已上线。请重新检查，或到开放平台完成发布。", [v]) },
   failed: { title: tr("发布失败"), body: (_, step) => tr("飞书拒绝了「{0}」这一步。可以重试，或到开放平台把可用范围设为全部成员并发布一个版本。", [step]) },
-  live: { title: tr("已对全部成员开放"), body: (v) => tr("版本 {0} 已上线，公司里的所有人都能搜到并与机器人对话。", [v]) },
+  live: { title: tr("已对全部成员开放"), body: (v) => tr("版本 {0} 已上线，工作区内的所有成员均可搜索并与机器人对话。", [v]) },
 }
 
 function PublishBanner({ p, write, busy, onPublish }: { p: Provider; write: boolean; busy: boolean; onPublish: () => void }) {
@@ -646,10 +646,10 @@ function SsoBanner({ p, write, busy, onSetup }: { p: Provider; write: boolean; b
   const sso = p.sso!
   const brand = sso.brand === "lark" ? "Lark" : tr("飞书")
   const COPY: Record<string, [string, string]> = {
-    ready: [tr("已开通「用 {0} 登录」", [brand]), tr("公司里的所有人都能用 {0} 账号登录控制台，首次登录自动建立账号。", [brand])],
-    setup: [tr("「用 {0} 登录」尚未开通", [brand]), tr("这个应用是在登录功能上线之前接入的。现在开通：控制台会把登录回调写到应用上并钉定企业。早于登录权限创建的应用需要管理员先授予这些权限。")],
+    ready: [tr("已开通「用 {0} 登录」", [brand]), tr("工作区内的所有成员均可使用 {0} 账号登录控制台，首次登录将自动创建账号。", [brand])],
+    setup: [tr("「用 {0} 登录」尚未开通", [brand]), tr("该应用在登录功能上线前接入。开通后，控制台将自动配置登录回调地址并绑定当前企业。若应用创建早于登录权限上线，需由管理员先授予相关权限。")],
     pending: [tr("「用 {0} 登录」尚未就绪", [brand]), tr("配置登录在「{0}」这一步失败。早于登录权限创建的应用需要管理员先授予这些权限：点「授予登录权限」，管理员批准后再重试。", [sso.error ?? ""])],
-    manual: [tr("「用 {0} 登录」还差一步", [brand]), tr("企业已钉定。Lark 没有配置登录回调的接口，请到开放平台「安全设置」添加下面这个重定向 URL，再回来确认。确认后登录页才会出现按钮。")],
+    manual: [tr("「用 {0} 登录」还差一步", [brand]), tr("已绑定所属企业。Lark 暂不支持自动配置登录回调，请前往开放平台「安全设置」添加下方重定向 URL，完成后返回确认，登录页即会显示对应入口。")],
   }
   const [title, body] = COPY[sso.state] ?? COPY.setup
   const ready = sso.state === "ready"
@@ -876,7 +876,7 @@ function Tools({ p, write }: { p: Provider; write: boolean }) {
             <Tabs value={filter} onValueChange={setFilter} className={cn("min-w-0", found && "@max-[34rem]:hidden")}>
               <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <TabsTrigger value="on" aria-controls={undefined} className="gap-1.5 px-3">{tr("已启用")}<span className={COUNT}>{on.size}</span></TabsTrigger>
-                <TabsTrigger value="off" aria-controls={undefined} className="gap-1.5 px-3">{tr("未启用")}<span className={COUNT}>{all.length - on.size}</span></TabsTrigger>
+                <TabsTrigger value="off" aria-controls={undefined} className="gap-1.5 px-3">{tr("已停用")}<span className={COUNT}>{all.length - on.size}</span></TabsTrigger>
                 <TabsTrigger value="all" aria-controls={undefined} className="gap-1.5 px-3">{tr("全部")}<span className={COUNT}>{all.length}</span></TabsTrigger>
               </TabsList>
             </Tabs>
