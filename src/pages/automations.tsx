@@ -5,7 +5,7 @@ import { RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { byName, InlineEmpty, ItemCard, ItemFacts, ItemGrid, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { useState } from "react"
-import { ArrowUpRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
+import { ArrowRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type React from "react"
 import { toast } from "@/lib/toast"
@@ -22,7 +22,7 @@ import { InputGroup, InputGroupAddon } from "@/components/ui/input-group"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
-import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel, PanelRow, Prop, Section, DetailHead, EditActions, HeadIcon, HeadMore, openDetail } from "@/components/detail"
+import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel, PanelRow, Prop, Section, DetailHead, EditActions, HeadMore, openDetail } from "@/components/detail"
 import { FilterSelect, PAGE_SIZE } from "@/components/page-table"
 import { pageSpan } from "@/lib/paging"
 import { TopBar } from "@/components/top-bar"
@@ -459,11 +459,13 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
         { value: "available", label: tr("可添加|自动化"), count: catalog.length },
       ]}>
         {/* 🔍 and ⇅, then 新建自动化, on the segments' line at its right end. */}
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
-          {view === "added" && <RunStripHelp />}
-        </ListIcons>
+        {!(view === "added" && !items.length) && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.name)} />
+            {view === "added" && <RunStripHelp />}
+          </ListIcons>
+        )}
         <Button aria-label={tr("新建自动化")} onClick={() => { navigate("automations/new") }}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>
       </ListToolbar>
       {view === "added" && !items.length ? empty : !paged.rows.length ? (tools.searching ? <NoMatch>{tr("没有与「{0}」匹配的自动化", [tools.q.trim()])}</NoMatch> : <SegmentEmpty />) : (
@@ -485,7 +487,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
             <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)}
               media={<span className={cn(!a.enabled && "opacity-60 grayscale")}><LogoTile><Icon /></LogoTile></span>}
               title={<span className={cn(!a.enabled && "text-muted-foreground")}>{a.name}</span>}
-              meta={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : ` · ${tr("已停用")}`}`}
+              meta={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : ` · ${tr("已停用|自动化")}`}`}
               status={<ItemFacts>
                 <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></span>
               </ItemFacts>}
@@ -549,6 +551,7 @@ function NewAutomation({ onCreate }: { onCreate: (d: Draft) => void }) {
 // and what it does, as a quote.
 function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: Automation; onToggle: (on: boolean) => void; onSave: (p: Partial<Automation>) => void; onCancel: () => void; onDuplicate: () => void }) {
   const [confirm, setConfirm] = useState(false)
+  const [confirmRun, setConfirmRun] = useState(false)
   const [edit, setEdit] = useState<Draft | null>(null)
   const set = (p: Partial<Draft>) => setEdit((d) => d && { ...d, ...p })
   const [base, setBase] = useState("")
@@ -593,15 +596,15 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         editTitle={edit ? { value: edit.name, onChange: (v) => set({ name: v }), label: tr("名称"), invalid: !edit.name.trim() } : undefined}
         // As the console's skill and plugin pages: who made it · its triggers · when it changed
         // on one grey line; its state as a pill, then 立即运行 and ⋯ (编辑, 停用 / 启用 are in it).
-        status={edit ? undefined : a.enabled ? { tone: "ok", label: tr("运行中") } : { tone: "idle", label: tr("已停用") }}
+        status={edit ? undefined : a.enabled ? { tone: "ok", label: tr("运行中") } : { tone: "idle", label: tr("已停用|自动化") }}
         meta={<>
           {!a.lastOk && <span className="text-destructive">{tr("上次失败 · {0}", [brief(a.last)])}</span>}
           <span>{ts.length > 1 ? tr("{0} 个触发条件", [ts.length]) : TRIGGER_LABEL[a.trigger]}</span>
           <span>{tr("{0}更新", [dayOf(new Date(TODAY[0], TODAY[1], Math.min(TODAY[2], a.id - 20 + (a.id % 5))), false)])}</span>
         </>}
-        actions={edit ? undefined : <>
-          <HeadIcon label={tr("立即运行")} onClick={run}><Play /></HeadIcon>
+        actions={edit ? undefined : (
           <HeadMore>
+              <DropdownMenuItem onSelect={() => setConfirmRun(true)}><Play />{tr("立即运行")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={startEdit}><Pencil />{tr("编辑")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={onDuplicate}><Copy />{tr("复制一份")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onToggle(!a.enabled)}>{a.enabled ? <CirclePause /> : <CirclePlay />}{a.enabled ? tr("停用") : tr("启用")}</DropdownMenuItem>
@@ -609,7 +612,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}><Trash2 />{tr("删除")}</DropdownMenuItem>
           </HeadMore>
-        </>}
+        )}
       />
 
       {/* Edit mode: the page becomes the same form as 新建自动化; the run history steps aside
@@ -626,7 +629,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       {tab === "runs" ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground tabular-nums">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length]) : tr("尚无运行记录")}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length.toLocaleString()]) : tr("尚无运行记录")}</span>
             <span className="ml-auto flex items-center gap-2">
               {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
                 options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
@@ -701,7 +704,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         </Facts>
       }>
         {!a.lastOk && <InfoPanel tone="bad" title={tr("上次运行失败")} body={tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。")}
-          actions={failedTask && <a href={`/activity/${failedTask.id}`} className={ICON_LINK}>{tr("查看对话")}<ArrowUpRight /></a>} />}
+          actions={failedTask && <a href={`/activity/${failedTask.id}`} className={ICON_LINK}>{tr("查看对话")}<ArrowRight /></a>} />}
         {/* What it does opens the page, as a skill's 做什么 and a plugin's 简介. */}
         <p className="max-w-3xl text-sm leading-6 whitespace-pre-line [overflow-wrap:anywhere]">{a.goal}</p>
         <Section title={tr("触发条件")} hint={ts.length > 1 ? tr("满足任意一个就运行") : undefined}>
@@ -718,7 +721,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         </Section>
         <Section title={chart === "runs" ? tr("运行情况") : tr("用量")}
           hint={chart === "runs"
-            ? total ? tr("{0} · {1} 次 · 成功率 {2}%", [rangeLabel, total, okRate]) : tr("{0}没有运行", [rangeLabel])
+            ? total ? tr("{0} · {1} 次 · 成功率 {2}%", [rangeLabel, total.toLocaleString(), okRate]) : tr("{0}没有运行", [rangeLabel])
             : tr("{0} · {1} 积分 · 平均每次 {2}", [rangeLabel, credits.toLocaleString(), total ? Math.round(credits / total) : 0])}
           action={<span className="flex items-center gap-2">
             <Tabs value={chart} onValueChange={setChart}>
@@ -761,6 +764,19 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       )}
       </>
       )}
+
+      <AlertDialog open={confirmRun} onOpenChange={setConfirmRun}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("立即运行")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("运行一次「{0}」，结果照常发送。", [a.name])}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction onClick={run}>{tr("运行")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>

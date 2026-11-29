@@ -4,7 +4,7 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
@@ -186,7 +186,7 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
 const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
 
 export function ActivityPage({ sub }: { sub?: string }) {
-  const { live, can } = useSession()
+  const { live, can, visible } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
   const [legacyFilter, setLegacyFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
@@ -468,33 +468,35 @@ export function ActivityPage({ sub }: { sub?: string }) {
       )}
 
       <div className="flex flex-col gap-3">
-        <ListToolbar loading={live && !feed.data}>
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
-            <ListFilterSort
-              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
-              menus={[{
-                label: tr("状态|筛选"),
-                values: statuses,
-                options: filterOptions,
-                onValuesChange: setStatuses,
-                isDefault: statuses.length === 0,
-              }]}
-              toggles={[{
-                label: tr("自动化|筛选"),
-                checked: automationsOnly,
-                onCheckedChange: setAutomationsOnly,
-              }]}
-              onClear={clearTaskFilters}
-            />
-          </ListIcons>
-          {mayCreate && <Tooltip>
-            <TooltipTrigger asChild>
-              <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
-            </TooltipTrigger>
-            <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
-          </Tooltip>}
-        </ListToolbar>
+        {((live && !feed.data) || total > 0) && (
+          <ListToolbar loading={live && !feed.data}>
+            <ListIcons>
+              <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+              <ListFilterSort
+                sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
+                menus={[{
+                  label: tr("状态|筛选"),
+                  values: statuses,
+                  options: filterOptions,
+                  onValuesChange: setStatuses,
+                  isDefault: statuses.length === 0,
+                }]}
+                toggles={[{
+                  label: tr("自动化|筛选"),
+                  checked: automationsOnly,
+                  onCheckedChange: setAutomationsOnly,
+                }]}
+                onClear={clearTaskFilters}
+              />
+            </ListIcons>
+            {mayCreate && <Tooltip>
+              <TooltipTrigger asChild>
+                <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
+              </TooltipTrigger>
+              <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
+            </Tooltip>}
+          </ListToolbar>
+        )}
 
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (
@@ -511,7 +513,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           <PageEmpty title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
             {mayCreate && <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>}
-            <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+            {visible("live") && <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("和 Stevin 聊聊")}</a></Button>}
           </div>
         </PageEmpty>
         ) : !tools.rows.length ? (tools.searching ? (
@@ -574,7 +576,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                       <TableRow className={cn(NESTED, "h-10! hover:bg-transparent")}>
                         {/* Two columns on a phone, three above: the cell spans two and the third is the status's, which a phone hides. */}
                         <TableCell colSpan={2} className="py-0 sm:pl-18! max-sm:pl-13!">
-                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
+                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowRight className="size-3.5" /></a>
                         </TableCell>
                         <TableCell aria-hidden="true" className="hidden py-0 sm:table-cell" />
                       </TableRow>
@@ -698,7 +700,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     <Prop label={tr("来源")}>
                       {/* The list has no source column: the automation that fired the task is opened from here. */}
                       <a href={`/automations/${taskOpen.automation}`} className={cn(ICON_LINK, "rounded-sm focus-visible:outline-1 focus-visible:outline-info-border")}>
-                        <span className="truncate">{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span><ArrowUpRight />
+                        <span className="truncate">{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span><ArrowRight />
                       </a>
                     </Prop>
                   ) : <>
@@ -716,7 +718,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto -ml-2.5 max-sm:w-full max-sm:justify-start" asChild>
-                  <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowRight data-icon="inline-end" /></a>
                 </Button>
               )}
               {taskOpen.status === "review" ? (

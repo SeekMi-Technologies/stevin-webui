@@ -4,7 +4,7 @@ import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import { toast } from "@/lib/toast"
 import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
+import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -53,19 +53,21 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-          <ListFilterSort
-            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((l: LibItem) => l.name), onValueChange: tools.setSort }}
-            menus={[
-              { label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 },
-              { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
-            ]}
-            onClear={clearLibraryFilters}
-          />
-        </ListIcons>
-      </ListToolbar>
+      {all.length > 0 && (
+        <ListToolbar>
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+            <ListFilterSort
+              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((l: LibItem) => l.name), onValueChange: tools.setSort }}
+              menus={[
+                { label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 },
+                { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
+              ]}
+              onClear={clearLibraryFilters}
+            />
+          </ListIcons>
+        </ListToolbar>
+      )}
 
       {all.length === 0 ? (
         <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
@@ -250,7 +252,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Section title={tr("版本")} hint={tr("{0} 个", [2])}>
             <Panel role="list">
               <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v2</span><Written text={l.created} className="text-xs text-muted-foreground tabular-nums" /><FactTag className="ml-auto bg-background">{tr("当前")}</FactTag></PanelRow>
-              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><Written text={tr("10月20日 09:12")} className="text-xs text-muted-foreground tabular-nums" /><a href={`/library/${l.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowUpRight /></a></PanelRow>
+              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><Written text={tr("10月20日 09:12")} className="text-xs text-muted-foreground tabular-nums" /><a href={`/library/${l.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowRight /></a></PanelRow>
             </Panel>
           </Section>
         </DetailGrid>

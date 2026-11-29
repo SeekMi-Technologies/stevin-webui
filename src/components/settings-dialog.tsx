@@ -8,7 +8,7 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Briefcase, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Pencil, Search, Sparkle, Sun, User, X } from "lucide-react"
+import { Briefcase, Building2, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Pencil, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
 
@@ -46,22 +46,32 @@ import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
 // `find` is what a section holds, so the search reaches a setting by its own name.
-const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
-  [
-    { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
-    { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")] },
-    { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
-    { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
-  ],
-  [
-    { id: "appearance", label: tr("外观"), icon: Sun, find: [tr("主题"), tr("语言")] },
-    { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
-    { id: "identities", label: tr("聊天身份"), icon: MessageCircle, find: [tr("飞书"), "WhatsApp", tr("电话")] },
-  ],
-  [
-    { id: "voice", label: tr("通话设置"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
-    { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")] },
-  ],
+const GROUPS: {
+  id: "personal" | "workspace"
+  label: string
+  items: { id: SectionId; label: string; icon: typeof User; find: string[]; orgWide?: boolean }[]
+}[] = [
+  {
+    id: "personal",
+    label: tr("个人"),
+    items: [
+      { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
+      { id: "appearance", label: tr("外观"), icon: Sun, find: [tr("主题"), tr("语言")] },
+      { id: "identities", label: tr("聊天身份"), icon: MessageCircle, find: [tr("飞书"), "WhatsApp", tr("电话")] },
+      { id: "voice", label: tr("通话设置"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
+    ],
+  },
+  {
+    id: "workspace",
+    label: tr("工作区"),
+    items: [
+      { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")], orgWide: true },
+      { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")], orgWide: true },
+      { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")], orgWide: true },
+      { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
+      { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
+    ],
+  },
 ]
 
 const MODELS = ["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"]
@@ -125,8 +135,11 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
   const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? live && can("models:write") : !live || s.id !== "models" || !!account.data?.models.choices.length
-  const groups = GROUPS.map((g) => g.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase())))).filter((g) => g.length)
-  const current = GROUPS.flat().find((s) => s.id === section)!
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase()))),
+  })).filter((g) => g.items.length)
+  const current = GROUPS.flatMap((g) => g.items).find((s) => s.id === section)!
   const canShowSection = shown(current)
   const loadingSection = live && section === "models" && account.isPending
 
@@ -155,10 +168,11 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
             </InputGroup>
             <div className="flex flex-col gap-2 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
-                <React.Fragment key={i}>
-                  {i > 0 && <Separator className="mx-2.5 w-auto! max-md:hidden" />}
+                <React.Fragment key={g.id}>
+                  {i > 0 && <Separator className="mx-2.5 my-1 w-auto! max-md:hidden" />}
                   <div className="flex flex-col gap-0.5 max-md:contents">
-                    {g.map((s) => (
+                    <p className="px-2.5 pt-1 pb-0.5 text-[11px] font-medium text-muted-foreground max-md:hidden">{g.label}</p>
+                    {g.items.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
                         className={cn("h-8 justify-start gap-2 px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-accent font-medium text-foreground")}>
                         <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-[18px]" />{s.label}
@@ -173,6 +187,12 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>
             <div className="flex flex-col gap-10 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
+              {current.orgWide && canShowSection && !loadingSection && (
+                <div className="-mb-4 flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                  <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{tr("工作区级配置：此处的修改将对全工作区成员生效。")}</span>
+                </div>
+              )}
               {loadingSection ? <SettingsSkeleton /> : !canShowSection
                 ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限查看这里。")}</p>
                 : live && LIVE_SECTIONS.includes(section)
@@ -307,7 +327,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   const session = React.useContext(EditContext)!
   if (id === "account") return <>
     <Block title={tr("个人资料")}>
-      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1)}</AvatarFallback></Avatar></SettingRow>
+      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
       {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />

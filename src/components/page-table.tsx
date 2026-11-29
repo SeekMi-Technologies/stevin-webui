@@ -99,7 +99,7 @@ export function LogoTile({ children, className, size = "default", framed = false
       "rounded-lg after:rounded-[inherit] after:mix-blend-normal",
       framed
         ? "bg-background after:border-border dark:bg-background dark:after:border-border"
-        : "bg-[#f5f5f4] after:border-black/10 dark:bg-[#0f0f0e] dark:after:border-white/10 has-[[data-logo]]:bg-transparent! has-[[data-logo]]:after:border-transparent!",
+        : "bg-muted after:border-border has-[[data-logo]]:bg-transparent! has-[[data-logo]]:after:border-transparent!",
       size === "sm" ? "size-6 rounded-md" : size === "lg" ? "size-12 rounded-xl" : "size-9", className)}><AvatarFallback className={cn("rounded-[inherit] bg-transparent font-medium text-muted-foreground", size === "sm" ? "text-xs [&_svg:not([data-logo])]:size-3.5" : size === "lg" ? "text-base [&_svg:not([data-logo])]:size-5" : "text-sm [&_svg:not([data-logo])]:size-4")}>{children}</AvatarFallback></Avatar>
   )
 }
@@ -359,9 +359,9 @@ export function ItemCard({ media, title, desc, meta, onOpen, action, menu, onInt
         {meta && <div className="truncate text-xs text-muted-foreground">{meta}</div>}
       </div>
       {(action || menu) && <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
-        {action && <div className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+        {action && <div className={cn("transition-opacity", action.disabledReason ? "opacity-45" : "opacity-75 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100")}>
           <IconTip label={action.disabledReason ?? action.label}>
-            <Button size="icon" variant="secondary" className="size-8 rounded-lg" aria-label={action.label}
+            <Button size="icon" variant="secondary" className={cn("size-8 rounded-lg", action.disabledReason && "cursor-not-allowed")} aria-label={action.label}
               aria-disabled={action.disabledReason ? "true" : undefined} data-disabled={action.disabledReason ? "" : undefined}
               disabled={action.disabledReason ? undefined : action.pending}
               onClick={(e) => { e.stopPropagation(); if (!action.disabledReason) action.onClick() }}>
@@ -423,15 +423,10 @@ export function RowMenu({ items: given, label = tr("更多操作") }: { items: R
   )
 }
 
-// A list's own buttons (search, filter, sort, 新建…): at the right end of the segments' line; on a
-// phone or a tablet, where they would wrap to a line of their own, in the top bar instead. Lists
-// without segments use the top bar at every width.
-const NARROW = "(max-width: 1023px)"
-const onNarrow = (on: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener("change", on); return () => m.removeEventListener("change", on) }
-export function ListActions({ children, titleRow = false }: { children: React.ReactNode; titleRow?: boolean }) {
-  const narrow = React.useSyncExternalStore(onNarrow, () => window.matchMedia(NARROW).matches, () => false)
-  if (titleRow || narrow) return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
-  return <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 has-[[data-slot=input-group]]:flex-nowrap [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink">{children}</div>
+// A list's own buttons (search, filter, sort, 新建…): always anchored in the top PageHeader bar
+// so primary actions and search stay in a consistent visual position across every list page.
+export function ListActions({ children }: { children: React.ReactNode; titleRow?: boolean }) {
+  return <TopBar slot="actions"><div className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-slot=input-group]]:min-w-0 [&_[data-slot=input-group]]:shrink max-sm:has-[[data-slot=input-group]]:[&>*:not(:has([data-slot=input-group]))]:hidden">{children}</div></TopBar>
 }
 
 // The segments' line and a segment's count. Beside an open sidebar (an iPad held sideways) the

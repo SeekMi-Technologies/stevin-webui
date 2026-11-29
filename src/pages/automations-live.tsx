@@ -11,7 +11,7 @@ import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCir
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "@/lib/toast"
 
-import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadIcon, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
@@ -97,24 +97,26 @@ function LiveAutomationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
-          <ListFilterSort
-            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
-            menus={[{
-              label: tr("触发方式"),
-              values: kinds,
-              options: filterOptions,
-              onValuesChange: setKinds,
-              isDefault: kinds.length === 0,
-            }]}
-            onClear={() => setKinds([])}
-          />
-          <RunStripHelp />
-        </ListIcons>
-        {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
-      </ListToolbar>
+      {(!list.data || items.length > 0) && (
+        <ListToolbar loading={!list.data}>
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
+            <ListFilterSort
+              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
+              menus={[{
+                label: tr("触发方式"),
+                values: kinds,
+                options: filterOptions,
+                onValuesChange: setKinds,
+                isDefault: kinds.length === 0,
+              }]}
+              onClear={() => setKinds([])}
+            />
+            <RunStripHelp />
+          </ListIcons>
+          {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
+        </ListToolbar>
+      )}
       {!list.data ? <ListSkeleton meta="w-32" /> : items.length === 0 ? (
         <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按时间或事件自动做事：在这里新建，或在聊天里告诉它。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
@@ -269,15 +271,15 @@ function LiveAutomation({ id }: { id: string }) {
         title={a.title}
         meta={<><span>{KIND_LABEL[kindOf(a)] ?? tr("自动化")}</span><span title={a.last_run_at ? whenExact(a.last_run_at) : undefined}>{a.last_run_at ? tr("上次运行 {0}", [when(a.last_run_at)]) : tr("还没运行过")}</span></>}
         status={a.stalled ? { tone: "warn", label: tr("已停止触发") } : { tone: "ok", label: tr("运行中") }}
-        actions={a.can_write ? <>
-          <HeadIcon label={tr("立即运行")} onClick={() => setRunning(true)}><Play /></HeadIcon>
+        actions={a.can_write ? (
           <HeadMore>
+            <DropdownMenuItem onSelect={() => setRunning(true)}><Play />{tr("立即运行")}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate(`automations/${a.id}/edit`)}><Pencil />{tr("编辑")}</DropdownMenuItem>
             {a.address && a.triggers.some((t) => t.type === "custom") && <DropdownMenuItem onSelect={() => setRotating(true)}><KeyRound />{tr("更换密钥")}</DropdownMenuItem>}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => setCancelling(true)}><Trash2 />{tr("删除")}</DropdownMenuItem>
           </HeadMore>
-        </> : undefined}
+        ) : undefined}
       />
       {/* 概况 is what it does, when, and how it has gone; 运行记录 is every run. */}
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
@@ -373,7 +375,7 @@ function LiveAutomation({ id }: { id: string }) {
             </div>
           </Section>
         )}
-        <Section title={tr("运行情况")} hint={!events.data ? tr("加载中") : [tr("近 {0} 天", [events.data.window_days]), stats?.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires, stats.success_rate]) : tr("{0} 次", [stats.fires]) : tr("还没运行过")].join(" · ")}
+        <Section title={tr("运行情况")} hint={!events.data ? tr("加载中") : [tr("近 {0} 天", [events.data.window_days]), stats?.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires.toLocaleString(), stats.success_rate]) : tr("{0} 次", [stats.fires.toLocaleString()]) : tr("还没运行过")].join(" · ")}
           action={paged.total > 0 ? <Button variant="ghost" size="sm" className="-mr-2 text-muted-foreground" onClick={() => setTab("runs")}>{tr("运行记录")}<ChevronRight data-icon="inline-end" /></Button> : undefined}>
           <Panel className="py-4">
             {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p> : !events.data ? <Skeleton className="h-36 w-full" /> : (

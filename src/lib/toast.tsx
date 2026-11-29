@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { toast as sonner, type ExternalToast } from "sonner"
 import type { ReactNode } from "react"
 
@@ -34,7 +34,7 @@ const createToast = (
           className={cn(ICON_LINK, "shrink-0 text-[13px] rounded-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border")}
           onClick={() => { link.onClick(); if (id !== undefined) sonner.dismiss(id) }}
         >
-          {link.label}<ArrowUpRight aria-hidden />
+          {link.label}<ArrowRight aria-hidden />
         </button>
       </span>
     )

@@ -2,15 +2,15 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Button } from "@/components/ui/button"
 import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { useMemo, useState } from "react"
-import { ArrowUpRight, ChevronRight, CirclePause, CirclePlay, Copy, Eye, FileText, Lightbulb, Power, RefreshCw, ShieldCheck } from "lucide-react"
+import { ArrowRight, Blocks, Calendar, ChevronRight, CirclePause, CirclePlay, Code2, Copy, Eye, FileText, Globe, Lightbulb, Mail, MessageSquare, Power, Presentation, RefreshCw, ShieldCheck, Sparkles, Table2, Users } from "lucide-react"
 import { TopBar } from "@/components/top-bar"
-import { Switch } from "@/components/ui/switch"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { toast } from "@/lib/toast"
 
 import { mcpCatalog, mcpInstalled, people, skills as seed } from "@/data"
 import { announceSaved, DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
-import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { MenuSelect } from "@/components/menu-select"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { tr } from "@/i18n"
 import { dayOf } from "@/lib/time"
@@ -20,7 +20,24 @@ import { DemoCustomMcpDialog } from "@/pages/mcps"
 import { CustomizeNav, demoCustomizeCounts, scrollToAvailableWhenReady } from "@/components/customize"
 import { navigate } from "@/lib/router"
 import { FilesEditor, LiveSkillsPage, type Ref } from "@/pages/skills-live"
+import { skillDisplayTitle, skillIconKind, type SkillIconKind } from "@/lib/skills"
 import { useSession } from "@/session"
+
+const SKILL_ICON: Record<SkillIconKind, typeof Lightbulb> = {
+  contacts: Users,
+  mail: Mail,
+  chat: MessageSquare,
+  slides: Presentation,
+  doc: FileText,
+  table: Table2,
+  code: Code2,
+  calendar: Calendar,
+  web: Globe,
+  media: Sparkles,
+  personal: Sparkles,
+  team: Blocks,
+  default: Lightbulb,
+}
 
 export function SkillsPage({ sub }: { sub?: string }) {
   const { live } = useSession()
@@ -66,8 +83,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
       ? <Button variant="ghost" size="sm" onClick={() => setExpanded((state) => ({ ...state, [section]: !state[section] }))}>{expanded[section] ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
       {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
         const owner = s.owner ? people.find((p) => p.email === s.owner)?.name ?? s.owner : ""
-        const meta = s.title ? `${s.name} · ${s.what}` : s.what
-        return <ItemRow key={s.id} media={<LogoTile><Lightbulb /></LogoTile>} title={s.title || s.name}
+        const displayTitle = skillDisplayTitle(s.title, s.name)
+        const meta = displayTitle !== s.name ? `${s.name} · ${s.what}` : s.what
+        const Icon = SKILL_ICON[skillIconKind(s.name, section)]
+        return <ItemRow key={s.id} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
           {...stated(s.on ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${owner} · ${meta}` : meta)}
           onOpen={() => openDetail("skills", s.id)} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("skills", s.id) },
@@ -81,8 +100,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
     <div className="flex flex-col gap-4">
       <ListToolbar primary={<CustomizeNav current="skills" counts={navCounts} />}>
         <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.title || k.name)} />
+          {(teamRows.length > 0 || mineRows.length > 0 || tools.searching) && <>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((k: Skill) => k.title || k.name)} />
+          </>}
           <IconTip label={tr("同步仓库")}>
             <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} onClick={() => toast.promise(new Promise((r) => setTimeout(r, 1200)), { loading: tr("正在同步技能仓库…"), success: tr("已同步，技能都是最新的"), error: tr("同步失败") })}>
               <RefreshCw />
@@ -93,10 +114,10 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
       </ListToolbar>
       {tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
-          {renderSection("team", tr("团队技能"), teamRows)}
+          {renderSection("team", tr("团队技能|分组"), teamRows)}
           {mineRows.length ? renderSection("mine", tr("我的技能"), mineRows) : !tools.searching && (
             <ListSection id="mine" title={tr("我的技能")} count={0}>
-              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowUpRight /></button></p>
+              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowRight /></button></p>
             </ListSection>
           )}
           {renderSection("others", tr("成员的技能"), othersRows)}
@@ -149,30 +170,44 @@ function NewSkill({ taken, onCreate }: { taken: string[]; onCreate: (k: Skill) =
     const files = refs.filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), text: f.text }))
     guard.commit(() => onCreate({ id: n, name: n, on: true, perms: 0, refs: files.length, what: what.trim(), access: [], doc, team, files }))
   }
+  const nameInvalid = (tried || !!n) && (!NAME.test(n) || taken.includes(n))
   return (
     <div className="flex flex-col gap-6">
-      <DetailHead
-        media={<Lightbulb />}
-        title={n}
-        editTitle={{ value: name, onChange: setName, label: tr("名称"), placeholder: "my-skill", invalid: (tried || !!n) && (!NAME.test(n) || taken.includes(n)) }}
-        meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
-      />
       <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => { navigate("skills") })} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
-      <FieldGroup className="gap-6">
+      <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
+        <Facts>
+          <Field>
+            <FieldLabel>{tr("可见范围")}</FieldLabel>
+            <MenuSelect
+              value={team ? "team" : "mine"}
+              onValueChange={(v) => setTeam(v === "team")}
+              label={tr("可见范围")}
+              className="w-full"
+              options={[
+                { value: "mine", label: tr("个人技能") },
+                { value: "team", label: tr("团队技能") },
+              ]}
+            />
+            <FieldDescription className="text-xs">
+              {team ? tr("工作区所有成员均可使用。") : tr("仅你自己可使用。")}
+            </FieldDescription>
+          </Field>
+        </Facts>
+      }>
+        <DetailHead
+          title={n || tr("新建技能")}
+          editTitle={{ value: name, onChange: setName, label: tr("技能名称"), showLabel: true, placeholder: "my-skill", invalid: nameInvalid, field: true }}
+          meta={<span>{tr("小写字母、数字和 -，最多 24 个字符")}</span>}
+        />
         <Field className="min-w-0" data-invalid={tried && !what.trim() || undefined}>
           <FieldLabel htmlFor="k-what">{tr("做什么")}</FieldLabel>
-          <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="min-h-16" />
+          <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="max-h-96 min-h-24" />
           {tried && !what.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
         </Field>
-        <Field orientation="horizontal">
-          <FieldContent>
-            <FieldLabel htmlFor="k-team">{tr("团队技能")}</FieldLabel>
-            <FieldDescription>{tr("启用后，工作区所有成员均可使用；未启用时仅你可使用。")}</FieldDescription>
-          </FieldContent>
-          <Switch id="k-team" checked={team} onCheckedChange={setTeam} />
-        </Field>
-      </FieldGroup>
-      <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} />
+        <Section title={tr("文件")}>
+          <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} bleed={false} />
+        </Section>
+      </DetailGrid>
     </div>
   )
 }
@@ -219,15 +254,8 @@ function SkillDetail({ s, onToggle, onSave, onDuplicate }: { s: Skill; onToggle:
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件") }]} />
       {tab === "files" ? (
         <div className="flex flex-col gap-3">
-          <FilesEditor key={opened ?? ""} main={draft.doc} onMain={(doc) => setEdit({ ...draft, doc })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading bottomOffset={dirty ? 88 : 0} />
-          {dirty && <div role="status" className="sticky bottom-4 z-20 flex items-center gap-3 rounded-2xl border bg-background px-4 py-3 sm:gap-4 sm:px-5">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("有未保存的修改")}</p>
-              <p className="truncate text-xs text-muted-foreground max-sm:hidden">{tr("保存后成为新版本并立即生效。")}</p>
-            </div>
-            <Button variant="secondary" onClick={() => guard.discard(() => setEdit(null))}>{tr("放弃修改")}</Button>
-            <Button onClick={saveEdit}>{tr("保存")}</Button>
-          </div>}
+          {dirty && <TopBar slot="actions"><EditActions saveLabel={tr("保存")} onCancel={() => guard.discard(() => setEdit(null))} onSave={saveEdit} /></TopBar>}
+          <FilesEditor key={opened ?? ""} main={draft.doc} onMain={(doc) => setEdit({ ...draft, doc })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading />
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>

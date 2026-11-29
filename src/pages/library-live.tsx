@@ -5,7 +5,7 @@
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
+import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
@@ -95,19 +95,21 @@ function LiveLibraryList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-          <ListFilterSort
-            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: Listed) => nameOf(a)), onValueChange: tools.setSort }}
-            menus={[
-              ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
-              { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
-            ]}
-            onClear={clearLibraryFilters}
-          />
-        </ListIcons>
-      </ListToolbar>
+      {(!list.data || all.length > 0) && (
+        <ListToolbar loading={!list.data}>
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+            <ListFilterSort
+              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: Listed) => nameOf(a)), onValueChange: tools.setSort }}
+              menus={[
+                ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
+                { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
+              ]}
+              onClear={clearLibraryFilters}
+            />
+          </ListIcons>
+        </ListToolbar>
+      )}
       {!list.data ? <ListSkeleton meta={null} /> : all.length === 0 ? (
         <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
       ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
@@ -255,7 +257,7 @@ function LiveArtifact({ id }: { id: string }) {
               <span className="font-mono text-xs">v{v.version}</span>
               <When value={v.created} className="text-xs text-muted-foreground tabular-nums" />
               {v.id === a.id ? <FactTag className="ml-auto bg-background">{tr("当前")}</FactTag>
-                : <a href={`/library/${v.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowUpRight /></a>}
+                : <a href={`/library/${v.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowRight /></a>}
             </PanelRow>)}
           </Panel>
         </Section>}
