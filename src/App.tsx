@@ -230,7 +230,8 @@ function AppSidebar({ route }: { route: string }) {
     ? Math.max(0, Math.ceil(((usage.data ? new Date(`${usage.data.period_end.slice(0, 10)}T00:00:00`).getTime() : now) - now) / 86_400_000))
     : Math.max(0, 31 - daily.length)
   const showQuota = !live || !!usage.data
-  const planKey = (me.plan_name ?? usage.data?.plan_name ?? "").trim().toLowerCase()
+  const planName = usage.data?.plan_name ?? me.plan_name
+  const planKey = (planName ?? "").trim().toLowerCase()
   const showUpgradePlan = (!live || !!usage.data) && planKey !== "max"
   return (
     <Sidebar collapsible="icon">
@@ -287,9 +288,9 @@ function AppSidebar({ route }: { route: string }) {
                   <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
                   <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-[13px] font-medium text-foreground">{displayName}</span>
-                    {me.plan_name && (
+                    {planName && (
                       <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                        <span aria-hidden="true" className="mr-1">·</span>{planLabel(me.plan_name)}
+                        <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
                       </span>
                     )}
                     <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />

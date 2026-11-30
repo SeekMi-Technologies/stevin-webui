@@ -5,7 +5,7 @@ import ts from "typescript"
 
 const source = await readFile(new URL("../src/lib/billing-return.ts", import.meta.url), "utf8")
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } })
-const { parseBillingReturn, stripBillingReturnParams, hasPlanChanged, PENDING_TTL_MS } = await import(
+const { checkoutSessionId, parseBillingReturn, settleBillingReturn, stripBillingReturnParams, hasPlanChanged, PENDING_TTL_MS } = await import(
   "data:text/javascript;base64," + Buffer.from(outputText).toString("base64"),
 )
 
@@ -50,4 +50,35 @@ test("hasPlanChanged detects confirmed upgrades and ignores unchanged plans", ()
   assert.equal(hasPlanChanged("free", "max"), true)
   assert.equal(hasPlanChanged("free", "free", "pro"), false)
   assert.equal(hasPlanChanged(undefined, "free"), false)
+  assert.equal(hasPlanChanged("free", "pro", "max"), false)
+  assert.equal(hasPlanChanged("max", "Max", "max"), false)
+})
+
+test("the shared usage result immediately confirms the target, even after timeout or reload", () => {
+  const now = 1_700_000_000_000
+  const signal = parseBillingReturn("", { action: "portal", fromPlan: "pro", targetTier: "max", startedAt: now }, now)
+  for (const status of ["confirming", "timeout"]) {
+    const state = { status, signal }
+    assert.equal(settleBillingReturn(state, undefined, false), state)
+    assert.equal(settleBillingReturn(state, "pro", true), state)
+    assert.equal(settleBillingReturn(state, "free", true), state)
+    assert.deepEqual(settleBillingReturn(state, "Max", false), { status: "confirmed", plan: "Max" })
+  }
+})
+
+test("an untargeted portal visit waits for a fresh read and settles without a false success", () => {
+  const state = { status: "confirming", signal: { kind: "portal_return", fromPlan: "max" } }
+  assert.equal(settleBillingReturn(state, "max", false), state)
+  assert.deepEqual(settleBillingReturn(state, "max", true), { status: "idle" })
+  assert.deepEqual(settleBillingReturn(state, "pro", true), { status: "confirmed", plan: "pro" })
+})
+
+test("all usage observers preserve Checkout session IDs on billing routes only", () => {
+  const search = "?checkout=success&session_id=cs_test_123"
+  for (const path of ["/usage", "/settings/usage", "/settings/plans"]) {
+    assert.equal(checkoutSessionId(path, search), "cs_test_123")
+    assert.equal(checkoutSessionId(path, "?checkout=cancel&session_id=cs_test_123"), undefined)
+    assert.equal(checkoutSessionId(path, stripBillingReturnParams(`/usage${search}`).slice("/usage".length)), undefined)
+  }
+  assert.equal(checkoutSessionId("/activity", search), undefined)
 })

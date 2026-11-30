@@ -7,6 +7,8 @@ export const PENDING_BILLING_KEY = "stevin:billing-pending"
 export const PENDING_TTL_MS = 30 * 60_000
 export const CONFIRM_POLL_MS = 1_500
 export const CONFIRM_TIMEOUT_MS = 15_000
+export const BACKGROUND_POLL_MS = 5_000
+export const BACKGROUND_CHECK_MS = 60_000
 
 const RETURN_PARAMS = ["checkout", "session_id", "portal", "billing", "canceled"] as const
 
@@ -21,6 +23,26 @@ export type BillingReturnSignal =
   | { kind: "checkout_success"; sessionId?: string; fromPlan?: string; targetTier?: string }
   | { kind: "checkout_cancel" }
   | { kind: "portal_return"; fromPlan?: string; targetTier?: string }
+
+export type BillingReturnState =
+  | { status: "idle" }
+  | { status: "canceled" }
+  | { status: "confirming" | "timeout"; signal: Exclude<BillingReturnSignal, { kind: "checkout_cancel" }> }
+  | { status: "confirmed"; plan: string }
+
+export function settleBillingReturn(state: BillingReturnState, plan: string | undefined, fetchedAfterMount: boolean): BillingReturnState {
+  if (state.status !== "confirming" && state.status !== "timeout") return state
+  const { signal } = state
+  if (plan && hasPlanChanged(signal.fromPlan, plan, signal.targetTier)) return { status: "confirmed", plan }
+  if (fetchedAfterMount && signal.kind === "portal_return" && !signal.targetTier) return { status: "idle" }
+  return state
+}
+
+export function checkoutSessionId(path: string, search: string): string | undefined {
+  if (path !== "/usage" && path !== "/settings/usage" && path !== "/settings/plans") return
+  const signal = parseBillingReturn(search, null)
+  if (signal?.kind === "checkout_success") return signal.sessionId
+}
 
 export function normalizePlan(plan: string | null | undefined): string {
   return (plan ?? "").trim().toLowerCase()
@@ -81,10 +103,9 @@ export function hasPlanChanged(fromPlan: string | undefined, currentPlan: string
   const cur = normalizePlan(currentPlan)
   if (!cur) return false
   const target = normalizePlan(targetTier)
-  if (target && cur === target) return true
+  if (target) return cur === target && cur !== normalizePlan(fromPlan)
   const prev = normalizePlan(fromPlan)
-  if (prev && cur !== prev) return true
-  return false
+  return !!prev && cur !== prev
 }
 
 export function savePendingBilling(pending: PendingBilling): void {
