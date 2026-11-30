@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw } from "lucide-react"
+import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
@@ -11,10 +11,10 @@ import { Progress } from "@/components/ui/progress"
 import { byModel, daily, demoPlans } from "@/data"
 import { tr } from "@/i18n"
 import { toast } from "@/lib/toast"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, errorText } from "@/lib/api"
-import { BILLING_PLANS_KEY, BILLING_USAGE_KEY, fetchUsageFresh, planLabel, syncBillingQueries, useUsage, type Plans } from "@/lib/billing"
-import { clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, hasPlanChanged, parseBillingReturn, readPendingBilling, savePendingBilling, stripBillingReturnParams, type BillingReturnSignal } from "@/lib/billing-return"
+import { BILLING_PLANS_KEY, planLabel, useUsage, type Plans } from "@/lib/billing"
+import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
 import { openSettings } from "@/lib/settings-route"
 import { dayOf } from "@/lib/time"
 import type { Account } from "@/lib/account"
@@ -77,134 +77,108 @@ export function PlanPage() {
 // A billing day has no time of day: the date alone.
 const day = (iso: string) => dayOf(new Date(`${iso.slice(0, 10)}T00:00:00`), false)
 
-type BillingReturnState =
-  | { status: "idle" }
-  | { status: "canceled" }
-  | { status: "confirming"; signal: Extract<BillingReturnSignal, { kind: "checkout_success" | "portal_return" }> }
-  | { status: "confirmed"; plan: string }
-  | { status: "timeout"; signal: Extract<BillingReturnSignal, { kind: "checkout_success" | "portal_return" }> }
-
 function useBillingReturn() {
-  const { live, can } = useSession()
-  const client = useQueryClient()
+  const { can } = useSession()
+  const canReadUsage = can("usage:read")
   const [state, setState] = React.useState<BillingReturnState>(() => {
-    if (!live) return { status: "idle" }
+    if (!canReadUsage) return { status: "idle" }
     const signal = parseBillingReturn(window.location.search, readPendingBilling())
     if (!signal) return { status: "idle" }
     if (signal.kind === "checkout_cancel") return { status: "canceled" }
     return { status: "confirming", signal }
   })
+  const pending = state.status === "confirming" || state.status === "timeout"
+  const signal = pending ? state.signal : null
+  const usage = useUsage()
+  const nextState = settleBillingReturn(state, usage.data?.plan_name, usage.isSuccess && usage.isFetchedAfterMount)
+  if (nextState !== state) setState(nextState)
 
-  // Strip return query parameters so a manual refresh doesn't replay confirmation.
+  // Keep the return URL while pending so a reload doesn't lose the Checkout session ID.
   React.useEffect(() => {
-    if (!live) return
+    if (pending || !canReadUsage) return
     const nextHref = stripBillingReturnParams(window.location.href)
     if (nextHref !== window.location.href) {
       history.replaceState(history.state, "", nextHref)
     }
-    if (state.status === "canceled") clearPendingBilling()
-  }, [live, state.status])
+    clearPendingBilling()
+  }, [canReadUsage, pending])
 
+  const { refetch } = usage
   React.useEffect(() => {
-    if (!live || !can("usage:read") || state.status !== "confirming") return
-    const { signal } = state
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const deadline = Date.now() + CONFIRM_TIMEOUT_MS
-
-    const poll = async () => {
-      try {
-        const next = await fetchUsageFresh(signal.kind === "checkout_success" ? signal.sessionId : undefined)
-        if (cancelled) return
-        client.setQueryData(BILLING_USAGE_KEY, next)
-        if (hasPlanChanged(signal.fromPlan, next.plan_name, signal.targetTier)) {
-          clearPendingBilling()
-          await syncBillingQueries(client, next.plan_name)
-          if (!cancelled) setState({ status: "confirmed", plan: next.plan_name })
-          return
-        }
-        // Portal home visits without a specific target tier: sync once and return quietly.
-        if (signal.kind === "portal_return" && !signal.targetTier) {
-          clearPendingBilling()
-          await syncBillingQueries(client, next.plan_name)
-          if (!cancelled) setState({ status: "idle" })
-          return
-        }
-      } catch {
-        // Keep retrying within the short confirmation window before surfacing timeout.
-      }
-      if (cancelled) return
-      if (Date.now() >= deadline) {
-        await syncBillingQueries(client)
-        if (!cancelled) setState({ status: "timeout", signal })
-        return
-      }
-      timer = setTimeout(() => { void poll() }, CONFIRM_POLL_MS)
-    }
-
-    void poll()
+    if (!canReadUsage || !signal) return
+    const confirming = state.status === "confirming"
+    const poll = () => { void refetch({ cancelRefetch: false }) }
+    if (confirming) poll()
+    const interval = setInterval(poll, confirming ? CONFIRM_POLL_MS : BACKGROUND_POLL_MS)
+    const timer = setTimeout(() => {
+      clearInterval(interval)
+      if (confirming) setState((current) => current.status === "confirming" ? { status: "timeout", signal } : current)
+    }, confirming ? CONFIRM_TIMEOUT_MS : BACKGROUND_CHECK_MS)
     return () => {
-      cancelled = true
-      if (timer) clearTimeout(timer)
+      clearInterval(interval)
+      clearTimeout(timer)
     }
-  }, [live, can, state, client])
+  }, [canReadUsage, refetch, signal, state.status])
 
   const retry = React.useCallback(() => {
     setState((prev) => (prev.status === "timeout" ? { status: "confirming", signal: prev.signal } : prev))
   }, [])
 
   const dismiss = React.useCallback(() => {
-    clearPendingBilling()
     setState({ status: "idle" })
   }, [])
 
-  return { state, confirming: state.status === "confirming", retry, dismiss }
+  return { usage, state, confirming: state.status === "confirming", retry, dismiss }
 }
 
 function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingReturnState; onRetry: () => void; onDismiss: () => void }) {
   if (state.status === "idle") return null
   if (state.status === "confirming") {
     const label = state.signal.kind === "checkout_success"
-      ? tr("正在确认付款并同步套餐…")
-      : tr("正在同步最新套餐状态…")
+      ? tr("正在确认付款并更新套餐…")
+      : tr("正在更新套餐状态…")
     return (
-      <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-foreground">
-        <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+      <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-lg border border-info-border/45 bg-info-soft/65 px-3.5 py-2.5 text-sm font-medium text-info dark:bg-info-soft/50">
+        <Loader2 className="size-4 shrink-0 animate-spin text-info" aria-hidden="true" />
         <span>{label}</span>
       </div>
     )
   }
   if (state.status === "confirmed") {
     return (
-      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-foreground">
+      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-success/30 bg-success-soft/80 px-3.5 py-2.5 text-sm font-medium text-success dark:bg-success-soft/60">
         <span className="flex items-center gap-2.5">
-          <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          <span>{tr("套餐已更新为 {0}", [planLabel(state.plan)])}</span>
+          <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
+          <span>{tr("已切换至 {0} 套餐", [planLabel(state.plan)])}</span>
         </span>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={onDismiss}>{tr("知道了")}</Button>
+        <Button variant="ghost" size="icon-xs" className="text-success/75 hover:bg-success/10 hover:text-success" aria-label={tr("关闭")} onClick={onDismiss}>
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
       </div>
     )
   }
   if (state.status === "canceled") {
     return (
-      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground">
+      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/65 px-3.5 py-2.5 text-sm text-foreground">
         <span className="flex items-center gap-2.5">
-          <Info className="size-4 shrink-0" aria-hidden="true" />
+          <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span>{tr("已取消付款，当前套餐未变更。")}</span>
         </span>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onDismiss}>{tr("知道了")}</Button>
+        <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" aria-label={tr("关闭")} onClick={onDismiss}>
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
       </div>
     )
   }
   return (
-    <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-foreground">
+    <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/35 bg-warning-soft/85 px-3.5 py-2.5 text-sm font-medium text-warning dark:bg-warning-soft/60">
       <span className="flex items-center gap-2.5">
-        <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span>{tr("付款可能仍在处理中，暂未收到最新套餐状态。")}</span>
+        <Clock className="size-4 shrink-0 text-warning" aria-hidden="true" />
+        <span>{tr("付款仍在处理中，页面会自动继续检测。")}</span>
       </span>
-      <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={onRetry}>
+      <Button variant="outline" size="sm" className="h-7 gap-1.5 border-warning/35 bg-background/85 text-xs font-medium text-foreground hover:bg-background" onClick={onRetry}>
         <RefreshCw className="size-3.5" aria-hidden="true" />
-        {tr("立即重试")}
+        {tr("重新检测")}
       </Button>
     </div>
   )
@@ -213,20 +187,24 @@ function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingRetu
 // Core's period: what is used of what is included, each day, each model.
 function LiveUsage() {
   const { can } = useSession()
-  const usage = useUsage()
   const billingReturn = useBillingReturn()
+  const { usage } = billingReturn
+  const banner = <BillingReturnBanner state={billingReturn.state} onRetry={billingReturn.retry} onDismiss={billingReturn.dismiss} />
   // Core bills by model id; the names people know are in the account's model list (shared with
   // the settings sections, and empty below models:write, where the id is all there is).
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account") })
   const named = (id: string) => account.data?.models.choices.find((c) => c.id === id)?.display_name ?? id
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
-  if (usage.error) return <p className="text-sm text-destructive">{errorText(usage.error)}</p>
   const u = usage.data
   if (!u) return (
-    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-7 w-40" /><Skeleton className="h-2 w-full rounded-full" /><Skeleton className="h-3 w-56" /></div>
-      <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-40 w-full rounded-xl" /></div>
-      <div className="flex flex-col gap-3">{[0, 1, 2].map((i) => <div key={i} className="flex items-center justify-between gap-4"><Skeleton className="h-3.5 w-40" /><Skeleton className="h-3.5 w-16" /></div>)}</div>
+    <div className="flex flex-col gap-6">
+      {banner}
+      {usage.error ? <p className="text-sm text-destructive">{errorText(usage.error)}</p> :
+        <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
+          <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-7 w-40" /><Skeleton className="h-2 w-full rounded-full" /><Skeleton className="h-3 w-56" /></div>
+          <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-40 w-full rounded-xl" /></div>
+          <div className="flex flex-col gap-3">{[0, 1, 2].map((i) => <div key={i} className="flex items-center justify-between gap-4"><Skeleton className="h-3.5 w-40" /><Skeleton className="h-3.5 w-16" /></div>)}</div>
+        </div>}
     </div>
   )
   const pct = Math.round(u.percent)
@@ -234,7 +212,7 @@ function LiveUsage() {
   const top = u.by_model[0]
   return (
     <div className="flex flex-col gap-6">
-      <BillingReturnBanner state={billingReturn.state} onRetry={billingReturn.retry} onDismiss={billingReturn.dismiss} />
+      {banner}
       <Panel className="flex flex-col gap-3 py-4">
         <PanelHead action={<span className="text-xs text-muted-foreground">{day(u.period_start)} – {day(u.period_end)}</span>}>{tr("本计费周期")}<Badge variant="info">{planLabel(u.plan_name)}</Badge></PanelHead>
           <div className="flex items-baseline justify-between">
@@ -271,9 +249,17 @@ function LiveUsage() {
 // Changing plans leaves for Stripe and returns to /usage or /settings/plans.
 function LivePlan() {
   const { can } = useSession()
-  const usage = useUsage()
   const billingReturn = useBillingReturn()
+  const { usage } = billingReturn
+  const banner = <BillingReturnBanner state={billingReturn.state} onRetry={billingReturn.retry} onDismiss={billingReturn.dismiss} />
   const plans = useQuery({ queryKey: BILLING_PLANS_KEY, queryFn: () => api<Plans>("/api/billing/plans"), enabled: can("usage:read") })
+  const usagePlan = normalizePlan(usage.data?.plan_name)
+  const cardsPlan = normalizePlan(plans.data?.plan_name)
+  const { refetch: refetchPlans } = plans
+  React.useEffect(() => {
+    if (usagePlan && cardsPlan && usagePlan !== cardsPlan) void refetchPlans()
+  }, [usagePlan, cardsPlan, refetchPlans])
+  const currentPlans = usagePlan === cardsPlan ? plans.data : undefined
   const pay = useMutation({
     mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
     onSuccess: (r, vars) => {
@@ -283,33 +269,35 @@ function LivePlan() {
     onError: (e) => toast.error(errorText(e)),
   })
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
-  if (usage.error) return <p className="text-sm text-destructive">{errorText(usage.error)}</p>
-  if (plans.error) return <p className="text-sm text-destructive">{errorText(plans.error)}</p>
   const u = usage.data
-  if (!u || plans.isLoading) return <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>
-  const billing = !!plans.data?.billing_enabled && can("billing:write")
+  if (!u) return <div className="flex flex-col gap-6">{banner}{usage.error ? <p className="text-sm text-destructive">{errorText(usage.error)}</p> : <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>}</div>
+  const billing = !!currentPlans?.billing_enabled && can("billing:write")
   const busy = pay.isPending || billingReturn.confirming
   return (
     <div className="flex flex-col gap-6">
-      <BillingReturnBanner state={billingReturn.state} onRetry={billingReturn.retry} onDismiss={billingReturn.dismiss} />
+      {banner}
       <Panel className="flex flex-col gap-1 py-4">
         <PanelHead action={<>
-            {billing && plans.data?.manageable && <Button variant="outline" size="sm" disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
+            {billing && currentPlans?.manageable && <Button variant="outline" size="sm" disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
         </>}>{planLabel(u.plan_name)}<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
         <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
-        {plans.data?.scheduled_plan && plans.data.scheduled_effective_at && (
-          <p className="text-xs text-muted-foreground">{tr("将于 {0} 切换为 {1}", [day(plans.data.scheduled_effective_at), planLabel(plans.data.scheduled_plan)])}</p>
+        {currentPlans?.scheduled_plan && currentPlans.scheduled_effective_at && (
+          <p className="text-xs text-muted-foreground">{tr("将于 {0} 切换为 {1}", [day(currentPlans.scheduled_effective_at), planLabel(currentPlans.scheduled_plan)])}</p>
         )}
       </Panel>
-      {plans.data && plans.data.plans.length > 0 && <div className="flex flex-col gap-2">
+      {!currentPlans && (plans.error
+        ? <p className="text-sm text-destructive">{errorText(plans.error)}</p>
+        : plans.isFetching ? <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>
+        : <Button className="self-start" variant="outline" size="sm" onClick={() => void refetchPlans()}>{tr("立即重试")}</Button>)}
+      {currentPlans && currentPlans.plans.length > 0 && <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
         <PlanCards
-          plans={plans.data.plans}
+          plans={currentPlans.plans}
           onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name }) : undefined}
           disabled={busy}
         />
       </div>}
-      {plans.data && !plans.data.billing_enabled && <p className="text-xs text-muted-foreground">{tr("这个工作区没有接入在线支付；更换套餐请联系我们。")}</p>}
+      {currentPlans && !currentPlans.billing_enabled && <p className="text-xs text-muted-foreground">{tr("这个工作区没有接入在线支付；更换套餐请联系我们。")}</p>}
     </div>
   )
 }
