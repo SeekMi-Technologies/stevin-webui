@@ -62,6 +62,19 @@ export type Provider = {
 
 export type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
 
+export function usesAppInstall(p: Pick<Provider, "private_connect" | "kind" | "form" | "link_mode">): boolean {
+  return p.private_connect === true && p.kind === "toolkit" && !p.form?.length && p.link_mode !== "copy"
+}
+
+export function installedAppLabel(info: Provider["info"]): string {
+  if (!info.account) return tr("已连接")
+  const account = tr("已连接：{0}", [info.account])
+  const count = info.repo_count
+  return count != null && /^\d+$/.test(String(count))
+    ? tr("{0} · 已授权 {1} 个仓库", [account, String(count)])
+    : account
+}
+
 export function canManageConnection(p: Pick<Provider, "id" | "private_connect">, can: (permission: string) => boolean, role: string): boolean {
   return can("integrations:write") && (p.private_connect === true
     ? can("integrations:install")

@@ -36,12 +36,20 @@ export function managedMcpLabel(owner: string): string {
   return owner === "github" ? tr("由 GitHub App 管理") : tr("由 {0} 管理", [owner])
 }
 
+export function managedMcpPlugin(owner: string | null | undefined): { route: string; label: string } | null {
+  return owner ? {
+    route: `integrations/${encodeURIComponent(owner)}`,
+    label: owner === "github" ? tr("前往 GitHub 插件管理") : tr("前往插件管理"),
+  } : null
+}
+
 export type McpDetail = {
   resource_id: string
   installed: boolean
   title: string
   summary: string
   source: string
+  managed_by?: string | null
   homepage: string
   logo: string
   logo_alt: string

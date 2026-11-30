@@ -6,15 +6,37 @@ import ts from "typescript"
 async function load(name) {
   const source = await readFile(new URL(`../src/lib/${name}.ts`, import.meta.url), "utf8")
   const { outputText } = ts.transpileModule(source
-    .replace('import { tr } from "@/i18n"', "const tr = (s) => s")
+    .replace('import { tr } from "@/i18n"', "const tr = (s, args = []) => s.replace(/\\{(\\d+)\\}/g, (match, i) => args[i] ?? match)")
     .replace('import { AuthApiError, restoreSession } from "@/lib/auth-api"', ""), {
     compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
   })
   return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
 }
-const { canManageConnection, connectRedirect } = await load("integrations")
-const { managedToolSelection, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
+const { canManageConnection, connectRedirect, installedAppLabel, usesAppInstall } = await load("integrations")
+const { managedMcpPlugin, managedToolSelection, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
 const { api, errorText } = await load("api")
+
+test("app installation is a card capability, not a change to legacy or channel connections", () => {
+  const install = { private_connect: true, kind: "toolkit", link_mode: "click" }
+  assert.equal(usesAppInstall(install), true)
+  assert.equal(usesAppInstall({ ...install, private_connect: undefined }), false)
+  assert.equal(usesAppInstall({ ...install, kind: "channel" }), false)
+  assert.equal(usesAppInstall({ ...install, form: ["app_id"] }), false)
+  assert.equal(usesAppInstall({ ...install, link_mode: "copy" }), false)
+})
+
+test("installed app summary uses the installation target and optional repository count", () => {
+  assert.equal(installedAppLabel({ account: "acme", repo_count: 3 }), "已连接：acme · 已授权 3 个仓库")
+  assert.equal(installedAppLabel({ account: "acme", repo_count: 0 }), "已连接：acme · 已授权 0 个仓库")
+  assert.equal(installedAppLabel({ account: "acme" }), "已连接：acme")
+  assert.equal(installedAppLabel({}), "已连接")
+})
+
+test("managed MCPs link to their owning plugin, not another MCP connection flow", () => {
+  assert.deepEqual(managedMcpPlugin("github"), { route: "integrations/github", label: "前往 GitHub 插件管理" })
+  assert.deepEqual(managedMcpPlugin("example"), { route: "integrations/example", label: "前往插件管理" })
+  assert.equal(managedMcpPlugin(null), null)
+})
 
 test("private connect uses the pending POST URL, without affecting old GitHub and Slack", () => {
   const url = "https://github.com/apps/demo/installations/new?state=synthetic"

@@ -26,7 +26,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
-import { ACCESS, managedMcpLabel, managedToolSelection, mcpNameFromUrl, mcpNote, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
+import { ACCESS, managedMcpLabel, managedMcpPlugin, managedToolSelection, mcpNameFromUrl, mcpNote, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
@@ -355,6 +355,23 @@ function LiveMcp({ id }: { id: string }) {
   )
   if (!m) return <DetailSkeleton />
   const s = mcpState(m.status, m.connected)
+  const plugin = managedMcpPlugin(m.managed_by)
+  if (m.managed_by && plugin) return (
+    <div className="flex flex-col gap-8">
+      <DetailHead
+        media={<LogoImg src={m.logo} size="lg" fallback={<Server />} />}
+        title={m.title}
+        meta={managedMcpLabel(m.managed_by)}
+        status={{ tone: s.tone, label: s.label }}
+        actions={<Button asChild><a href={urlOf(plugin.route)} onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          navigate(plugin.route)
+        }}>{plugin.label}<ArrowRight data-icon="inline-end" /></a></Button>}
+      />
+      {m.detail && <p className="text-sm text-muted-foreground">{m.detail}</p>}
+    </div>
+  )
   const enabled = m.status !== "disabled"
   const install = () => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })
   const headMoreItems = write && m.installed ? <>
