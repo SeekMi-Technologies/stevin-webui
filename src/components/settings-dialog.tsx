@@ -39,6 +39,7 @@ import { Written } from "@/components/when"
 import { lazyPage } from "@/lib/lazy-page"
 import { logout } from "@/lib/auth-api"
 import { api, ApiError, errorText } from "@/lib/api"
+import { integrationsListQuery } from "@/lib/customize-queries"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
 import { ROLE_LABEL, type Role } from "@/data"
@@ -57,7 +58,7 @@ const GROUPS: {
     items: [
       { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
       { id: "appearance", label: tr("外观"), icon: Sun, find: [tr("主题"), tr("语言")] },
-      { id: "identities", label: tr("聊天身份"), icon: MessageCircle, find: [tr("飞书"), "WhatsApp", tr("电话")] },
+      { id: "identities", label: tr("聊天身份"), icon: MessageCircle, find: [tr("飞书"), "Lark", "Slack", "WhatsApp", tr("电话")] },
       { id: "voice", label: tr("通话设置"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
     ],
   },
@@ -76,7 +77,7 @@ const GROUPS: {
 
 const MODELS = ["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"]
 const MODEL_ROLES = [
-  { id: "front", label: tr("对话模型"), desc: tr("用于飞书和实时对话中的即时回复。"), v: "gpt-5.1-mini" },
+  { id: "front", label: tr("对话模型"), desc: tr("用于聊天渠道和实时对话中的即时回复。"), v: "gpt-5.1-mini" },
   { id: "task", label: tr("后台任务模型"), desc: tr("用于后台任务及审批通过后的执行。"), v: "gpt-5.1" },
   { id: "auto", label: tr("自动化模型"), desc: tr("用于按计划时间或事件触发的自动化。"), v: "gpt-5.1" },
 ]
@@ -392,6 +393,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
   const { me, can } = useSession()
   const session = React.useContext(EditContext)!
   const queries = useQueryClient()
+  const integrationsQuery = useQuery({ ...integrationsListQuery, enabled: id === "identities" })
   const credentials = useMutation({
     mutationFn: (body: { email?: string; password?: string }) => api("/api/account/credentials", { method: "POST", body }),
     onSuccess: (_, body) => {
@@ -456,10 +458,18 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
   }
   if (id === "identities") {
     const ids = account.identities
+    const integrations = integrationsQuery.data?.integrations
+    const feishuConnected = integrations?.some((p) => p.id === "feishu" && p.connected)
+    const larkConnected = integrations?.some((p) => p.id === "lark" && p.connected)
+    const showFeishu = ids.feishu_available !== undefined
+      ? ids.feishu_available
+      : !!ids.feishu_open_id || (integrations ? !!(feishuConnected || larkConnected) : true)
+    const feishuLabel = larkConnected && !feishuConnected ? "Lark" : tr("飞书")
+    const hasAnyChannel = showFeishu || ids.slack_available || account.whatsapp_enabled || account.phone_enabled
     return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>
-      <SettingRow inline label={tr("飞书")} description={ids.feishu_open_id ? tr("已关联到你的飞书账号，在飞书里可以直接找 Stevin。") : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
+      {showFeishu && <SettingRow inline label={feishuLabel} description={ids.feishu_open_id ? tr("已关联到你的飞书账号，在飞书里可以直接找 Stevin。") : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
         {ids.feishu_open_id ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>}
-      </SettingRow>
+      </SettingRow>}
       {ids.slack_available && <SettingRow inline label="Slack">
         {ids.slack_linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <>
           <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>
@@ -469,6 +479,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       </SettingRow>}
       {account.whatsapp_enabled && <WhatsAppRow />}
       {account.phone_enabled && <PhoneRow />}
+      {!hasAnyChannel && <p className="py-3 text-sm text-muted-foreground">{tr("工作区尚未连接聊天渠道。")}</p>}
     </Block>
   }
   return null

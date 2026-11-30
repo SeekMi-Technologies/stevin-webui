@@ -27,7 +27,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
 import { api, errorText } from "@/lib/api"
-import type { CorePerson, Invited, PeopleView, SlackAccessRequest } from "@/lib/people"
+import { integrationsListQuery } from "@/lib/customize-queries"
+import type { CorePerson, Invited, PeopleView } from "@/lib/people"
 import { useSession } from "@/session"
 import { tr } from "@/i18n"
 import { LoadError } from "@/components/page-table"
@@ -356,6 +357,21 @@ export function PeoplePage() {
   const { live } = useSession()
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
+  const integrationsQuery = useQuery({ ...integrationsListQuery, enabled: live })
+  const integrations = integrationsQuery.data?.integrations
+  const hasFeishuOrLark = integrations ? integrations.some((p) => (p.id === "feishu" || p.id === "lark") && p.connected) : true
+  const hasSlack = !!integrations?.some((p) => p.id === "slack" && p.connected)
+  const showSync = live && !!view.data?.can_sync && hasFeishuOrLark
+  const showClaim = live && !!view.data?.can_claim && hasFeishuOrLark
+  const disableDescription = !live || !integrations
+    ? tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")
+    : hasFeishuOrLark && hasSlack
+      ? tr("立即退出控制台；在 Slack 中发消息会被忽略，飞书里仍可与 Stevin 对话；随时可再启用。")
+      : hasSlack
+        ? tr("立即退出控制台，在 Slack 中发消息也会被忽略；随时可再启用。")
+        : hasFeishuOrLark
+          ? tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")
+          : tr("立即退出控制台；随时可再启用。")
   const [inviting, setInviting] = useState(false)
   const inviteButton = useRef<HTMLButtonElement>(null)
   const [demoItems, setItems] = useState<Person[]>(() => seed.map((p, i) => ({ ...p, created: demoCreated(i), self: p.role === "owner" })))
@@ -511,7 +527,7 @@ export function PeoplePage() {
             : [{ label: tr("启用"), icon: UserCheck, onSelect: () => update(p.email, { account: "active" }) }]),
         ]
     // A record this viewer may claim as their own offers only that.
-    if (view.data?.can_claim && p.openId && p.account === "none") return [{ label: tr("这是我"), icon: Fingerprint, onSelect: () => write.mutate({ path: `/api/people/${p.id}/claim`, done: tr("已关联你的飞书身份") }) }]
+    if (showClaim && p.openId && p.account === "none") return [{ label: tr("这是我"), icon: Fingerprint, onSelect: () => write.mutate({ path: `/api/people/${p.id}/claim`, done: tr("已关联你的飞书身份") }) }]
     return [
       // WhatsApp, where core says this viewer may (people:whatsapp and the channel on):
       // a bound number is unbound before a new code can be sent.
@@ -555,7 +571,7 @@ export function PeoplePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {((live && !view.data) || items.length > 0 || (live && view.data?.can_sync)) && (
+      {((live && !view.data) || items.length > 0 || showSync) && (
         <ListToolbar loading={live && !view.data}>
           <ListIcons>
             {((live && !view.data) || items.length > 0) && <>
@@ -582,7 +598,7 @@ export function PeoplePage() {
               />
             </>}
             {/* 同步通讯录 is one of the list's icons, spaced as they are. */}
-            {live && view.data?.can_sync && <Tooltip>
+            {showSync && <Tooltip>
               <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("同步通讯录")} disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}</Button></TooltipTrigger>
               <TooltipContent>{tr("同步通讯录")}</TooltipContent>
             </Tooltip>}
@@ -611,10 +627,7 @@ export function PeoplePage() {
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground" onClick={clearMemberFilters}>{tr("清除筛选")}</Button>
         </div>
       )}
-      {live && view.data?.can_review_slack_access && <SlackAccessRequests />}
-
-
-      {live && view.data && view.data.can_claim && (
+      {showClaim && (
         <Alert>
           <Fingerprint />
           <AlertTitle>{tr("你的账号还没有关联飞书身份")}</AlertTitle>
@@ -734,7 +747,7 @@ export function PeoplePage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{disabling && tr("停用 {0} 的账号？", [disabling.name || disabling.email])}</AlertDialogTitle>
-            <AlertDialogDescription>{tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")}</AlertDialogDescription>
+            <AlertDialogDescription>{disableDescription}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
@@ -792,61 +805,5 @@ export function PeoplePage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  )
-}
-
-function SlackAccessRequests() {
-  const queries = useQueryClient()
-  const requests = useQuery({
-    queryKey: ["slack-access-requests"],
-    queryFn: () => api<{ requests: SlackAccessRequest[] }>("/api/people/slack-access-requests"),
-    refetchInterval: 30_000,
-  })
-  const [selected, select] = useState<SlackAccessRequest | null>(null)
-  const approve = useMutation({
-    mutationFn: (request: SlackAccessRequest) => api<{ email_sent: boolean }>(
-      `/api/people/slack-access-requests/${encodeURIComponent(request.subject)}/approve`, { method: "POST" },
-    ),
-    onSuccess: ({ email_sent }) => {
-      if (email_sent) toast.success(tr("已发送 Slack 成员邀请"))
-      else toast.warning(tr("已保存，但邮件未送达"), { description: tr("对方可以用 Slack 登录继续验证") })
-      select(null)
-      void queries.invalidateQueries({ queryKey: ["people"] })
-    },
-    onError: (error) => toast.error(errorText(error)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["slack-access-requests"] }),
-  })
-  if (requests.error && !requests.data) return <LoadError title={tr("Slack 申请加载失败")} error={requests.error} retry={() => void requests.refetch()} />
-  if (!requests.data?.requests.length) return null
-  return (
-    <section aria-labelledby="slack-access-title" className="rounded-xl border">
-      <h2 id="slack-access-title" className="px-4 pt-4 pb-2 text-sm font-medium">{tr("Slack 访问申请")}</h2>
-      <ul className="divide-y">
-        {requests.data.requests.map((request) => (
-          <li key={request.subject} className="flex items-center justify-between gap-4 px-4 py-3">
-            <div className="min-w-0 text-sm">
-              <p className="truncate font-medium">{request.name}</p>
-              <p className="truncate text-muted-foreground">{request.email}</p>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => select(request)}>{tr("批准并邀请")}</Button>
-          </li>
-        ))}
-      </ul>
-      <AlertDialog open={selected !== null} onOpenChange={(open) => { if (!open && !approve.isPending) select(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr("批准 Slack 成员邀请？")}</AlertDialogTitle>
-            <AlertDialogDescription>{tr("将邀请 {0} 成为普通成员。他们验证邮箱后才能在 Slack 使用 Stevin。", [selected?.email])}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={approve.isPending}>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction disabled={approve.isPending} onClick={(event) => {
-              event.preventDefault()
-              if (selected) approve.mutate(selected)
-            }}>{tr("批准并邀请")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
   )
 }
