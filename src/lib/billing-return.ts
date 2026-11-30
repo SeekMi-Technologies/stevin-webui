@@ -6,7 +6,7 @@
 export const PENDING_BILLING_KEY = "stevin:billing-pending"
 export const PENDING_TTL_MS = 30 * 60_000
 export const CONFIRM_POLL_MS = 1_500
-export const CONFIRM_TIMEOUT_MS = 15_000
+export const CONFIRM_TIMEOUT_MS = 60_000
 export const BACKGROUND_POLL_MS = 5_000
 export const BACKGROUND_CHECK_MS = 60_000
 
