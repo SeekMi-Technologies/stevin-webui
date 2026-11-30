@@ -6,7 +6,7 @@ export type ModelKind = "chat" | "task" | "automation"
 export type Account = {
   account: { id: string; email: string | null; name: string | null; open_id: string | null } | null
   must_change_password: boolean
-  identities: { feishu_open_id: string | null; slack_available: boolean; slack_linked: boolean }
+  identities: { feishu_open_id: string | null; feishu_available?: boolean; slack_available: boolean; slack_linked: boolean }
   whatsapp_enabled: boolean
   phone_enabled: boolean
   // Empty choices unless the caller holds models:write. null = the deployment default.
