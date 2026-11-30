@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, returnPath, routeOf, urlOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
 import { planLabel, useUsage } from "@/lib/billing"
+import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
@@ -145,7 +146,13 @@ function usePathRoute() {
     if (route !== canonical) history.replaceState(history.state, "", urlOf(canonical, location.search))
     return canonical
   }
-  const [route, setRoute] = useState(read)
+  const [route, setRoute] = useState(() => {
+    const route = read()
+    const back = billingReturnRoute(route, readPendingBilling())
+    if (!back) return route
+    history.replaceState(history.state, "", urlOf(back, location.search))
+    return back
+  })
   const current = useRef(route)
   const { dirty, request } = useNavigationGuard()
   useEffect(() => interceptLinks(), [])

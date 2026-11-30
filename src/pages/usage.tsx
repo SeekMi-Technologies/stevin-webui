@@ -254,7 +254,7 @@ function LiveUsage() {
   )
 }
 
-// Changing plans leaves for Stripe and returns to /usage or /settings/plans.
+// Changing plans leaves for Stripe; downgrades return to Plans, other actions return to Usage.
 function LivePlan() {
   const { can } = useSession()
   const billingReturn = useBillingReturn()
@@ -269,9 +269,9 @@ function LivePlan() {
   }, [usagePlan, cardsPlan, refetchPlans])
   const currentPlans = usagePlan === cardsPlan ? plans.data : undefined
   const pay = useMutation({
-    mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string; waitForPlan?: boolean }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
+    mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string; waitForPlan?: boolean; returnToPlans?: boolean }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
     onSuccess: (r, vars) => {
-      savePendingBilling({ action: vars.action, fromPlan: usage.data?.plan_name ?? "", targetTier: vars.waitForPlan ? vars.tier : undefined, startedAt: Date.now() })
+      savePendingBilling({ action: vars.action, fromPlan: usage.data?.plan_name ?? "", targetTier: vars.waitForPlan ? vars.tier : undefined, startedAt: Date.now(), returnTo: vars.returnToPlans ? "plans" : undefined })
       window.location.assign(r.url)
     },
     onError: (e, vars) => {
@@ -307,7 +307,7 @@ function LivePlan() {
         <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
         <PlanCards
           plans={currentPlans.plans}
-          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name, waitForPlan: p.state === "upgrade" }) : undefined}
+          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name, waitForPlan: p.state === "upgrade", returnToPlans: p.state === "downgrade" }) : undefined}
           disabled={busy}
         />
       </div>}

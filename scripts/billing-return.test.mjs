@@ -5,7 +5,7 @@ import ts from "typescript"
 
 const source = await readFile(new URL("../src/lib/billing-return.ts", import.meta.url), "utf8")
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } })
-const { checkoutSessionId, initialBillingReturnState, parseBillingReturn, settleBillingReturn, stripBillingReturnParams, hasPlanChanged, PENDING_TTL_MS } = await import(
+const { billingReturnRoute, checkoutSessionId, initialBillingReturnState, parseBillingReturn, settleBillingReturn, stripBillingReturnParams, hasPlanChanged, PENDING_TTL_MS } = await import(
   "data:text/javascript;base64," + Buffer.from(outputText).toString("base64"),
 )
 
@@ -53,6 +53,17 @@ test("hasPlanChanged detects confirmed upgrades and ignores unchanged plans", ()
   assert.equal(hasPlanChanged(undefined, "free"), false)
   assert.equal(hasPlanChanged("free", "pro", "max"), false)
   assert.equal(hasPlanChanged("max", "Max", "max"), false)
+})
+
+test("billingReturnRoute sends only a fresh marked downgrade from Usage to Plans", () => {
+  const now = 1_700_000_000_000
+  const pending = { action: "portal", fromPlan: "max", startedAt: now, returnTo: "plans" }
+  assert.equal(billingReturnRoute("settings/usage", pending, now), "settings/plans")
+  assert.equal(billingReturnRoute("settings/plans", pending, now), null)
+  assert.equal(billingReturnRoute("settings/usage", { action: "portal", fromPlan: "max", startedAt: now }, now), null)
+  assert.equal(billingReturnRoute("settings/usage", { ...pending, startedAt: now - PENDING_TTL_MS - 1 }, now), null)
+  assert.equal(billingReturnRoute("settings/usage", null, now), null)
+  assert.equal(billingReturnRoute("activity", pending, now), null)
 })
 
 test("an explicit Checkout signal confirms the target, even after timeout or reload", () => {
