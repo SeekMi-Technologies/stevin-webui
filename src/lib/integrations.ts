@@ -1,4 +1,5 @@
 import { tr } from "@/i18n"
+import type { McpDetail } from "@/lib/mcps"
 
 // GET /api/integrations[/{provider}] (core console/api.py _provider_status) and the shapes the
 // integration page reads from it. Writes: POST /api/{p}/connect|disconnect|publish|sso,
@@ -30,6 +31,9 @@ export type Provider = {
   description: string
   kind: "channel" | "toolkit" | string
   connectable: boolean
+  private_connect?: boolean
+  can_forget_installation?: boolean
+  mcp?: (McpDetail & { enabled_count: number }) | null
   disconnectable?: boolean
   link_mode: "click" | "copy"
   has_tool_catalog: boolean
@@ -57,6 +61,24 @@ export type Provider = {
 }
 
 export type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
+
+export function canManageConnection(p: Pick<Provider, "id" | "private_connect">, can: (permission: string) => boolean, role: string): boolean {
+  return can("integrations:write") && (p.private_connect === true
+    ? can("integrations:install")
+    : p.id !== "slack" || role === "owner")
+}
+
+export function connectRedirect(p: Pick<Provider, "id" | "private_connect">, session: ConnectSession): string | null {
+  if (session.state !== "pending" || !session.url || !(p.private_connect === true || p.id === "slack")) return null
+  try {
+    const url = new URL(session.url)
+    if (url.protocol !== "https:" || url.username || url.password) return null
+    if (p.id === "slack" && (url.origin !== "https://slack.com" || url.pathname !== "/oauth/v2/authorize")) return null
+    return url.href
+  } catch {
+    return null
+  }
+}
 
 // core static/app.js providerState: an errored attempt first, then connected (a channel only
 // once its bot runs), then an attempt in flight, else not connected.
