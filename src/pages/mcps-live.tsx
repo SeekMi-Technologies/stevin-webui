@@ -26,7 +26,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
-import { ACCESS, managedMcpLabel, managedMcpPlugin, managedToolSelection, mcpNameFromUrl, mcpNote, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
+import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, managedToolSelection, mcpNameFromUrl, mcpNote, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
@@ -225,9 +225,10 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
   const idBad = !!i && !VALID_MCP_NAME.test(i)
   const urlBad = !!u && !/^https:\/\//i.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
+  const [managedConflict, setManagedConflict] = React.useState<ReturnType<typeof managedMcpUrlConflict>>(null)
   // Closing with something written asks first, as leaving an automation's editor does.
   const guard = useNavigationGuard()
-  const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto"); setManagedConflict(null) } onOpenChange(v) }
   const close = (toAvailable = false) => {
     guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
     guard.request(() => { reset(false); if (toAvailable) (onBrowseAvailable ?? scrollToAvailable)() })
@@ -235,7 +236,11 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
   const register = useMutation({
     mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
     onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
-    onError: (e) => toast.error(errorText(e)),
+    onError: (e) => {
+      const conflict = e instanceof ApiError ? managedMcpUrlConflict(e.status, e.detail) : null
+      if (conflict) setManagedConflict(conflict)
+      else toast.error(errorText(e))
+    },
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
   return (
@@ -250,10 +255,20 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
           </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
-          <Field data-invalid={urlBad || undefined}>
+          <Field data-invalid={urlBad || !!managedConflict || undefined}>
             <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} aria-describedby={urlBad ? "m-url-error" : undefined} className="font-mono" />
-            {urlBad ? <FieldError id="m-url-error" className="text-xs">{tr("要以 https:// 开头的完整地址。")}</FieldError> : <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>}
+            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => { setUrl(e.target.value); setManagedConflict(null) }} disabled={register.isPending} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || !!managedConflict || undefined} aria-describedby={urlBad || managedConflict ? "m-url-error" : undefined} className="font-mono" />
+            {urlBad ? <FieldError id="m-url-error" className="text-xs">{tr("要以 https:// 开头的完整地址。")}</FieldError> : managedConflict
+              ? <FieldError id="m-url-error" className="text-xs">
+                {managedConflict.message}{" "}
+                <a className="underline" href={urlOf(managedConflict.route)} onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                  e.preventDefault()
+                  reset(false)
+                  navigate(managedConflict.route)
+                }}>{tr("前往插件管理")}</a>
+              </FieldError>
+              : <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>}
           </Field>
           <Field data-invalid={idBad || undefined}>
             <FieldLabel htmlFor="m-id">{tr("名称")}</FieldLabel>
@@ -289,7 +304,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
         <Alert><Info /><AlertDescription>{tr("请仅接入受信任的第三方服务器。Stevin 无法控制其提供的工具范围，也无法保证这些工具不会变更。")}</AlertDescription></Alert>
         <DialogFooter>
           <Button variant="secondary" onClick={() => close()}>{tr("取消")}</Button>
-          <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
+          <Button disabled={!ready || register.isPending || !!managedConflict} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

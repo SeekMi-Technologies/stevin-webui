@@ -43,6 +43,14 @@ export function managedMcpPlugin(owner: string | null | undefined): { route: str
   } : null
 }
 
+export function managedMcpUrlConflict(status: number, detail: unknown): { message: string; route: string } | null {
+  if (status !== 409 || !detail || typeof detail !== "object") return null
+  const { code, message, managed_by } = detail as Record<string, unknown>
+  if (code !== "managed_mcp_url" || typeof message !== "string" || !message.trim()
+    || typeof managed_by !== "string" || !/^[a-zA-Z0-9_-]+$/.test(managed_by)) return null
+  return { message, route: `integrations/${managed_by}` }
+}
+
 export type McpDetail = {
   resource_id: string
   installed: boolean

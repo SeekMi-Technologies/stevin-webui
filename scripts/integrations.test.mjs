@@ -13,7 +13,7 @@ async function load(name) {
   return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
 }
 const { canManageConnection, connectRedirect, installedAppLabel, usesAppInstall } = await load("integrations")
-const { managedMcpPlugin, managedToolSelection, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
+const { managedMcpPlugin, managedMcpUrlConflict, managedToolSelection, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
 const { api, errorText } = await load("api")
 
 test("app installation is a card capability, not a change to legacy or channel connections", () => {
@@ -36,6 +36,15 @@ test("managed MCPs link to their owning plugin, not another MCP connection flow"
   assert.deepEqual(managedMcpPlugin("github"), { route: "integrations/github", label: "前往 GitHub 插件管理" })
   assert.deepEqual(managedMcpPlugin("example"), { route: "integrations/example", label: "前往插件管理" })
   assert.equal(managedMcpPlugin(null), null)
+})
+
+test("duplicate managed MCP endpoints point to the plugin from the 409 detail", () => {
+  const message = "This MCP endpoint is managed by the Reports plugin."
+  const detail = { code: "managed_mcp_url", message, managed_by: "reports" }
+  assert.deepEqual(managedMcpUrlConflict(409, detail), { message, route: "integrations/reports" })
+  assert.equal(managedMcpUrlConflict(409, "different address"), null)
+  assert.equal(managedMcpUrlConflict(400, detail), null)
+  assert.equal(managedMcpUrlConflict(409, { ...detail, managed_by: ".." }), null)
 })
 
 test("private connect uses the pending POST URL, without affecting old GitHub and Slack", () => {
