@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw } from "lucide-react"
+import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
@@ -135,46 +135,50 @@ function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingRetu
   if (state.status === "idle") return null
   if (state.status === "confirming") {
     const label = state.signal.kind === "checkout_success"
-      ? tr("正在确认付款并同步套餐…")
-      : tr("正在同步最新套餐状态…")
+      ? tr("正在确认付款并更新套餐…")
+      : tr("正在更新套餐状态…")
     return (
-      <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-foreground">
-        <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+      <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-lg border border-info-border/45 bg-info-soft/65 px-3.5 py-2.5 text-sm font-medium text-info dark:bg-info-soft/50">
+        <Loader2 className="size-4 shrink-0 animate-spin text-info" aria-hidden="true" />
         <span>{label}</span>
       </div>
     )
   }
   if (state.status === "confirmed") {
     return (
-      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-foreground">
+      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-success/30 bg-success-soft/80 px-3.5 py-2.5 text-sm font-medium text-success dark:bg-success-soft/60">
         <span className="flex items-center gap-2.5">
-          <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          <span>{tr("套餐已更新为 {0}", [planLabel(state.plan)])}</span>
+          <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
+          <span>{tr("已切换至 {0} 套餐", [planLabel(state.plan)])}</span>
         </span>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={onDismiss}>{tr("知道了")}</Button>
+        <Button variant="ghost" size="icon-xs" className="text-success/75 hover:bg-success/10 hover:text-success" aria-label={tr("关闭")} onClick={onDismiss}>
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
       </div>
     )
   }
   if (state.status === "canceled") {
     return (
-      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground">
+      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/65 px-3.5 py-2.5 text-sm text-foreground">
         <span className="flex items-center gap-2.5">
-          <Info className="size-4 shrink-0" aria-hidden="true" />
+          <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span>{tr("已取消付款，当前套餐未变更。")}</span>
         </span>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onDismiss}>{tr("知道了")}</Button>
+        <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" aria-label={tr("关闭")} onClick={onDismiss}>
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
       </div>
     )
   }
   return (
-    <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-foreground">
+    <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/35 bg-warning-soft/85 px-3.5 py-2.5 text-sm font-medium text-warning dark:bg-warning-soft/60">
       <span className="flex items-center gap-2.5">
-        <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span>{tr("付款可能仍在处理中，暂未收到最新套餐状态。")}</span>
+        <Clock className="size-4 shrink-0 text-warning" aria-hidden="true" />
+        <span>{tr("付款仍在处理中，页面会自动继续检测。")}</span>
       </span>
-      <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={onRetry}>
+      <Button variant="outline" size="sm" className="h-7 gap-1.5 border-warning/35 bg-background/85 text-xs font-medium text-foreground hover:bg-background" onClick={onRetry}>
         <RefreshCw className="size-3.5" aria-hidden="true" />
-        {tr("立即重试")}
+        {tr("重新检测")}
       </Button>
     </div>
   )
