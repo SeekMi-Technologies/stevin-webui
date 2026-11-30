@@ -19,6 +19,7 @@ export type PendingBilling = {
   fromPlan: string
   targetTier?: string
   startedAt: number
+  returnTo?: "plans"
 }
 
 export type BillingReturnSignal =
@@ -31,6 +32,11 @@ export type BillingReturnState =
   | { status: "canceled" }
   | { status: "refreshing" | "confirming" | "timeout"; signal: Exclude<BillingReturnSignal, { kind: "checkout_cancel" }> }
   | { status: "confirmed"; plan: string }
+
+export function billingReturnRoute(route: string, pending: PendingBilling | null, now = Date.now()): string | null {
+  if (route !== "settings/usage") return null
+  return isFreshPending(pending, now) && pending.returnTo === "plans" ? "settings/plans" : null
+}
 
 export function initialBillingReturnState(signal: BillingReturnSignal | null): BillingReturnState {
   if (!signal) return { status: "idle" }
