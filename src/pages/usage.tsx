@@ -12,9 +12,9 @@ import { byModel, daily, demoPlans } from "@/data"
 import { tr } from "@/i18n"
 import { toast } from "@/lib/toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { api, errorText } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { BILLING_PLANS_KEY, planLabel, useUsage, type Plans } from "@/lib/billing"
-import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
+import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, initialBillingReturnState, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
 import { openSettings } from "@/lib/settings-route"
 import { dayOf } from "@/lib/time"
 import type { Account } from "@/lib/account"
@@ -80,17 +80,13 @@ const day = (iso: string) => dayOf(new Date(`${iso.slice(0, 10)}T00:00:00`), fal
 function useBillingReturn() {
   const { can } = useSession()
   const canReadUsage = can("usage:read")
-  const [state, setState] = React.useState<BillingReturnState>(() => {
-    if (!canReadUsage) return { status: "idle" }
-    const signal = parseBillingReturn(window.location.search, readPendingBilling())
-    if (!signal) return { status: "idle" }
-    if (signal.kind === "checkout_cancel") return { status: "canceled" }
-    return { status: "confirming", signal }
-  })
-  const pending = state.status === "confirming" || state.status === "timeout"
+  const [state, setState] = React.useState(() => initialBillingReturnState(
+    canReadUsage ? parseBillingReturn(window.location.search, readPendingBilling()) : null
+  ))
+  const pending = state.status === "refreshing" || state.status === "confirming" || state.status === "timeout"
   const signal = pending ? state.signal : null
   const usage = useUsage()
-  const nextState = settleBillingReturn(state, usage.data?.plan_name, usage.isSuccess && usage.isFetchedAfterMount)
+  const nextState = settleBillingReturn(state, usage.isSuccess ? usage.data.plan_name : undefined, usage.isFetchedAfterMount)
   if (nextState !== state) setState(nextState)
 
   // Keep the return URL while pending so a reload doesn't lose the Checkout session ID.
@@ -106,8 +102,12 @@ function useBillingReturn() {
   const { refetch } = usage
   React.useEffect(() => {
     if (!canReadUsage || !signal) return
-    const confirming = state.status === "confirming"
     const poll = () => { void refetch({ cancelRefetch: false }) }
+    if (state.status === "refreshing") {
+      poll()
+      return
+    }
+    const confirming = state.status === "confirming"
     if (confirming) poll()
     const interval = setInterval(poll, confirming ? CONFIRM_POLL_MS : BACKGROUND_POLL_MS)
     const timer = setTimeout(() => {
@@ -125,7 +125,6 @@ function useBillingReturn() {
   }, [])
 
   const dismiss = React.useCallback(() => {
-    clearPendingBilling()
     setState({ status: "idle" })
   }, [])
 
@@ -133,20 +132,15 @@ function useBillingReturn() {
 }
 
 function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingReturnState; onRetry: () => void; onDismiss: () => void }) {
-  if (state.status === "idle") return null
+  if (state.status === "idle" || state.status === "refreshing") return null
   if (state.status === "confirming") {
     const label = state.signal.kind === "checkout_success"
       ? tr("正在确认付款并更新套餐…")
       : tr("正在更新套餐状态…")
     return (
-      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-info-border/45 bg-info-soft/65 px-3.5 py-2.5 text-sm font-medium text-info dark:bg-info-soft/50">
-        <span className="flex items-center gap-2.5">
-          <Loader2 className="size-4 shrink-0 animate-spin text-info" aria-hidden="true" />
-          <span>{label}</span>
-        </span>
-        <Button variant="ghost" size="icon-xs" className="text-info/75 hover:bg-info/10 hover:text-info" aria-label={tr("关闭")} onClick={onDismiss}>
-          <X className="size-3.5" aria-hidden="true" />
-        </Button>
+      <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-lg border border-info-border/45 bg-info-soft/65 px-3.5 py-2.5 text-sm font-medium text-info dark:bg-info-soft/50">
+        <Loader2 className="size-4 shrink-0 animate-spin text-info" aria-hidden="true" />
+        <span>{label}</span>
       </div>
     )
   }
@@ -272,11 +266,12 @@ function LivePlan() {
       savePendingBilling({ action: vars.action, fromPlan: usage.data?.plan_name ?? "", targetTier: vars.waitForPlan ? vars.tier : undefined, startedAt: Date.now() })
       window.location.assign(r.url)
     },
-    onError: (e) => {
-      const msg = errorText(e)
-      toast.error(/already set to be canceled/i.test(msg)
+    onError: (e, vars) => {
+      const alreadyScheduled = vars.action === "portal" && vars.tier === "free"
+        && e instanceof ApiError && e.status === 400 && /already set to be canceled at period end/i.test(e.message)
+      toast.error(alreadyScheduled
         ? tr("当前订阅已设为本周期结束时取消，如需调整请点击「管理订阅」。")
-        : msg)
+        : errorText(e))
     },
   })
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>

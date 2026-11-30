@@ -27,14 +27,22 @@ export type BillingReturnSignal =
 export type BillingReturnState =
   | { status: "idle" }
   | { status: "canceled" }
-  | { status: "confirming" | "timeout"; signal: Exclude<BillingReturnSignal, { kind: "checkout_cancel" }> }
+  | { status: "refreshing" | "confirming" | "timeout"; signal: Exclude<BillingReturnSignal, { kind: "checkout_cancel" }> }
   | { status: "confirmed"; plan: string }
 
+export function initialBillingReturnState(signal: BillingReturnSignal | null): BillingReturnState {
+  if (!signal) return { status: "idle" }
+  if (signal.kind === "checkout_cancel") return { status: "canceled" }
+  if (signal.kind === "portal_return" && !signal.targetTier) return { status: "refreshing", signal }
+  return { status: "confirming", signal }
+}
+
 export function settleBillingReturn(state: BillingReturnState, plan: string | undefined, fetchedAfterMount: boolean): BillingReturnState {
-  if (state.status !== "confirming" && state.status !== "timeout") return state
+  if (state.status !== "refreshing" && state.status !== "confirming" && state.status !== "timeout") return state
+  if (state.status === "refreshing" && !fetchedAfterMount) return state
   const { signal } = state
   if (plan && hasPlanChanged(signal.fromPlan, plan, signal.targetTier)) return { status: "confirmed", plan }
-  if (fetchedAfterMount && signal.kind === "portal_return" && !signal.targetTier) return { status: "idle" }
+  if (state.status === "refreshing") return { status: "idle" }
   return state
 }
 
