@@ -131,7 +131,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
         )}
         <CustomizeAdd onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
-      {!items.length ? <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
+      {!items.length ? <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书、Lark 或 Slack，在聊天中使用 Stevin。")} />
         : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch>
         : <div className="flex flex-col gap-6">
           {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
