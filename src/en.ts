@@ -95,7 +95,7 @@ export const en: Record<string, string> = {
   "正在跳转到 {0}…": "Redirecting to {0}…",
   "跟随系统|登录": "Use system setting",
   "工作区": "Workspace",
-  "工作区级配置：此处的修改将对全工作区成员生效。": "Workspace setting — changes here apply to everyone in the workspace.",
+  "对整个工作区生效，保存后应用于新通话。": "Applies to the entire workspace for new calls after saving.",
   "活动": "Activity",
   "实时对话": "Live",
   "自动化": "Automations",

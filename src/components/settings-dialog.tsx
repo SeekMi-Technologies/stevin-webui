@@ -8,7 +8,7 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Briefcase, Building2, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Pencil, Search, Sparkle, Sun, User, X } from "lucide-react"
+import { Briefcase, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Pencil, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
 
@@ -49,7 +49,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 const GROUPS: {
   id: "personal" | "workspace"
   label: string
-  items: { id: SectionId; label: string; icon: typeof User; find: string[]; orgWide?: boolean }[]
+  items: { id: SectionId; label: string; icon: typeof User; find: string[] }[]
 }[] = [
   {
     id: "personal",
@@ -65,9 +65,9 @@ const GROUPS: {
     id: "workspace",
     label: tr("工作区"),
     items: [
-      { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")], orgWide: true },
-      { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")], orgWide: true },
-      { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")], orgWide: true },
+      { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")] },
+      { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
+      { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")] },
       { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
       { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
     ],
@@ -187,12 +187,6 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>
             <div className="flex flex-col gap-10 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
-              {current.orgWide && canShowSection && !loadingSection && (
-                <div className="-mb-4 flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                  <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{tr("工作区级配置：此处的修改将对全工作区成员生效。")}</span>
-                </div>
-              )}
               {loadingSection ? <SettingsSkeleton /> : !canShowSection
                 ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限访问此内容。")}</p>
                 : live && LIVE_SECTIONS.includes(section)
@@ -439,7 +433,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
     </Block>
   </>
-  if (id === "workspace") return <Block title={tr("工作区")}>
+  if (id === "workspace") return <Block title={tr("工作区")} description={tr("对整个工作区生效。")}>
     <SettingRow inline label={tr("工作区名称")}><ValueText>{me.org_name || "—"}</ValueText></SettingRow>
     <SettingRow inline label={tr("工作区地址")}><ValueText>{window.location.host}</ValueText></SettingRow>
     {can("models:write")
