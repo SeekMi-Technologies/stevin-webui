@@ -5,7 +5,7 @@
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
+import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
@@ -95,24 +95,26 @@ function LiveLibraryList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-          <ListFilterSort
-            sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: Listed) => nameOf(a)), onValueChange: tools.setSort }}
-            menus={[
-              ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
-              { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
-            ]}
-            onClear={clearLibraryFilters}
-          />
-        </ListIcons>
-      </ListToolbar>
+      {(!list.data || all.length > 0) && (
+        <ListToolbar loading={!list.data}>
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+            <ListFilterSort
+              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: Listed) => nameOf(a)), onValueChange: tools.setSort }}
+              menus={[
+                ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
+                { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
+              ]}
+              onClear={clearLibraryFilters}
+            />
+          </ListIcons>
+        </ListToolbar>
+      )}
       {!list.data ? <ListSkeleton meta={null} /> : all.length === 0 ? (
-        <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+        <PageEmpty title={tr("还没有资料")} description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
       ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
         <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
-          description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+          description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
       ) : tools.rows.length ? (
         <ItemList filler={paged.filler}>
           {paged.rows.map((a) => (
@@ -166,7 +168,7 @@ function LiveArtifact({ id }: { id: string }) {
   const isFileNow = !!a && isFile(a)
   React.useEffect(() => { if (isFileNow) noteFiles([id]) }, [isFileNow, id])
   if (one.error && !a) return (
-    <LoadError title={one.error instanceof ApiError && one.error.status === 404 ? tr("找不到这份资料") : tr("资料加载失败")} error={one.error} />
+    <LoadError title={one.error instanceof ApiError && one.error.status === 404 ? tr("未找到该资料") : tr("资料加载失败")} error={one.error} />
   )
   if (!a) return <DetailSkeleton tabs={!(listed ? isFile(listed) : seenFiles().includes(id))} />
   const file = isFile(a)
@@ -236,7 +238,7 @@ function LiveArtifact({ id }: { id: string }) {
             </PanelRow>
           </Panel>
         </Section>}
-        {!file && a.sections.length > 1 && <Section title={tr("章节")} hint={tr("{0} 段", [a.sections.length])}>
+        {!file && a.sections.length > 1 && <Section title={tr("章节")} hint={tr("{0} 轮对话", [a.sections.length])}>
           <Panel role="list">
             {a.sections.map((s, i) => <PanelRow key={s.id} role="listitem" className="p-0">
               <button type="button" className="flex min-h-12 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:underline" onClick={() => jump(s.id)}>
@@ -255,7 +257,7 @@ function LiveArtifact({ id }: { id: string }) {
               <span className="font-mono text-xs">v{v.version}</span>
               <When value={v.created} className="text-xs text-muted-foreground tabular-nums" />
               {v.id === a.id ? <FactTag className="ml-auto bg-background">{tr("当前")}</FactTag>
-                : <a href={`/library/${v.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowUpRight /></a>}
+                : <a href={`/library/${v.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowRight /></a>}
             </PanelRow>)}
           </Panel>
         </Section>}

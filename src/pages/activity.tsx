@@ -4,7 +4,7 @@ import { Progress } from "@/components/ui/progress"
 import { CardDescription } from "@/components/ui/card"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
+import { ArrowRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { Alert, AlertTitle } from "@/components/ui/alert"
@@ -186,7 +186,7 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
 const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
 
 export function ActivityPage({ sub }: { sub?: string }) {
-  const { live, can } = useSession()
+  const { live, can, visible } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
   const [legacyFilter, setLegacyFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
@@ -385,7 +385,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
     onSuccess: (result, { task, ok }) => {
       closeTask()
-      toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
+      toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
@@ -395,7 +395,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     if (live) { decision.mutate({ task, ok, remember }); return }
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     closeTask()
-    toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，什么都没做"), { description: task.title })
+    toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
   }
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
@@ -468,38 +468,40 @@ export function ActivityPage({ sub }: { sub?: string }) {
       )}
 
       <div className="flex flex-col gap-3">
-        <ListToolbar loading={live && !feed.data}>
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
-            <ListFilterSort
-              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
-              menus={[{
-                label: tr("状态|筛选"),
-                values: statuses,
-                options: filterOptions,
-                onValuesChange: setStatuses,
-                isDefault: statuses.length === 0,
-              }]}
-              toggles={[{
-                label: tr("自动化|筛选"),
-                checked: automationsOnly,
-                onCheckedChange: setAutomationsOnly,
-              }]}
-              onClear={clearTaskFilters}
-            />
-          </ListIcons>
-          {mayCreate && <Tooltip>
-            <TooltipTrigger asChild>
-              <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
-            </TooltipTrigger>
-            <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
-          </Tooltip>}
-        </ListToolbar>
+        {((live && !feed.data) || total > 0) && (
+          <ListToolbar loading={live && !feed.data}>
+            <ListIcons>
+              <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+              <ListFilterSort
+                sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
+                menus={[{
+                  label: tr("状态|筛选"),
+                  values: statuses,
+                  options: filterOptions,
+                  onValuesChange: setStatuses,
+                  isDefault: statuses.length === 0,
+                }]}
+                toggles={[{
+                  label: tr("自动化|筛选"),
+                  checked: automationsOnly,
+                  onCheckedChange: setAutomationsOnly,
+                }]}
+                onClear={clearTaskFilters}
+              />
+            </ListIcons>
+            {mayCreate && <Tooltip>
+              <TooltipTrigger asChild>
+                <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
+              </TooltipTrigger>
+              <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
+            </Tooltip>}
+          </ListToolbar>
+        )}
 
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (
           <div role="status" className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-1.5 text-sm text-warning">
-            <CircleAlert className="size-4 shrink-0" />{tr("刷新失败，下面是之前的内容。恢复后会自动更新。")}
+            <CircleAlert className="size-4 shrink-0" />{tr("刷新失败，当前显示的是上次加载的数据，恢复连接后将自动更新。")}
             <Button variant="ghost" size="sm" className="ml-auto" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
           </div>
         )}
@@ -511,7 +513,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           <PageEmpty title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
             {mayCreate && <Button variant="secondary" onClick={() => createTask()}><Plus data-icon="inline-start" />{tr("新建任务")}</Button>}
-            <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("开始一次实时对话")}</a></Button>
+            {visible("live") && <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("与 Stevin 对话")}</a></Button>}
           </div>
         </PageEmpty>
         ) : !tools.rows.length ? (tools.searching ? (
@@ -574,7 +576,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                       <TableRow className={cn(NESTED, "h-10! hover:bg-transparent")}>
                         {/* Two columns on a phone, three above: the cell spans two and the third is the status's, which a phone hides. */}
                         <TableCell colSpan={2} className="py-0 sm:pl-18! max-sm:pl-13!">
-                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowUpRight className="size-3.5" /></a>
+                          <a href={`/automations/${head.automation}`} className={cn("inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)}>{tr("查看全部 {0} 次运行", [g.length])}<ArrowRight className="size-3.5" /></a>
                         </TableCell>
                         <TableCell aria-hidden="true" className="hidden py-0 sm:table-cell" />
                       </TableRow>
@@ -607,7 +609,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
             {detail.error
-              ? <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-5"><LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} /></div>
+              ? <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-5"><LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} /></div>
               : <TaskSkeleton wholeBody />}
           </>}
           {taskOpen && <>
@@ -654,7 +656,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     </Part>
                   )}
                   {live && openKey && detail.error && !detail.data && (
-                    <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("找不到这个任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
+                    <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
                   {/* The list row is all there is until the task's own answer arrives. */}
                   {live && detail.isPending && <TaskSkeleton />}
@@ -662,15 +664,15 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     <div role="status">
                       <Part title={<>
                         {taskOpen.status === "running" ? <Spinner aria-hidden="true" className={cn(BESIDE_TEXT, "text-info-border")} /> : <Clock className={cn(BESIDE_TEXT, "text-muted-foreground")} aria-hidden="true" />}
-                        {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，轮到后自动开始")}
+                        {taskOpen.status === "running" ? tr("Stevin 正在处理") : tr("排队中，将自动开始执行")}
                       </>}>
-                        <p className="text-sm text-muted-foreground">{tr("完成后结果会显示在这里，不用守着，可以先关掉这个窗口。")}</p>
+                        <p className="text-sm text-muted-foreground">{tr("完成后结果将显示在此处，你可以安全关闭此窗口。")}</p>
                       </Part>
                     </div>
                   )}
                   {taskOpen.result && (taskOpen.approval || taskOpen.error ? <Part title={tr("结果")}><Markdown text={taskOpen.result} breaks /></Part> : <Markdown text={taskOpen.result} breaks />)}
                   {taskOpen.error && (
-                    <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("没有完成")}</>}>
+                    <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("未完成")}</>}>
                       {taskOpen.errorNote && <p className="text-sm">{taskOpen.errorNote}</p>}
                       <pre className={cn("text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote && "text-muted-foreground")}>{taskOpen.error}</pre>
                     </Part>
@@ -698,7 +700,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                     <Prop label={tr("来源")}>
                       {/* The list has no source column: the automation that fired the task is opened from here. */}
                       <a href={`/automations/${taskOpen.automation}`} className={cn(ICON_LINK, "rounded-sm focus-visible:outline-1 focus-visible:outline-info-border")}>
-                        <span className="truncate">{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span><ArrowUpRight />
+                        <span className="truncate">{live ? taskOpen.source : <>{tr("自动化")} · {automations.find((a) => a.id === taskOpen.automation)?.name ?? taskOpen.source}</>}</span><ArrowRight />
                       </a>
                     </Prop>
                   ) : <>
@@ -716,7 +718,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               {/* A run of an automation also opens that automation's own page. */}
               {taskOpen.automation && (
                 <Button variant="ghost" className="mr-auto -ml-2.5 max-sm:w-full max-sm:justify-start" asChild>
-                  <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowUpRight data-icon="inline-end" /></a>
+                  <a href={`/automations/${taskOpen.automation}`} ><Zap data-icon="inline-start" />{tr("查看自动化")}<ArrowRight data-icon="inline-end" /></a>
                 </Button>
               )}
               {taskOpen.status === "review" ? (
@@ -742,7 +744,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
             <DialogTitle className="text-base font-medium">{tr("新建任务")}</DialogTitle>
-            <DialogDescription className="sr-only">{tr("Stevin 会在后台完成，需要审批的动作会先停下来问你。")}</DialogDescription>
+            <DialogDescription className="sr-only">{tr("Stevin 将在后台执行；涉及敏感操作时会先暂停并请求你的审批。")}</DialogDescription>
             <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
           </div>
           <ScrollBox className="min-h-0 flex-1">
@@ -770,7 +772,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="f-goal">{tr("想让 Stevin 做什么？")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("具体说明目标、范围和结果要送到哪里。Stevin 会在后台完成，需要审批的操作会先停下来问你。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("具体说明目标、范围和结果输出位置。Stevin 将在后台执行，涉及敏感操作时会先暂停并请求你的审批。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
                 {goalMissing && <FieldError>{tr("请先描述要做什么。")}</FieldError>}
               </Field>
               {/* Core runs a console task on the org's task model as the signed-in person, with no

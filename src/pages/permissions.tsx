@@ -222,7 +222,7 @@ function PermissionsSkeleton() {
         <ListIcons>
           <Button variant="ghost" size="icon" aria-label={tr("搜索权限")} disabled><Search /></Button>
           <Button variant="ghost" size="icon" aria-label={tr("筛选和排序")} disabled><ListFilter /></Button>
-          <Button variant="ghost" size="icon" aria-label={tr("这页怎么用")} disabled><CircleHelp /></Button>
+          <Button variant="ghost" size="icon" aria-label={tr("使用说明")} disabled><CircleHelp /></Button>
           <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} disabled><History /></Button>
         </ListIcons>
       </ListToolbar>
@@ -446,10 +446,10 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
             toggles={[{ label: tr("已修改|筛选"), checked: onlyCustom, onCheckedChange: setOnlyCustom }]}
             onClear={() => clearFilters()}
           />
-          <HelpTip label={tr("这页怎么用")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start gap-1 px-3 py-2 text-left leading-5 whitespace-normal">
+          <HelpTip label={tr("使用说明")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start gap-1 px-3 py-2 text-left leading-5 whitespace-normal">
             <div className="flex flex-col gap-1">
-              <p className="font-medium">{tr("这页怎么用")}</p>
-              <p className="text-background/80">{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</p>
+              <p className="font-medium">{tr("使用说明")}</p>
+              <p className="text-background/80">{tr("展开权限分组，点击权限单元格即可修改，完成后点击底部「保存改动」。所有者的权限固定。「已修改」仅显示与默认配置不同的权限项。")}</p>
             </div>
           </HelpTip>
           <IconTip label={tr("最近的改动")}>
@@ -488,7 +488,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       </Collapsible>
 
       {emptyCustom ? (
-        <PageEmpty compact title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
+        <PageEmpty compact title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后点击权限单元格即可修改。")} />
       ) : (
       // No block around it, as the lists: lines the page's width. The roles stay under the top
       // bar while the page scrolls, so a column can be told from the next one far down.
@@ -557,7 +557,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               </>
             )}
           </div>
-          <Button variant="ghost" disabled={saving || !dirty} onClick={discard}>{tr("放弃")}</Button>
+          <Button variant="ghost" disabled={saving || !dirty} onClick={discard}>{tr("放弃修改")}</Button>
           <Button disabled={saving || !dirty} onClick={save}>
             {saving ? <Spinner aria-hidden="true" /> : !dirty && <Check aria-hidden="true" />}{saving ? tr("保存中…") : dirty ? tr("保存改动") : tr("已保存")}
           </Button>
