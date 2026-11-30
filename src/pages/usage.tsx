@@ -14,7 +14,7 @@ import { toast } from "@/lib/toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, ApiError, errorText } from "@/lib/api"
 import { BILLING_PLANS_KEY, planLabel, useUsage, type Plans } from "@/lib/billing"
-import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, initialBillingReturnState, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
+import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, initialBillingReturnState, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, SILENT_CHECK_MS, SILENT_POLL_MS, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
 import { openSettings } from "@/lib/settings-route"
 import { dayOf } from "@/lib/time"
 import type { Account } from "@/lib/account"
@@ -105,7 +105,15 @@ function useBillingReturn() {
     const poll = () => { void refetch({ cancelRefetch: false }) }
     if (state.status === "refreshing") {
       poll()
-      return
+      if (!signal.targetTier) return
+      const interval = setInterval(poll, SILENT_POLL_MS)
+      const timer = setTimeout(() => {
+        setState((current) => current.status === "refreshing" ? { status: "idle" } : current)
+      }, SILENT_CHECK_MS)
+      return () => {
+        clearInterval(interval)
+        clearTimeout(timer)
+      }
     }
     const confirming = state.status === "confirming"
     if (confirming) poll()

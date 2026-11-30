@@ -9,6 +9,8 @@ export const CONFIRM_POLL_MS = 1_500
 export const CONFIRM_TIMEOUT_MS = 60_000
 export const BACKGROUND_POLL_MS = 5_000
 export const BACKGROUND_CHECK_MS = 60_000
+export const SILENT_POLL_MS = 5_000
+export const SILENT_CHECK_MS = 90_000
 
 const RETURN_PARAMS = ["checkout", "session_id", "portal", "billing", "canceled"] as const
 
@@ -20,7 +22,7 @@ export type PendingBilling = {
 }
 
 export type BillingReturnSignal =
-  | { kind: "checkout_success"; sessionId?: string; fromPlan?: string; targetTier?: string }
+  | { kind: "checkout_success"; explicit?: true; sessionId?: string; fromPlan?: string; targetTier?: string }
   | { kind: "checkout_cancel" }
   | { kind: "portal_return"; fromPlan?: string; targetTier?: string }
 
@@ -33,8 +35,8 @@ export type BillingReturnState =
 export function initialBillingReturnState(signal: BillingReturnSignal | null): BillingReturnState {
   if (!signal) return { status: "idle" }
   if (signal.kind === "checkout_cancel") return { status: "canceled" }
-  if (signal.kind === "portal_return" && !signal.targetTier) return { status: "refreshing", signal }
-  return { status: "confirming", signal }
+  if (signal.kind === "checkout_success" && signal.explicit) return { status: "confirming", signal }
+  return { status: "refreshing", signal }
 }
 
 export function settleBillingReturn(state: BillingReturnState, plan: string | undefined, fetchedAfterMount: boolean): BillingReturnState {
@@ -42,7 +44,7 @@ export function settleBillingReturn(state: BillingReturnState, plan: string | un
   if (state.status === "refreshing" && !fetchedAfterMount) return state
   const { signal } = state
   if (plan && hasPlanChanged(signal.fromPlan, plan, signal.targetTier)) return { status: "confirmed", plan }
-  if (state.status === "refreshing") return { status: "idle" }
+  if (state.status === "refreshing") return signal.targetTier ? state : { status: "idle" }
   return state
 }
 
@@ -74,7 +76,7 @@ export function parseBillingReturn(search: string, pending: PendingBilling | nul
     return { kind: "checkout_cancel" }
   }
   if (checkout === "success" || billing === "success" || sessionId) {
-    return { kind: "checkout_success", sessionId, fromPlan: fresh?.fromPlan, targetTier: fresh?.targetTier }
+    return { kind: "checkout_success", explicit: true, sessionId, fromPlan: fresh?.fromPlan, targetTier: fresh?.targetTier }
   }
   if (portal === "return" || portal === "done" || portal === "1" || billing === "portal") {
     return { kind: "portal_return", fromPlan: fresh?.fromPlan, targetTier: fresh?.targetTier }

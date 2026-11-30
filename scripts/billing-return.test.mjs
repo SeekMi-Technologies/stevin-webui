@@ -15,6 +15,7 @@ test("parseBillingReturn recognizes Stripe Checkout success, cancel, and Portal 
 
   assert.deepEqual(parseBillingReturn("?checkout=success&session_id=cs_test_123", pending, now), {
     kind: "checkout_success",
+    explicit: true,
     sessionId: "cs_test_123",
     fromPlan: "free",
     targetTier: "pro",
@@ -54,9 +55,9 @@ test("hasPlanChanged detects confirmed upgrades and ignores unchanged plans", ()
   assert.equal(hasPlanChanged("max", "Max", "max"), false)
 })
 
-test("the shared usage result immediately confirms the target, even after timeout or reload", () => {
+test("an explicit Checkout signal confirms the target, even after timeout or reload", () => {
   const now = 1_700_000_000_000
-  const signal = parseBillingReturn("", { action: "portal", fromPlan: "pro", targetTier: "max", startedAt: now }, now)
+  const signal = parseBillingReturn("?checkout=success&session_id=cs_1", { action: "checkout", fromPlan: "pro", targetTier: "max", startedAt: now }, now)
   assert.equal(initialBillingReturnState(signal).status, "confirming")
   for (const status of ["confirming", "timeout"]) {
     const state = { status, signal }
@@ -64,6 +65,21 @@ test("the shared usage result immediately confirms the target, even after timeou
     assert.equal(settleBillingReturn(state, "pro", true), state)
     assert.equal(settleBillingReturn(state, "free", true), state)
     assert.deepEqual(settleBillingReturn(state, "Max", false), { status: "confirmed", plan: "Max" })
+  }
+})
+
+test("marker-only targeted returns stay silent until fresh usage confirms the target", () => {
+  const now = 1_700_000_000_000
+  const cases = [
+    { action: "portal", fromPlan: "pro", targetTier: "max", unchanged: "pro", target: "max" },
+    { action: "checkout", fromPlan: "free", targetTier: "pro", unchanged: "free", target: "pro" },
+  ]
+  for (const pending of cases) {
+    const state = initialBillingReturnState(parseBillingReturn("", { ...pending, startedAt: now }, now))
+    assert.equal(state.status, "refreshing")
+    assert.equal(settleBillingReturn(state, pending.unchanged, false), state)
+    assert.equal(settleBillingReturn(state, pending.unchanged, true), state)
+    assert.deepEqual(settleBillingReturn(state, pending.target, true), { status: "confirmed", plan: pending.target })
   }
 })
 
@@ -81,7 +97,7 @@ test("a downgrade portal return refreshes silently and only reports a fresh plan
 })
 
 test("explicit Checkout results do not enter the silent Portal refresh", () => {
-  assert.equal(initialBillingReturnState(parseBillingReturn("?checkout=success", null)).status, "confirming")
+  assert.equal(initialBillingReturnState(parseBillingReturn("?checkout=success&session_id=cs_1", null)).status, "confirming")
   assert.equal(initialBillingReturnState(parseBillingReturn("?checkout=cancel", null)).status, "canceled")
 })
 
