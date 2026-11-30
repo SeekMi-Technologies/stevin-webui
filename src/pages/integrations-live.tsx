@@ -140,7 +140,7 @@ const blockedReasonFor = (p: Provider, providers?: Provider[]): string => p.bloc
   ? tr("已接入 {0}，{1} 与 {0} 不可同时启用。请先断开 {0} 再添加。", [blockedProviderTitle(p.blocked_by, providers), p.title])
   : ""
 const label = (zh: string) => tr(zh)
-const yours = (p: Provider) => p.connected || (!!p.session && p.session.state !== "error" && p.session.state !== "done")
+const yours = (p: Provider) => p.connected || (p.id === "slack" && p.status === "installed") || (!!p.session && p.session.state !== "done")
 
 // Field names core's forms use, and what goes in them.
 const FIELD: Record<string, { label: string; placeholder?: string; secret?: boolean }> = {
@@ -244,7 +244,7 @@ function LiveIntegrationList() {
               const s = stateOf(p, label)
               const issue = p.session?.state === "error"
                 ? p.id === "slack" ? slackNote(p.session.detail, "")?.title : p.session.detail
-                : p.sso?.error || p.publish?.error
+                : (p.id === "slack" && p.reauthorize ? tr("Slack 授权需要更新") : undefined) || p.sso?.error || p.publish?.error
               const meta = [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
               return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} {...stated(s, meta, issue)}
                 onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
