@@ -18,7 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -89,8 +89,8 @@ const slackNote = (detail: string | null | undefined, result: string): SlackNote
     tone: "bad",
   }
   if (detail === "Reconnect the Slack workspace this organization already installed.") return {
-    title: tr("授权的 Slack 工作区不匹配"),
-    body: tr("请用这个组织已经安装的那个 Slack 工作区重新授权。"),
+    title: tr("选错了 Slack 工作区"),
+    body: tr("请重新授权，并在 Slack 页面选择之前已绑定的那个工作区；如需更换其他工作区，请先卸载 Slack 应用。"),
     tone: "bad",
   }
   if (detail === "Could not complete Slack installation.") return {
@@ -235,7 +235,7 @@ function LiveIntegrationList() {
         <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
       {!list.data ? <SectionedListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
-        <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
+        <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书、Lark 或 Slack，在聊天中使用 Stevin。")} />
       ) : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch> : (
         <div className="flex flex-col gap-6">
           {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
@@ -319,14 +319,16 @@ function LiveIntegration({ id }: { id: string }) {
   const slackNotice = slack && !p.connected && (p.session?.state === "error" || ["expired", "taken", "cancelled", "failed"].includes(slackResult))
     ? slackNote(p.session?.state === "error" ? p.session.detail : undefined, slackResult)
     : null
-  const canConnect = write && p.connectable && !p.blocked_by
+  const uninstallRequired = !!slackNotice?.uninstall
+  const canConnect = write && p.connectable && !p.blocked_by && !uninstallRequired
   const pending = p.session?.state === "pending" || p.session?.state === "starting" || p.session?.state === "committing"
   const blockedReason = blockedReasonFor(p, blockerList.data?.integrations)
   const connectionPermissionReason = slack
     ? tr("只有所有者可以把 Stevin 添加到 Slack。")
     : tr("只有有插件管理权限的人才能连接。")
-  const headConnect = !p.connected && p.connectable && !p.blocked_by
-  const headBlocked = !p.connected && ((!write && p.connectable) || (write && !!p.blocked_by))
+  const headConnect = !p.connected && p.connectable && !p.blocked_by && !uninstallRequired
+  const headBlocked = !p.connected && ((!write && p.connectable) || (write && (!!p.blocked_by || uninstallRequired)))
+  const blockedTip = !write ? connectionPermissionReason : uninstallRequired ? tr("请先卸载 Slack 应用，再重新添加。") : blockedReason
   const scrollToConnect = () => {
     const section = document.getElementById("connect")
     section?.scrollIntoView({ behavior: "smooth", block: "center" })
@@ -342,7 +344,7 @@ function LiveIntegration({ id }: { id: string }) {
     const inCard = location === "connection"
     const variant = inCard ? "secondary" : "default"
     const buttonLabel = inCard ? tr("连接") : tr("添加")
-    if (headBlocked) return <IconTip label={!write ? connectionPermissionReason : blockedReason}>
+    if (headBlocked) return <IconTip label={blockedTip}>
       <Button type="button" size={inCard ? undefined : "default"} variant={variant} aria-label={buttonLabel} aria-disabled="true" data-disabled="">
         {buttonLabel}
       </Button>
@@ -352,9 +354,14 @@ function LiveIntegration({ id }: { id: string }) {
       {buttonLabel}
     </Button>
   }
-  const headMoreItems = write && p.connectable && p.connected && p.disconnectable !== false ? <>
-    {!p.form && <><DropdownMenuItem onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
-    <DropdownMenuItem variant="destructive" onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
+  const slackInstalled = slack && !p.connected && p.status === "installed"
+  const managePermissionLabel = slack
+    ? tr("仅所有者可操作")
+    : tr("需要插件管理权限")
+  const headMoreItems = p.connectable && (p.connected || slackInstalled) && p.disconnectable !== false ? <>
+    {!write && <DropdownMenuLabel className="font-normal">{managePermissionLabel}</DropdownMenuLabel>}
+    {p.connected && !p.form && <><DropdownMenuItem disabled={!write} onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
+    <DropdownMenuItem variant="destructive" disabled={!write} onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
   </> : null
   const formFields = p.id === "feishu" || p.id === "lark"
     ? ["App ID", "App Secret"]
@@ -382,7 +389,12 @@ function LiveIntegration({ id }: { id: string }) {
         // plugin ships with Stevin; what a workspace adds itself is an MCP.
         meta={<><span>{tr("Stevin 官方")}</span><span>{SHORT[p.id] ? tr(SHORT[p.id]) : kindOf(p)}</span></>}
         status={s.tone === "idle" && (headConnect || headBlocked) ? undefined : { tone: s.tone, label: s.label }}
-        actions={renderConnectButton("head") ?? (headMoreItems ? <HeadMore>{headMoreItems}</HeadMore> : undefined)}
+        actions={(() => {
+          const connectBtn = renderConnectButton("head")
+          const moreBtn = headMoreItems ? <HeadMore>{headMoreItems}</HeadMore> : null
+          if (connectBtn && moreBtn) return <div className="flex items-center gap-2">{connectBtn}{moreBtn}</div>
+          return connectBtn ?? moreBtn ?? undefined
+        })()}
       />
       <DetailTabs className="-mt-3 -mb-2" value={pane} onValueChange={setTab} label={tr("插件")} tabs={[
         { id: "overview", label: tr("概况") },
@@ -403,26 +415,42 @@ function LiveIntegration({ id }: { id: string }) {
         </Facts>
       }>
         <PluginDescription id={p.id} description={p.description} />
-        {slackNotice && <InfoPanel section={tr("连接状态")} tone={slackNotice.tone === "bad" ? "bad" : undefined} title={slackNotice.title} body={slackNotice.body} />}
-        {!(slack && p.session?.state === "error") && <SessionBanner p={p} onNewLink={write ? () => {
-          if (id === "slack") setSlackResult("")
+        {slack && !p.connected && (slackNotice || pending || (!write && !p.blocked_by)) && (
+          <Section title={tr("连接状态")}>
+            <div className="flex flex-col gap-3">
+              {slackNotice && <InfoPanel tone={slackNotice.tone === "bad" ? "bad" : undefined} title={slackNotice.title} body={slackNotice.body}
+                actions={slackNotice.uninstall && write ? <Button size="sm" variant="outline" onClick={() => setDisconnecting(true)}><Unplug data-icon="inline-start" />{tr("卸载 Slack 应用")}</Button> : undefined} />}
+              {p.session?.state !== "error" && <SessionBanner p={p} section="" onNewLink={write ? () => {
+                setSlackResult("")
+                connect.mutate({ restart: true })
+              } : undefined} />}
+              {!write && !p.blocked_by && <InfoPanel tone="info" title={connectionPermissionReason} />}
+            </div>
+          </Section>
+        )}
+        {!slack && <SessionBanner p={p} onNewLink={write ? () => {
           connect.mutate({ restart: true })
         } : undefined} />}
-        {!p.connected && <ConnectBlock p={p} blockedProviders={blockerList.data?.integrations} canConnect={canConnect} write={write} busy={connect.isPending} slackNotice={slackNotice} onUninstall={() => setDisconnecting(true)} onConnect={(body) => {
-          if (id === "slack") setSlackResult("")
+        {!p.connected && !slack && <ConnectBlock p={p} blockedProviders={blockerList.data?.integrations} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => {
           connect.mutate({ body })
         }} />}
-        {slack && p.connected && p.reauthorize && (
-          <InfoPanel section={tr("连接状态")} tone="warn" title={tr("Slack 授权需要更新")} body={tr("Stevin 需要的 Slack 权限有变化。重新授权后新功能才会生效，不需要卸载。")}
-            actions={write && <Button size="sm" variant="outline" disabled={connect.isPending} onClick={() => { setSlackResult(""); connect.mutate({ restart: true }) }}>
-              <RefreshCw data-icon="inline-start" />{tr("重新授权 Slack")}
-            </Button>} />
-        )}
-        {id === "slack" && p.connected && p.running && (
-          <InfoPanel section={tr("连接状态")} tone="ok"
-            title={tr("Slack 工作区已连接")} body={slackResult === "connected"
-              ? tr("Stevin 已在 Slack 私信你。可以直接私聊它，或在频道中提及它。")
-              : tr("在 Slack 里可以直接私聊 Stevin，或在频道中提及它。")} />
+        {slack && p.connected && (p.reauthorize || p.running) && (
+          <Section title={tr("连接状态")}>
+            <div className="flex flex-col gap-3">
+              {p.reauthorize && (
+                <InfoPanel tone="warn" title={tr("Slack 授权需要更新")} body={tr("Stevin 需要的 Slack 权限有变化。重新授权后新功能才会生效，不需要卸载。")}
+                  actions={write && <Button size="sm" variant="outline" disabled={connect.isPending} onClick={() => { setSlackResult(""); connect.mutate({ restart: true }) }}>
+                    <RefreshCw data-icon="inline-start" />{tr("重新授权 Slack")}
+                  </Button>} />
+              )}
+              {p.running && (
+                <InfoPanel tone="ok"
+                  title={tr("Slack 工作区已连接")} body={slackResult === "connected"
+                    ? tr("Stevin 已在 Slack 私信你。可以直接私聊它，或在频道中提及它。")
+                    : tr("在 Slack 里可以直接私聊 Stevin，或在频道中提及它。")} />
+              )}
+            </div>
+          </Section>
         )}
         {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
         {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
@@ -437,7 +465,7 @@ function LiveIntegration({ id }: { id: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>{slack ? tr("从 Slack 卸载 Stevin？") : tr("断开 {0}？", [p.title])}</AlertDialogTitle>
             <AlertDialogDescription>{slack
-              ? tr("会从 Slack 工作区卸载 Stevin 应用、撤销它的 token，并解除工作区和本组织的绑定；之后可以重新添加任意工作区。已关联的 Slack 账号会保留。")
+              ? tr("会从 Slack 工作区卸载 Stevin 应用、撤销它的 token，并解除 Slack 工作区和当前 Stevin 工作区的绑定；之后可以重新添加任意工作区。已关联的 Slack 账号会保留。")
               : tr("断开后 Stevin 不再能用它，依赖它的自动化会失败。凭据保留在服务器上，重新连接时可以直接用。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -452,12 +480,13 @@ function LiveIntegration({ id }: { id: string }) {
 
 // What the in-flight connect has to say: waiting on you (with the link, or for Lark the link to
 // copy and its QR), fetching the link, or failed.
-function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }) {
+function SessionBanner({ p, onNewLink, section = tr("连接状态") }: { p: Provider; onNewLink?: () => void; section?: string }) {
   const s = p.session
+  const heading = section || undefined
   if (!s || p.connected) return null
-  if (s.state === "committing") return <InfoPanel section={tr("连接状态")} title={tr("正在验证 Slack 安装…")} />
-  if (s.state === "starting") return <InfoPanel section={tr("连接状态")} title={tr("正在获取验证链接…")} />
-  if (s.state === "error") return p.id === "slack" ? null : <InfoPanel section={tr("连接状态")} tone="bad" title={tr("连接失败")} body={s.detail} />
+  if (s.state === "committing") return <InfoPanel section={heading} title={tr("正在验证 Slack 安装…")} />
+  if (s.state === "starting") return <InfoPanel section={heading} title={tr("正在获取验证链接…")} />
+  if (s.state === "error") return p.id === "slack" ? null : <InfoPanel section={heading} tone="bad" title={tr("连接失败")} body={s.detail} />
   if (s.state !== "pending" || (!s.url && p.id !== "slack")) return null
   const copy = p.link_mode === "copy"
   const summary = p.id === "slack" ? slackPendingSummary(s.detail) : null
@@ -477,20 +506,18 @@ function SessionBanner({ p, onNewLink }: { p: Provider; onNewLink?: () => void }
     </Button>
   ) : s.url && <a className={ICON_LINK} href={s.url} target="_blank" rel="noopener">{tr("打开验证链接")}<ArrowUpRight /></a>
   return (
-    <InfoPanel section={tr("连接状态")}
+    <InfoPanel section={heading}
       title={p.id === "slack" ? tr("等待在 Slack 中确认") : tr("等待你在应用中确认")} body={body}
       actions={actions}>{children}</InfoPanel>
   )
 }
 
-function ConnectBlock({ p, blockedProviders, canConnect, write, busy, slackNotice, onUninstall, onConnect }: {
+function ConnectBlock({ p, blockedProviders, canConnect, write, busy, onConnect }: {
   p: Provider
   blockedProviders?: Provider[]
   canConnect: boolean
   write: boolean
   busy: boolean
-  slackNotice?: SlackNote | null
-  onUninstall?: () => void
   onConnect: (body?: Record<string, string>) => void
 }) {
   const [values, setValues] = React.useState<Record<string, string>>(() => ({ ...(p.form_defaults ?? {}) }))
@@ -500,8 +527,7 @@ function ConnectBlock({ p, blockedProviders, canConnect, write, busy, slackNotic
   const showConnectContent = canConnect && (p.form?.length || p.link_mode === "copy")
   const showBlockedReason = !!p.blocked_by && write
   const showPermission = !write
-  const showUninstall = !!slackNotice?.uninstall && write
-  if (!showConnectContent && !showBlockedReason && !showPermission && !showUninstall) return null
+  if (!showConnectContent && !showBlockedReason && !showPermission) return null
   const form = p.form?.length ? (
     <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => {
       e.preventDefault()
@@ -528,11 +554,8 @@ function ConnectBlock({ p, blockedProviders, canConnect, write, busy, slackNotic
       <Section title={tr("连接 {0}", [p.title])}>
         <div className="flex flex-col gap-4">
           {showBlockedReason && <p className="text-sm text-muted-foreground">{blockedReason}</p>}
-          {!write && <p className="text-sm text-muted-foreground">{p.id === "slack"
-            ? tr("只有所有者可以把 Stevin 添加到 Slack。")
-            : tr("只有有插件管理权限的人才能连接。")}</p>}
-          {showUninstall && <Button variant="secondary" className="w-fit" onClick={onUninstall}><Unplug data-icon="inline-start" />{tr("卸载 Slack 应用")}</Button>}
-          {canConnect && !showUninstall && (p.link_mode === "copy" ? <>
+          {!write && <p className="text-sm text-muted-foreground">{tr("只有有插件管理权限的人才能连接。")}</p>}
+          {canConnect && (p.link_mode === "copy" ? <>
             {/* Lark: one-step creation whose link is copied or scanned; the paste form folds
                 underneath for an app that already exists. */}
             <div className="flex flex-col gap-2">
@@ -604,7 +627,12 @@ function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, si
     value: tr(signInRequired ? "需要|登录" : "不需要|登录"),
   })
   const hasRows = rows.length > 0
-  const actions = connected ? headMoreItems && <HeadMore>{headMoreItems}</HeadMore> : connectAction
+  const moreBtn = headMoreItems ? <HeadMore>{headMoreItems}</HeadMore> : null
+  const actions = connected
+    ? moreBtn
+    : connectAction && moreBtn
+      ? <div className="flex items-center gap-1.5">{connectAction}{moreBtn}</div>
+      : connectAction ?? moreBtn
   return (
     <ConnectionInfo name={p.title} status={status} actions={actions} hasRows={hasRows}>
       {rows.map((row) => <PanelRow key={row.key} className={cn(CONNECTION_ROW, "items-start")}>
