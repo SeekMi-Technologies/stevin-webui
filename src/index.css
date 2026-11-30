@@ -290,3 +290,22 @@
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] [data-close-button] { order: 3 !important; position: static !important; transform: none !important; width: 28px !important; height: 28px !important; border: 0 !important; background: transparent !important; color: var(--muted-foreground) !important; border-radius: 8px !important; flex-shrink: 0; align-self: flex-start; margin-top: -5px !important; left: auto !important; top: auto !important; }
 [data-sonner-toast] [data-close-button] svg { width: 16px; height: 16px; }
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] [data-close-button]:hover { background: var(--muted) !important; color: var(--foreground) !important; }
+
+/* Nested modals: keep the outer viewport scrim untouched and dim only the parent dialog itself. */
+:is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) ~ :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) {
+  background-color: transparent;
+}
+[data-slot="dialog-content"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  border-radius: inherit;
+  background-color: rgb(0 0 0 / 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms ease;
+}
+[data-slot="dialog-content"]:has(~ :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"])[data-state="open"])::after {
+  opacity: 1;
+}
