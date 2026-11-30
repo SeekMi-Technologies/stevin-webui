@@ -261,7 +261,7 @@ function SlackEmailVerification(props: { providers?: readonly SsoProvider[] }) {
                   </InputOTP>
                   {error && <FieldError id="slack-code-error">{error}</FieldError>}
                 </Field>
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={code.length < 6 || !!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {resendSeconds > 0
                     ? <span className="px-3 text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">{tr("{0} 后可重新发送", [`${Math.floor(resendSeconds / 60)}:${String(resendSeconds % 60).padStart(2, "0")}`])}</span>
@@ -438,11 +438,12 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
   const address = (step === "code" ? sentEmail : email).trim()
   const emailLine = (
     <div className="flex h-12 items-center gap-3 rounded-xl border px-3 text-sm">
-      <Avatar className="size-8 shrink-0"><AvatarFallback className="bg-muted text-xs font-medium uppercase">{address.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
+      <Avatar className="size-6 shrink-0"><AvatarFallback className="text-[11px] font-medium">{address.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
       <span className="min-w-0 flex-1 truncate" title={address}>{address}</span>
-      <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={editEmail}>{tr("更改")}</Button>
+      <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-sm font-normal text-muted-foreground hover:text-foreground" disabled={!!busy} onClick={editEmail}>{tr("更改")}</Button>
     </div>
   )
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
   const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
   return (
     <AuthShell>
@@ -457,7 +458,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                   <Input className="h-9 text-sm" id="email" type="email" autoComplete="username" placeholder="name@example.com" autoFocus value={email} onChange={(event) => { setEmail(event.target.value); setError("") }} aria-invalid={!!error || undefined} aria-describedby={error ? "email-error" : undefined} />
                   {error && <FieldError id="email-error">{error}</FieldError>}
                 </Field>
-                <Button type="submit" className="h-9 w-full">{tr("继续|登录")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={!validEmail}>{tr("继续|登录")}</Button>
               </FieldGroup>
             </form>
             {/* Drawn as the console's own failure notes are (the Live page's): tinted, with the sign. */}
@@ -511,11 +512,11 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                   {/* The same Input as 邮箱 (so the two boxes match), the eye laid over its right end. */}
                   <div className="relative">
                     <Input className="h-9 pr-10 text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" autoFocus value={password} onChange={(event) => { setPassword(event.target.value); setError("") }} disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
-                    <Button type="button" variant="ghost" size="icon-xs" className="absolute top-1/2 right-1.5 size-7 h-7! -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground aria-pressed:text-foreground" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
+                    <Button type="button" variant="ghost" size="icon-sm" className="absolute inset-y-0 right-1 my-auto text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
                   </div>
                   {error && <FieldError id="password-error">{error}</FieldError>}
                 </Field>
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "login" && <Spinner aria-hidden="true" />}{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={!password || !!busy}>{busy === "login" && <Spinner aria-hidden="true" />}{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
               </FieldGroup>
             </form>
             )}
@@ -543,7 +544,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                     {!isLiveAuth && <FieldDescription id="code-demo" className="text-xs">{tr("演示模式：除 000000 外，任意 6 位数字都可以。")}</FieldDescription>}
                   </div>
                 </Field>
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={code.length < 6 || !!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
               </FieldGroup>
             </form>
           </>}
