@@ -18,7 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -355,13 +355,13 @@ function LiveIntegration({ id }: { id: string }) {
     </Button>
   }
   const slackInstalled = slack && !p.connected && p.status === "installed"
-  const managePermissionReason = slack
-    ? tr("只有所有者可以管理 Slack 连接。")
-    : tr("只有有插件管理权限的人才能操作。")
+  const managePermissionLabel = slack
+    ? tr("仅所有者可操作")
+    : tr("需要插件管理权限")
   const headMoreItems = p.connectable && (p.connected || slackInstalled) && p.disconnectable !== false ? <>
+    {!write && <DropdownMenuLabel className="font-normal">{managePermissionLabel}</DropdownMenuLabel>}
     {p.connected && !p.form && <><DropdownMenuItem disabled={!write} onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
     <DropdownMenuItem variant="destructive" disabled={!write} onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
-    {!write && <><DropdownMenuSeparator /><p className="max-w-52 px-2 py-1 text-xs leading-5 text-muted-foreground">{managePermissionReason}</p></>}
   </> : null
   const formFields = p.id === "feishu" || p.id === "lark"
     ? ["App ID", "App Secret"]
