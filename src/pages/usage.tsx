@@ -12,9 +12,9 @@ import { byModel, daily, demoPlans } from "@/data"
 import { tr } from "@/i18n"
 import { toast } from "@/lib/toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { api, errorText } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { BILLING_PLANS_KEY, planLabel, useUsage, type Plans } from "@/lib/billing"
-import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
+import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, initialBillingReturnState, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
 import { openSettings } from "@/lib/settings-route"
 import { dayOf } from "@/lib/time"
 import type { Account } from "@/lib/account"
@@ -80,17 +80,13 @@ const day = (iso: string) => dayOf(new Date(`${iso.slice(0, 10)}T00:00:00`), fal
 function useBillingReturn() {
   const { can } = useSession()
   const canReadUsage = can("usage:read")
-  const [state, setState] = React.useState<BillingReturnState>(() => {
-    if (!canReadUsage) return { status: "idle" }
-    const signal = parseBillingReturn(window.location.search, readPendingBilling())
-    if (!signal) return { status: "idle" }
-    if (signal.kind === "checkout_cancel") return { status: "canceled" }
-    return { status: "confirming", signal }
-  })
-  const pending = state.status === "confirming" || state.status === "timeout"
+  const [state, setState] = React.useState(() => initialBillingReturnState(
+    canReadUsage ? parseBillingReturn(window.location.search, readPendingBilling()) : null
+  ))
+  const pending = state.status === "refreshing" || state.status === "confirming" || state.status === "timeout"
   const signal = pending ? state.signal : null
   const usage = useUsage()
-  const nextState = settleBillingReturn(state, usage.data?.plan_name, usage.isSuccess && usage.isFetchedAfterMount)
+  const nextState = settleBillingReturn(state, usage.isSuccess ? usage.data.plan_name : undefined, usage.isFetchedAfterMount)
   if (nextState !== state) setState(nextState)
 
   // Keep the return URL while pending so a reload doesn't lose the Checkout session ID.
@@ -106,8 +102,12 @@ function useBillingReturn() {
   const { refetch } = usage
   React.useEffect(() => {
     if (!canReadUsage || !signal) return
-    const confirming = state.status === "confirming"
     const poll = () => { void refetch({ cancelRefetch: false }) }
+    if (state.status === "refreshing") {
+      poll()
+      return
+    }
+    const confirming = state.status === "confirming"
     if (confirming) poll()
     const interval = setInterval(poll, confirming ? CONFIRM_POLL_MS : BACKGROUND_POLL_MS)
     const timer = setTimeout(() => {
@@ -132,7 +132,7 @@ function useBillingReturn() {
 }
 
 function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingReturnState; onRetry: () => void; onDismiss: () => void }) {
-  if (state.status === "idle") return null
+  if (state.status === "idle" || state.status === "refreshing") return null
   if (state.status === "confirming") {
     const label = state.signal.kind === "checkout_success"
       ? tr("正在确认付款并更新套餐…")
@@ -261,12 +261,18 @@ function LivePlan() {
   }, [usagePlan, cardsPlan, refetchPlans])
   const currentPlans = usagePlan === cardsPlan ? plans.data : undefined
   const pay = useMutation({
-    mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
+    mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string; waitForPlan?: boolean }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
     onSuccess: (r, vars) => {
-      savePendingBilling({ action: vars.action, fromPlan: usage.data?.plan_name ?? "", targetTier: vars.tier, startedAt: Date.now() })
+      savePendingBilling({ action: vars.action, fromPlan: usage.data?.plan_name ?? "", targetTier: vars.waitForPlan ? vars.tier : undefined, startedAt: Date.now() })
       window.location.assign(r.url)
     },
-    onError: (e) => toast.error(errorText(e)),
+    onError: (e, vars) => {
+      const alreadyScheduled = vars.action === "portal" && vars.tier === "free"
+        && e instanceof ApiError && e.status === 400 && /already set to be canceled at period end/i.test(e.message)
+      toast.error(alreadyScheduled
+        ? tr("当前订阅已设为本周期结束时取消，如需调整请点击「管理订阅」。")
+        : errorText(e))
+    },
   })
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
   const u = usage.data
@@ -293,7 +299,7 @@ function LivePlan() {
         <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
         <PlanCards
           plans={currentPlans.plans}
-          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name }) : undefined}
+          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name, waitForPlan: p.state === "upgrade" }) : undefined}
           disabled={busy}
         />
       </div>}

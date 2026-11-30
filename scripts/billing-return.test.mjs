@@ -5,7 +5,7 @@ import ts from "typescript"
 
 const source = await readFile(new URL("../src/lib/billing-return.ts", import.meta.url), "utf8")
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } })
-const { checkoutSessionId, parseBillingReturn, settleBillingReturn, stripBillingReturnParams, hasPlanChanged, PENDING_TTL_MS } = await import(
+const { checkoutSessionId, initialBillingReturnState, parseBillingReturn, settleBillingReturn, stripBillingReturnParams, hasPlanChanged, PENDING_TTL_MS } = await import(
   "data:text/javascript;base64," + Buffer.from(outputText).toString("base64"),
 )
 
@@ -57,6 +57,7 @@ test("hasPlanChanged detects confirmed upgrades and ignores unchanged plans", ()
 test("the shared usage result immediately confirms the target, even after timeout or reload", () => {
   const now = 1_700_000_000_000
   const signal = parseBillingReturn("", { action: "portal", fromPlan: "pro", targetTier: "max", startedAt: now }, now)
+  assert.equal(initialBillingReturnState(signal).status, "confirming")
   for (const status of ["confirming", "timeout"]) {
     const state = { status, signal }
     assert.equal(settleBillingReturn(state, undefined, false), state)
@@ -66,11 +67,22 @@ test("the shared usage result immediately confirms the target, even after timeou
   }
 })
 
-test("an untargeted portal visit waits for a fresh read and settles without a false success", () => {
-  const state = { status: "confirming", signal: { kind: "portal_return", fromPlan: "max" } }
-  assert.equal(settleBillingReturn(state, "max", false), state)
-  assert.deepEqual(settleBillingReturn(state, "max", true), { status: "idle" })
-  assert.deepEqual(settleBillingReturn(state, "pro", true), { status: "confirmed", plan: "pro" })
+test("a downgrade portal return refreshes silently and only reports a fresh plan change", () => {
+  const now = 1_700_000_000_000
+  const pending = { action: "portal", fromPlan: "max", startedAt: now }
+  for (const search of ["", "?portal=return"]) {
+    const state = initialBillingReturnState(parseBillingReturn(search, pending, now))
+    assert.equal(state.status, "refreshing")
+    assert.equal(settleBillingReturn(state, "pro", false), state)
+    assert.deepEqual(settleBillingReturn(state, "max", true), { status: "idle" })
+    assert.deepEqual(settleBillingReturn(state, undefined, true), { status: "idle" })
+    assert.deepEqual(settleBillingReturn(state, "pro", true), { status: "confirmed", plan: "pro" })
+  }
+})
+
+test("explicit Checkout results do not enter the silent Portal refresh", () => {
+  assert.equal(initialBillingReturnState(parseBillingReturn("?checkout=success", null)).status, "confirming")
+  assert.equal(initialBillingReturnState(parseBillingReturn("?checkout=cancel", null)).status, "canceled")
 })
 
 test("all usage observers preserve Checkout session IDs on billing routes only", () => {

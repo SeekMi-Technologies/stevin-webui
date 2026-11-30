@@ -304,6 +304,7 @@ export const en: Record<string, string> = {
   "付款仍在处理中，页面会自动继续检测。": "Payment is still processing. We’ll keep checking automatically.",
   "立即重试": "Check again",
   "重新检测": "Check now",
+  "当前订阅已设为本周期结束时取消，如需调整请点击「管理订阅」。": "Your subscription is already scheduled to cancel at the end of this billing period. Use Manage subscription to make changes.",
   "将于 {0} 切换为 {1}": "Scheduled to switch to {1} on {0}",
   "GitHub 触发需要 owner/name 和事件": "A GitHub trigger needs owner/name and an event",
   "Webhook 地址": "Webhook address",
