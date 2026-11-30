@@ -1,10 +1,10 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, Building2, ChevronDown, Folder, Inbox, Languages, LayoutGrid, Lightbulb, Lock, LogOut, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { toast } from "@/lib/toast"
 
@@ -121,6 +121,11 @@ function useOnline() {
 function useShortcuts() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      if (e.shiftKey && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "," || e.code === "Comma")) {
+        e.preventDefault()
+        openSettings()
+        return
+      }
       if (e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
       if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
     }
@@ -177,9 +182,8 @@ function usePathRoute() {
   return route
 }
 
-// One row, wherever the console lists places to go: the sidebar, the account menu and the
-// sections of 设置 share a height (32), the icon's gap (8) and the inset (10), 2 apart.
-const MENU_ROW = "h-8 gap-2 px-2.5"
+// Compact row density using the app's standard text-sm / text-xs type scale.
+const MENU_ROW = "h-8 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
 
 // What a page's list reads from core, asked for as soon as the pointer or the focus reaches its
 // sidebar entry, so the list is usually there by the click.
@@ -226,6 +230,8 @@ function AppSidebar({ route }: { route: string }) {
     ? Math.max(0, Math.ceil(((usage.data ? new Date(`${usage.data.period_end.slice(0, 10)}T00:00:00`).getTime() : now) - now) / 86_400_000))
     : Math.max(0, 31 - daily.length)
   const showQuota = !live || !!usage.data
+  const planKey = (me.plan_name ?? usage.data?.plan_name ?? "").trim().toLowerCase()
+  const showUpgradePlan = (!live || !!usage.data) && planKey !== "max"
   return (
     <Sidebar collapsible="icon">
       <nav aria-label={tr("主导航")} className="flex h-full min-h-0 w-full flex-col">
@@ -282,7 +288,7 @@ function AppSidebar({ route }: { route: string }) {
                   <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-[13px] font-medium text-foreground">{displayName}</span>
                     {me.plan_name && (
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                         <span aria-hidden="true" className="mr-1">·</span>{planLabel(me.plan_name)}
                       </span>
                     )}
@@ -291,47 +297,75 @@ function AppSidebar({ route }: { route: string }) {
                   <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="flex w-60 flex-col gap-0.5 p-1.5">
-                {/* Who you are: your name with your plan at the right, then the company and your
-                    role in it on one grey line. */}
-                <DropdownMenuLabel className="flex min-w-0 items-center gap-2.5 px-2.5 py-1.5 font-normal">
-                  <Avatar aria-hidden="true" className="size-8 shrink-0"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium text-foreground" title={displayName}>{displayName}</span>
-                    <span className="truncate text-xs text-muted-foreground">{[me.plan_name && planLabel(me.plan_name), role].filter(Boolean).join(" · ")}</span>
-                  </span>
+              <DropdownMenuContent side="top" align="start" className="w-56 p-1">
+                <DropdownMenuLabel className="flex min-w-0 items-center px-2 py-1.5 font-normal">
+                  {me.user.email && <span className="min-w-0 truncate text-sm font-medium text-foreground" title={me.user.email}>{me.user.email}</span>}
+                  {role && (
+                    <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                      {me.user.email && <span aria-hidden="true" className="mx-1">·</span>}
+                      {role}
+                    </span>
+                  )}
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 px-2.5 py-2">
-                  <span className="flex w-full items-center justify-between gap-2">
-                    <span>{tr("本月额度")}</span>
-                    <span className="font-medium">{tr("已用 {0}%", [quotaPercent])}</span>
+                <DropdownMenuSeparator className="my-1" />
+                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 px-2 py-1.5 text-xs">
+                  <span className="flex w-full items-center justify-between gap-2 tabular-nums">
+                    <span className="text-foreground">{tr("本月额度")}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      <span className="font-medium text-foreground">{quotaPercent}%</span>
+                      <span aria-hidden="true" className="mx-1">·</span>
+                      <span>{tr("{0} 天后重置", [daysRemaining])}</span>
+                    </span>
                   </span>
                   <Progress aria-label={tr("本月额度 {0}%", [quotaPercent])} value={Math.min(100, quotaPercent)} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
-                  <span className="text-xs text-muted-foreground">{tr("{0} 天后重置", [daysRemaining])}</span>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator /></>}
-                <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings />{tr("设置")}</DropdownMenuItem>
+                <DropdownMenuSeparator className="my-1" /></>}
+                <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings /><span>{tr("设置")}</span><DropdownMenuShortcut>⇧⌘,</DropdownMenuShortcut></DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><Sun />{tr("外观")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent className="p-1">
                     <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
-                      <DropdownMenuRadioItem value="light"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="dark"><Moon />{tr("深色")}</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="system"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="light" className="h-8 text-sm"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="dark" className="h-8 text-sm"><Moon />{tr("深色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="system" className="h-8 text-sm"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className={MENU_ROW}><Languages />{tr("语言")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubTrigger className={MENU_ROW}><Globe />{tr("语言")}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="p-1">
                     <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
-                      <DropdownMenuRadioItem value="zh">中文</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="en">English</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="zh" className="h-8 text-sm">中文</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="en" className="h-8 text-sm">English</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
-                <DropdownMenuSeparator />
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className={MENU_ROW}><CircleHelp />{tr("获取帮助")}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-56 p-1">
+                    <DropdownMenuItem asChild className="items-start gap-2 px-2 py-1.5 text-sm">
+                      <a href="mailto:support@stevinhq.com">
+                        <Mail className="mt-0.5 size-4" />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="leading-snug">{tr("联系支持")}</span>
+                          <span className="text-xs leading-snug text-muted-foreground">support@stevinhq.com</span>
+                        </span>
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className={MENU_ROW}>
+                      <a href="https://manual.stevinhq.com/" target="_blank" rel="noopener noreferrer">
+                        <BookOpen />
+                        <span className="flex-1">{tr("使用文档")}</span>
+                        <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                      </a>
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                {showUpgradePlan && <>
+                  <DropdownMenuSeparator className="my-1" />
+                  <DropdownMenuItem onSelect={() => openSettings("plan")} className={MENU_ROW}><CircleArrowUp />{tr("升级套餐")}</DropdownMenuItem>
+                </>}
+                <DropdownMenuSeparator className="my-1" />
                 <DropdownMenuItem variant="destructive" onSelect={() => void signOut()} className={MENU_ROW}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

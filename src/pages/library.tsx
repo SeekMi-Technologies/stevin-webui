@@ -2,7 +2,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import { toast } from "@/lib/toast"
-import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
 
@@ -49,7 +49,7 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
   )
 
   const tools = useListTools(rows, (l) => l.name, byName((l: LibItem) => l.name))
-  const paged = usePaged(tools.rows, `${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`)
+  const paged = usePaged(tools.rows, `${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
   return (
     <div className="flex flex-col gap-4">

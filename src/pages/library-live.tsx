@@ -9,7 +9,7 @@ import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, 
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
-import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { tr } from "@/i18n"
@@ -88,7 +88,7 @@ function LiveLibraryList() {
   const rows = all.filter((a) => (types.length === 0 || types.includes(isFile(a) ? "file" : "transcript"))
     && (selectedOwners.length === 0 || selectedOwners.includes(a.person_id ?? "")))
   const tools = useListTools(rows, (a) => `${nameOf(a)} ${a.summary}`, byName((a: Listed) => nameOf(a)))
-  const paged = usePaged(tools.rows, `${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`)
+  const paged = usePaged(tools.rows, `${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
   useListed("library", tools.rows.map((a) => `/library/${a.id}`))
   if (list.error && !list.data) return (
     <LoadError title={tr("资料加载失败")} error={list.error} retry={() => void list.refetch()} />

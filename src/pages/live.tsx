@@ -6,8 +6,6 @@ import { toast } from "@/lib/toast"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { CallControls } from "@/components/call-controls"
 import { useDraftGuard } from "@/components/draft-guard"
 import { CALL_LEAVE } from "@/lib/live-text"
@@ -113,8 +111,6 @@ function DemoLivePage() {
   const [asks, setAsks] = useState(liveAsks)
   const [at, setAt] = useState(0)
   const [ended, setEnded] = useState<number | null>(null)
-  const [message, setMessage] = useState("")
-  const [messages, setMessages] = useState<{ who: "you" | "stevin"; at: string; text: string; turn: number }[]>([])
   const [demo, setDemo] = useState<{ turn: number; phase: Phase; n: number }>({ turn: 0, phase: "listening", n: 0 })
   const turn = TURNS[demo.turn]
   const you = useMemo(() => pieces(turn.you), [turn])
@@ -122,16 +118,6 @@ function DemoLivePage() {
   const muteRef = useRef<HTMLButtonElement>(null)
   const startRef = useRef<HTMLButtonElement>(null)
   const moved = useRef(false)
-  const sendMessage = () => {
-    const text = message.trim()
-    if (!text) return
-    const sentAt = mmss(secs)
-    setMessages((current) => [...current, { who: "you", at: sentAt, text, turn: demo.turn }])
-    setMessage("")
-    window.setTimeout(() => {
-      setMessages((current) => [...current, { who: "stevin", at: mmss(secs + 1), text: tr("好的，我会把这点也记下来。"), turn: demo.turn }])
-    }, 800)
-  }
 
   useEffect(() => {
     const on = () => setMuted((m) => !m)
@@ -212,7 +198,6 @@ function DemoLivePage() {
         return [{ ...l, parts: said, n: phase === "waiting" ? said.length : demo.n }]
       }),
     ]),
-    ...messages,
   ]
   // The record scrolls inside itself. At the bottom it keeps to the newest line as the record
   // grows; scroll up to read and it stays where you are, with 最新 to jump back down.
@@ -419,40 +404,7 @@ function DemoLivePage() {
             </div>
             {waiting && askPanel}
             {/* The call controls. */}
-            <div className="flex w-full shrink-0 items-center gap-3 px-1 pb-1">
-              {live ? (
-                <InputGroup className="h-10 max-sm:h-14">
-                  <InputGroupInput
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault()
-                        sendMessage()
-                      }
-                    }}
-                    placeholder={tr("输入消息，Enter 发送")}
-                    aria-label={tr("输入消息，Enter 发送")}
-                  />
-                  <InputGroupAddon align="inline-end" className="py-0 pr-1">{capsule(true)}</InputGroupAddon>
-                </InputGroup>
-              ) : <>
-                <Input
-                  value={message}
-                  onChange={(event) => setMessage(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault()
-                      sendMessage()
-                    }
-                  }}
-                  placeholder={tr("输入消息，Enter 发送")}
-                  aria-label={tr("输入消息，Enter 发送")}
-                  className="h-9 min-w-0 flex-1 max-sm:h-12"
-                />
-                {controls}
-              </>}
-            </div>
+            <div className="flex w-full shrink-0 justify-center px-1 pb-1">{controls}</div>
           </div>
         )}
       </div>

@@ -91,7 +91,7 @@ export function VoicePrompts() {
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
         <h3 className="text-base font-medium">{tr("语音提示词")}</h3>
-        <p className="text-xs text-muted-foreground">{tr("保存后对新通话生效。")}</p>
+        <p className="text-xs text-muted-foreground">{tr("对整个工作区生效，保存后应用于新通话。")}</p>
       </div>
       {action}
     </div>
