@@ -125,6 +125,7 @@ function useBillingReturn() {
   }, [])
 
   const dismiss = React.useCallback(() => {
+    clearPendingBilling()
     setState({ status: "idle" })
   }, [])
 
@@ -138,9 +139,14 @@ function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingRetu
       ? tr("正在确认付款并更新套餐…")
       : tr("正在更新套餐状态…")
     return (
-      <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-lg border border-info-border/45 bg-info-soft/65 px-3.5 py-2.5 text-sm font-medium text-info dark:bg-info-soft/50">
-        <Loader2 className="size-4 shrink-0 animate-spin text-info" aria-hidden="true" />
-        <span>{label}</span>
+      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-info-border/45 bg-info-soft/65 px-3.5 py-2.5 text-sm font-medium text-info dark:bg-info-soft/50">
+        <span className="flex items-center gap-2.5">
+          <Loader2 className="size-4 shrink-0 animate-spin text-info" aria-hidden="true" />
+          <span>{label}</span>
+        </span>
+        <Button variant="ghost" size="icon-xs" className="text-info/75 hover:bg-info/10 hover:text-info" aria-label={tr("关闭")} onClick={onDismiss}>
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
       </div>
     )
   }
@@ -261,12 +267,17 @@ function LivePlan() {
   }, [usagePlan, cardsPlan, refetchPlans])
   const currentPlans = usagePlan === cardsPlan ? plans.data : undefined
   const pay = useMutation({
-    mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
+    mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string; waitForPlan?: boolean }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
     onSuccess: (r, vars) => {
-      savePendingBilling({ action: vars.action, fromPlan: usage.data?.plan_name ?? "", targetTier: vars.tier, startedAt: Date.now() })
+      savePendingBilling({ action: vars.action, fromPlan: usage.data?.plan_name ?? "", targetTier: vars.waitForPlan ? vars.tier : undefined, startedAt: Date.now() })
       window.location.assign(r.url)
     },
-    onError: (e) => toast.error(errorText(e)),
+    onError: (e) => {
+      const msg = errorText(e)
+      toast.error(/already set to be canceled/i.test(msg)
+        ? tr("当前订阅已设为本周期结束时取消，如需调整请点击「管理订阅」。")
+        : msg)
+    },
   })
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
   const u = usage.data
@@ -293,7 +304,7 @@ function LivePlan() {
         <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
         <PlanCards
           plans={currentPlans.plans}
-          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name }) : undefined}
+          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name, waitForPlan: p.state === "upgrade" }) : undefined}
           disabled={busy}
         />
       </div>}
