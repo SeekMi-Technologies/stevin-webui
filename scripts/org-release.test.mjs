@@ -61,13 +61,31 @@ test("the CLI writes step outputs, and fails loudly on a bad ref", () => {
 test("the workflow keeps org pushes off the fleet path and main off the org path", () => {
   assert.match(workflow, /branches: \["main", "org\/\*"\]/)
   for (const name of ["image", "rollout"]) {
-    assert.match(job(name), /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/)
+    assert.ok(job(name).includes("if: github.event_name == 'push' && !github.event.deleted && github.event.ref == 'refs/heads/main'"), name)
     assert.doesNotMatch(job(name), /webui-org-release/)
   }
   for (const name of ["org-image", "org-rollout"]) {
-    assert.match(job(name), /if: github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/heads\/org\/'\)/)
+    assert.ok(job(name).includes("if: github.event_name == 'push' && !github.event.deleted && startsWith(github.event.ref, 'refs/heads/org/')"), name)
     assert.doesNotMatch(job(name), /event-type: webui-release\b/)
   }
   assert.match(job("org-rollout"), /needs: \[check, org-image\]/)
   assert.match(job("org-rollout"), /event-type: webui-org-release/)
+})
+
+test("no release job is gated on the run's ref, which a branch deletion resets to main", () => {
+  assert.doesNotMatch(workflow, /github\.ref\b/)
+  assert.equal(workflow.match(/&& !github\.event\.deleted/g).length, 4)
+})
+
+test("the dispatch token never shares a step with the branch's scripts", () => {
+  const steps = job("org-rollout").split(/\n      - /)
+  const withToken = steps.filter((step) => step.includes("HLOPS_DISPATCH_TOKEN"))
+  assert.equal(withToken.length, 2)
+  for (const step of withToken) assert.doesNotMatch(step, /node |scripts\//)
+  assert.ok(steps.findIndex((s) => s.includes("Refuse without")) < steps.findIndex((s) => s.includes("actions/checkout")))
+})
+
+test("a newer org push cancels the older build; main and PR runs stay ungrouped", () => {
+  assert.ok(workflow.includes("group: image-${{ github.event_name == 'push' && startsWith(github.event.ref, 'refs/heads/org/') && github.event.ref || github.run_id }}"))
+  assert.match(workflow, /cancel-in-progress: true/)
 })

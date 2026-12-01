@@ -5,6 +5,9 @@
 # .github/workflows/webui-release.yml). Needs repo secret HLOPS_DISPATCH_TOKEN (contents:write on
 # SeekMi-Technologies/hl-ops); without it the image is built but nothing rolls.
 #
+# Branch deletions are pushes too (GitHub runs them against the default branch): every release
+# job requires !github.event.deleted and routes on github.event.ref, the ref actually pushed.
+#
 # A push to org/<slug> (one path segment, the hl-ops org name) instead builds
 # stevin-webui:org-<slug>-<sha7> from that commit and, after the same checks, dispatches
 # `webui-org-release` to hl-ops with {org, ref, sha, digest, run_id}. hl-ops pins the image by
@@ -22,6 +25,13 @@ permissions:
   contents: read
   packages: write
 
+# A newer push to an org branch cancels that branch's older run, so its build can never finish
+# late and dispatch after the newer one: hl-ops sees an org's releases in push order. Every
+# other run (main, PRs) gets its own group and is never cancelled or queued.
+concurrency:
+  group: image-${{ github.event_name == 'push' && startsWith(github.event.ref, 'refs/heads/org/') && github.event.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -36,7 +46,7 @@ jobs:
       - run: npm run build
 
   image:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && !github.event.deleted && github.event.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
@@ -62,7 +72,7 @@ jobs:
 
   rollout:
     needs: [check, image]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && !github.event.deleted && github.event.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Job-level so the dispatch step's `if` can see it (a step's own env is not in scope there).
     env:
@@ -78,7 +88,7 @@ jobs:
           client-payload: '{"image": "${{ needs.image.outputs.tag }}"}'
 
   org-image:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/org/')
+    if: github.event_name == 'push' && !github.event.deleted && startsWith(github.event.ref, 'refs/heads/org/')
     runs-on: ubuntu-latest
     outputs:
       digest: ${{ steps.build.outputs.digest }}
@@ -102,17 +112,21 @@ jobs:
 
   org-rollout:
     needs: [check, org-image]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/org/')
+    if: github.event_name == 'push' && !github.event.deleted && startsWith(github.event.ref, 'refs/heads/org/')
     runs-on: ubuntu-latest
     steps:
+      # The token is checked here and handed only to the dispatch action below: no step that
+      # runs the branch's own scripts has it in its environment.
+      - name: Refuse without the dispatch token
+        env:
+          HLOPS_TOKEN: ${{ secrets.HLOPS_DISPATCH_TOKEN }}
+        run: |
+          [[ -n "$HLOPS_TOKEN" ]] || { echo "::error::NOT DEPLOYED: HLOPS_DISPATCH_TOKEN is not set"; exit 1; }
       - uses: actions/checkout@v4
       - id: payload
         env:
           DIGEST: ${{ needs.org-image.outputs.digest }}
-          HLOPS_TOKEN: ${{ secrets.HLOPS_DISPATCH_TOKEN }}
-        run: |
-          [[ -n "$HLOPS_TOKEN" ]] || { echo "::error::NOT DEPLOYED: HLOPS_DISPATCH_TOKEN is not set"; exit 1; }
-          node scripts/org-release.mjs payload >> "$GITHUB_OUTPUT"
+        run: node scripts/org-release.mjs payload >> "$GITHUB_OUTPUT"
       - name: Roll out that org via hl-ops
         uses: peter-evans/repository-dispatch@v3
         with:
