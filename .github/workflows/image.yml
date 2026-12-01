@@ -4,12 +4,19 @@
 # to hl-ops, which pins the tag fleet-wide and rolls every org (hl-ops
 # .github/workflows/webui-release.yml). Needs repo secret HLOPS_DISPATCH_TOKEN (contents:write on
 # SeekMi-Technologies/hl-ops); without it the image is built but nothing rolls.
+#
+# A push to org/<slug> (one path segment, the hl-ops org name) instead builds
+# stevin-webui:org-<slug>-<sha7> from that commit and, after the same checks, dispatches
+# `webui-org-release` to hl-ops with {org, ref, sha, digest, run_id}. hl-ops pins the image by
+# digest for that org alone and swaps only its webui service (hl-ops
+# .github/workflows/webui-org-release.yml). It never touches the fleet pin, and an org branch
+# never dispatches `webui-release`. Without HLOPS_DISPATCH_TOKEN that run fails: NOT DEPLOYED.
 name: image
 
 on:
   pull_request:
   push:
-    branches: ["main"]
+    branches: ["main", "org/*"]
 
 permissions:
   contents: read
@@ -69,3 +76,47 @@ jobs:
           repository: SeekMi-Technologies/hl-ops
           event-type: webui-release
           client-payload: '{"image": "${{ needs.image.outputs.tag }}"}'
+
+  org-image:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/org/')
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: node scripts/org-release.mjs tag >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tag }}
+          build-args: BUILD_SHA=${{ github.sha }}
+
+  org-rollout:
+    needs: [check, org-image]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/org/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: payload
+        env:
+          DIGEST: ${{ needs.org-image.outputs.digest }}
+          HLOPS_TOKEN: ${{ secrets.HLOPS_DISPATCH_TOKEN }}
+        run: |
+          [[ -n "$HLOPS_TOKEN" ]] || { echo "::error::NOT DEPLOYED: HLOPS_DISPATCH_TOKEN is not set"; exit 1; }
+          node scripts/org-release.mjs payload >> "$GITHUB_OUTPUT"
+      - name: Roll out that org via hl-ops
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.HLOPS_DISPATCH_TOKEN }}
+          repository: SeekMi-Technologies/hl-ops
+          event-type: webui-org-release
+          client-payload: ${{ steps.payload.outputs.payload }}
