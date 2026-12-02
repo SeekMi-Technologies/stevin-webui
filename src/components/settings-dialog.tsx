@@ -174,7 +174,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                   <div className="flex flex-col gap-0.5 max-md:contents">
                     {g.items.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
-                        className={cn("h-8 justify-start gap-2 rounded-lg px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-accent text-foreground")}>
+                        className={cn("h-8 justify-start gap-2 rounded-lg px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-foreground/10 text-foreground hover:bg-foreground/10")}>
                         <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-4" />{s.label}
                       </Button>
                     ))}
