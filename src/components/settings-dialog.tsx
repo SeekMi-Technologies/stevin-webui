@@ -162,9 +162,9 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           {/* The sections: a column at the left; on a phone all of them laid out, wrapping. */}
           <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2 border-r p-2 md:w-60 max-md:border-r-0 max-md:border-b">
-            <InputGroup className="h-9 max-md:hidden">
+            <InputGroup className="max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
-              <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} className="text-sm leading-5" />
+              <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
               {q && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("清除搜索")} onClick={() => { setQ(""); searchInput.current?.focus() }}><X /></InputGroupButton></InputGroupAddon>}
             </InputGroup>
             <div className="flex flex-col gap-2 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
@@ -314,7 +314,7 @@ function EmailSetting({ value, onSave }: { value: string; onSave: (email: string
             <Input
               id="s-email"
               type="email"
-              className="h-9 text-sm leading-5"
+              className="h-9 text-sm"
               placeholder="name@example.com"
               autoComplete="email"
               autoFocus
@@ -380,7 +380,7 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
               <Input
                 id="s-password"
                 type={show ? "text" : "password"}
-                className="h-9 pr-10 text-sm leading-5"
+                className="h-9 pr-10 text-sm"
                 autoComplete="new-password"
                 autoFocus
                 disabled={saving}
@@ -455,7 +455,7 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
   }}>
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
-        <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className="h-9 w-44 text-sm leading-5 sm:w-52" />
+        <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className="w-44 sm:w-52" />
         {suffix && <span className="text-xs text-muted-foreground">{suffix}</span>}
         <RowAction label={tr("取消修改{0}", [label])} type="button" disabled={saving} onClick={finish}><X /></RowAction>
         <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty || saving}><Check /></RowAction>
@@ -713,11 +713,11 @@ function PhoneRow() {
       <StatusBadge tone="ok">{tr("已关联")}</StatusBadge>
       <Button variant="secondary" disabled={unbind.isPending} onClick={() => unbind.mutate()}>{tr("解绑")}</Button>
     </> : pending ? <>
-      <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className="h-9 w-28 text-sm leading-5" />
+      <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className="w-28" />
       <Button variant="secondary" disabled={check.isPending || !/^[0-9]{4,10}$/.test(code.trim())} onClick={() => check.mutate()}>{tr("验证")}</Button>
       <Button variant="ghost" onClick={() => setRetype(true)}>{tr("换个号码")}</Button>
     </> : <>
-      <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className="h-9 w-44 text-sm leading-5" />
+      <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className="w-44" />
       <Button variant="secondary" disabled={start.isPending || !/^\+[1-9][0-9]{7,14}$/.test(phone.trim())} onClick={() => start.mutate()}>{tr("发送验证码")}</Button>
     </>}
   </SettingRow>
