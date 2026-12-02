@@ -8,7 +8,7 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Briefcase, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Pencil, Search, Sparkle, Sun, User, X } from "lucide-react"
+import { Briefcase, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
 
@@ -19,7 +19,7 @@ import { closeSettings, openSettings, type SectionId } from "@/lib/settings-rout
 import { MenuSelect } from "@/components/menu-select"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { BAR_INSET } from "@/components/scroll-box"
-import { SETTING_CONTROL, SETTING_ROWS, SettingRow } from "@/components/settings"
+import { SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_MENU, SETTING_ROWS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -92,7 +92,7 @@ type SettingsData = {
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 export const EditContext = React.createContext<EditSession | null>(null)
-const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 
 // The usage charts are read when their section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
@@ -153,30 +153,29 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         // The dialog itself takes the focus on opening, so no control wears a focus ring before a key is pressed.
         onOpenAutoFocus={(e) => { opener.current = document.activeElement as HTMLElement | null; e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
-        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
-        <div className="flex h-14 shrink-0 items-center justify-between border-b pr-3 pl-6">
-          <DialogTitle className="text-base font-medium">{tr("设置")}</DialogTitle>
+        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 [--border:rgb(31_30_29/.07)] [--muted-foreground:#8c8b85] [--text-secondary:#5c5b57] dark:[--border:rgb(222_220_209/.09)] dark:[--muted-foreground:#8e8c84] dark:[--text-secondary:#a8a69e] max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+        <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5">
+          <DialogTitle className="text-[15px] font-semibold">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
-          <DialogClose asChild><Button variant="ghost" size="icon" aria-label={tr("关闭")}><X /></Button></DialogClose>
+          <DialogClose asChild><Button variant="ghost" size="icon-sm" aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           {/* The sections: a column at the left; on a phone all of them laid out, wrapping. */}
-          <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2 border-r p-2 md:w-60 max-md:border-r-0 max-md:border-b">
-            <InputGroup className="max-md:hidden">
+          <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2.5 border-r p-2.5 md:w-52 max-md:border-r-0 max-md:border-b">
+            <InputGroup className="h-7 has-[[data-slot=input-group-control]:focus-visible]:border-info has-[[data-slot=input-group-control]:focus-visible]:bg-background max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
-              <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} />
+              <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} className="text-sm leading-5" />
               {q && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("清除搜索")} onClick={() => { setQ(""); searchInput.current?.focus() }}><X /></InputGroupButton></InputGroupAddon>}
             </InputGroup>
-            <div className="flex flex-col gap-2 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
+            <div className="flex flex-col gap-1.5 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
                 <React.Fragment key={g.id}>
-                  {i > 0 && <Separator className="mx-2.5 my-1 w-auto! max-md:hidden" />}
+                  {i > 0 && <Separator className="mx-2 my-1 w-auto! max-md:hidden" />}
                   <div className="flex flex-col gap-0.5 max-md:contents">
-                    <p className="px-2.5 pt-1 pb-0.5 text-[11px] font-medium text-muted-foreground max-md:hidden">{g.label}</p>
                     {g.items.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
-                        className={cn("h-8 justify-start gap-2 px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-accent font-medium text-foreground")}>
-                        <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-[18px]" />{s.label}
+                        className={cn("h-8 justify-start gap-2 rounded-lg px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-accent text-foreground")}>
+                        <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-4" />{s.label}
                       </Button>
                     ))}
                   </div>
@@ -186,7 +185,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
             </div>
           </nav>
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>
-            <div className="flex flex-col gap-10 px-8 py-6 max-sm:px-4">
+            <div className="flex flex-col gap-9 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
               {loadingSection ? <SettingsSkeleton /> : !canShowSection
                 ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限访问此内容。")}</p>
@@ -213,8 +212,8 @@ function BlockHead({ title, description, action }: { title: string; description?
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-base font-medium">{title}</h3>
-        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        <h3 className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h3>
+        {description && <p className="text-[13px] leading-5 text-muted-foreground">{description}</p>}
       </div>
       {action}
     </div>
@@ -224,7 +223,7 @@ function BlockHead({ title, description, action }: { title: string; description?
 // A block of rows under a heading (Profile, Where you're logged in…), an action at its right.
 export function Block({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-2.5">
       <BlockHead title={title} description={description} action={action} />
       <FieldGroup className={SETTING_ROWS}>{children}</FieldGroup>
     </section>
@@ -258,6 +257,7 @@ function SettingsSkeleton() {
 function RowAction({ label, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
   return <Tooltip><TooltipTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={label} {...props}>{children}</Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>
 }
+
 function TextSetting({ id, label, description, value, onSave, type = "text", suffix, validate }: {
   id: string; label: string; description?: string; value: string; onSave: (value: string) => void | Promise<unknown>
   type?: "text" | "email" | "password"; suffix?: string; validate?: (value: string) => string | undefined
@@ -286,13 +286,13 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
   }}>
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
-        <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className="w-44 sm:w-52" />
+        <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className="h-7 w-44 text-sm leading-5 focus-visible:border-info focus-visible:bg-background sm:w-52" />
         {suffix && <span className="text-xs text-muted-foreground">{suffix}</span>}
         <RowAction label={tr("取消修改{0}", [label])} type="button" disabled={saving} onClick={finish}><X /></RowAction>
         <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty || saving}><Check /></RowAction>
       </div> : <>
         <ValueText>{type === "password" ? "••••••••" : `${value}${suffix ?? ""}`}</ValueText>
-        <RowAction ref={editRef} label={tr("编辑{0}", [label])} type="button" className="text-muted-foreground hover:text-foreground" onClick={() => session.request(() => { setDraft(value); setError(undefined); session.setActive(id) })}><Pencil /></RowAction>
+        <Button ref={editRef} type="button" variant="secondary" className={SETTING_BUTTON} onClick={() => session.request(() => { setDraft(value); setError(undefined); session.setActive(id) })}>{tr("更改")}</Button>
       </>}
     </SettingRow>
   </form>
@@ -322,7 +322,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   const session = React.useContext(EditContext)!
   if (id === "account") return <>
     <Block title={tr("个人资料")}>
-      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
+      <SettingRow inline label={tr("头像")}><Avatar className="size-9"><AvatarFallback>{data.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
       {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
@@ -332,7 +332,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={() => {}} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
     </Block>
     <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
-      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
+      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" className={SETTING_BUTTON} onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
     </Block>
   </>
   if (id === "workspace") return <Block title={tr("工作区")} description={tr("名称和地址的修改对整个工作区生效。")}>
@@ -344,22 +344,22 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense></section>
   if (id === "appearance") return <Block title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
     <ConfirmSetting immediate label={tr("主题")} value={theme} display={(v) => ({ light: tr("浅色"), dark: tr("深色"), system: tr("跟随系统") })[v]} onSave={setTheme}>
-      {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as typeof theme)} label={tr("主题")} className={SETTING_CONTROL} options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />}
+      {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as typeof theme)} label={tr("主题")} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />}
     </ConfirmSetting>
     <ConfirmSetting immediate label={tr("语言")} value={lang} display={(v) => v === "zh" ? "中文" : "English"} onSave={setLang}>
-      {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as Lang)} label={tr("语言")} className={SETTING_CONTROL} options={[{ value: "zh", label: "中文" }, { value: "en", label: "English" }]} />}
+      {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as Lang)} label={tr("语言")} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={[{ value: "zh", label: "中文" }, { value: "en", label: "English" }]} />}
     </ConfirmSetting>
   </Block>
   if (id === "models") return <Block title={tr("默认模型")} description={tr("对整个工作区生效。")}>
     {MODEL_ROLES.map((m) => <ConfirmSetting immediate key={m.id} label={m.label} description={m.desc} value={data.models[m.id]} display={(v) => v} onSave={(model) => setData((d) => ({ ...d, models: { ...d.models, [m.id]: model } }))}>
-      {(value, select) => <MenuSelect value={value} onValueChange={select} label={m.label} className={SETTING_CONTROL} options={MODELS.map((x) => ({ value: x, label: x }))} />}
+      {(value, select) => <MenuSelect value={value} onValueChange={select} label={m.label} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={MODELS.map((x) => ({ value: x, label: x }))} />}
     </ConfirmSetting>)}
   </Block>
-  if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <><StatusBadge tone="idle">{tr("未关联")}</StatusBadge><Button variant="secondary" onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button></>}</SettingRow>)}</Block>
+  if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <><StatusBadge tone="idle">{tr("未关联")}</StatusBadge><Button variant="secondary" className={SETTING_BUTTON} onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button></>}</SettingRow>)}</Block>
   if (id === "voice") return <>
     <Block title={tr("通话设置")} description={tr("只保存在这台设备的浏览器里。")}>
       <ConfirmSetting label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。")} value={data.mic} display={() => tr("系统默认")} onSave={(mic) => setData((d) => ({ ...d, mic }))}>
-        {(value, select) => <MenuSelect value={value} onValueChange={select} label={tr("麦克风")} className={SETTING_CONTROL} options={[{ value: "default", label: tr("系统默认") }]} />}
+        {(value, select) => <MenuSelect value={value} onValueChange={select} label={tr("麦克风")} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={[{ value: "default", label: tr("系统默认") }]} />}
       </ConfirmSetting>
       <MicPermission />
     </Block>
@@ -376,7 +376,7 @@ function ZoneSetting({ hint, value, tag, zone, onSave }: { hint: string; value: 
   ], [tag, zone, value])
   const display = (v: string) => zoneName(v === DEFAULT_ZONE ? zone : v)
   return <ConfirmSetting immediate quiet label={tr("时区")} hint={hint} value={value} display={display} onSave={onSave}>
-    {(v, select) => <MenuSelect value={v} onValueChange={select} label={tr("时区")} className={SETTING_CONTROL} align="end" contentClassName="w-auto max-w-[calc(100vw-2rem)]" options={options} />}
+    {(v, select) => <MenuSelect value={v} onValueChange={select} label={tr("时区")} className={SETTING_CONTROL} align="end" contentClassName={SETTING_COMBO_MENU} options={options} />}
   </ConfirmSetting>
 }
 
@@ -422,7 +422,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
 
   if (id === "account") return <>
     <Block title={tr("个人资料")}>
-      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
+      <SettingRow inline label={tr("头像")}><Avatar className="size-9"><AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <SettingRow inline label={tr("你的名字")}><ValueText>{name || "—"}</ValueText></SettingRow>
       <SettingRow inline label={tr("角色")}><Badge variant="secondary">{role}</Badge></SettingRow>
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={me.user.timezone || DEFAULT_ZONE} tag={tr("跟随工作区|时区")} zone={orgZone} onSave={(value) => zone.mutate({ scope: "personal", value })} />
@@ -432,7 +432,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" || account.must_change_password ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={(password) => credentials.mutateAsync({ password })} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
     </Block>
     <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
-      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
+      <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" className={SETTING_BUTTON} onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
     </Block>
   </>
   if (id === "workspace") return <Block title={tr("工作区")} description={tr("对整个工作区生效。")}>
@@ -452,7 +452,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     const label = (kind: ModelKind, v: string) => options(kind).find((o) => o.value === v)?.label ?? v
     return <Block title={tr("默认模型")} description={tr("对整个工作区生效。")}>
       {MODEL_KINDS.map(({ kind, label: title, desc }) => <ConfirmSetting immediate key={kind} label={title} description={desc} value={m[kind] ?? DEFAULT_MODEL} display={(v) => label(kind, v)} onSave={(value) => model.mutate({ kind, value })} quiet>
-        {(value, select) => <MenuSelect value={value} onValueChange={select} label={title} className={SETTING_CONTROL} options={options(kind)} />}
+        {(value, select) => <MenuSelect value={value} onValueChange={select} label={title} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={options(kind)} />}
       </ConfirmSetting>)}
     </Block>
   }
@@ -474,7 +474,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
         {ids.slack_linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <>
           <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>
           {/* Core's link flow: a form post that leaves for Slack and comes back to /account. */}
-          <form method="post" action="/auth/sso/slack/link"><Button type="submit" variant="secondary">{tr("关联")}</Button></form>
+          <form method="post" action="/auth/sso/slack/link"><Button type="submit" variant="secondary" className={SETTING_BUTTON}>{tr("关联")}</Button></form>
         </>}
       </SettingRow>}
       {account.whatsapp_enabled && <WhatsAppRow />}
@@ -496,7 +496,7 @@ function WhatsAppRow() {
     ? tr("用你的 WhatsApp 把这 6 位数字发给公司的 WhatsApp 号码。{0} 分钟内有效，只能使用一次。", [Math.max(1, Math.floor(pair.data.ttl_s / 60))])
     : tr("生成配对码，再用你的 WhatsApp 把它发给公司的 WhatsApp 号码。")}>
     {pair.data && <span className="font-mono text-lg tracking-widest tabular-nums">{pair.data.code}</span>}
-    <Button variant="secondary" disabled={pair.isPending} onClick={() => pair.mutate()}>{pair.data ? tr("重新生成") : tr("生成配对码")}</Button>
+    <Button variant="secondary" className={SETTING_BUTTON} disabled={pair.isPending} onClick={() => pair.mutate()}>{pair.data ? tr("重新生成") : tr("生成配对码")}</Button>
   </SettingRow>
 }
 
@@ -542,14 +542,14 @@ function PhoneRow() {
   return <SettingRow inline label={tr("电话")} description={s.bound ? <span className="font-mono">{s.masked_phone}</span> : pending ? tr("输入短信里的验证码。") : tr("绑定后，用这个号码打进来时 Stevin 能认出你。")}>
     {s.bound ? <>
       <StatusBadge tone="ok">{tr("已关联")}</StatusBadge>
-      <Button variant="secondary" disabled={unbind.isPending} onClick={() => unbind.mutate()}>{tr("解绑")}</Button>
+      <Button variant="secondary" className={SETTING_BUTTON} disabled={unbind.isPending} onClick={() => unbind.mutate()}>{tr("解绑")}</Button>
     </> : pending ? <>
-      <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className="w-28" />
-      <Button variant="secondary" disabled={check.isPending || !/^[0-9]{4,10}$/.test(code.trim())} onClick={() => check.mutate()}>{tr("验证")}</Button>
-      <Button variant="ghost" onClick={() => setRetype(true)}>{tr("换个号码")}</Button>
+      <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className="h-7 w-28 text-sm leading-5 focus-visible:border-info focus-visible:bg-background" />
+      <Button variant="secondary" className={SETTING_BUTTON} disabled={check.isPending || !/^[0-9]{4,10}$/.test(code.trim())} onClick={() => check.mutate()}>{tr("验证")}</Button>
+      <Button variant="ghost" className={SETTING_GHOST_BUTTON} onClick={() => setRetype(true)}>{tr("换个号码")}</Button>
     </> : <>
-      <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className="w-44" />
-      <Button variant="secondary" disabled={start.isPending || !/^\+[1-9][0-9]{7,14}$/.test(phone.trim())} onClick={() => start.mutate()}>{tr("发送验证码")}</Button>
+      <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className="h-7 w-44 text-sm leading-5 focus-visible:border-info focus-visible:bg-background" />
+      <Button variant="secondary" className={SETTING_BUTTON} disabled={start.isPending || !/^\+[1-9][0-9]{7,14}$/.test(phone.trim())} onClick={() => start.mutate()}>{tr("发送验证码")}</Button>
     </>}
   </SettingRow>
 }
@@ -572,7 +572,7 @@ function MicPermission() {
   return (
     <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始通话时浏览器会询问，也可以现在先允许。")}>
       {state === "granted" ? <StatusBadge tone="ok">{tr("已允许")}</StatusBadge> : state === "denied" ? <StatusBadge tone="bad">{tr("已拒绝")}</StatusBadge> : <>
-        <StatusBadge tone="warn">{tr("未授权")}</StatusBadge><Button variant="secondary" onClick={() => void ask()}>{tr("允许")}</Button>
+        <StatusBadge tone="warn">{tr("未授权")}</StatusBadge><Button variant="secondary" className={SETTING_BUTTON} onClick={() => void ask()}>{tr("允许")}</Button>
       </>}
     </SettingRow>
   )
@@ -582,12 +582,12 @@ function LiveQr({ url }: { url: string }) {
   return (
     <Block title={tr("在手机上使用")} description={tr("用手机相机扫码打开，登录后即可通话。")}>
       <div className="flex items-center gap-4">
-        <QRCodeSVG value={url} size={88} marginSize={2} className="shrink-0 rounded-md border bg-white" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <QRCodeSVG value={url} size={88} marginSize={2} className="shrink-0 rounded-lg border border-border bg-white" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-sm">{tr("实时对话")}</span>
-          <span className="truncate text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
+          <span className="truncate text-[13px] text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
         </div>
-        <Button variant="secondary" className="shrink-0" onClick={() => { void navigator.clipboard?.writeText(url); toast.success(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
+        <Button variant="secondary" className={cn(SETTING_BUTTON, "shrink-0")} onClick={() => { void navigator.clipboard?.writeText(url); toast.success(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
       </div>
     </Block>
   )
