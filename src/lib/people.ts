@@ -26,9 +26,7 @@ export type PeopleView = {
   counts: { all: number; account: number; roster: number }
   can_edit: boolean
   can_sync: boolean
-  can_review_slack_access?: boolean
   roles: Role[]
 }
 
 export type Invited = { id: string; email: string; email_sent: boolean; readdressed: boolean }
-export type SlackAccessRequest = { subject: string; email: string; name: string }

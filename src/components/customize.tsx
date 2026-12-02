@@ -59,3 +59,16 @@ export function CustomizeNav({ current, counts, loading = false }: { current: (t
 export function scrollToAvailable() {
   requestAnimationFrame(() => document.getElementById("available")?.scrollIntoView({ behavior: "smooth", block: "start" }))
 }
+
+export function scrollToAvailableWhenReady() {
+  const deadline = performance.now() + 2000
+  const scroll = () => {
+    const available = document.getElementById("available")
+    if (available) {
+      available.scrollIntoView({ behavior: "smooth", block: "start" })
+    } else if (performance.now() < deadline) {
+      requestAnimationFrame(scroll)
+    }
+  }
+  requestAnimationFrame(scroll)
+}

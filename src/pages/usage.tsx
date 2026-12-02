@@ -1,5 +1,5 @@
-import { ArrowUpRight } from "lucide-react"
-import type React from "react"
+import * as React from "react"
+import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/detail"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { byModel, daily, demoPlans } from "@/data"
 import { tr } from "@/i18n"
 import { toast } from "@/lib/toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { api, errorText } from "@/lib/api"
-import { useUsage, type Plans, planLabel } from "@/lib/billing"
+import { api, ApiError, errorText } from "@/lib/api"
+import { BILLING_PLANS_KEY, planLabel, useUsage, type Plans } from "@/lib/billing"
+import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, initialBillingReturnState, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, SILENT_CHECK_MS, SILENT_POLL_MS, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
 import { openSettings } from "@/lib/settings-route"
 import { dayOf } from "@/lib/time"
 import type { Account } from "@/lib/account"
@@ -77,22 +77,142 @@ export function PlanPage() {
 // A billing day has no time of day: the date alone.
 const day = (iso: string) => dayOf(new Date(`${iso.slice(0, 10)}T00:00:00`), false)
 
+function useBillingReturn() {
+  const { can } = useSession()
+  const canReadUsage = can("usage:read")
+  const [state, setState] = React.useState(() => initialBillingReturnState(
+    canReadUsage ? parseBillingReturn(window.location.search, readPendingBilling()) : null
+  ))
+  const pending = state.status === "refreshing" || state.status === "confirming" || state.status === "timeout"
+  const signal = pending ? state.signal : null
+  const usage = useUsage()
+  const nextState = settleBillingReturn(state, usage.isSuccess ? usage.data.plan_name : undefined, usage.isFetchedAfterMount)
+  if (nextState !== state) setState(nextState)
+
+  // Keep the return URL while pending so a reload doesn't lose the Checkout session ID.
+  React.useEffect(() => {
+    if (pending || !canReadUsage) return
+    const nextHref = stripBillingReturnParams(window.location.href)
+    if (nextHref !== window.location.href) {
+      history.replaceState(history.state, "", nextHref)
+    }
+    clearPendingBilling()
+  }, [canReadUsage, pending])
+
+  const { refetch } = usage
+  React.useEffect(() => {
+    if (!canReadUsage || !signal) return
+    const poll = () => { void refetch({ cancelRefetch: false }) }
+    if (state.status === "refreshing") {
+      poll()
+      if (!signal.targetTier) return
+      const interval = setInterval(poll, SILENT_POLL_MS)
+      const timer = setTimeout(() => {
+        setState((current) => current.status === "refreshing" ? { status: "idle" } : current)
+      }, SILENT_CHECK_MS)
+      return () => {
+        clearInterval(interval)
+        clearTimeout(timer)
+      }
+    }
+    const confirming = state.status === "confirming"
+    if (confirming) poll()
+    const interval = setInterval(poll, confirming ? CONFIRM_POLL_MS : BACKGROUND_POLL_MS)
+    const timer = setTimeout(() => {
+      clearInterval(interval)
+      if (confirming) setState((current) => current.status === "confirming" ? { status: "timeout", signal } : current)
+    }, confirming ? CONFIRM_TIMEOUT_MS : BACKGROUND_CHECK_MS)
+    return () => {
+      clearInterval(interval)
+      clearTimeout(timer)
+    }
+  }, [canReadUsage, refetch, signal, state.status])
+
+  const retry = React.useCallback(() => {
+    setState((prev) => (prev.status === "timeout" ? { status: "confirming", signal: prev.signal } : prev))
+  }, [])
+
+  const dismiss = React.useCallback(() => {
+    setState({ status: "idle" })
+  }, [])
+
+  return { usage, state, confirming: state.status === "confirming", retry, dismiss }
+}
+
+function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingReturnState; onRetry: () => void; onDismiss: () => void }) {
+  if (state.status === "idle" || state.status === "refreshing") return null
+  if (state.status === "confirming") {
+    const label = state.signal.kind === "checkout_success"
+      ? tr("正在确认付款并更新套餐…")
+      : tr("正在更新套餐状态…")
+    return (
+      <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-lg border border-info-border/45 bg-info-soft/65 px-3.5 py-2.5 text-sm font-medium text-info dark:bg-info-soft/50">
+        <Loader2 className="size-4 shrink-0 animate-spin text-info" aria-hidden="true" />
+        <span>{label}</span>
+      </div>
+    )
+  }
+  if (state.status === "confirmed") {
+    return (
+      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-success/30 bg-success-soft/80 px-3.5 py-2.5 text-sm font-medium text-success dark:bg-success-soft/60">
+        <span className="flex items-center gap-2.5">
+          <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
+          <span>{tr("已切换至 {0} 套餐", [planLabel(state.plan)])}</span>
+        </span>
+        <Button variant="ghost" size="icon-xs" className="text-success/75 hover:bg-success/10 hover:text-success" aria-label={tr("关闭")} onClick={onDismiss}>
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
+      </div>
+    )
+  }
+  if (state.status === "canceled") {
+    return (
+      <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/65 px-3.5 py-2.5 text-sm text-foreground">
+        <span className="flex items-center gap-2.5">
+          <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span>{tr("已取消付款，当前套餐未变更。")}</span>
+        </span>
+        <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" aria-label={tr("关闭")} onClick={onDismiss}>
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/35 bg-warning-soft/85 px-3.5 py-2.5 text-sm font-medium text-warning dark:bg-warning-soft/60">
+      <span className="flex items-center gap-2.5">
+        <Clock className="size-4 shrink-0 text-warning" aria-hidden="true" />
+        <span>{tr("付款仍在处理中，页面会自动继续检测。")}</span>
+      </span>
+      <Button variant="outline" size="sm" className="h-7 gap-1.5 border-warning/35 bg-background/85 text-xs font-medium text-foreground hover:bg-background" onClick={onRetry}>
+        <RefreshCw className="size-3.5" aria-hidden="true" />
+        {tr("重新检测")}
+      </Button>
+    </div>
+  )
+}
+
 // Core's period: what is used of what is included, each day, each model.
 function LiveUsage() {
   const { can } = useSession()
-  const usage = useUsage()
+  const billingReturn = useBillingReturn()
+  const { usage } = billingReturn
+  const banner = <BillingReturnBanner state={billingReturn.state} onRetry={billingReturn.retry} onDismiss={billingReturn.dismiss} />
   // Core bills by model id; the names people know are in the account's model list (shared with
   // the settings sections, and empty below models:write, where the id is all there is).
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account") })
   const named = (id: string) => account.data?.models.choices.find((c) => c.id === id)?.display_name ?? id
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
-  if (usage.error) return <p className="text-sm text-destructive">{errorText(usage.error)}</p>
   const u = usage.data
   if (!u) return (
-    <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-7 w-40" /><Skeleton className="h-2 w-full rounded-full" /><Skeleton className="h-3 w-56" /></div>
-      <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-40 w-full rounded-xl" /></div>
-      <div className="flex flex-col gap-3">{[0, 1, 2].map((i) => <div key={i} className="flex items-center justify-between gap-4"><Skeleton className="h-3.5 w-40" /><Skeleton className="h-3.5 w-16" /></div>)}</div>
+    <div className="flex flex-col gap-6">
+      {banner}
+      {usage.error ? <p className="text-sm text-destructive">{errorText(usage.error)}</p> :
+        <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-8">
+          <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-7 w-40" /><Skeleton className="h-2 w-full rounded-full" /><Skeleton className="h-3 w-56" /></div>
+          <div className="flex flex-col gap-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-40 w-full rounded-xl" /></div>
+          <div className="flex flex-col gap-3">{[0, 1, 2].map((i) => <div key={i} className="flex items-center justify-between gap-4"><Skeleton className="h-3.5 w-40" /><Skeleton className="h-3.5 w-16" /></div>)}</div>
+        </div>}
     </div>
   )
   const pct = Math.round(u.percent)
@@ -100,6 +220,7 @@ function LiveUsage() {
   const top = u.by_model[0]
   return (
     <div className="flex flex-col gap-6">
+      {banner}
       <Panel className="flex flex-col gap-3 py-4">
         <PanelHead action={<span className="text-xs text-muted-foreground">{day(u.period_start)} – {day(u.period_end)}</span>}>{tr("本计费周期")}<Badge variant="info">{planLabel(u.plan_name)}</Badge></PanelHead>
           <div className="flex items-baseline justify-between">
@@ -114,7 +235,7 @@ function LiveUsage() {
           {pct >= 100 && <p className="text-xs text-destructive">{tr("本期额度已用完，新的任务会被拒绝，直到升级或下个周期。")}</p>}
       </Panel>
       <div className="flex flex-col gap-6">
-        <Part title={tr("本期每日用量")} note={tr("今日 {0} credits", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])}>
+        <Part title={tr("本期每日用量")} note={tr("今日消耗 {0} 额度", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])}>
           <DailyChart days={days} />
         </Part>
         {u.by_model.length > 0 && <Part title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
@@ -133,39 +254,64 @@ function LiveUsage() {
   )
 }
 
-// Changing plans leaves for Stripe and returns to /usage.
+// Changing plans leaves for Stripe; downgrades return to Plans, other actions return to Usage.
 function LivePlan() {
   const { can } = useSession()
-  const usage = useUsage()
-  const plans = useQuery({ queryKey: ["billing", "plans"], queryFn: () => api<Plans>("/api/billing/plans"), enabled: can("usage:read") })
+  const billingReturn = useBillingReturn()
+  const { usage } = billingReturn
+  const banner = <BillingReturnBanner state={billingReturn.state} onRetry={billingReturn.retry} onDismiss={billingReturn.dismiss} />
+  const plans = useQuery({ queryKey: BILLING_PLANS_KEY, queryFn: () => api<Plans>("/api/billing/plans"), enabled: can("usage:read") })
+  const usagePlan = normalizePlan(usage.data?.plan_name)
+  const cardsPlan = normalizePlan(plans.data?.plan_name)
+  const { refetch: refetchPlans } = plans
+  React.useEffect(() => {
+    if (usagePlan && cardsPlan && usagePlan !== cardsPlan) void refetchPlans()
+  }, [usagePlan, cardsPlan, refetchPlans])
+  const currentPlans = usagePlan === cardsPlan ? plans.data : undefined
   const pay = useMutation({
-    mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
-    onSuccess: (r) => window.location.assign(r.url),
-    onError: (e) => toast.error(errorText(e)),
+    mutationFn: ({ action, tier }: { action: "checkout" | "portal"; tier?: string; waitForPlan?: boolean; returnToPlans?: boolean }) => api<{ url: string }>(`/api/billing/${action}`, { method: "POST", body: tier ? { tier } : {} }),
+    onSuccess: (r, vars) => {
+      savePendingBilling({ action: vars.action, fromPlan: usage.data?.plan_name ?? "", targetTier: vars.waitForPlan ? vars.tier : undefined, startedAt: Date.now(), returnTo: vars.returnToPlans ? "plans" : undefined })
+      window.location.assign(r.url)
+    },
+    onError: (e, vars) => {
+      const alreadyScheduled = vars.action === "portal" && vars.tier === "free"
+        && e instanceof ApiError && e.status === 400 && /already set to be canceled at period end/i.test(e.message)
+      toast.error(alreadyScheduled
+        ? tr("当前订阅已设为本周期结束时取消，如需调整请点击「管理订阅」。")
+        : errorText(e))
+    },
   })
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
-  if (usage.error) return <p className="text-sm text-destructive">{errorText(usage.error)}</p>
-  if (plans.error) return <p className="text-sm text-destructive">{errorText(plans.error)}</p>
   const u = usage.data
-  if (!u || plans.isLoading) return <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>
-  const billing = !!plans.data?.billing_enabled && can("billing:write")
+  if (!u) return <div className="flex flex-col gap-6">{banner}{usage.error ? <p className="text-sm text-destructive">{errorText(usage.error)}</p> : <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>}</div>
+  const billing = !!currentPlans?.billing_enabled && can("billing:write")
+  const busy = pay.isPending || billingReturn.confirming
   return (
     <div className="flex flex-col gap-6">
+      {banner}
       <Panel className="flex flex-col gap-1 py-4">
         <PanelHead action={<>
-            {billing && plans.data?.manageable && <Button variant="outline" size="sm" disabled={pay.isPending} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
+            {billing && currentPlans?.manageable && <Button variant="outline" size="sm" disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
         </>}>{planLabel(u.plan_name)}<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [u.included_credits.toLocaleString()])}</p>
+        <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
+        {currentPlans?.scheduled_plan && currentPlans.scheduled_effective_at && (
+          <p className="text-xs text-muted-foreground">{tr("将于 {0} 切换为 {1}", [day(currentPlans.scheduled_effective_at), planLabel(currentPlans.scheduled_plan)])}</p>
+        )}
       </Panel>
-      {plans.data && plans.data.plans.length > 0 && <div className="flex flex-col gap-2">
+      {!currentPlans && (plans.error
+        ? <p className="text-sm text-destructive">{errorText(plans.error)}</p>
+        : plans.isFetching ? <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>
+        : <Button className="self-start" variant="outline" size="sm" onClick={() => void refetchPlans()}>{tr("立即重试")}</Button>)}
+      {currentPlans && currentPlans.plans.length > 0 && <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
         <PlanCards
-          plans={plans.data.plans}
-          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name }) : undefined}
-          disabled={pay.isPending}
+          plans={currentPlans.plans}
+          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name, waitForPlan: p.state === "upgrade", returnToPlans: p.state === "downgrade" }) : undefined}
+          disabled={busy}
         />
       </div>}
-      {plans.data && !plans.data.billing_enabled && <p className="text-xs text-muted-foreground">{tr("这个工作区没有接入在线支付；更换套餐请联系我们。")}</p>}
+      {currentPlans && !currentPlans.billing_enabled && <p className="text-xs text-muted-foreground">{tr("这个工作区没有接入在线支付；更换套餐请联系我们。")}</p>}
     </div>
   )
 }
@@ -176,7 +322,7 @@ function PlanCards({ plans, onPick, disabled }: { plans: Plans["plans"]; onPick?
       {plans.map((p) => (
         <Panel key={p.name} className={cn("flex flex-col gap-1 py-4", p.state === "current" && "ring-1 ring-info-border ring-inset")}>
           <PanelHead>{planLabel(p.name)}{p.state === "current" && <Badge variant="secondary">{tr("当前套餐")}</Badge>}</PanelHead>
-          <span className="text-sm text-muted-foreground tabular-nums">{tr("每月 {0} credits", [p.credits_h])}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
           {onPick && p.action && <Button size="sm" className="mt-2" variant={p.state === "upgrade" ? "default" : "outline"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
         </Panel>
       ))}
@@ -209,7 +355,7 @@ function DemoUsage() {
       </Panel>
 
       <div className="flex flex-col gap-6">
-        <Part title={tr("本期每日用量")} note={tr("今日 {0} credits", [todayCredits.toLocaleString()])}>
+        <Part title={tr("本期每日用量")} note={tr("今日消耗 {0} 额度", [todayCredits.toLocaleString()])}>
           <DailyChart days={days} />
         </Part>
         <Part title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="flex flex-col gap-4">
@@ -238,21 +384,11 @@ function DemoPlan() {
       <Panel className="flex flex-col gap-1 py-4">
         <PanelHead action={
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="sm">{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
-                </TooltipTrigger>
-                <TooltipContent>{tr("支付方式、账单、取消订阅")}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
-                </TooltipTrigger>
-                <TooltipContent>{tr("升级后立即生效，账单日不变。")}</TooltipContent>
-              </Tooltip>
+              <Button variant="outline" size="sm">{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
+              <Button size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
             </div>
         }>Pro<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-sm text-muted-foreground">{tr("每月 {0} credits", [included.toLocaleString()])}</p>
+        <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
       </Panel>
       <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>

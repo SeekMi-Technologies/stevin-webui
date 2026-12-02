@@ -84,7 +84,7 @@ export function pendingNote(calls: PendingCall[] = []): string | undefined {
 // Why a run failed, in a sentence, for the errors this page knows; core's own text stays under it.
 export function errorNote(error: string | null | undefined): string | undefined {
   const turns = error?.match(/^MaxTurnsExceeded\b.*?\((\d+)\)/)
-  if (turns) return tr("任务用完了 {0} 步的上限还没有做完。把目标拆小一些，再重新发起。", [turns[1]])
+  if (turns) return tr("任务已达到 {0} 步执行上限仍未完成。建议拆分为更小的任务后重试。", [turns[1]])
   return undefined
 }
 

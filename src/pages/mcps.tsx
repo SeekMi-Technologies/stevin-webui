@@ -1,7 +1,7 @@
 import { byName, InlineEmpty, ItemCard, ItemGrid, ItemRow, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoBrand, LogoImg, LogoTile, NoMatch, RowMenu, useListTools } from "@/components/page-table"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { useState } from "react"
-import { ArrowUpRight, ChevronDown, Eye, Info, Plug, Plus, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowRight, ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -20,6 +20,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { demoMcpTools, mcpCatalog, mcpInstalled, type DemoMcpTool } from "@/data"
 import { lang, tr } from "@/i18n"
+import { CustomizeAdd } from "@/components/customize-add"
 import { CustomizeNav, demoCustomizeCounts, scrollToAvailable } from "@/components/customize"
 import { BRAND_ICONS } from "@/components/brand-icon"
 import { navigate } from "@/lib/router"
@@ -76,12 +77,13 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar primary={<CustomizeNav current="mcps" counts={navCounts} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
-        </ListIcons>
-        {/* 添加 MCP on the segments' line, at its right end (not in the top bar). */}
-        <Button aria-label={tr("添加 MCP")} onClick={() => setCustom(true)}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("添加 MCP")}</span></Button>
+        {(connected.length > 0 || available.length > 0 || tools.searching) && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((m: Row) => m.name)} />
+          </ListIcons>
+        )}
+        <CustomizeAdd onAddMcp={() => setCustom(true)} />
       </ListToolbar>
       {!connected.length && !available.length && !tools.searching ? (
         <McpListEmpty discover={false} onAdd={() => setCustom(true)} />
@@ -127,7 +129,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <CustomMcpDialog open={custom} onOpenChange={setCustom} taken={[...installed, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
+      <DemoCustomMcpDialog open={custom} onOpenChange={setCustom} taken={[...installed, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
         mcpInstalled.push(m)
         setInstalled((a) => [...a, m])
         setCustom(false)
@@ -138,12 +140,12 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   )
 }
 
-// 添加自定义 MCP, as Claude's custom-connector dialog: a title and one line, then the fields
+// 添加自定义 MCP dialog: a title and one line, then the fields
 // our console registers a server with, each with a short line under it (the identifier, which
 // prefixes every tool; a description to tell installs apart; the HTTPS address; how it signs
 // in), a note on trusting the server, and 取消 / 注册并安装 (off until the fields are right).
 const IDENT = /^[a-z0-9-]{1,24}$/
-function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; onOpenChange: (v: boolean) => void; taken: string[]; onAdd: (m: Mcp) => void }) {
+export function DemoCustomMcpDialog({ open, onOpenChange, taken, onAdd, onBrowseAvailable }: { open: boolean; onOpenChange: (v: boolean) => void; taken: string[]; onAdd: (m: Mcp) => void; onBrowseAvailable?: () => void }) {
   const [id, setId] = useState("")
   const [manualName, setManualName] = useState(false)
   const [desc, setDesc] = useState("")
@@ -161,7 +163,7 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
   const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
   const close = (toAvailable = false) => {
     guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
-    guard.request(() => { reset(false); if (toAvailable) scrollToAvailable() })
+    guard.request(() => { reset(false); if (toAvailable) (onBrowseAvailable ?? scrollToAvailable)() })
   }
   const register = () => {
     if (!ready) { toast.warning(reason ?? tr("请输入服务器地址。")); return }
@@ -175,7 +177,7 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
           <DialogDescription>
             {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowUpRight /></button>
+            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowRight /></button>
             {tr("里安装。")}
           </DialogDescription>
         </DialogHeader>
@@ -216,7 +218,7 @@ function CustomMcpDialog({ open, onOpenChange, taken, onAdd }: { open: boolean; 
             </CollapsibleContent>
           </Collapsible>
         </FieldGroup>
-        <Alert><Info /><AlertDescription>{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</AlertDescription></Alert>
+        <Alert><Info /><AlertDescription>{tr("请仅接入受信任的第三方服务器。Stevin 无法控制其提供的工具范围，也无法保证这些工具不会变更。")}</AlertDescription></Alert>
         <DialogFooter>
           <Button variant="secondary" onClick={() => close()}>{tr("取消")}</Button>
           <Button onClick={register}>{tr("注册并安装")}</Button>
@@ -234,8 +236,8 @@ function toolsOf(m: Mcp): Tool[] {
 }
 const ACCESS = [
   { id: "read", label: tr("只读"), hint: tr("只读不写，Stevin 直接调用。"), dot: "bg-chart-2" },
-  { id: "write", label: tr("写入"), hint: tr("会改动数据：默认每次先问你。"), dot: "bg-chart-3" },
-  { id: "delete", label: tr("删除"), hint: tr("删除不能撤销：永远先问你，不能改成自动。"), dot: "bg-destructive" },
+  { id: "write", label: tr("写入"), hint: tr("涉及数据写入，默认每次执行前均需审批。"), dot: "bg-chart-3" },
+  { id: "delete", label: tr("删除"), hint: tr("删除操作不可撤销，始终需要人工审批，无法设为自动放行。"), dot: "bg-destructive" },
 ] as const
 
 // A server's own page (#mcps/linear), as the live one: its tile and name, its state as a grey

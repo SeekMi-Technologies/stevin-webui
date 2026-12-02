@@ -1,5 +1,5 @@
 import { NoMatch } from "@/components/page-table"
-// 设置, as Claude's Settings: a dialog over the page, not a page of its own. Its title and ✕ in a
+// 设置: a dialog over the page, not a page of its own. Its title and ✕ in a
 // bar across the top; on the left a search and the sections in groups (a hairline between
 // groups), on the right the chosen section, scrolling on its own. A section is a heading and
 // its rows (label and a line on the left, the control on the right, a hairline between rows),
@@ -39,6 +39,7 @@ import { Written } from "@/components/when"
 import { lazyPage } from "@/lib/lazy-page"
 import { logout } from "@/lib/auth-api"
 import { api, ApiError, errorText } from "@/lib/api"
+import { integrationsListQuery } from "@/lib/customize-queries"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
 import { ROLE_LABEL, type Role } from "@/data"
@@ -46,27 +47,37 @@ import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
 // `find` is what a section holds, so the search reaches a setting by its own name.
-const GROUPS: { id: SectionId; label: string; icon: typeof User; find: string[] }[][] = [
-  [
-    { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
-    { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")] },
-    { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
-    { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
-  ],
-  [
-    { id: "appearance", label: tr("外观"), icon: Sun, find: [tr("主题"), tr("语言")] },
-    { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
-    { id: "identities", label: tr("聊天身份"), icon: MessageCircle, find: [tr("飞书"), "WhatsApp", tr("电话")] },
-  ],
-  [
-    { id: "voice", label: tr("通话设置"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
-    { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")] },
-  ],
+const GROUPS: {
+  id: "personal" | "workspace"
+  label: string
+  items: { id: SectionId; label: string; icon: typeof User; find: string[] }[]
+}[] = [
+  {
+    id: "personal",
+    label: tr("个人"),
+    items: [
+      { id: "account", label: tr("账号"), icon: User, find: [tr("头像"), tr("你的名字"), tr("角色"), tr("时区"), tr("工作邮箱"), tr("密码"), tr("在这台设备上退出")] },
+      { id: "appearance", label: tr("外观"), icon: Sun, find: [tr("主题"), tr("语言")] },
+      { id: "identities", label: tr("聊天身份"), icon: MessageCircle, find: [tr("飞书"), "Lark", "Slack", "WhatsApp", tr("电话")] },
+      { id: "voice", label: tr("通话设置"), icon: Mic, find: [tr("麦克风"), tr("麦克风权限")] },
+    ],
+  },
+  {
+    id: "workspace",
+    label: tr("工作区"),
+    items: [
+      { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")] },
+      { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
+      { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")] },
+      { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
+      { id: "billing", label: tr("用量与限额"), icon: Gauge, find: [] },
+    ],
+  },
 ]
 
 const MODELS = ["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"]
 const MODEL_ROLES = [
-  { id: "front", label: tr("对话模型"), desc: tr("用于飞书和实时对话中的即时回复。"), v: "gpt-5.1-mini" },
+  { id: "front", label: tr("对话模型"), desc: tr("用于聊天渠道和实时对话中的即时回复。"), v: "gpt-5.1-mini" },
   { id: "task", label: tr("后台任务模型"), desc: tr("用于后台任务及审批通过后的执行。"), v: "gpt-5.1" },
   { id: "auto", label: tr("自动化模型"), desc: tr("用于按计划时间或事件触发的自动化。"), v: "gpt-5.1" },
 ]
@@ -125,8 +136,11 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
   const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? live && can("models:write") : !live || s.id !== "models" || !!account.data?.models.choices.length
-  const groups = GROUPS.map((g) => g.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase())))).filter((g) => g.length)
-  const current = GROUPS.flat().find((s) => s.id === section)!
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase()))),
+  })).filter((g) => g.items.length)
+  const current = GROUPS.flatMap((g) => g.items).find((s) => s.id === section)!
   const canShowSection = shown(current)
   const loadingSection = live && section === "models" && account.isPending
 
@@ -155,10 +169,11 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
             </InputGroup>
             <div className="flex flex-col gap-2 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
               {groups.map((g, i) => (
-                <React.Fragment key={i}>
-                  {i > 0 && <Separator className="mx-2.5 w-auto! max-md:hidden" />}
+                <React.Fragment key={g.id}>
+                  {i > 0 && <Separator className="mx-2.5 my-1 w-auto! max-md:hidden" />}
                   <div className="flex flex-col gap-0.5 max-md:contents">
-                    {g.map((s) => (
+                    <p className="px-2.5 pt-1 pb-0.5 text-[11px] font-medium text-muted-foreground max-md:hidden">{g.label}</p>
+                    {g.items.map((s) => (
                       <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
                         className={cn("h-8 justify-start gap-2 px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-accent font-medium text-foreground")}>
                         <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-[18px]" />{s.label}
@@ -174,7 +189,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
             <div className="flex flex-col gap-10 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
               {loadingSection ? <SettingsSkeleton /> : !canShowSection
-                ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限查看这里。")}</p>
+                ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限访问此内容。")}</p>
                 : live && LIVE_SECTIONS.includes(section)
                 ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
                 : <SectionBody key={section} id={section} data={data} setData={setData} />}
@@ -307,7 +322,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   const session = React.useContext(EditContext)!
   if (id === "account") return <>
     <Block title={tr("个人资料")}>
-      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1)}</AvatarFallback></Avatar></SettingRow>
+      <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
       {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
@@ -378,6 +393,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
   const { me, can } = useSession()
   const session = React.useContext(EditContext)!
   const queries = useQueryClient()
+  const integrationsQuery = useQuery({ ...integrationsListQuery(lang), enabled: id === "identities" })
   const credentials = useMutation({
     mutationFn: (body: { email?: string; password?: string }) => api("/api/account/credentials", { method: "POST", body }),
     onSuccess: (_, body) => {
@@ -419,7 +435,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
     </Block>
   </>
-  if (id === "workspace") return <Block title={tr("工作区")}>
+  if (id === "workspace") return <Block title={tr("工作区")} description={tr("对整个工作区生效。")}>
     <SettingRow inline label={tr("工作区名称")}><ValueText>{me.org_name || "—"}</ValueText></SettingRow>
     <SettingRow inline label={tr("工作区地址")}><ValueText>{window.location.host}</ValueText></SettingRow>
     {can("models:write")
@@ -442,10 +458,18 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
   }
   if (id === "identities") {
     const ids = account.identities
+    const integrations = integrationsQuery.data?.integrations
+    const feishuConnected = integrations?.some((p) => p.id === "feishu" && p.connected)
+    const larkConnected = integrations?.some((p) => p.id === "lark" && p.connected)
+    const showFeishu = ids.feishu_available !== undefined
+      ? ids.feishu_available
+      : !!ids.feishu_open_id || (integrations ? !!(feishuConnected || larkConnected) : true)
+    const feishuLabel = larkConnected && !feishuConnected ? "Lark" : tr("飞书")
+    const hasAnyChannel = showFeishu || ids.slack_available || account.whatsapp_enabled || account.phone_enabled
     return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>
-      <SettingRow inline label={tr("飞书")} description={ids.feishu_open_id ? tr("已关联到你的飞书账号，在飞书里可以直接找 Stevin。") : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
+      {showFeishu && <SettingRow inline label={feishuLabel} description={ids.feishu_open_id ? tr("已关联到你的飞书账号，在飞书里可以直接找 Stevin。") : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
         {ids.feishu_open_id ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>}
-      </SettingRow>
+      </SettingRow>}
       {ids.slack_available && <SettingRow inline label="Slack">
         {ids.slack_linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <>
           <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>
@@ -455,6 +479,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
       </SettingRow>}
       {account.whatsapp_enabled && <WhatsAppRow />}
       {account.phone_enabled && <PhoneRow />}
+      {!hasAnyChannel && <p className="py-3 text-sm text-muted-foreground">{tr("工作区尚未连接聊天渠道。")}</p>}
     </Block>
   }
   return null
@@ -547,7 +572,7 @@ function MicPermission() {
   return (
     <SettingRow inline label={tr("麦克风权限")} description={state === "denied" ? tr("浏览器已拒绝；请在地址栏的网站设置里改为允许。") : tr("开始通话时浏览器会询问，也可以现在先允许。")}>
       {state === "granted" ? <StatusBadge tone="ok">{tr("已允许")}</StatusBadge> : state === "denied" ? <StatusBadge tone="bad">{tr("已拒绝")}</StatusBadge> : <>
-        <StatusBadge tone="warn">{tr("还没允许")}</StatusBadge><Button variant="secondary" onClick={() => void ask()}>{tr("允许")}</Button>
+        <StatusBadge tone="warn">{tr("未授权")}</StatusBadge><Button variant="secondary" onClick={() => void ask()}>{tr("允许")}</Button>
       </>}
     </SettingRow>
   )

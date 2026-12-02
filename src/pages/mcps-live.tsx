@@ -4,9 +4,10 @@
 // test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Plus, Power, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowRight, ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Power, RefreshCw, Server, Trash2 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
+import { CustomizeAdd } from "@/components/customize-add"
 import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { McpListEmpty } from "@/components/mcp-list-empty"
@@ -115,11 +116,13 @@ function LiveMcpList() {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar loading={!installed.data || catalogLoading} primary={<CustomizeNav current="mcps" counts={counts.counts} loading={counts.loading} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
-        </ListIcons>
-        {write && <Button aria-label={tr("添加 MCP")} onClick={() => setCustom(true)}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("添加 MCP")}</span></Button>}
+        {(!installed.data || catalogLoading || installedRows.length > 0 || availableRows.length > 0 || tools.searching) && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
+          </ListIcons>
+        )}
+        <CustomizeAdd canAddMcp={write} canAddSkill={can("skills:write")} onAddMcp={() => setCustom(true)} />
       </ListToolbar>
       {catalogFailed && !showCatalogError && (
         <p className="text-xs text-muted-foreground">{tr("部分 MCP 目录暂时无法加载。")}</p>
@@ -177,7 +180,7 @@ function LiveMcpList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <CustomMcpDialog open={custom} onOpenChange={setCustom} />
+      <LiveCustomMcpDialog open={custom} onOpenChange={setCustom} />
     </div>
   )
 }
@@ -198,7 +201,7 @@ function UninstallDialog({ title, open, onOpenChange, onConfirm }: { title?: str
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{tr("移除 {0}？", [title])}</AlertDialogTitle>
-          <AlertDialogDescription>{tr("它的工具会立刻对 Agent 关闭，已授权的账号连接也会撤销。")}</AlertDialogDescription>
+          <AlertDialogDescription>{tr("移除后，Stevin 将立即停止调用其工具，并撤销已授权的账号连接。")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
@@ -211,7 +214,7 @@ function UninstallDialog({ title, open, onOpenChange, onConfirm }: { title?: str
 
 // 添加自定义 MCP: registered and installed in one act (POST /api/resources/custom).
 const IDENT = /^[a-z0-9-]{1,24}$/
-function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = true, onBrowseAvailable }: { open: boolean; onOpenChange: (v: boolean) => void; navigateOnSuccess?: boolean; onBrowseAvailable?: () => void }) {
   const queries = useQueryClient()
   const [id, setId] = React.useState("")
   const [manualName, setManualName] = React.useState(false)
@@ -227,11 +230,11 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
   const close = (toAvailable = false) => {
     guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
-    guard.request(() => { reset(false); if (toAvailable) scrollToAvailable() })
+    guard.request(() => { reset(false); if (toAvailable) (onBrowseAvailable ?? scrollToAvailable)() })
   }
   const register = useMutation({
     mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
-    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); navigate(`mcps/${r.resource_id}`) },
+    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
@@ -242,7 +245,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
             <DialogDescription>
               {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowUpRight /></button>
+            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowRight /></button>
             {tr("里安装。")}
           </DialogDescription>
         </DialogHeader>
@@ -283,7 +286,7 @@ function CustomMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
             </CollapsibleContent>
           </Collapsible>
         </FieldGroup>
-        <Alert><Info /><AlertDescription>{tr("只接入你信任的开发者提供的服务器。Stevin 管不了它提供哪些工具，也不能保证这些工具一直不变。")}</AlertDescription></Alert>
+        <Alert><Info /><AlertDescription>{tr("请仅接入受信任的第三方服务器。Stevin 无法控制其提供的工具范围，也无法保证这些工具不会变更。")}</AlertDescription></Alert>
         <DialogFooter>
           <Button variant="secondary" onClick={() => close()}>{tr("取消")}</Button>
           <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
@@ -348,7 +351,7 @@ function LiveMcp({ id }: { id: string }) {
 
   const m = detail.data
   if (detail.error && !m) return (
-    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("没有这个 MCP") : tr("MCP 加载失败")} error={detail.error} />
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该 MCP") : tr("MCP 加载失败")} error={detail.error} />
   )
   if (!m) return <DetailSkeleton />
   const s = mcpState(m.status, m.connected)
@@ -471,7 +474,7 @@ function ConnectSessionNote({ session }: { session: McpSession | null }) {
   if (session.state === "error") return <InfoPanel section={tr("连接状态")} tone="bad" title={tr("连接失败")} body={session.detail} />
   return (
     <InfoPanel section={tr("连接状态")} title={session.url ? tr("等待你在对方页面授权") : tr("正在获取授权链接…")}
-      body={session.url ? tr("在新标签页里完成授权，这里会自动更新。") : session.detail || tr("稍等片刻。")}
+      body={session.url ? tr("在新标签页里完成授权，这里会自动更新。") : session.detail || tr("请稍候…")}
       actions={session.url && <a className={ICON_LINK} href={session.url} target="_blank" rel="noopener">{tr("打开授权页面")}<ArrowUpRight data-icon="inline-end" /></a>} />
   )
 }
@@ -496,11 +499,11 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
               {group.map((f) => <Field key={f.name}>
                 <FieldLabel htmlFor={`auth-${f.name}`}>{f.name === "token" ? tr("令牌") : f.label}{!f.required && <span className="font-normal text-muted-foreground">{tr("（选填）")}</span>}</FieldLabel>
                 <Input id={`auth-${f.name}`} type={f.secret ? "password" : "text"} autoComplete="off" aria-invalid={(missing && f.required && !(values[f.name] ?? "").trim()) || undefined} placeholder={f.description} value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
-                {missing && f.required && !(values[f.name] ?? "").trim() && <FieldError>{tr("这一项必填")}</FieldError>}
+                {missing && f.required && !(values[f.name] ?? "").trim() && <FieldError>{tr("请填写此项")}</FieldError>}
               </Field>)}
             </FieldGroup>
           })}
-          {m.auth?.guide_url && <a className={cn("w-fit text-sm", TEXT_LINK)} href={m.auth.guide_url} target="_blank" rel="noopener">{tr("去哪里拿这些？")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>}
+          {m.auth?.guide_url && <a className={cn("w-fit text-sm", TEXT_LINK)} href={m.auth.guide_url} target="_blank" rel="noopener">{tr("如何获取凭据？")}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a>}
           <Button type="submit" className="w-fit" disabled={busy}><Plug data-icon="inline-start" />{busy ? tr("连接中…") : tr("连接")}</Button>
         </form>
     </Section>

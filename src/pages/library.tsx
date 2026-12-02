@@ -1,10 +1,10 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK } from "@/lib/utils"
-import { useUrlState } from "@/lib/url-state"
+import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import { toast } from "@/lib/toast"
-import { ActiveFilters, byName, ItemList, ItemRow, ListFilterMenu, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
+import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2, Pause, Pencil, Play } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -25,36 +25,52 @@ export function LibraryPage({ sub }: { sub?: string }) {
 
 function DemoLibraryPage({ sub }: { sub?: string }) {
   const all = library
-  const [kind, setKind] = useUrlState("kind", "all")
-  const [owner, setOwner] = useUrlState("owner", "all")
+  const [kindParam, setKindParam] = useUrlState("kind", "")
+  const [ownerParam, setOwnerParam] = useUrlState("owner", "")
   const shown = sub ? all.find((l) => String(l.id) === sub) : undefined
   const owners = [...new Set(all.map((l) => l.owner))]
+  const types = parseUrlList(kindParam, ["transcript", "file"], {
+    "逐字稿": "transcript", Transcript: "transcript", "文件": "file", File: "file",
+  })
+  const selectedOwners = parseUrlList(ownerParam, owners)
+  const setTypes = (values: string[]) => setKindParam(serializeUrlList(values, ["transcript", "file"]))
+  const setOwners = (values: string[]) => setOwnerParam(serializeUrlList(values, owners))
+  const kindOptions = [
+    { value: "transcript", label: tr("逐字稿"), count: all.filter((l) => l.kind !== tr("文件")).length },
+    { value: "file", label: tr("文件"), count: all.filter((l) => l.kind === tr("文件")).length },
+  ]
+  const ownerOptions = [
+    ...owners.map((value) => ({ value, label: value, count: all.filter((l) => l.owner === value).length })),
+  ]
+  const clearLibraryFilters = () => { setKindParam(""); setOwnerParam("") }
   const rows = all.filter(
-    (l) => (kind === "all" || l.kind === kind) && (owner === "all" || l.owner === owner),
+    (l) => (types.length === 0 || types.includes(l.kind === tr("文件") ? "file" : "transcript"))
+      && (selectedOwners.length === 0 || selectedOwners.includes(l.owner)),
   )
 
   const tools = useListTools(rows, (l) => l.name, byName((l: LibItem) => l.name))
-  const paged = usePaged(tools.rows, `${kind}|${owner}|${tools.key}`)
+  const paged = usePaged(tools.rows, `${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
   if (shown) return <LibraryDetail key={shown.id} l={shown} />
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={kind} onValueChange={setKind} tabs={[
-        { value: "all", label: tr("全部"), count: all.length },
-        { value: tr("逐字稿"), label: tr("逐字稿"), count: all.filter((l) => l.kind === tr("逐字稿")).length },
-        { value: tr("文件"), label: tr("文件"), count: all.filter((l) => l.kind === tr("文件")).length },
-      ]}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-          <ListFilterMenu value={owner} onValueChange={setOwner} label={tr("按归属人筛选")} all={tr("全部归属人")} options={owners.map((o) => ({ value: o, label: o }))} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((l: LibItem) => l.name)} />
-        </ListIcons>
-      </ListToolbar>
+      {all.length > 0 && (
+        <ListToolbar>
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+            <ListFilterSort
+              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((l: LibItem) => l.name), onValueChange: tools.setSort }}
+              menus={[
+                { label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 },
+                { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
+              ]}
+              onClear={clearLibraryFilters}
+            />
+          </ListIcons>
+        </ListToolbar>
+      )}
 
-      <ActiveFilters items={owner === "all" ? [] : [{ label: `${tr("归属人")}：${owner}`, onClear: () => setOwner("all") }]} />
-
-      {/* Nothing saved yet (a first login): the segments stay, all at 0, the empty state under. */}
       {all.length === 0 ? (
-        <PageEmpty title={tr("还没有资料")} description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+        <PageEmpty title={tr("还没有资料")} description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
       ) : tools.rows.length ? (
           <ItemList filler={paged.filler}>
             {paged.rows.map((l) => (
@@ -67,9 +83,9 @@ function DemoLibraryPage({ sub }: { sub?: string }) {
                 ]} />} />
             ))}
           </ItemList>
-        ) : !tools.searching && owner === "all" ? (
-          <PageEmpty title={kind === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
-            description={tr("在任意聊天中，让 Stevin 帮你创建内容。")} />
+        ) : !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
+          <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
+            description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
         ) : <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的资料", [tools.q.trim()]) : tr("没有符合筛选条件的资料")}</NoMatch>}
       <TablePager paged={paged} />
 
@@ -191,7 +207,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           {edit
             ? <Section title={tr("摘要")}><Textarea value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} aria-label={tr("摘要")} className="min-h-28" /></Section>
             : <p className="max-w-3xl text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{l.summary ?? SUMMARY}</p>}
-          {!edit && <Section title={tr("章节")} hint={tr("{0} 段", [l.parts ?? 1])}>
+          {!edit && <Section title={tr("章节")} hint={tr("{0} 轮对话", [l.parts ?? 1])}>
             <Panel role="list">
               {Array.from({ length: l.parts ?? 1 }, (_, i) => (
                 <PanelRow key={i} role="listitem" className="p-0">
@@ -208,7 +224,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           {!edit && <Section title={tr("说话人")} hint={tr("{0} 位", [speakers.length])}>
             <Panel role="list">
               {speakers.map((w) => (
-                <PanelRow key={w} role="listitem"><span className="min-w-0 flex-1 truncate">{w}</span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tr("{0} 段", [transcriptPreview.filter((t) => t.who === w).length])}</span></PanelRow>
+                <PanelRow key={w} role="listitem"><span className="min-w-0 flex-1 truncate">{w}</span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tr("{0} 轮对话", [transcriptPreview.filter((t) => t.who === w).length])}</span></PanelRow>
               ))}
             </Panel>
           </Section>}
@@ -236,7 +252,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
           <Section title={tr("版本")} hint={tr("{0} 个", [2])}>
             <Panel role="list">
               <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v2</span><Written text={l.created} className="text-xs text-muted-foreground tabular-nums" /><FactTag className="ml-auto bg-background">{tr("当前")}</FactTag></PanelRow>
-              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><Written text={tr("10月20日 09:12")} className="text-xs text-muted-foreground tabular-nums" /><a href={`/library/${l.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowUpRight /></a></PanelRow>
+              <PanelRow role="listitem"><History className="size-4 shrink-0 text-muted-foreground" /><span className="font-mono text-xs">v1</span><Written text={tr("10月20日 09:12")} className="text-xs text-muted-foreground tabular-nums" /><a href={`/library/${l.id}`} className={cn(ICON_LINK, "ml-auto")}>{tr("查看")}<ArrowRight /></a></PanelRow>
             </Panel>
           </Section>
         </DetailGrid>

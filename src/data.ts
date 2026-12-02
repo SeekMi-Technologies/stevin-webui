@@ -254,8 +254,8 @@ export const integrations: Integration[] = [
   { id: "lark", name: "Lark", short: tr("在 Lark 里和 Stevin 对话、交办工作"), desc: tr("连接 Lark，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在群里 @ 它，它会读取对话的上下文并直接回复，帮你更快推进工作。同一时间只能连接飞书或 Lark 中的一个。"), status: "off", caps: 9, icon: "message", logo: feishuLogo },
   { id: "github", name: "GitHub", short: tr("处理 issue 和 PR，查阅仓库内容"), desc: tr("连接 GitHub 账号，让 Stevin 在各处都能用到你的仓库。"), status: "connected", caps: 4, icon: "git", appId: "Iv1.9a6b…d4f2", lastUsed: tr("今天 {0}", ["15:02"]) },
   { id: "langfuse", name: "Langfuse", desc: tr("查看 Stevin 的运行记录并写入评估分数。"), status: "error", caps: 2, icon: "chart", appId: "pk-lf-82a4…b901", issue: { summary: tr("「写入评估分数」的授权已被撤销，Stevin 现在只能读取运行记录，不能给运行打分。"), since: tr("今天 09:12") } },
-  { id: "code_exec", name: tr("代码执行"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code", lastUsed: tr("今天 {0}", ["08:05"]) },
-  { id: "code_packages", name: tr("安装 Python 包"), desc: tr("程序缺少某个库时，把预编译的 wheel 安装进代码沙箱，只在那一次运行可用。"), status: "off", caps: 1, icon: "package" },
+  { id: "code_exec", name: tr("代码执行"), short: tr("运行 Python 代码处理数据与计算"), desc: tr("让助手写一段简短的 Python 程序，对已拿到的数据做计算——汇总、关联、排序、生成文件。运行时没有网络。"), status: "connected", caps: 1, icon: "code", lastUsed: tr("今天 {0}", ["08:05"]) },
+  { id: "code_packages", name: tr("安装 Python 包"), short: tr("在代码沙箱中安装 Python 软件包"), desc: tr("程序缺少某个库时，把预编译的 wheel 安装进代码沙箱，只在那一次运行可用。"), status: "off", caps: 1, icon: "package" },
   { id: "notion", name: "Notion", desc: tr("已弃用——请改到 MCP 页面安装 Notion。已有连接在断开前可继续使用。"), status: "deprecated", caps: 3, icon: "book", appId: "ntn_8f40…a12b" },
 ]
 

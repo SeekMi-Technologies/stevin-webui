@@ -1,7 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { InlineEmpty, ListToolbar, PageEmpty } from "@/components/page-table"
-import { Check, ChevronDown, ChevronRight, CircleHelp, History, Lock } from "lucide-react"
+import { IconTip, InlineEmpty, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
+import { Check, ChevronDown, ChevronRight, CircleHelp, History, ListFilter, Lock, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "@/lib/toast"
@@ -10,9 +10,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { HelpTip } from "@/components/help-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
@@ -27,7 +27,6 @@ import { whenExact } from "@/lib/time"
 import { When, Written } from "@/components/when"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
 import { useSession } from "@/session"
-import { BlockSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
 
 // The console's permission table, drawn as the lists are: no block around it, lines the page's
@@ -49,6 +48,7 @@ const SHORT_GROUP_LABELS: Partial<Record<GroupId, string>> = { agent: "对话中
 const SHORT_PERMISSION_LABELS: Partial<Record<string, string>> = {
   "mcp:install": "安装 MCP",
   "mcp:tools": "启用 MCP 工具",
+  "skills:write": "创建和编辑技能",
 }
 // The lowest step of any domain: a cell at it grants nothing (a ladder's lowest still allows,
 // it only asks every time).
@@ -76,8 +76,7 @@ const demoModel: Model = {
 const copyOf = (groups: Group[]) => Object.fromEntries(groups.map((g) => [g.id, g.rows.map((r) => ({ ...r, v: { ...r.v } }))]))
 const isChanged = (model: Model) => (g: GroupId, row: Row, r: Role) => model.defaults[g]?.find((d) => d.id === row.id)?.v[r] !== row.v[r]
 
-// Core's grid as the table's model. Names come from core (#1081); a description from the demo's
-// snapshot where it has one, since core keeps none.
+// Names come from core (#1081); shortened labels keep the full core wording as their description.
 function liveModel(view: PermissionsView): Model {
   const snapshot = new Map(permissionGroups.flatMap((g) => g.rows).map((row) => [row.id, row]))
   const labels = view.labels
@@ -90,7 +89,7 @@ function liveModel(view: PermissionsView): Model {
     return {
       id: row.id,
       label: row.id === "integrations:read" ? tr("查看插件") : shortLabel !== undefined && coreLabel !== undefined ? tr(shortLabel) : coreLabel ?? snapshotRow?.label ?? row.id,
-      description: snapshotRow?.description || (shortLabel !== undefined && coreLabel !== undefined ? coreLabel : ""),
+      description: shortLabel !== undefined && coreLabel !== undefined ? coreLabel : snapshotRow?.description ?? "",
       scopeHint: snapshotRow?.scopeHint,
       scoped: row.select,
       choices: row.choices as Value[],
@@ -135,6 +134,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
   onChange: (rowId: string, r: Role, v: Value) => void
   model: Model
 }) {
+  const [portalContainer] = useState<HTMLElement | null>(() => typeof document === "undefined" ? null : document.querySelector("main"))
   const VALUE_LABEL = { label: (row: Row, v: Value) => model.valueLabel(row, v) }
   const ROLE_LABEL = model.roleLabel
   const dot = (on: boolean) => on && <span aria-hidden="true" className="absolute top-1/2 -right-3 size-1.5 -translate-y-1/2 rounded-full bg-warning" />
@@ -147,10 +147,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
             <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
               <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
             </Button>
-            {g.hint && <Tooltip>
-              <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [g.title])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
-              <TooltipContent side="right" className="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">{g.hint}</TooltipContent>
-            </Tooltip>}
+            {g.hint && <HelpTip size="icon-xs" label={tr("关于「{0}」", [g.title])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">{g.hint}</HelpTip>}
           </div>
         </TableCell>
         {ROLES.map((r) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center text-muted-foreground tabular-nums", hover === r && "bg-muted/40")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
@@ -164,16 +161,13 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="min-w-0 leading-5 text-foreground max-sm:whitespace-normal sm:truncate">{row.label}</span>
               {(row.description || row.scopeHint) && (
-                <Tooltip>
-                  <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [row.label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
-                  <TooltipContent side="right" className="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">
-                    <div className="flex flex-col gap-1">
-                      <p className="font-medium">{row.label}</p>
-                      {row.description && <p className="text-background/80">{row.description}</p>}
-                      {row.scopeHint && <p className="text-background/80">{row.scopeHint}</p>}
-                    </div>
-                  </TooltipContent>
-                </Tooltip>
+                <HelpTip size="icon-xs" label={tr("关于「{0}」", [row.label])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">
+                  <div className="flex flex-col gap-1">
+                    <p className="font-medium">{row.label}</p>
+                    {row.description && <p className="text-background/80">{row.description}</p>}
+                    {row.scopeHint && <p className="text-background/80">{row.scopeHint}</p>}
+                  </div>
+                </HelpTip>
               )}
             </span>
           </TableCell>
@@ -190,12 +184,12 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
                           {/* The chevron sits outside the flow, so the word stays centred in its cell. On a
                               phone the cell is narrower than its longest value: the value wraps between
                               words there, and the chevron (hover's) is not drawn. */}
-                          <Button variant="ghost" size="xs" aria-label={name} className="group/cell relative h-6 px-1.5 text-xs font-normal hover:bg-transparent aria-expanded:bg-transparent max-sm:px-0 max-sm:text-[11px]">
+                          <Button variant="ghost" size="xs" aria-label={`${name} · ${VALUE_LABEL.label(row, row.v[r])}`} className="group/cell relative h-6 px-1.5 text-xs font-normal hover:bg-transparent aria-expanded:bg-transparent max-sm:px-0 max-sm:text-[11px]">
                             {VALUE_LABEL.label(row, row.v[r])}<ChevronDown aria-hidden="true" className="absolute top-1/2 -right-2.5 size-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100 max-sm:hidden" />
                           </Button>
                         </DropdownMenuTrigger>
                         {/* As wide as its longest choice, so none wraps under a narrow cell. */}
-                        <DropdownMenuContent align="end" className="w-max max-w-[calc(100vw-2rem)]">
+                        <DropdownMenuContent align="end" portalContainer={portalContainer} className="w-max max-w-[calc(100vw-2rem)]">
                           <DropdownMenuRadioGroup value={row.v[r]} onValueChange={(v) => onChange(row.id, r, v as Value)}>
                             {row.choices.map((value) => <DropdownMenuRadioItem key={value} value={value}>{VALUE_LABEL.label(row, value)}</DropdownMenuRadioItem>)}
                           </DropdownMenuRadioGroup>
@@ -220,6 +214,53 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
   )
 }
 
+function PermissionsSkeleton() {
+  const groupWidths = ["w-16", "w-24", "w-20"]
+  return (
+    <div className="flex flex-col gap-4">
+      <ListToolbar>
+        <ListIcons>
+          <Button variant="ghost" size="icon" aria-label={tr("搜索权限")} disabled><Search /></Button>
+          <Button variant="ghost" size="icon" aria-label={tr("筛选和排序")} disabled><ListFilter /></Button>
+          <Button variant="ghost" size="icon" aria-label={tr("使用说明")} disabled><CircleHelp /></Button>
+          <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} disabled><History /></Button>
+        </ListIcons>
+      </ListToolbar>
+      <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-4">
+        <div className="min-w-0">
+          <div className="grid grid-cols-[40%_repeat(4,minmax(0,1fr))] max-sm:grid-cols-4">
+            <div className="py-2 max-sm:hidden" />
+            {ROLES.map((role) => (
+              <div key={role} className="flex flex-col items-center gap-3 py-2">
+                <Skeleton className="h-3.5 w-10" />
+                <Skeleton className="h-3 w-8" />
+              </div>
+            ))}
+          </div>
+          {groupWidths.map((width, i) => (
+            <div key={i} className="grid min-h-[52.5px] grid-cols-[40%_repeat(4,minmax(0,1fr))] items-center max-sm:h-auto max-sm:grid-cols-4">
+              <div className="flex min-w-0 items-center gap-2 max-sm:col-span-4 max-sm:min-h-11 max-sm:pt-2 max-sm:pb-0">
+                <Skeleton className="size-4 shrink-0 rounded-sm" />
+                <Skeleton className={cn("h-3.5", width)} />
+                <Skeleton className="h-3 w-4 shrink-0" />
+              </div>
+              {ROLES.map((role) => (
+                <div key={role} className="flex min-h-9 items-center justify-center">
+                  <Skeleton className="h-3.5 w-10" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 px-1">
+          <Skeleton className="size-4 shrink-0" />
+          <Skeleton className="h-3.5 w-36" />
+        </div>
+      </SkeletonGroup>
+    </div>
+  )
+}
+
 export function PermissionsPage() {
   const { live } = useSession()
   const queries = useQueryClient()
@@ -241,7 +282,7 @@ export function PermissionsPage() {
       <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
     </Alert>
   )
-  if (!model) return <BlockSkeleton />
+  if (!model) return <PermissionsSkeleton />
   const permLabel = (id: string) => model.groups.flatMap((g) => g.rows).find((row) => row.id === id)
   // Core's audit names people by id and actions by key: said here as who did what to whom.
   const folk = people.data?.people ?? []
@@ -300,6 +341,13 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   const [auditOpen, setAuditOpen] = useState(false)
   // Every group starts folded: the page opens as a list of what can be set.
   const [openGroups, setOpenGroups] = useState<GroupId[]>([])
+  const [q, setQ] = useUrlState("q", "")
+  const [storedGroup, setStoredGroup] = useUrlState("group", "")
+  const storedGroupIds = storedGroup.split(",").map((id) => id.trim()).filter(Boolean)
+  const selectedGroups = GROUPS.filter((g) => storedGroupIds.includes(g.id)).map((g) => g.id)
+  const groupSelection = selectedGroups.join(",")
+  const [closedDuringSearch, setClosedDuringSearch] = useState<GroupId[]>([])
+  const [closedByGroupFilter, setClosedByGroupFilter] = useState<GroupId[]>([])
   const [perms, setPerms] = useState(() => (!live && savedPermissions["demo"]) || copy())
   // What is saved; perms differs from it while there are unsaved cells.
   const [before, setBefore] = useState(perms)
@@ -323,10 +371,42 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   // As every list page: segments over the table, 全部 and 已修改 (only what differs from the default).
   const [view, setView] = useUrlState("view", "all")
   const onlyCustom = view === "custom"
+  const setOnlyCustom = (checked: boolean) => {
+    setView(checked ? "custom" : "all")
+    if (checked) {
+      setOpenGroups(GROUPS.map((g) => g.id))
+      setClosedDuringSearch([])
+      setClosedByGroupFilter([])
+    }
+  }
+  const query = q.trim().toLowerCase()
+  const searching = !!query
+  const updateQuery = (next: string) => { setQ(next); setClosedDuringSearch([]) }
+  useEffect(() => { if (storedGroup !== groupSelection) setStoredGroup(groupSelection) }, [GROUPS, groupSelection, setStoredGroup, storedGroup])
+  const chooseGroups = (next: string[]) => {
+    const selected = GROUPS.filter((g) => next.includes(g.id)).map((g) => g.id)
+    setStoredGroup(selected.join(","))
+    setClosedByGroupFilter([])
+    setClosedDuringSearch((closed) => closed.filter((id) => !selected.includes(id)))
+  }
+  const clearFilters = (clearSearch = false) => {
+    chooseGroups([])
+    setOnlyCustom(false)
+    if (clearSearch) updateQuery("")
+  }
 
-  const total = GROUPS.reduce((n, g) => n + perms[g.id].length, 0)
   const custom = GROUPS.reduce((n, g) => n + perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))).length, 0)
-  const visibleGroups = GROUPS.map((g) => ({ g, rows: onlyCustom ? perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))) : perms[g.id] })).filter(({ rows }) => rows.length > 0)
+  const visibleGroups = GROUPS
+    .filter((g) => selectedGroups.length === 0 || selectedGroups.includes(g.id))
+    .map((g) => {
+      const groupMatches = searching && g.title.toLowerCase().includes(query)
+      const rows = (onlyCustom ? perms[g.id].filter((row) => ROLES.some((r) => changed(g.id, row, r))) : perms[g.id])
+        .filter((row) => !searching || groupMatches || `${row.label} ${row.description}`.toLowerCase().includes(query))
+      return { g, rows }
+    })
+    .filter(({ rows }) => rows.length > 0)
+  const emptyCustom = onlyCustom && !custom && !dirty && !searching && selectedGroups.length === 0
+  const noMatch = visibleGroups.length === 0 && (searching || selectedGroups.length > 0)
   const affected = dirtyRoles.reduce((n, r) => n + (headcount.byRole[r] ?? 0), 0)
   const save = () => {
     if (live) {
@@ -352,25 +432,32 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar value={view} onValueChange={(next) => { setView(next); if (next === "custom") setOpenGroups(GROUPS.map((g) => g.id)) }} tabs={[
-        { value: "all", label: tr("全部|权限"), count: total },
-        { value: "custom", label: tr("已修改|权限"), count: custom },
-      ]}>
-        {/* A popover, not a tooltip: it opens on a tap too, and stays while it is read. */}
-        <Popover>
-          <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={tr("这页怎么用")}><CircleHelp /></Button></PopoverTrigger>
-          <PopoverContent align="end" collisionPadding={16}>
-            <PopoverHeader>
-              <PopoverTitle>{tr("这页怎么用")}</PopoverTitle>
-              <PopoverDescription>{tr("展开权限分组，直接点击格子修改，然后在底部点「保存改动」。所有者的权限固定。「已修改」只显示与默认值不同的权限。")}</PopoverDescription>
-            </PopoverHeader>
-          </PopoverContent>
-        </Popover>
-        {/* As 邀请成员 on the people page: an outline button at the toolbar's end, the card
-            unfolding under the toolbar. */}
-        <Button variant="outline" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="group/aud">
-          <History data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("最近的改动")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/aud:rotate-180 max-sm:hidden" />
-        </Button>
+      <ListToolbar>
+        <ListIcons>
+          <ListSearch value={q} onChange={updateQuery} label={tr("搜索权限")} />
+          <ListFilterSort
+            menus={[{
+              label: tr("分组"),
+              values: selectedGroups,
+              options: GROUPS.map((g) => ({ value: g.id, label: g.title, count: perms[g.id].length })),
+              onValuesChange: chooseGroups,
+              isDefault: selectedGroups.length === 0,
+            }]}
+            toggles={[{ label: tr("已修改|筛选"), checked: onlyCustom, onCheckedChange: setOnlyCustom }]}
+            onClear={() => clearFilters()}
+          />
+          <HelpTip label={tr("使用说明")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start gap-1 px-3 py-2 text-left leading-5 whitespace-normal">
+            <div className="flex flex-col gap-1">
+              <p className="font-medium">{tr("使用说明")}</p>
+              <p className="text-background/80">{tr("展开权限分组，点击权限单元格即可修改，完成后点击底部「保存改动」。所有者的权限固定。「已修改」仅显示与默认配置不同的权限项。")}</p>
+            </div>
+          </HelpTip>
+          <IconTip label={tr("最近的改动")}>
+            <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="aria-expanded:bg-muted">
+              <History />
+            </Button>
+          </IconTip>
+        </ListIcons>
       </ListToolbar>
 
       <Collapsible open={auditOpen} className="data-[state=closed]:hidden">
@@ -400,8 +487,8 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         </CollapsibleContent>
       </Collapsible>
 
-      {onlyCustom && !custom && !dirty ? (
-        <PageEmpty compact title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后直接点击格子即可修改。")} />
+      {emptyCustom ? (
+        <PageEmpty compact title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后点击权限单元格即可修改。")} />
       ) : (
       // No block around it, as the lists: lines the page's width. The roles stay under the top
       // bar while the page scrolls, so a column can be told from the next one far down.
@@ -422,10 +509,25 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
             </TableRow>
           </TableHeader>
             {visibleGroups.map(({ g, rows }, index) => {
-              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={openGroups.includes(g.id)} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change(g.id)}
-                onToggle={() => setOpenGroups((o) => (o.includes(g.id) ? o.filter((x) => x !== g.id) : [...o, g.id]))} />
+              const open = searching
+                ? !closedDuringSearch.includes(g.id)
+                : selectedGroups.length > 0
+                  ? !closedByGroupFilter.includes(g.id)
+                  : openGroups.includes(g.id)
+              const toggle = () => {
+                if (searching) setClosedDuringSearch((closed) => closed.includes(g.id) ? closed.filter((id) => id !== g.id) : [...closed, g.id])
+                else if (selectedGroups.length > 0) setClosedByGroupFilter((closed) => closed.includes(g.id) ? closed.filter((id) => id !== g.id) : [...closed, g.id])
+                else setOpenGroups((groups) => groups.includes(g.id) ? groups.filter((id) => id !== g.id) : [...groups, g.id])
+              }
+              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={open} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change(g.id)} onToggle={toggle} />
             })}
         </table>
+        {noMatch && (
+          <NoMatch className="flex flex-col items-center gap-3">
+            <span>{searching ? tr("没有与「{0}」匹配的权限", [q.trim()]) : tr("没有符合筛选条件的权限")}</span>
+            <Button variant="secondary" size="sm" onClick={() => clearFilters(true)}>{tr("清除筛选")}</Button>
+          </NoMatch>
+        )}
       </div>
       )}
 
@@ -455,7 +557,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               </>
             )}
           </div>
-          <Button variant="ghost" disabled={saving || !dirty} onClick={discard}>{tr("放弃")}</Button>
+          <Button variant="ghost" disabled={saving || !dirty} onClick={discard}>{tr("放弃修改")}</Button>
           <Button disabled={saving || !dirty} onClick={save}>
             {saving ? <Spinner aria-hidden="true" /> : !dirty && <Check aria-hidden="true" />}{saving ? tr("保存中…") : dirty ? tr("保存改动") : tr("已保存")}
           </Button>

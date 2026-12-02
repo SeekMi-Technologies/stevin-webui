@@ -95,7 +95,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
   // The entity's tile.
   media?: React.ReactNode
   title: React.ReactNode
-  editTitle?: { value: string; onChange: (v: string) => void; label: string; showLabel?: boolean; invalid?: boolean; placeholder?: string }
+  editTitle?: { value: string; onChange: (v: string) => void; label: string; showLabel?: boolean; invalid?: boolean; placeholder?: string; field?: boolean }
   badge?: React.ReactNode
   // On or off as a switch at the head's far right, after its other controls (⋯), as the
   // console's skill and plugin pages have it; the page then needs no state badge. `text`
@@ -134,7 +134,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
   return (
     <header className={cn(media ? "flex flex-nowrap items-center gap-3" : "flex flex-wrap gap-4 items-start")}>
       {media && <LogoTile size="lg" framed>{media}</LogoTile>}
-      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", !media && "min-w-40", media && "justify-center gap-0")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", !media && "min-w-40", media && "justify-center gap-0", editTitle?.field && "gap-2")}>
         {editTitle?.showLabel && <FieldLabel htmlFor={titleId}>{editTitle.label}</FieldLabel>}
         {/* While the name is a field, the heading is still there for a screen reader. */}
         {editTitle && named && <h1 className="sr-only">{editTitle.value || title}</h1>}
@@ -144,7 +144,8 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
               placeholder={editTitle.placeholder} autoFocus
               // Light, so the head doesn't jump: the title's own size and line, a field's outline
               // only on hover and focus.
-              className={cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-info-border md:text-xl")} />
+              // As a form field (a new record): the same grey box as the fields under it.
+              className={editTitle.field ? undefined : cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-info-border md:text-xl")} />
           ) : (
             <h1 className={cn(media ? "min-w-0 flex-1 truncate text-2xl leading-8 font-medium" : "font-semibold text-xl")}>{title}</h1>
           )}

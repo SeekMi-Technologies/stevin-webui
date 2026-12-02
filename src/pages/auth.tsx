@@ -45,7 +45,7 @@ const SSO_ERRORS: Record<string, string> = {
   "sso_use_email_code": "Google 无法证明你现在仍拥有这个邮箱（它不是 Gmail 或 Google Workspace 邮箱）。请改用邮箱验证码登录。"
 }
 // Two doors into the same session, as core's login.html: a password, or a six-digit code
-// mailed to the account's address. The address first, alone (as Claude's sign-in); then the
+// mailed to the account's address. The address first, alone; then the
 // password for it, with 发送验证码 a link away; then the code. An invitation (?email=) starts
 // at the second step with its address filled in.
 type LoginStep = "email" | "password" | "code"
@@ -83,7 +83,7 @@ function AuthLanguageMenu() {
       <Popover.Root open={openMode !== null} onOpenChange={(open) => setOpenMode(open ? "activation" : null)}>
         <Popover.Trigger
           ref={trigger}
-          className="min-h-6 cursor-pointer rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline data-[state=open]:text-foreground data-[state=open]:underline"
+          className="relative min-h-6 cursor-pointer rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline data-[state=open]:text-foreground data-[state=open]:underline max-sm:after:absolute max-sm:after:top-1/2 max-sm:after:left-1/2 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:h-[max(100%,2.5rem)] max-sm:after:w-[max(100%,2.5rem)] max-sm:after:content-['']"
           onClick={(event) => {
             if (openMode === "hover") {
               event.preventDefault()
@@ -112,7 +112,7 @@ function AuthLanguageMenu() {
                 type="button"
                 lang={locale}
                 aria-pressed={lang === value}
-                className="flex min-h-7 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 hover:bg-accent focus-visible:bg-accent"
+                className="flex min-h-7 max-sm:min-h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 hover:bg-accent focus-visible:bg-accent"
                 onClick={() => {
                   if (lang !== value) {
                     keepEmail()
@@ -143,9 +143,9 @@ function AuthShell({ children }: { children: ReactNode }) {
         {children}
         <footer className="flex items-center justify-center gap-x-1.5 gap-y-2 text-center text-sm leading-5 text-muted-foreground max-[380px]:flex-col">
           <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 [&_a]:text-info [&_a]:underline [&_a]:decoration-info/35 [&_a]:underline-offset-4 [&_a:hover]:decoration-info">
-            <a className="inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap" href={marketingUrl("/signin")}>{tr("换个工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
+            <a className="relative inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap max-sm:after:absolute max-sm:after:top-1/2 max-sm:after:left-1/2 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:h-[max(100%,2.5rem)] max-sm:after:w-[max(100%,2.5rem)] max-sm:after:content-['']" href={marketingUrl("/signin")}>{tr("切换工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
             <span aria-hidden="true" className="opacity-65">·</span>
-            <a className="inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap" href={marketingUrl("/get-started")}>{tr("创建工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
+            <a className="relative inline-flex min-h-6 items-center gap-0.5 whitespace-nowrap max-sm:after:absolute max-sm:after:top-1/2 max-sm:after:left-1/2 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:h-[max(100%,2.5rem)] max-sm:after:w-[max(100%,2.5rem)] max-sm:after:content-['']" href={marketingUrl("/get-started")}>{tr("创建工作区")}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
           </p>
           <span aria-hidden="true" className="opacity-65 max-[380px]:hidden">·</span>
           <AuthLanguageMenu />
@@ -156,10 +156,11 @@ function AuthShell({ children }: { children: ReactNode }) {
 }
 
 function LoginHeading() {
+  const raw = isLiveAuth ? window.location.hostname.split(".")[0] : DEMO_WORKSPACE_ADDR
+  const name = raw.trim().split(/[-_]+/).filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ") || raw
   return (
-    // 登录 kuei, as Slack's "Sign in to Acme": the workspace named as the sidebar names it (the
-    // host's first label).
-    <h1 className="text-xl leading-7 font-medium [overflow-wrap:anywhere]">{tr("登录 {0}", [isLiveAuth ? window.location.hostname.split(".")[0] : DEMO_WORKSPACE_ADDR])}</h1>
+    // 登录 Kuei, as Slack's "Sign in to Acme": title-case the host's first label.
+    <h1 className="text-xl leading-7 font-medium [overflow-wrap:anywhere]">{tr("登录 {0}", [name])}</h1>
   )
 }
 
@@ -319,8 +320,9 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
       setError("")
     }
     window.addEventListener("popstate", onPopState)
+    const revisionRef = navigationRevision
     return () => {
-      navigationRevision.current++
+      revisionRef.current++
       window.removeEventListener("popstate", onPopState)
     }
   }, [])
@@ -431,7 +433,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     }
   }
 
-  const providerLabels = { feishu: tr("用飞书登录"), lark: tr("用 Lark 登录"), google: tr("用 Google 登录"), slack: tr("用 Slack 登录") }
+  const providerLabels = { feishu: tr("使用飞书登录"), lark: tr("使用 Lark 登录"), google: tr("使用 Google 登录"), slack: tr("使用 Slack 登录") }
   // The address read back on the later steps: a bordered row with its initials, 更改 at the right.
   const address = (step === "code" ? sentEmail : email).trim()
   const emailLine = (
@@ -448,7 +450,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
         <CardContent className="flex flex-col gap-5 px-[26px]">
           {step === "email" && <>
             <LoginHeading />
-            <form noValidate onSubmit={(event) => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(email.trim() ? tr("邮箱格式不对") : tr("请输入邮箱")); return } continueWithEmail() }}>
+            <form noValidate onSubmit={(event) => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(email.trim() ? tr("请输入有效的邮箱地址") : tr("请输入邮箱")); return } continueWithEmail() }}>
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="email">{tr("邮箱")}</FieldLabel>
@@ -502,7 +504,10 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
             <form key="password" noValidate onSubmit={(event) => { event.preventDefault(); if (!password) { setError(tr("请输入密码")); return } void loginWithPassword() }}>
               <FieldGroup className="gap-4">
                 <Field>
-                  <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
+                    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground" disabled={!!busy} onClick={() => { setMethod("code"); setError("") }}>{tr("忘记密码？")}</Button>
+                  </div>
                   {/* The same Input as 邮箱 (so the two boxes match), the eye laid over its right end. */}
                   <div className="relative">
                     <Input className="h-9 pr-10 text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" autoFocus value={password} onChange={(event) => { setPassword(event.target.value); setError("") }} disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
@@ -542,7 +547,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
               </FieldGroup>
             </form>
           </>}
-          {step !== "email" && (
+          {step === "code" && (
             <div className="flex flex-wrap items-center gap-x-2">
               <Button
                 type="button"
@@ -550,12 +555,12 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                 size="sm"
                 className="text-muted-foreground"
                 disabled={!!busy}
-                onClick={step === "code" ? returnToCodeMethod : editEmail}
+                onClick={returnToCodeMethod}
               >
                 <ArrowLeft aria-hidden="true" />
                 {tr("返回")}
               </Button>
-              {step === "code" && (resendSeconds > 0 ? (
+              {resendSeconds > 0 ? (
                 <span className="ml-auto text-right text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">
                   {tr("{0} 后可重新发送", [mmss(resendSeconds)])}
                 </span>
@@ -563,7 +568,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                 <Button type="button" variant="ghost" size="sm" className="ml-auto" disabled={!!busy} onClick={() => void sendCode(true)}>
                   {busy === "send" ? tr("发送中…") : tr("重新发送")}
                 </Button>
-              ))}
+              )}
             </div>
           )}
         </CardContent>

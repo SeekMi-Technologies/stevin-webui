@@ -24,7 +24,7 @@ export function lazyPage<P extends object>(load: () => Promise<React.ComponentTy
     try {
       return { default: Ready ?? await read() }
     } catch (error) {
-      const Failed = () => <LoadError title={tr("这一页没能加载")} error={error} retry={() => location.reload()} />
+      const Failed = () => <LoadError title={tr("页面加载失败")} error={error} retry={() => location.reload()} />
       return { default: Failed as React.ComponentType<P> }
     }
   })

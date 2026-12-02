@@ -13,9 +13,12 @@ import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, Meta, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { integrations as seed, type Integration } from "@/data"
+import { integrations as seed, mcpCatalog, mcpInstalled, type Integration } from "@/data"
 import { lang, tr } from "@/i18n"
-import { CustomizeNav, demoCustomizeCounts } from "@/components/customize"
+import { CustomizeAdd } from "@/components/customize-add"
+import { DemoCustomMcpDialog } from "@/pages/mcps"
+import { CustomizeNav, demoCustomizeCounts, scrollToAvailableWhenReady } from "@/components/customize"
+import { navigate } from "@/lib/router"
 import { BRAND_ICONS } from "@/components/brand-icon"
 import { PluginDescription } from "@/components/plugin-description"
 import { LiveIntegrationsPage } from "@/pages/integrations-live"
@@ -50,6 +53,7 @@ export function IntegrationsPage({ sub }: { sub?: string }) {
 
 function DemoIntegrationsPage({ sub }: { sub?: string }) {
   const [items, setItems] = useState(() => seed)
+  const [customMcp, setCustomMcp] = useState(false)
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const [disconnecting, setDisconnecting] = useState<Integration | null>(null)
   const set = (id: string, status: Integration["status"]) => setItems((all) => all.map((i) => (i.id === id ? { ...i, status } : i)))
@@ -80,7 +84,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
                 <DialogDescription>{connecting.desc}</DialogDescription>
               </DialogHeader>
               {connecting.id === "lark" && (
-                <Alert><AlertDescription>{tr("已经连了{0}，{1} 和{0}只能连一个。先断开{0}才能添加。", [items.find((i) => i.id === "feishu")?.name ?? tr("飞书"), connecting.name])}</AlertDescription></Alert>
+                <Alert><AlertDescription>{tr("已接入 {0}，{1} 与 {0} 不可同时启用。请先断开 {0} 再添加。", [items.find((i) => i.id === "feishu")?.name ?? tr("飞书"), connecting.name])}</AlertDescription></Alert>
               )}
               <FieldGroup>
                 <Field>
@@ -102,6 +106,10 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           )}
         </DialogContent>
       </Dialog>
+      <DemoCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} taken={[...mcpInstalled, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
+        mcpInstalled.push(m)
+        toast.success(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
+      }} />
     </>
   )
   const yours = (i: Integration) => i.status !== "off"
@@ -115,12 +123,15 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar primary={<CustomizeNav current="integrations" counts={navCounts} />}>
-        <ListIcons>
-          <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
-          <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
-        </ListIcons>
+        {items.length > 0 && (
+          <ListIcons>
+            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
+            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((i: Integration) => i.name)} />
+          </ListIcons>
+        )}
+        <CustomizeAdd onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
-      {!items.length ? <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书或 Lark，在聊天中使用 Stevin。")} />
+      {!items.length ? <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书、Lark 或 Slack，在聊天中使用 Stevin。")} />
         : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch>
         : <div className="flex flex-col gap-6">
           {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
@@ -128,9 +139,9 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
             {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((i) => {
               const state = stateOf(i)
               const issue = i.status === "error" && i.issue?.summary
-              const meta = i.short ?? (isBuiltin(i) ? tr("内置")
-                : [i.caps ? tr("{0} 项能力", [i.caps]) : "", i.lastUsed ? tr("最近使用 {0}", [i.lastUsed]) : ""].filter(Boolean).join(" · ")
-              )
+              const meta = isBuiltin(i)
+                ? [i.short, tr("内置")].filter(Boolean).join(" · ")
+                : i.short ?? [i.caps ? tr("{0} 项能力", [i.caps]) : "", i.lastUsed ? tr("最近使用 {0}", [i.lastUsed]) : ""].filter(Boolean).join(" · ")
               return <ItemRow key={i.id} media={<IntegrationLogo i={i} />} title={i.name} {...stated(state, meta, issue)}
                 onOpen={() => openDetail("integrations", i.id)}
                 menu={<RowMenu items={[
@@ -142,10 +153,27 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
           </ListSection>}
           {available.length > 0 && <ListSection id="available" title={tr("可接入")} count={available.length} action={available.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [available.length])}</Button> : undefined}>
-            <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((i) => (
-              <ItemCard key={i.id} media={<IntegrationLogo i={i} />} title={i.name} desc={i.short ?? i.desc} meta={isBuiltin(i) ? tr("内置") : tr("{0} 项能力", [i.caps])}
-                onOpen={() => openDetail("integrations", i.id)} action={{ label: tr("连接 {0}", [i.name]), onClick: () => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i) }} />
-            ))}</ItemGrid>
+            <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((i) => {
+              const blocker = (i.id === "lark" && items.find((x) => x.id === "feishu" && x.status !== "off"))
+                || (i.id === "feishu" && items.find((x) => x.id === "lark" && x.status !== "off"))
+                || undefined
+              const disabledReason = blocker
+                ? tr("已经连了{0}，{1} 和{0}只能连一个。先断开{0}才能添加。", [blocker.name, i.name])
+                : undefined
+              const cardMeta = [
+                isBuiltin(i) || i.id === "code_packages" ? tr("内置") : i.short ? "" : tr("{0} 项能力", [i.caps]),
+                blocker ? tr("与{0}互斥", [blocker.name]) : "",
+              ].filter(Boolean).join(" · ") || undefined
+              return (
+                <ItemCard key={i.id}
+                  media={<span className={cn(blocker && "opacity-60")}><IntegrationLogo i={i} /></span>}
+                  title={i.name}
+                  desc={i.short ?? i.desc}
+                  meta={cardMeta}
+                  onOpen={() => openDetail("integrations", i.id)}
+                  action={{ label: tr("连接 {0}", [i.name]), onClick: blocker ? () => {} : () => isBuiltin(i) ? set(i.id, "connected") : setConnecting(i), disabledReason }} />
+              )
+            })}</ItemGrid>
           </ListSection>}
         </div>}
 

@@ -5,10 +5,8 @@
 // 56 tall whatever it holds (words, a badge, an avatar, a select); every select is SETTING_CONTROL
 // wide, so the right edge lines up.
 import type React from "react"
-import { CircleHelp } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { HelpTip } from "@/components/help-tip"
 import { tr } from "@/i18n"
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 
@@ -21,10 +19,7 @@ export function SettingRow({ label, description, hint, htmlFor, inline, error, c
       <FieldContent>
         <div className="flex items-center gap-1">
           <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
-          {hint && <Tooltip>
-            <TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={tr("关于「{0}」", [label])} className="shrink-0 text-muted-foreground"><CircleHelp className="size-3.5" /></Button></TooltipTrigger>
-            <TooltipContent side="top" className="w-max max-w-96 px-3 py-2 text-left leading-5 whitespace-normal">{hint}</TooltipContent>
-          </Tooltip>}
+          {hint && <HelpTip size="icon-xs" label={tr("关于「{0}」", [label])} side="top" contentClassName="w-max max-w-96 px-3 py-2 text-left leading-5 whitespace-normal">{hint}</HelpTip>}
         </div>
         {description && <FieldDescription id={htmlFor ? `${htmlFor}-description` : undefined} className="text-xs">{description}</FieldDescription>}
         {error && <FieldError id={htmlFor ? `${htmlFor}-error` : undefined} className="text-xs">{error}</FieldError>}

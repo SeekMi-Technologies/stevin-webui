@@ -1,17 +1,16 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, Building2, ChevronDown, Folder, Inbox, Languages, LayoutGrid, Lightbulb, Lock, LogOut, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { toast } from "@/lib/toast"
 
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorBoundary } from "@/components/error-boundary"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
 import { StevinWordmark } from "@/components/brand"
@@ -20,9 +19,11 @@ import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, returnPath, routeOf, urlOf } from "@/lib/router"
 import { isLiveAuth } from "@/lib/auth-api"
 import { planLabel, useUsage } from "@/lib/billing"
+import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
 import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
 import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
+import { typingTarget } from "@/lib/shortcuts"
 import { LoginPage } from "@/pages/auth"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
@@ -62,7 +63,7 @@ const NAV = [
     ],
   },
   {
-    // 技能, 插件 and MCP are one sidebar entry, 自定义 (as Claude's Customize): one address,
+    // 技能, 插件 and MCP are one sidebar entry, 自定义: one address,
     // /customize, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
@@ -121,10 +122,13 @@ function useOnline() {
 function useShortcuts() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement
-      if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return
-      if (e.key === "n" || e.key === "N") window.dispatchEvent(new CustomEvent("hl:new-task"))
-      else if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
+      if (e.shiftKey && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "," || e.code === "Comma")) {
+        e.preventDefault()
+        openSettings()
+        return
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
+      if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
     }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
@@ -142,9 +146,15 @@ function usePathRoute() {
     if (route !== canonical) history.replaceState(history.state, "", urlOf(canonical, location.search))
     return canonical
   }
-  const [route, setRoute] = useState(read)
+  const [route, setRoute] = useState(() => {
+    const route = read()
+    const back = billingReturnRoute(route, readPendingBilling())
+    if (!back) return route
+    history.replaceState(history.state, "", urlOf(back, location.search))
+    return back
+  })
   const current = useRef(route)
-  const guard = useNavigationGuard()
+  const { dirty, request } = useNavigationGuard()
   useEffect(() => interceptLinks(), [])
   useEffect(() => {
     const key = "stevinRouteIndex"
@@ -161,27 +171,26 @@ function usePathRoute() {
       if (restoring) {
         const { delta } = restoring
         restoring = null
-        guard.request(() => { approved = true; history.go(delta) })
+        request(() => { approved = true; history.go(delta) })
         return
       }
       if (approved) { approved = false; accept(next, index); return }
-      if (next === current.current || !guard.dirty.current) { accept(next, index); return }
+      if (next === current.current || !dirty.current) { accept(next, index); return }
       const delta = index - position
       if (delta) { restoring = { delta }; history.go(-delta); return }
       // A replaceState-driven navigation has no history step to undo.
       const target = location.pathname + location.search
       history.replaceState({ ...history.state, [key]: position }, "", pathOf(current.current))
-      guard.request(() => { history.replaceState({ ...history.state, [key]: index }, "", target); accept(next, index) })
+      request(() => { history.replaceState({ ...history.state, [key]: index }, "", target); accept(next, index) })
     }
     window.addEventListener("popstate", on)
     return () => window.removeEventListener("popstate", on)
-  }, [guard.dirty, guard.request])
+  }, [dirty, request])
   return route
 }
 
-// One row, wherever the console lists places to go: the sidebar, the account menu and the
-// sections of 设置 share a height (32), the icon's gap (8) and the inset (10), 2 apart.
-const MENU_ROW = "h-8 gap-2 px-2.5"
+// Compact row density using the app's standard text-sm / text-xs type scale.
+const MENU_ROW = "h-8 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
 
 // What a page's list reads from core, asked for as soon as the pointer or the focus reaches its
 // sidebar entry, so the list is usually there by the click.
@@ -228,17 +237,20 @@ function AppSidebar({ route }: { route: string }) {
     ? Math.max(0, Math.ceil(((usage.data ? new Date(`${usage.data.period_end.slice(0, 10)}T00:00:00`).getTime() : now) - now) / 86_400_000))
     : Math.max(0, 31 - daily.length)
   const showQuota = !live || !!usage.data
+  const planName = usage.data?.plan_name ?? me.plan_name
+  const planKey = (planName ?? "").trim().toLowerCase()
+  const showUpgradePlan = (!live || !!usage.data) && planKey !== "max"
   return (
     <Sidebar collapsible="icon">
       <nav aria-label={tr("主导航")} className="flex h-full min-h-0 w-full flex-col">
-      {/* As Claude's: the collapse toggle first, then the wordmark. The toggle is a sidebar item
+      {/* The collapse toggle first, then the wordmark. The toggle is a sidebar item
           like 搜索 below it (32 tall, the same icon, colour and column), and this row is the
           page's top bar's height (56), so the toggle, Stevin, the page's name and its button sit
           on one line, and the bar's hairline falls above 搜索. Collapsed, only the toggle is left. */}
       <SidebarHeader className="h-14 justify-center px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem className="flex min-w-0 items-center gap-1">
-            <SidebarMenuButton tooltip={{ children: toggleLabel, hidden: false }} aria-label={toggleLabel} onClick={toggleSidebar} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+            <SidebarMenuButton tooltip={toggleLabel} aria-label={toggleLabel} onClick={toggleSidebar} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
               <PanelLeft strokeWidth={1.75} />
             </SidebarMenuButton>
             <a href="/" aria-label="Stevin" className="flex shrink-0 items-center text-foreground group-data-[collapsible=icon]:hidden">
@@ -248,16 +260,11 @@ function AppSidebar({ route }: { route: string }) {
                 设置 → 工作区. Hidden with the mark when the sidebar folds. */}
             <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
               <span className="ml-1 shrink-0 text-muted-foreground/60" aria-hidden="true">/</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
-                    // stays centred in its own hover box.
-                    className="h-6 min-w-0 shrink translate-y-[3px] justify-start px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
-                    <span className="truncate">{orgName}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{orgName}</TooltipContent>
-              </Tooltip>
+              <Button variant="ghost" size="sm" onClick={() => openSettings("workspace")} // The whole button moves 3px down, so the name sits on the mark's baseline and
+                // stays centred in its own hover box.
+                className="h-6 min-w-0 shrink translate-y-[3px] justify-start px-1.5 text-sm font-medium text-text-secondary hover:text-foreground">
+                <span className="truncate">{orgName}</span>
+              </Button>
             </span>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -277,67 +284,100 @@ function AppSidebar({ route }: { route: string }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-2">
+      <SidebarFooter className="border-t border-sidebar-border p-2 group-data-[collapsible=icon]:border-t-0">
         <SidebarMenu>
-          {/* As Claude's footer: one line, you and your plan with a ⌄ (the menu), and a gear at
-              the right that opens 设置. The organisation is the menu's first line, under your
-              name. Collapsed, settings sits above the avatar. */}
+          {/* Single-line Claude-style footer: compact avatar, name · plan ⌄ on the left, settings
+              gear pinned to the right. Collapsed, settings sits above the avatar. */}
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" tooltip={tr("账号")} className="h-10 w-auto min-w-0 flex-1 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
-                  <Avatar aria-hidden="true" className="size-7"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium group-data-[collapsible=icon]:hidden">{displayName}</span>
-                  {me.plan_name && <Badge variant="secondary" className="shrink-0 font-normal group-data-[collapsible=icon]:hidden">{planLabel(me.plan_name)}</Badge>}
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+                <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
+                  <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+                  <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
+                    <span className="truncate text-[13px] font-medium text-foreground">{displayName}</span>
+                    {planName && (
+                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                        <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
+                      </span>
+                    )}
+                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                  </span>
                   <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="flex w-60 flex-col gap-0.5 p-1.5">
-                {/* Who you are: your name with your plan at the right, then the company and your
-                    role in it on one grey line. */}
-                <DropdownMenuLabel className="flex min-w-0 items-center gap-2.5 px-2.5 py-1.5 font-normal">
-                  <Avatar aria-hidden="true" className="size-8 shrink-0"><AvatarFallback className="text-xs">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium text-foreground" title={displayName}>{displayName}</span>
-                    <span className="truncate text-xs text-muted-foreground">{[me.plan_name && planLabel(me.plan_name), role].filter(Boolean).join(" · ")}</span>
-                  </span>
+              <DropdownMenuContent side="top" align="start" className="w-56 p-1">
+                <DropdownMenuLabel className="flex min-w-0 items-center px-2 py-1.5 font-normal">
+                  {me.user.email && <span className="min-w-0 truncate text-sm font-medium text-foreground" title={me.user.email}>{me.user.email}</span>}
+                  {role && (
+                    <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                      {me.user.email && <span aria-hidden="true" className="mx-1">·</span>}
+                      {role}
+                    </span>
+                  )}
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 px-2.5 py-2">
-                  <span className="flex w-full items-center justify-between gap-2">
-                    <span>{tr("本月额度")}</span>
-                    <span className="font-medium">{tr("已用 {0}%", [quotaPercent])}</span>
+                <DropdownMenuSeparator className="my-1" />
+                {showQuota && <><DropdownMenuItem onSelect={() => openSettings("billing")} className="flex-col items-stretch gap-1.5 px-2 py-1.5 text-xs">
+                  <span className="flex w-full items-center justify-between gap-2 tabular-nums">
+                    <span className="text-foreground">{tr("本月额度")}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      <span className="font-medium text-foreground">{quotaPercent}%</span>
+                      <span aria-hidden="true" className="mx-1">·</span>
+                      <span>{tr("{0} 天后重置", [daysRemaining])}</span>
+                    </span>
                   </span>
                   <Progress aria-label={tr("本月额度 {0}%", [quotaPercent])} value={Math.min(100, quotaPercent)} className="h-1 w-full [&_[data-slot=progress-indicator]]:bg-info-border" />
-                  <span className="text-xs text-muted-foreground">{tr("{0} 天后重置", [daysRemaining])}</span>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator /></>}
-                <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings />{tr("设置")}</DropdownMenuItem>
+                <DropdownMenuSeparator className="my-1" /></>}
+                <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings /><span>{tr("设置")}</span><DropdownMenuShortcut>⇧⌘,</DropdownMenuShortcut></DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><Sun />{tr("外观")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent className="p-1">
                     <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
-                      <DropdownMenuRadioItem value="light"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="dark"><Moon />{tr("深色")}</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="system"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="light" className="h-8 text-sm"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="dark" className="h-8 text-sm"><Moon />{tr("深色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="system" className="h-8 text-sm"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className={MENU_ROW}><Languages />{tr("语言")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubTrigger className={MENU_ROW}><Globe />{tr("语言")}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="p-1">
                     <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
-                      <DropdownMenuRadioItem value="zh">中文</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="en">English</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="zh" className="h-8 text-sm">中文</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="en" className="h-8 text-sm">English</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
-                <DropdownMenuSeparator />
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className={MENU_ROW}><CircleHelp />{tr("获取帮助")}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-56 p-1">
+                    <DropdownMenuItem asChild className="items-start gap-2 px-2 py-1.5 text-sm">
+                      <a href="mailto:support@stevinhq.com">
+                        <Mail className="mt-0.5 size-4" />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="leading-snug">{tr("联系支持")}</span>
+                          <span className="text-xs leading-snug text-muted-foreground">support@stevinhq.com</span>
+                        </span>
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className={MENU_ROW}>
+                      <a href="https://manual.stevinhq.com/" target="_blank" rel="noopener noreferrer">
+                        <BookOpen />
+                        <span className="flex-1">{tr("使用文档")}</span>
+                        <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                      </a>
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                {showUpgradePlan && <>
+                  <DropdownMenuSeparator className="my-1" />
+                  <DropdownMenuItem onSelect={() => openSettings("plan")} className={MENU_ROW}><CircleArrowUp />{tr("升级套餐")}</DropdownMenuItem>
+                </>}
+                <DropdownMenuSeparator className="my-1" />
                 <DropdownMenuItem variant="destructive" onSelect={() => void signOut()} className={MENU_ROW}><LogOut />{tr("退出登录")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <SidebarMenuButton tooltip={{ children: tr("设置"), hidden: false }} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
+            <SidebarMenuButton tooltip={tr("设置")} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -369,19 +409,20 @@ export default function App() {
   const route = section ? settingsBackground() : pathRoute
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
-  const scroller = useRef<HTMLDivElement>(null)
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   // Kept with the route it was measured on, so a new page starts with no line without a reset.
   const [scrolledOn, setScrolledOn] = useState<string | null>(null)
   const scrolled = scrolledOn === route
-  // (Re-attached on every route: sign-in has no shell, so the viewport comes and goes.)
+  // (Re-attached on every route and whenever the shell mounts: sign-in and the session check have
+  // no shell, so the viewport comes and goes.)
   useEffect(() => {
-    const vp = scroller.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
+    const vp = scroller?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
     if (!vp) return
     vp.scrollTo(0, 0)
     const on = () => setScrolledOn(vp.scrollTop > 0 ? route : null)
     vp.addEventListener("scroll", on, { passive: true })
     return () => vp.removeEventListener("scroll", on)
-  }, [route])
+  }, [route, scroller])
   useShortcuts()
   const hasDetailHead = useHasDetailHead()
   // A second-level page is the list's route plus an id (#automations/41): the same page
@@ -446,15 +487,15 @@ export default function App() {
           {/* Radix wraps the content in a display:table div that grows to fit anything wide; as a
               block, a wide table scrolls in its own box and the page never scrolls sideways. The
               scrollbar sits above the sticky top bar (z-20 over its z-10), so the bar never covers it. */}
-          <ScrollArea ref={scroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
+          <ScrollArea ref={setScroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
             <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
               scrolled ? "border-border" : "border-transparent")}>
               <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
                 {/* On a phone the sidebar is a drawer: this opens it. */}
                 <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
                 {detail ? (
-                  // A second-level page: ← and the list it belongs to, as its breadcrumb (as Claude's
-                  // plugin and connector pages). The record's name is the h1, in the page's own
+                  // A second-level page: ← and the list it belongs to as a breadcrumb for
+                  // plugin and connector pages. The record's name is the h1, in the page's own
                   // head right under it; until that head is drawn the bar holds a hidden one.
                   <>
                     <nav aria-label={tr("面包屑")} className="flex min-w-0">
