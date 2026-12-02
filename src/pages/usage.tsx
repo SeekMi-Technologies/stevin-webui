@@ -6,7 +6,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/detail"
-import { SETTING_BUTTON, SETTING_PRIMARY_BUTTON } from "@/components/settings"
+import { SETTING_BADGE, SETTING_BUTTON, SETTING_PRIMARY_BUTTON } from "@/components/settings"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { byModel, daily, demoPlans } from "@/data"
@@ -25,7 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
 const included = 10000
 const USAGE_CARD = "border border-border bg-transparent py-4"
-const PLAN_BADGE = "h-5 rounded-full bg-info-soft/55 px-2 text-[11px] font-medium"
+const PLAN_BADGE = cn(SETTING_BADGE, "bg-info-soft/55")
 
 // A part of 套餐 or 用量与限额, as a second-level page draws its parts: the heading on the page
 // (a quiet note at its right), what it holds on a pale block under it.
@@ -320,7 +320,7 @@ function LivePlan() {
         <PanelHead action={<>
             {billing && currentPlans?.manageable && <Button variant="secondary" className={SETTING_BUTTON} disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
         </>}>{planLabel(u.plan_name)}<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
+        <p className="text-[13px] text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
         {currentPlans?.scheduled_plan && currentPlans.scheduled_effective_at && (
           <p className="text-xs text-muted-foreground">{tr("将于 {0} 切换为 {1}", [day(currentPlans.scheduled_effective_at), planLabel(currentPlans.scheduled_plan)])}</p>
         )}
@@ -346,9 +346,9 @@ function PlanCards({ plans, onPick, disabled }: { plans: Plans["plans"]; onPick?
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {plans.map((p) => (
-        <Panel key={p.name} className={cn(USAGE_CARD, "flex flex-col gap-1", p.state === "current" && "border-info-border")}>
+        <Panel key={p.name} className={cn(USAGE_CARD, "flex flex-col gap-1", p.state === "current" && "border-info-border/60")}>
           <PanelHead>{planLabel(p.name)}{p.state === "current" && <Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge>}</PanelHead>
-          <span className="text-sm text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
+          <span className="text-[13px] text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
           {onPick && p.action && <Button className={cn("mt-2 self-start", p.state === "upgrade" ? SETTING_PRIMARY_BUTTON : SETTING_BUTTON)} variant={p.state === "upgrade" ? "default" : "secondary"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
         </Panel>
       ))}
@@ -403,7 +403,7 @@ function DemoPlan() {
               <Button className={SETTING_PRIMARY_BUTTON} onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
             </div>
         }>Pro<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
+        <p className="text-[13px] text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
       </Panel>
       <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-[15px] font-semibold">{tr("全部套餐")}</h4>

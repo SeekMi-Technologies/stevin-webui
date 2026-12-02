@@ -19,7 +19,7 @@ import { closeSettings, openSettings, type SectionId } from "@/lib/settings-rout
 import { MenuSelect } from "@/components/menu-select"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { BAR_INSET } from "@/components/scroll-box"
-import { SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_MENU, SETTING_ROWS, SettingRow } from "@/components/settings"
+import { SETTING_BADGE, SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_PRIMARY_BUTTON, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -153,16 +153,16 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         // The dialog itself takes the focus on opening, so no control wears a focus ring before a key is pressed.
         onOpenAutoFocus={(e) => { opener.current = document.activeElement as HTMLElement | null; e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
-        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 [--border:rgb(31_30_29/.07)] [--muted-foreground:#8c8b85] [--text-secondary:#5c5b57] dark:[--border:rgb(222_220_209/.09)] dark:[--muted-foreground:#8e8c84] dark:[--text-secondary:#a8a69e] max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
+        className={cn("flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
         <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5">
           <DialogTitle className="text-[15px] font-semibold">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
-          <DialogClose asChild><Button variant="ghost" size="icon-sm" aria-label={tr("关闭")}><X /></Button></DialogClose>
+          <DialogClose asChild><Button variant="ghost" size="icon-sm" className={SETTING_ICON_BUTTON} aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           {/* The sections: a column at the left; on a phone all of them laid out, wrapping. */}
           <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2.5 border-r p-2.5 md:w-52 max-md:border-r-0 max-md:border-b">
-            <InputGroup className="h-7 has-[[data-slot=input-group-control]:focus-visible]:border-info has-[[data-slot=input-group-control]:focus-visible]:bg-background max-md:hidden">
+            <InputGroup className="h-7 rounded-lg border-transparent bg-secondary has-[[data-slot=input-group-control]:focus-visible]:border-info-border has-[[data-slot=input-group-control]:focus-visible]:bg-background has-[[data-slot=input-group-control]:focus-visible]:ring-0 max-md:hidden">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} className="text-sm leading-5" />
               {q && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("清除搜索")} onClick={() => { setQ(""); searchInput.current?.focus() }}><X /></InputGroupButton></InputGroupAddon>}
@@ -199,9 +199,9 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
       </DialogContent>
     </Dialog>
     <AlertDialog open={!!pending} onOpenChange={(next) => !next && setPending(null)}>
-      <AlertDialogContent>
+      <AlertDialogContent className={SETTING_TOKENS}>
         <AlertDialogHeader><AlertDialogTitle>{tr("放弃未保存的修改？")}</AlertDialogTitle><AlertDialogDescription>{tr("修改尚未保存。离开后将恢复之前的设置。")}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>{tr("继续编辑")}</AlertDialogCancel><AlertDialogAction onClick={() => { const action = pending; setPending(null); setActive(null); setDirty(false); action?.() }}>{tr("放弃修改")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel className={SETTING_BUTTON}>{tr("继续编辑")}</AlertDialogCancel><AlertDialogAction className={SETTING_PRIMARY_BUTTON} onClick={() => { const action = pending; setPending(null); setActive(null); setDirty(false); action?.() }}>{tr("放弃修改")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     </EditContext.Provider>
@@ -235,18 +235,18 @@ function SettingRowSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex items-center justify-between gap-4">
       <div className="flex flex-col gap-2"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-3 w-56 max-w-full" /></div>
-      <Skeleton className="h-8 w-28 shrink-0" />
+      <Skeleton className="h-7 w-24 shrink-0 rounded-lg" />
     </div>
   )
 }
 // A section while core answers: two blocks of settings, laid out as the real ones are.
 function SettingsSkeleton() {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-9">
       {[3, 2].map((rows, b) => (
-        <section key={b} className="flex flex-col gap-3">
+        <section key={b} className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-2"><Skeleton className="h-4 w-20" /><Skeleton className="h-3 w-48" /></div>
-          <div className="flex flex-col *:min-h-14 *:py-2.5">{Array.from({ length: rows }, (_, i) => <SettingRowSkeleton key={i} />)}</div>
+          <div className="flex flex-col *:min-h-12 *:py-2">{Array.from({ length: rows }, (_, i) => <SettingRowSkeleton key={i} />)}</div>
         </section>
       ))}
     </div>
@@ -254,8 +254,8 @@ function SettingsSkeleton() {
 }
 
 // Text fields edit in place; direct choices ask for confirmation before committing.
-function RowAction({ label, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
-  return <Tooltip><TooltipTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={label} {...props}>{children}</Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>
+function RowAction({ label, className, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
+  return <Tooltip><TooltipTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={label} className={cn(SETTING_ICON_BUTTON, className)} {...props}>{children}</Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>
 }
 
 function TextSetting({ id, label, description, value, onSave, type = "text", suffix, validate }: {
@@ -286,7 +286,7 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
   }}>
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
-        <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className="h-7 w-44 text-sm leading-5 focus-visible:border-info focus-visible:bg-background sm:w-52" />
+        <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className={cn(SETTING_INPUT, "w-44 sm:w-52")} />
         {suffix && <span className="text-xs text-muted-foreground">{suffix}</span>}
         <RowAction label={tr("取消修改{0}", [label])} type="button" disabled={saving} onClick={finish}><X /></RowAction>
         <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty || saving}><Check /></RowAction>
@@ -309,9 +309,9 @@ function ConfirmSetting<T extends string | boolean>({ label, description, hint, 
       {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); if (!quiet) toast.success(tr("已保存")) } else setPending({ value: next }) }) })}
     </SettingRow>
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
-      <AlertDialogContent>
+      <AlertDialogContent className={SETTING_TOKENS}>
         <AlertDialogHeader><AlertDialogTitle>{tr("确认修改{0}？", [label])}</AlertDialogTitle><AlertDialogDescription>{pending && tr("将「{0}」从「{1}」改为「{2}」。", [label, display(value), display(pending.value)])}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>{tr("取消")}</AlertDialogCancel><AlertDialogAction onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel className={SETTING_BUTTON}>{tr("取消")}</AlertDialogCancel><AlertDialogAction className={SETTING_PRIMARY_BUTTON} onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </>
@@ -324,7 +324,8 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <Block title={tr("个人资料")}>
       <SettingRow inline label={tr("头像")}><Avatar className="size-9"><AvatarFallback>{data.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
-      {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
+      <SettingRow inline label={tr("角色")}><Badge variant="secondary" className={SETTING_BADGE}>{tr("所有者")}</Badge></SettingRow>
+      {([[tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><ValueText>{v}</ValueText></SettingRow>)}
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
     </Block>
     <Block title={tr("登录凭据")}>
@@ -424,7 +425,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     <Block title={tr("个人资料")}>
       <SettingRow inline label={tr("头像")}><Avatar className="size-9"><AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <SettingRow inline label={tr("你的名字")}><ValueText>{name || "—"}</ValueText></SettingRow>
-      <SettingRow inline label={tr("角色")}><Badge variant="secondary">{role}</Badge></SettingRow>
+      <SettingRow inline label={tr("角色")}><Badge variant="secondary" className={SETTING_BADGE}>{role}</Badge></SettingRow>
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={me.user.timezone || DEFAULT_ZONE} tag={tr("跟随工作区|时区")} zone={orgZone} onSave={(value) => zone.mutate({ scope: "personal", value })} />
     </Block>
     <Block title={tr("登录凭据")} description={account.must_change_password ? tr("首次登录请先设置自己的密码。") : undefined}>
@@ -544,11 +545,11 @@ function PhoneRow() {
       <StatusBadge tone="ok">{tr("已关联")}</StatusBadge>
       <Button variant="secondary" className={SETTING_BUTTON} disabled={unbind.isPending} onClick={() => unbind.mutate()}>{tr("解绑")}</Button>
     </> : pending ? <>
-      <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className="h-7 w-28 text-sm leading-5 focus-visible:border-info focus-visible:bg-background" />
+      <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("验证码")} aria-label={tr("验证码")} className={cn(SETTING_INPUT, "w-28")} />
       <Button variant="secondary" className={SETTING_BUTTON} disabled={check.isPending || !/^[0-9]{4,10}$/.test(code.trim())} onClick={() => check.mutate()}>{tr("验证")}</Button>
       <Button variant="ghost" className={SETTING_GHOST_BUTTON} onClick={() => setRetype(true)}>{tr("换个号码")}</Button>
     </> : <>
-      <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className="h-7 w-44 text-sm leading-5 focus-visible:border-info focus-visible:bg-background" />
+      <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+8613800000000" aria-label={tr("电话号码")} className={cn(SETTING_INPUT, "w-44")} />
       <Button variant="secondary" className={SETTING_BUTTON} disabled={start.isPending || !/^\+[1-9][0-9]{7,14}$/.test(phone.trim())} onClick={() => start.mutate()}>{tr("发送验证码")}</Button>
     </>}
   </SettingRow>
