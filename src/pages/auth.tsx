@@ -297,6 +297,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
   const [showPassword, setShowPassword] = useState(false)
   const [sentEmail, setSentEmail] = useState("")
   const [code, setCode] = useState("")
+  const [resent, setResent] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState<"login" | "send" | "verify" | null>(null)
   const [resendUntil, setResendUntil] = useState(0)
@@ -317,6 +318,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
       setPassword("")
       setShowPassword(false)
       setCode("")
+      setResent(false)
       setError("")
     }
     window.addEventListener("popstate", onPopState)
@@ -360,13 +362,15 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     setPassword("")
     setShowPassword(false)
     setCode("")
+    setResent(false)
     setError("")
   }
 
-  function returnToCodeMethod() {
+  function returnToPassword() {
     setStep("password")
-    setMethod("code")
+    setMethod("password")
     setCode("")
+    setResent(false)
     setError("")
   }
 
@@ -394,12 +398,14 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     const revision = navigationRevision.current
     const address = (resend ? sentEmail : email).trim()
     setError("")
+    setResent(false)
     setBusy("send")
     try {
       await sendEmailCode({ email: address })
       if (revision !== navigationRevision.current) return
       setSentEmail(address)
       setCode("")
+      setResent(resend)
       setStep("code")
       setResendSeconds(60)
       setResendUntil(Date.now() + 60_000)
@@ -507,7 +513,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                 <Field>
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
-                    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground" disabled={!!busy} onClick={() => { setMethod("code"); setError("") }}>{tr("忘记密码？")}</Button>
+                    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground" disabled={!!busy} onClick={() => void sendCode()}>{busy === "send" ? tr("发送中…") : tr("忘记密码？")}</Button>
                   </div>
                   {/* The same Input as 邮箱 (so the two boxes match), the eye laid over its right end. */}
                   <div className="relative">
@@ -530,6 +536,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                   <FieldLabel htmlFor="code">{tr("验证码")}</FieldLabel>
                   <InputOTP id="code" maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(value) => {
                     setCode(value)
+                    setResent(false)
                     if (value.length === 6) void verifyCode(value)
                   }} disabled={!!busy} aria-invalid={!!error} aria-describedby={"code-hint" + (error ? " code-error" : "") + (isLiveAuth ? "" : " code-demo")} containerClassName="w-full">
                     <InputOTPGroup className="w-full">
@@ -541,6 +548,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                     <FieldDescription id="code-hint" className="text-xs text-pretty">
                       {tr("输入我们发送的 6 位验证码，10 分钟内有效。")}
                     </FieldDescription>
+                    {resent && <FieldDescription className="text-xs text-foreground" aria-live="polite">{tr("验证码已重新发送。")}</FieldDescription>}
                     {!isLiveAuth && <FieldDescription id="code-demo" className="text-xs">{tr("演示模式：除 000000 外，任意 6 位数字都可以。")}</FieldDescription>}
                   </div>
                 </Field>
@@ -556,10 +564,10 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                 size="sm"
                 className="text-muted-foreground"
                 disabled={!!busy}
-                onClick={returnToCodeMethod}
+                onClick={returnToPassword}
               >
                 <ArrowLeft aria-hidden="true" />
-                {tr("返回")}
+                {tr("改用密码登录")}
               </Button>
               {resendSeconds > 0 ? (
                 <span className="ml-auto text-right text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">

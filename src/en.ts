@@ -77,6 +77,8 @@ export const en: Record<string, string> = {
   "验证并登录": "Verify and sign in",
   "验证中…": "Verifying…",
   "验证码无效或已过期。": "That code is incorrect or has expired.",
+  "验证码已重新发送。": "Verification code resent.",
+  "改用密码登录": "Use password instead",
   "重新发送": "Resend code",
   "{0} 秒后可重发": "Resend in {0}s",
   "换一个邮箱": "Use a different email",
