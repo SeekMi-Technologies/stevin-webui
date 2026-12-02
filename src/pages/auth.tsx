@@ -290,10 +290,11 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
   useEffect(() => {
     if (errorCode && !Object.hasOwn(SSO_ERRORS, errorCode)) console.error(`[auth] unknown SSO error code: ${errorCode}`)
   }, [errorCode])
+  const invitedEmail = (params.get("email") || "").trim().toLowerCase()
   const [email, setEmail] = useState(() => params.get("email") || keptEmail())
-  const [invited, setInvited] = useState(() => Boolean(params.get("email")))
-  const [step, setStep] = useState<LoginStep>(params.get("email") ? "password" : "email")
+  const [step, setStep] = useState<LoginStep>("email")
   const [method, setMethod] = useState<LoginMethod>("password")
+  const invited = Boolean(invitedEmail) && email.trim().toLowerCase() === invitedEmail
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [sentEmail, setSentEmail] = useState("")
@@ -312,9 +313,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     function onPopState() {
       navigationRevision.current++
       if (location.pathname !== loginPath) return
-      const invitedParam = new URLSearchParams(location.search).get("email")
-      const verifying = invitedParam || (hasVerificationEntry.current && history.state?.stevinLoginVerify)
-      setInvited(Boolean(invitedParam))
+      const verifying = hasVerificationEntry.current && Boolean(history.state?.stevinLoginVerify)
       setStep(verifying ? "password" : "email")
       setMethod("password")
       setPassword("")
@@ -355,11 +354,10 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
       history.back()
       return
     }
-    // An invitation opens directly at verification and has no email entry to go back to.
+    // Return to the editable email step (clearing ?email= so normal login stays available).
     const url = new URL(location.href)
     url.searchParams.delete("email")
     history.replaceState(history.state, "", url)
-    setInvited(false)
     setStep("email")
     setMethod("password")
     setPassword("")

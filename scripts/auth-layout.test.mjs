@@ -22,7 +22,7 @@ test("workspace helpers share a centered wrapping row without question prefixes"
 
 test("login asks for the address first, then the password with a code a click away", () => {
   const source = readFileSync(new URL("../src/pages/auth.tsx", import.meta.url), "utf8")
-  for (const token of ['useState<LoginStep>(params.get("email") ? "password" : "email")', 'continueWithEmail()', 'onClick={editEmail}', 'useState<LoginMethod>("password")', 'value="code"', 'onClick={returnToPassword}', 'tr("改用密码登录")', 'tr("更改")', 'tr("忘记密码？")', 'autoComplete="current-password"', 'autoComplete="username"', "passwordLogin(", "completeSignIn(", 'err.status === 429']) {
+  for (const token of ['useState<LoginStep>("email")', 'continueWithEmail()', 'onClick={editEmail}', 'useState<LoginMethod>("password")', 'value="code"', 'onClick={returnToPassword}', 'tr("改用密码登录")', 'tr("更改")', 'tr("忘记密码？")', 'autoComplete="current-password"', 'autoComplete="username"', "passwordLogin(", "completeSignIn(", 'err.status === 429']) {
     assert.ok(source.includes(token), token)
   }
 })
