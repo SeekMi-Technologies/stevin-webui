@@ -69,12 +69,13 @@ test("the workflow keeps org pushes off the fleet path and main off the org path
     assert.doesNotMatch(job(name), /event-type: webui-release\b/)
   }
   assert.match(job("org-rollout"), /needs: \[check, org-image\]/)
+  assert.match(job("org-image"), /needs: \[check\]/)
   assert.match(job("org-rollout"), /event-type: webui-org-release/)
 })
 
 test("no release job is gated on the run's ref, which a branch deletion resets to main", () => {
   assert.doesNotMatch(workflow, /github\.ref\b/)
-  assert.equal(workflow.match(/&& !github\.event\.deleted/g).length, 4)
+  assert.equal(workflow.match(/&& !github\.event\.deleted/g).length, 5)
 })
 
 test("the dispatch token never shares a step with the branch's scripts", () => {
@@ -85,7 +86,7 @@ test("the dispatch token never shares a step with the branch's scripts", () => {
   assert.ok(steps.findIndex((s) => s.includes("Refuse without")) < steps.findIndex((s) => s.includes("actions/checkout")))
 })
 
-test("a newer org push cancels the older build; main and PR runs stay ungrouped", () => {
-  assert.ok(workflow.includes("group: image-${{ github.event_name == 'push' && startsWith(github.event.ref, 'refs/heads/org/') && github.event.ref || github.run_id }}"))
+test("a newer org push cancels the older build; main, PR and deletion runs stay ungrouped", () => {
+  assert.ok(workflow.includes("group: image-${{ github.event_name == 'push' && !github.event.deleted && startsWith(github.event.ref, 'refs/heads/org/') && github.event.ref || github.run_id }}"))
   assert.match(workflow, /cancel-in-progress: true/)
 })

@@ -27,9 +27,10 @@ permissions:
 
 # A newer push to an org branch cancels that branch's older run, so its build can never finish
 # late and dispatch after the newer one: hl-ops sees an org's releases in push order. Every
-# other run (main, PRs) gets its own group and is never cancelled or queued.
+# other run (main, PRs, branch deletions) gets its own group and is never cancelled or queued:
+# a deletion must not cancel the release of the branch's last push.
 concurrency:
-  group: image-${{ github.event_name == 'push' && startsWith(github.event.ref, 'refs/heads/org/') && github.event.ref || github.run_id }}
+  group: image-${{ github.event_name == 'push' && !github.event.deleted && startsWith(github.event.ref, 'refs/heads/org/') && github.event.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -88,6 +89,7 @@ jobs:
           client-payload: '{"image": "${{ needs.image.outputs.tag }}"}'
 
   org-image:
+    needs: [check]
     if: github.event_name == 'push' && !github.event.deleted && startsWith(github.event.ref, 'refs/heads/org/')
     runs-on: ubuntu-latest
     outputs:
