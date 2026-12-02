@@ -291,6 +291,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     if (errorCode && !Object.hasOwn(SSO_ERRORS, errorCode)) console.error(`[auth] unknown SSO error code: ${errorCode}`)
   }, [errorCode])
   const [email, setEmail] = useState(() => params.get("email") || keptEmail())
+  const [invited, setInvited] = useState(() => Boolean(params.get("email")))
   const [step, setStep] = useState<LoginStep>(params.get("email") ? "password" : "email")
   const [method, setMethod] = useState<LoginMethod>("password")
   const [password, setPassword] = useState("")
@@ -311,8 +312,9 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     function onPopState() {
       navigationRevision.current++
       if (location.pathname !== loginPath) return
-      const invited = new URLSearchParams(location.search).get("email")
-      const verifying = invited || (hasVerificationEntry.current && history.state?.stevinLoginVerify)
+      const invitedParam = new URLSearchParams(location.search).get("email")
+      const verifying = invitedParam || (hasVerificationEntry.current && history.state?.stevinLoginVerify)
+      setInvited(Boolean(invitedParam))
       setStep(verifying ? "password" : "email")
       setMethod("password")
       setPassword("")
@@ -357,6 +359,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     const url = new URL(location.href)
     url.searchParams.delete("email")
     history.replaceState(history.state, "", url)
+    setInvited(false)
     setStep("email")
     setMethod("password")
     setPassword("")
@@ -487,15 +490,16 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
           {step === "password" && <>
             <LoginHeading />
             {emailLine}
-            {/* Password by default; the code a tab away (no auto-send: the person picks it). The
-                form under the tabs is the panel, so the triggers point at nothing. */}
-            <Tabs value={method} onValueChange={(value) => { if (value === "password" || value === "code") { setMethod(value); setError("") } }}>
-              <TabsList aria-label={tr("登录方式")} className="w-full">
-                <TabsTrigger value="password" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("密码")}</TabsTrigger>
-                <TabsTrigger value="code" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("邮箱验证码")}</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            {method === "code" ? (
+            {/* Invited users have no password yet, so only email code sign-in is shown. */}
+            {!invited && (
+              <Tabs value={method} onValueChange={(value) => { if (value === "password" || value === "code") { setMethod(value); setError("") } }}>
+                <TabsList aria-label={tr("登录方式")} className="w-full">
+                  <TabsTrigger value="password" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("密码")}</TabsTrigger>
+                  <TabsTrigger value="code" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("邮箱验证码")}</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+            {invited || method === "code" ? (
               <form key="code" onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
                 <FieldGroup className="gap-4">
                   <Field>
@@ -558,17 +562,19 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
           </>}
           {step === "code" && (
             <div className="flex flex-wrap items-center gap-x-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground"
-                disabled={!!busy}
-                onClick={returnToPassword}
-              >
-                <ArrowLeft aria-hidden="true" />
-                {tr("改用密码登录")}
-              </Button>
+              {!invited && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground"
+                  disabled={!!busy}
+                  onClick={returnToPassword}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                  {tr("改用密码登录")}
+                </Button>
+              )}
               {resendSeconds > 0 ? (
                 <span className="ml-auto text-right text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">
                   {tr("{0} 后可重新发送", [mmss(resendSeconds)])}
