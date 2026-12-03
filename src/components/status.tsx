@@ -33,7 +33,7 @@ export function StatusIcon({ tone, icon, className }: { tone: Tone; icon?: typeo
 
 export function StatusBadge({ tone, icon, children }: { tone: Tone; icon?: typeof CircleCheck; children: React.ReactNode }) {
   return (
-    <Badge variant="ghost" className="flex h-auto gap-1.5 rounded-none border-0 bg-transparent px-0 text-sm font-normal text-foreground hover:bg-transparent [&>svg]:size-3.5!">
+    <Badge variant="ghost" className="flex h-auto gap-1.5 rounded-none border-0 bg-transparent px-0 text-sm font-normal text-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent [&>svg]:size-3.5!">
       <StatusIcon tone={tone} icon={icon} className={BESIDE_TEXT} />
       {children}
     </Badge>
