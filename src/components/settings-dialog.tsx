@@ -93,7 +93,7 @@ type SettingsData = {
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 export const EditContext = React.createContext<EditSession | null>(null)
-const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 
 // The usage charts are read when their section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
@@ -156,7 +156,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
         className={cn("flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
         <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5">
-          <DialogTitle className="text-[15px] font-semibold">{tr("设置")}</DialogTitle>
+          <DialogTitle className="text-base font-semibold">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon-sm" className={SETTING_ICON_BUTTON} aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
@@ -213,8 +213,8 @@ function BlockHead({ title, description, action }: { title: string; description?
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h3>
-        {description && <p className="text-[13px] leading-5 text-muted-foreground">{description}</p>}
+        <h3 className="text-base font-semibold tracking-[-0.01em]">{title}</h3>
+        {description && <p className="text-xs leading-5 text-muted-foreground">{description}</p>}
       </div>
       {action}
     </div>
@@ -664,7 +664,7 @@ function WhatsAppRow() {
   return <SettingRow inline label="WhatsApp" description={pair.data
     ? tr("用你的 WhatsApp 把这 6 位数字发给公司的 WhatsApp 号码。{0} 分钟内有效，只能使用一次。", [Math.max(1, Math.floor(pair.data.ttl_s / 60))])
     : tr("生成配对码，再用你的 WhatsApp 把它发给公司的 WhatsApp 号码。")}>
-    {pair.data && <span className="font-mono text-lg tracking-widest tabular-nums">{pair.data.code}</span>}
+    {pair.data && <span className="font-mono text-xl tracking-widest tabular-nums">{pair.data.code}</span>}
     <Button variant="secondary" className={SETTING_BUTTON} disabled={pair.isPending} onClick={() => pair.mutate()}>{pair.data ? tr("重新生成") : tr("生成配对码")}</Button>
   </SettingRow>
 }
@@ -754,7 +754,7 @@ function LiveQr({ url }: { url: string }) {
         <QRCodeSVG value={url} size={88} marginSize={2} className="shrink-0 rounded-lg border border-border bg-white" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-sm">{tr("实时对话")}</span>
-          <span className="truncate text-[13px] text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
+          <span className="truncate text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
         </div>
         <Button variant="secondary" className={cn(SETTING_BUTTON, "shrink-0")} onClick={() => { void navigator.clipboard?.writeText(url); toast.success(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
       </div>

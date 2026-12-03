@@ -93,8 +93,8 @@ export function VoicePrompts() {
   const head: Head = (action) => <>
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-[16px] font-semibold tracking-[-0.01em]">{tr("语音提示词")}</h3>
-        <p className="text-[13px] leading-5 text-muted-foreground">{tr("对整个工作区生效，保存后应用于新通话。")}</p>
+        <h3 className="text-base font-semibold tracking-[-0.01em]">{tr("语音提示词")}</h3>
+        <p className="text-xs leading-5 text-muted-foreground">{tr("对整个工作区生效，保存后应用于新通话。")}</p>
       </div>
       {action}
     </div>
@@ -110,7 +110,7 @@ export function VoicePrompts() {
               selected ? "border-info-border/30 bg-info-soft/55 hover:bg-info-soft/65" : "border-border bg-transparent hover:bg-foreground/[0.04]",
             )}>
               <Icon aria-hidden="true" className={`size-4 shrink-0 ${selected ? "text-info" : "text-muted-foreground"}`} />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-sm font-medium">{tr(label)}</span><span className="text-[13px] leading-5 text-muted-foreground">{tr(description)}</span></span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-sm font-medium">{tr(label)}</span><span className="text-xs leading-5 text-muted-foreground">{tr(description)}</span></span>
               <Check aria-hidden="true" className={`size-4 shrink-0 text-info ${selected ? "" : "invisible"}`} />
             </span>
           </label>
@@ -143,8 +143,8 @@ function PromptDialogContent({ title, description, children, actions, fillBody =
     onOpenAutoFocus={(e) => { e.preventDefault(); const box = e.currentTarget as HTMLElement; (box.querySelector<HTMLElement>("textarea, input") ?? box.querySelector<HTMLElement>("[data-prompt-body]") ?? box).focus() }}
     className={cn("flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
     <div className="flex h-12 shrink-0 items-center gap-3 pr-3 pl-6">
-      <DialogTitle className="shrink-0 text-[15px] font-semibold">{title}</DialogTitle>
-      <DialogDescription className="min-w-0 truncate text-[13px] text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
+      <DialogTitle className="shrink-0 text-base font-semibold">{title}</DialogTitle>
+      <DialogDescription className="min-w-0 truncate text-xs text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
       <DialogClose asChild><Button variant="ghost" size="icon" className={cn(SETTING_ICON_BUTTON, "ml-auto shrink-0")} disabled={pending} aria-label={tr("关闭")}><X /></Button></DialogClose>
     </div>
     {fillBody ? <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 text-sm leading-6 max-sm:px-4">{children}</div>
@@ -172,7 +172,7 @@ function Excerpt({ children, onOverflow }: { children: React.ReactNode; onOverfl
     return () => observer.disconnect()
   }, [children, onOverflow])
   return <div className="rounded-xl bg-secondary px-3.5 py-2.5">
-    <div ref={excerpt} className="line-clamp-2 whitespace-pre-wrap text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">{children}</div>
+    <div ref={excerpt} className="line-clamp-2 whitespace-pre-wrap text-sm leading-5 text-foreground [overflow-wrap:anywhere]">{children}</div>
   </div>
 }
 
@@ -207,7 +207,7 @@ function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, cus
           <DialogTrigger asChild><Button type="button" variant="secondary" className={SETTING_BUTTON}>{tr("更改")}</Button></DialogTrigger>
         </div>
       </PromptSettingRow>
-      {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-[13px] leading-5 text-muted-foreground">{tr("尚未添加规则")}</p>}
+      {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-sm leading-5 text-muted-foreground">{tr("尚未添加规则")}</p>}
     </div>
     <PromptDialogContent title={editLabel} description={hint} fillBody={fillBody} pending={pending} actions={<>
       {renderNote?.(buffer)}

@@ -144,7 +144,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableRow className="h-12 hover:bg-transparent has-aria-expanded:bg-transparent">
         <TableCell className="pl-0! font-medium text-foreground max-sm:pb-0!">
           <div className="flex min-w-0 items-center gap-1">
-            <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-[15px] font-semibold whitespace-normal aria-expanded:bg-transparent hover:bg-foreground/[0.04]" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
+            <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-base font-semibold whitespace-normal aria-expanded:bg-transparent hover:bg-foreground/[0.04]" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
               <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
             </Button>
             {g.hint && <HelpTip size="icon-xs" label={tr("关于「{0}」", [g.title])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">{g.hint}</HelpTip>}

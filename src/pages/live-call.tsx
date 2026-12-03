@@ -222,7 +222,7 @@ export function LiveCallPage() {
                     <span className={cn("rounded-full px-2 py-0.5 text-xs", last.who === "stevin" ? "bg-foreground text-background" : "border text-muted-foreground")}>{last.who === "you" ? tr("你") : last.who === "stevin" ? name : tr("系统")}</span>
                     {/* Two lines, anchored at the foot: a long line shows its newest words as they come. */}
                     <div className="flex max-h-16 w-full flex-col justify-end overflow-hidden">
-                      <p className={cn("text-lg leading-8", last.who !== "stevin" && "text-muted-foreground")}>{last.text}</p>
+                      <p className={cn("text-base leading-7", last.who !== "stevin" && "text-muted-foreground")}>{last.text}</p>
                     </div>
                   </div>
                 ) : (

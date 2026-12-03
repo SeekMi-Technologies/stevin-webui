@@ -260,7 +260,7 @@ export function ListSection({ id, title, count, action, children }: {
   return (
     <section id={id} className="min-w-0">
       <header className="mb-2 flex min-h-8 items-center gap-2.5">
-        <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
+        <h2 className="text-base font-semibold text-foreground">{title}</h2>
         <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
         {action && <div className="ml-auto">{action}</div>}
       </header>
@@ -737,7 +737,7 @@ function EmptyArt() {
   )
 }
 
-export function PageEmpty({ title, description, children, compact, className }: {
+export function PageEmpty({ title, description, children, className }: {
   title?: string
   description: string
   children?: React.ReactNode
@@ -748,7 +748,7 @@ export function PageEmpty({ title, description, children, compact, className }: 
     <Empty className={cn("justify-start border-0 bg-transparent pt-[clamp(4rem,18svh,11rem)]", className)}>
       <EmptyHeader className="max-w-md gap-3">
         <EmptyMedia className="mb-4"><EmptyArt /></EmptyMedia>
-        {title && <EmptyTitle className={cn("font-medium text-foreground", compact ? "text-base" : "text-lg")}>{title}</EmptyTitle>}
+        {title && <EmptyTitle className="text-base font-medium text-foreground">{title}</EmptyTitle>}
         <EmptyDescription className="text-sm">{description}</EmptyDescription>
       </EmptyHeader>
       {children && <EmptyContent className="max-w-md">{children}</EmptyContent>}
