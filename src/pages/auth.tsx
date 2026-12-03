@@ -105,14 +105,14 @@ function AuthLanguageMenu() {
             if (trigger.current?.parentElement?.contains(document.activeElement)) trigger.current.focus()
           }}
         >
-          <div className="min-w-28 rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10">
+          <div className="min-w-28 rounded-2xl bg-popover p-1.5 text-sm text-popover-foreground shadow-lg ring-1 ring-border">
             {([{ value: "en", label: "English", locale: "en" }, { value: "zh", label: "简体中文", locale: "zh-CN" }] as const).map(({ value, label, locale }) => (
               <button
                 key={value}
                 type="button"
                 lang={locale}
                 aria-pressed={lang === value}
-                className="flex min-h-7 max-sm:min-h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 hover:bg-accent focus-visible:bg-accent"
+                className="flex min-h-7 max-sm:min-h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2 hover:bg-foreground/10 focus-visible:bg-foreground/10"
                 onClick={() => {
                   if (lang !== value) {
                     keepEmail()

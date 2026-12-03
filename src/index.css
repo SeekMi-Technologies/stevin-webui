@@ -246,7 +246,7 @@
 .auth-size-a [data-slot="field"] { gap: 10px; }
 .auth-size-a [data-slot="card"] p, .auth-size-a [data-slot="field-label"] { font-size: 15px; line-height: 22px; }
 .auth-size-a [data-slot="card"] p.text-xs { font-size: 13px; line-height: 20px; }
-.auth-size-a [data-slot="input"], .auth-size-a [data-slot="card"] [data-slot="button"] { height: 40px; font-size: 15px; line-height: 22px; }
+.auth-size-a [data-slot="input"], .auth-size-a [data-slot="card"] [data-slot="button"] { height: 36px; font-size: 14px; line-height: 20px; }
 .auth-size-a [data-slot="card"] [data-variant="ghost"] { font-size: 14px; line-height: 20px; }
 
 /* Loading. Quiet, and seldom seen: a skeleton (a [role=status][aria-busy] group of shapes) waits
