@@ -242,7 +242,7 @@ function DemoLivePage() {
             <Button variant="ghost" size="icon-xs" disabled={at === asks.length - 1} onClick={() => setAt((n) => Math.min(asks.length - 1, n + 1))} aria-label={tr("下一个")}><ChevronRight /></Button>
           </ItemActions>}
         </div>
-        <p className={cn("text-sm leading-6 [overflow-wrap:anywhere]", ask.tool === "im.message.send" ? "rounded-lg bg-muted/50 px-3 py-2.5 text-foreground" : "text-text-secondary")}>{ask.detail}</p>
+        <p className={cn("text-sm leading-6 [overflow-wrap:anywhere]", ask.tool === "im.message.send" ? "rounded-xl bg-secondary px-3 py-2.5 text-foreground" : "text-text-secondary")}>{ask.detail}</p>
         <ItemFooter className="items-start gap-3">
           <Collapsible className="min-w-0 flex-1 text-xs text-muted-foreground">
             <CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="group gap-1 px-1 font-normal text-muted-foreground"><ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />{tr("查看详情")}</Button></CollapsibleTrigger>

@@ -163,7 +163,7 @@ function LibraryDetail({ l }: { l: LibItem }) {
         tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: tr("逐字稿") }]} />}
       {isRec && tab === "text" && !edit ? (
         <div className="max-w-3xl">
-              <div className="flex items-center gap-3 rounded-xl bg-panel px-3 py-2">
+              <div className="flex items-center gap-3 rounded-xl border border-border bg-transparent px-3 py-2">
                 <Button variant="ghost" size="icon-sm" aria-label={isPlaying ? tr("暂停录音") : tr("播放录音")} onClick={() => {
                   if (isPlaying) setPlaying(false)
                   else {
