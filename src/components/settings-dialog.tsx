@@ -19,7 +19,7 @@ import { closeSettings, openSettings, type SectionId } from "@/lib/settings-rout
 import { MenuSelect } from "@/components/menu-select"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { BAR_INSET } from "@/components/scroll-box"
-import { SETTING_BADGE, SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_PRIMARY_BUTTON, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
+import { SETTING_BADGE, SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -202,7 +202,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
     <AlertDialog open={!!pending} onOpenChange={(next) => !next && setPending(null)}>
       <AlertDialogContent className={SETTING_TOKENS}>
         <AlertDialogHeader><AlertDialogTitle>{tr("放弃未保存的修改？")}</AlertDialogTitle><AlertDialogDescription>{tr("修改尚未保存。离开后将恢复之前的设置。")}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel className={SETTING_BUTTON}>{tr("继续编辑")}</AlertDialogCancel><AlertDialogAction className={SETTING_PRIMARY_BUTTON} onClick={() => { const action = pending; setPending(null); setActive(null); setDirty(false); action?.() }}>{tr("放弃修改")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>{tr("继续编辑")}</AlertDialogCancel><AlertDialogAction onClick={() => { const action = pending; setPending(null); setActive(null); setDirty(false); action?.() }}>{tr("放弃修改")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     </EditContext.Provider>
@@ -314,7 +314,6 @@ function EmailSetting({ value, onSave }: { value: string; onSave: (email: string
             <Input
               id="s-email"
               type="email"
-              className="h-9 text-sm"
               placeholder="name@example.com"
               autoComplete="email"
               autoFocus
@@ -327,8 +326,8 @@ function EmailSetting({ value, onSave }: { value: string; onSave: (email: string
             {error && <FieldError id="s-email-error" className="text-xs">{error}</FieldError>}
           </Field>
           <DialogFooter>
-            <Button type="button" variant="ghost" className={SETTING_GHOST_BUTTON} disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
-            <Button type="submit" className={SETTING_PRIMARY_BUTTON} disabled={!dirty || !valid || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
+            <Button type="submit" disabled={!dirty || !valid || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -380,7 +379,7 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
               <Input
                 id="s-password"
                 type={show ? "text" : "password"}
-                className="h-9 pr-10 text-sm"
+                className="pr-9"
                 autoComplete="new-password"
                 autoFocus
                 disabled={saving}
@@ -393,7 +392,7 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="absolute inset-y-0 right-1 my-auto text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent"
+                className="absolute inset-y-0 right-0.5 my-auto text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent"
                 aria-label={show ? tr("隐藏密码") : tr("显示密码")}
                 aria-pressed={show}
                 disabled={saving}
@@ -418,8 +417,8 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
             {error && <FieldError id="s-password-error" className="text-xs">{error}</FieldError>}
           </Field>
           <DialogFooter>
-            <Button type="button" variant="ghost" className={SETTING_GHOST_BUTTON} disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
-            <Button type="submit" className={SETTING_PRIMARY_BUTTON} disabled={!allOk || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存密码")}</Button>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
+            <Button type="submit" disabled={!allOk || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存密码")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -480,7 +479,7 @@ function ConfirmSetting<T extends string | boolean>({ label, description, hint, 
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent className={SETTING_TOKENS}>
         <AlertDialogHeader><AlertDialogTitle>{tr("确认修改{0}？", [label])}</AlertDialogTitle><AlertDialogDescription>{pending && tr("将「{0}」从「{1}」改为「{2}」。", [label, display(value), display(pending.value)])}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel className={SETTING_BUTTON}>{tr("取消")}</AlertDialogCancel><AlertDialogAction className={SETTING_PRIMARY_BUTTON} onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>{tr("取消")}</AlertDialogCancel><AlertDialogAction onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </>
