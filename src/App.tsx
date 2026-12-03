@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -350,15 +350,23 @@ function AppSidebar({ route }: { route: string }) {
                 </DropdownMenuSub>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><CircleHelp />{tr("获取帮助")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-56">
-                    <DropdownMenuItem asChild className="items-start gap-2 px-2 py-1.5 text-sm">
-                      <a href="mailto:support@stevinhq.com">
-                        <Mail className="mt-0.5 size-4" />
-                        <span className="flex min-w-0 flex-col">
-                          <span className="leading-snug">{tr("联系支持")}</span>
-                          <span className="text-xs leading-snug text-muted-foreground">support@stevinhq.com</span>
-                        </span>
-                      </a>
+                  <DropdownMenuSubContent className="w-60">
+                    <DropdownMenuItem
+                      className={MENU_ROW}
+                      onSelect={() => {
+                        void (async () => {
+                          try {
+                            await navigator.clipboard.writeText("support@stevinhq.com")
+                            toast.success(tr("已复制"))
+                          } catch {
+                            toast.error(tr("复制失败，请重试"))
+                          }
+                        })()
+                      }}
+                    >
+                      <Mail />
+                      <span className="flex-1 truncate">support@stevinhq.com</span>
+                      <Copy className="size-3.5 text-muted-foreground" />
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className={MENU_ROW}>
                       <a href="https://manual.stevinhq.com/" target="_blank" rel="noopener noreferrer">
