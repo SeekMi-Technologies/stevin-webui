@@ -350,7 +350,7 @@ function AppSidebar({ route }: { route: string }) {
                 </DropdownMenuSub>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><CircleHelp />{tr("获取帮助")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-56">
+                  <DropdownMenuSubContent className="w-60">
                     <DropdownMenuItem
                       className={MENU_ROW}
                       onSelect={() => {
