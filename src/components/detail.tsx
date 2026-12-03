@@ -166,7 +166,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
 
 function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
   return (
-    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-panel px-3 text-sm text-muted-foreground">
+    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-sm text-text-secondary">
       {tone === "ok" ? <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" /> : <StatusIcon tone={tone} className="size-3.5" />}
       {label}
     </span>
@@ -235,7 +235,7 @@ export function HeadMore({ children }: { children: React.ReactNode }) {
               size="icon"
               aria-label={tr("更多操作")}
               data-head-more=""
-              className="data-[state=open]:bg-muted"
+              className="data-[state=open]:bg-foreground/10"
             ><Ellipsis /></Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
@@ -253,7 +253,7 @@ export function PageBlock({ title, count, description, action, children }: { tit
     <section className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h3 className="flex items-center gap-2 text-base font-medium">{title}{count !== undefined && <Badge variant="outline" className="rounded-full font-normal tabular-nums">{count}</Badge>}</h3>
+          <h3 className="flex items-center gap-2 text-base font-semibold">{title}{count !== undefined && <Badge variant="outline" className="rounded-full font-normal tabular-nums">{count}</Badge>}</h3>
           {description && <p className="text-xs text-muted-foreground">{description}</p>}
         </div>
         {action}
@@ -286,7 +286,7 @@ export function Section({ title, hint, action, children }: { title: React.ReactN
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="flex shrink-0 items-center gap-2 text-base font-medium">{title}</h2>
+        <h2 className="flex shrink-0 items-center gap-2 text-base font-semibold">{title}</h2>
         {hint && <span className="min-w-0 text-xs text-muted-foreground tabular-nums">{hint}</span>}
         {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
       </div>
@@ -299,7 +299,7 @@ export function Section({ title, hint, action, children }: { title: React.ReactN
 // the block's edges) or anything else that is one thing.
 export function Panel({ className, asChild, ...props }: React.ComponentProps<"div"> & { asChild?: boolean }) {
   const Comp = asChild ? Slot.Root : "div"
-  return <Comp className={cn("overflow-hidden rounded-xl bg-panel px-4 text-sm", className)} {...props} />
+  return <Comp className={cn("overflow-hidden rounded-xl border border-border bg-transparent px-4 text-sm", className)} {...props} />
 }
 export function PanelRow({ className, asChild, ...props }: React.ComponentProps<"div"> & { asChild?: boolean }) {
   const Comp = asChild ? Slot.Root : "div"
@@ -406,11 +406,11 @@ export function Facts({ children, className }: { children: React.ReactNode; clas
 }
 // A word in a fact's value (a category, a permission): a small grey tag.
 export function FactTag({ className, ...props }: React.ComponentProps<typeof Badge>) {
-  return <Badge variant="secondary" className={cn("h-6 rounded-md bg-panel px-2 font-normal text-foreground", className)} {...props} />
+  return <Badge variant="secondary" className={cn("h-5 rounded-full bg-secondary px-2 text-[11px] font-medium text-text-secondary", className)} {...props} />
 }
 
 export function SidePanel({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <Card className="gap-0 bg-sidebar py-0 ring-0"><CardContent className={cn("flex flex-col gap-5 p-5", className)}>{children}</CardContent></Card>
+  return <Card className="gap-0 bg-transparent py-0"><CardContent className={cn("flex flex-col gap-5 p-5", className)}>{children}</CardContent></Card>
 }
 export function Prop({ label, children }: { label: string; children: React.ReactNode }) {
   return (

@@ -190,7 +190,7 @@ function usePathRoute() {
 }
 
 // Compact row density using the app's standard text-sm / text-xs type scale.
-const MENU_ROW = "h-8 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
+const MENU_ROW = "h-7 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
 
 // What a page's list reads from core, asked for as soon as the pointer or the focus reaches its
 // sidebar entry, so the list is usually there by the click.
@@ -305,7 +305,7 @@ function AppSidebar({ route }: { route: string }) {
                   <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="w-56 p-1">
+              <DropdownMenuContent side="top" align="start" className="w-56">
                 <DropdownMenuLabel className="flex min-w-0 items-center px-2 py-1.5 font-normal">
                   {me.user.email && <span className="min-w-0 truncate text-sm font-medium text-foreground" title={me.user.email}>{me.user.email}</span>}
                   {role && (
@@ -331,26 +331,26 @@ function AppSidebar({ route }: { route: string }) {
                 <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings /><span>{tr("设置")}</span><DropdownMenuShortcut>⇧⌘,</DropdownMenuShortcut></DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><Sun />{tr("外观")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="p-1">
+                  <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
-                      <DropdownMenuRadioItem value="light" className="h-8 text-sm"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="dark" className="h-8 text-sm"><Moon />{tr("深色")}</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="system" className="h-8 text-sm"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="light" className="h-7 text-sm"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="dark" className="h-7 text-sm"><Moon />{tr("深色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="system" className="h-7 text-sm"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><Globe />{tr("语言")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="p-1">
+                  <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
-                      <DropdownMenuRadioItem value="zh" className="h-8 text-sm">中文</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="en" className="h-8 text-sm">English</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="zh" className="h-7 text-sm">中文</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="en" className="h-7 text-sm">English</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><CircleHelp />{tr("获取帮助")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-56 p-1">
+                  <DropdownMenuSubContent className="w-56">
                     <DropdownMenuItem asChild className="items-start gap-2 px-2 py-1.5 text-sm">
                       <a href="mailto:support@stevinhq.com">
                         <Mail className="mt-0.5 size-4" />
@@ -499,7 +499,7 @@ export default function App() {
                   // head right under it; until that head is drawn the bar holds a hidden one.
                   <>
                     <nav aria-label={tr("面包屑")} className="flex min-w-0">
-                      <a href={returnPath(pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                      <a href={returnPath(pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 text-xl hover:bg-foreground/[0.08]">
                         <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
                         <span className="truncate">{cur.label}</span>
                       </a>

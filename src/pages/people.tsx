@@ -172,10 +172,10 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
         end, then one line per address (the fields carry no outline, so nothing is ruled). */}
     {/* Esc folds it (the rows stay as typed). A role menu is portalled out of the card, so its
         own Esc only closes the menu. */}
-    <Panel ref={card} className="flex flex-col gap-3 pt-3 pb-3"
+    <Panel ref={card} className="flex flex-col gap-3.5 p-4"
       onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing && card.current?.contains(e.target as Node)) { e.stopPropagation(); onClose() } }}>
       <div className="flex flex-col gap-0.5">
-        <span className="text-sm font-medium text-foreground">{tr("通过邮箱邀请新成员")}</span>
+        <span className="text-[15px] font-semibold text-foreground">{tr("通过邮箱邀请新成员")}</span>
         <span className="text-xs text-muted-foreground">{tr("支持一次粘贴多个邮箱，自动按行拆分")}</span>
       </div>
       <ul className="flex flex-col gap-2">
@@ -183,7 +183,7 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
           <li key={r.key} className="flex flex-col gap-2 sm:flex-row sm:items-start">
             <Field data-invalid={!!errors[r.key] || undefined} className="min-w-0 flex-1 gap-1">
               <FieldLabel htmlFor={`invite-${r.key}`} className="sr-only">{tr("邮箱地址")}</FieldLabel>
-              <InputGroup>
+              <InputGroup className="rounded-lg border-transparent bg-secondary has-[[data-slot=input-group-control]:focus-visible]:border-info-border has-[[data-slot=input-group-control]:focus-visible]:bg-background has-[[data-slot=input-group-control]:focus-visible]:ring-0">
                 <InputGroupAddon><Mail /></InputGroupAddon>
                 <InputGroupInput id={`invite-${r.key}`} type="text" inputMode="email" autoComplete="off" spellCheck={false} placeholder="jane@example.com"
                   aria-invalid={!!errors[r.key] || undefined} value={r.email}
@@ -218,7 +218,7 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <Button variant="outline" size="sm" onClick={() => setRows((r) => [...r, blank()])}>
           <Plus data-icon="inline-start" />{tr("再添加一个")}
         </Button>
@@ -241,10 +241,10 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
   open: boolean; person: Person | undefined; pending: boolean; withAccounts: boolean; actions: MemberAction[]; onRole?: (next: Role) => void; onClose: () => void
 }) {
   const channels = [...(m?.channels ?? [])].sort((a, b) => CHANNEL_ORDER.indexOf(a.id) - CHANNEL_ORDER.indexOf(b.id))
-  const row = "justify-between gap-6"
+  const row = "min-h-11 justify-between gap-6 py-2"
   return (
     <Dialog open={open && !!m} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="gap-5 sm:max-w-md">
+      <DialogContent className="gap-4 rounded-2xl p-5 sm:max-w-md">
         {m && <>
           <DialogHeader className="flex-row items-center gap-3">
             {pending
@@ -252,47 +252,47 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
               : <Avatar className={cn("size-10", m.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[m.account]}>{m.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
             <div className="flex min-w-0 flex-col gap-0.5 pr-8">
               <DialogTitle className="flex min-w-0 items-center gap-1.5 leading-snug"><span className="truncate">{pending ? m.email : m.name}</span>{m.self && <Badge variant="outline">{tr("你")}</Badge>}</DialogTitle>
-              <DialogDescription className="truncate">{pending ? tr("已邀请，尚未登录") : m.email || tr("没有邮箱")}</DialogDescription>
+              <DialogDescription className="truncate text-[13px]">{pending ? tr("已邀请，尚未登录") : m.email || tr("没有邮箱")}</DialogDescription>
             </div>
           </DialogHeader>
           <Panel>
             <PanelRow className={row}>
-              <span className="text-muted-foreground">{tr("角色")}</span>
-              {onRole ? <MenuSelect id="member-role" size="sm" align="end" value={m.role} label={tr("{0} 的角色", [m.name])} onValueChange={(v) => onRole(v as Role)}
+              <span className="text-[13px] text-muted-foreground">{tr("角色")}</span>
+              {onRole ? <MenuSelect id="member-role" size="sm" align="end" value={m.role} label={tr("{0} 的角色", [m.name])} className="-mr-2 h-7! rounded-lg border-transparent bg-transparent py-0 px-2.5 font-normal text-foreground hover:bg-foreground/10 data-[state=open]:bg-foreground/10" onValueChange={(v) => onRole(v as Role)}
                 options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} /> : <span>{ROLE_LABEL[m.role]}</span>}
             </PanelRow>
             {withAccounts && !pending && <PanelRow className={row}>
-              <span className="text-muted-foreground">{tr("控制台账号")}</span>
+              <span className="text-[13px] text-muted-foreground">{tr("控制台账号")}</span>
               <StatusBadge tone={ACCOUNT[m.account].tone}>{ACCOUNT[m.account].label}</StatusBadge>
             </PanelRow>}
             {withAccounts && m.created && <PanelRow className={row}>
-              <span className="text-muted-foreground">{pending ? tr("邀请时间") : tr("加入时间")}</span>
+              <span className="text-[13px] text-muted-foreground">{pending ? tr("邀请时间") : tr("加入时间")}</span>
               <Joined value={m.created} />
             </PanelRow>}
             {m.email && <PanelRow className={row}>
-              <span className="shrink-0 text-muted-foreground">{tr("邮箱")}</span>
+              <span className="shrink-0 text-[13px] text-muted-foreground">{tr("邮箱")}</span>
               <span className="flex min-w-0 items-center gap-1">
                 <span className="truncate" title={m.email}>{m.email}</span>
-                <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0" aria-label={tr("复制邮箱")} onClick={() => { void navigator.clipboard?.writeText(m.email); toast.success(tr("已复制")) }}><Copy /></Button>
+                <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0 text-muted-foreground hover:text-foreground" aria-label={tr("复制邮箱")} onClick={() => { void navigator.clipboard?.writeText(m.email); toast.success(tr("已复制")) }}><Copy /></Button>
               </span>
             </PanelRow>}
             {m.dept && <PanelRow className={row}>
-              <span className="text-muted-foreground">{tr("部门")}</span>
+              <span className="text-[13px] text-muted-foreground">{tr("部门")}</span>
               <span className="truncate">{m.dept}</span>
             </PanelRow>}
             {channels.length ? channels.map(({ id, account }) => {
               const label = CHANNEL_LABEL[id] ?? id
               return (
                 <PanelRow key={`${id}-${account}`} className={row}>
-                  <span className="shrink-0 text-muted-foreground">{label}</span>
+                  <span className="shrink-0 text-[13px] text-muted-foreground">{label}</span>
                   <span className="flex min-w-0 items-center gap-1">
                     <span className="truncate tabular-nums" title={account}>{account}</span>
-                    <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0" aria-label={tr("复制 {0} ID", [label])} onClick={() => { void navigator.clipboard?.writeText(account); toast.success(tr("已复制")) }}><Copy /></Button>
+                    <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0 text-muted-foreground hover:text-foreground" aria-label={tr("复制 {0} ID", [label])} onClick={() => { void navigator.clipboard?.writeText(account); toast.success(tr("已复制")) }}><Copy /></Button>
                   </span>
                 </PanelRow>
               )
             }) : <PanelRow className={row}>
-              <span className="text-muted-foreground">{tr("已绑定渠道")}</span>
+              <span className="text-[13px] text-muted-foreground">{tr("已绑定渠道")}</span>
               <span className="text-muted-foreground">{tr("未绑定")}</span>
             </PanelRow>}
           </Panel>
@@ -650,7 +650,7 @@ export function PeoplePage() {
                       variant="ghost"
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleSection(sec.id)}
-                      className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left font-medium text-foreground aria-expanded:bg-transparent hover:bg-muted/50"
+                      className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-[15px] font-semibold text-foreground aria-expanded:bg-transparent hover:bg-foreground/[0.04]"
                     >
                       <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
                       <span>{sec.title}</span>
