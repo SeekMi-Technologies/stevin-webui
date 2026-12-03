@@ -111,7 +111,7 @@
     --radius: 10px; /* menus 10, controls 8 (radius-md), cards and dialogs 12 (radius-xl) */
     --background: #fcfcfc;
     --foreground: #141413;
-    --text-secondary: #3d3d3a;
+    --text-secondary: #5c5b57;
     --card: transparent;
     --card-foreground: #141413;
     --panel: rgb(20 20 19 / .035);
@@ -122,12 +122,12 @@
     --secondary: rgb(20 20 19 / .06);
     --secondary-foreground: #3d3d3a;
     --muted: rgb(20 20 19 / .06);
-    --muted-foreground: #686761;
+    --muted-foreground: #8c8b85;
     --accent: rgb(20 20 19 / .06);
     --accent-foreground: #141413;
     --destructive: #b53333;
-    --border: rgb(31 30 29 / .15);
-    --input: rgb(31 30 29 / .15);
+    --border: rgb(31 30 29 / .07);
+    --input: rgb(31 30 29 / .12);
     --ring: var(--info-border);
     --info: #2e62a7;
     --info-soft: #d6e4f6;
@@ -149,16 +149,16 @@
     --sidebar-foreground: #3d3d3a;
     --sidebar-primary: #141413;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: rgb(20 20 19 / .06);
+    --sidebar-accent: rgb(20 20 19 / .10);
     --sidebar-accent-foreground: #141413;
-    --sidebar-border: rgb(31 30 29 / .15);
+    --sidebar-border: rgb(31 30 29 / .07);
     --sidebar-ring: var(--info-border);
 }
 
 .dark {
     --background: #1a1918;
     --foreground: #f0eee9;
-    --text-secondary: #c2c0b6;
+    --text-secondary: #a8a69e;
     --card: transparent;
     --card-foreground: #f0eee9;
     --panel: rgb(250 249 245 / .045);
@@ -169,12 +169,12 @@
     --secondary: rgb(250 249 245 / .06);
     --secondary-foreground: #c2c0b6;
     --muted: rgb(250 249 245 / .06);
-    --muted-foreground: #9c9a92;
+    --muted-foreground: #8e8c84;
     --accent: rgb(250 249 245 / .06);
     --accent-foreground: #f0eee9;
     --destructive: #dd5353;
-    --border: rgb(222 220 209 / .15);
-    --input: rgb(222 220 209 / .15);
+    --border: rgb(222 220 209 / .09);
+    --input: rgb(222 220 209 / .14);
     --ring: var(--info-border);
     --info: #80aadd;
     --info-soft: #253e5f;
@@ -198,7 +198,7 @@
     --sidebar-primary-foreground: #1a1918;
     --sidebar-accent: rgb(250 249 245 / .10);
     --sidebar-accent-foreground: #f0eee9;
-    --sidebar-border: rgb(222 220 209 / .15);
+    --sidebar-border: rgb(222 220 209 / .09);
     --sidebar-ring: var(--info-border);
 }
 
