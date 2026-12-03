@@ -1429,6 +1429,7 @@ export const en: Record<string, string> = {
   "模型 {0} 用量占比": "{0} usage share",
   "本期每日用量": "Daily usage this period",
   "按模型分解": "By model",
+  "显示全部 {0} 个模型": "Show all {0} models",
   "今日 {0} credits": "Today {0} credits",
   "升级": "Upgrade",
   "升级在支付页完成": "Complete the upgrade on the payment page.",
