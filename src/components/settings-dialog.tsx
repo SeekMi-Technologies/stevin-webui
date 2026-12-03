@@ -8,7 +8,7 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Briefcase, Copy, CreditCard, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Pencil, Search, Sparkle, Sun, User, X } from "lucide-react"
+import { Briefcase, Copy, CreditCard, Eye, EyeOff, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
 
@@ -23,14 +23,14 @@ import { SETTING_CONTROL, SETTING_ROWS, SettingRow } from "@/components/settings
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { FieldGroup } from "@/components/ui/field"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
+import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
@@ -258,6 +258,175 @@ function SettingsSkeleton() {
 function RowAction({ label, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
   return <Tooltip><TooltipTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={label} {...props}>{children}</Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>
 }
+const PASSWORD_RULES = [
+  { test: (v: string) => v.length >= 8, label: () => tr("至少 8 个字符"), error: () => tr("密码至少需要 8 个字符。") },
+  { test: (v: string) => /\d/.test(v), label: () => tr("至少包含 1 个数字"), error: () => tr("密码至少需要包含 1 个数字。") },
+  { test: (v: string) => /[^A-Za-z0-9\s]/.test(v), label: () => tr("至少包含 1 个特殊字符"), error: () => tr("密码至少需要包含 1 个特殊字符。") },
+] as const
+
+function validatePassword(value: string) {
+  return PASSWORD_RULES.find((rule) => !rule.test(value))?.error()
+}
+
+function EmailSetting({ value, onSave }: { value: string; onSave: (email: string) => void | Promise<unknown> }) {
+  const session = React.useContext(EditContext)!
+  const [open, setOpen] = React.useState(false)
+  const [draft, setDraft] = React.useState(value)
+  const [error, setError] = React.useState<string>()
+  const [saving, setSaving] = React.useState(false)
+  const trimmed = draft.trim()
+  const dirty = trimmed !== value.trim()
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
+
+  const openDialog = () => {
+    session.request(() => {
+      setDraft(value)
+      setError(undefined)
+      setOpen(true)
+    })
+  }
+
+  return <>
+    <SettingRow inline label={tr("工作邮箱")}>
+      <ValueText>{value || "—"}</ValueText>
+      <Button type="button" variant="secondary" size="sm" onClick={openDialog}>{tr("更改")}</Button>
+    </SettingRow>
+    <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next) }}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{tr("更改工作邮箱")}</DialogTitle>
+          <DialogDescription>{tr("用于登录控制台以及接收验证码和通知。")}</DialogDescription>
+        </DialogHeader>
+        <form noValidate className="flex flex-col gap-4" onSubmit={(e) => {
+          e.preventDefault()
+          if (!dirty) return
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+            setError(tr("请输入有效的邮箱地址。"))
+            return
+          }
+          const saved = onSave(trimmed)
+          if (!saved) { setOpen(false); toast.success(tr("已保存")); return }
+          setSaving(true)
+          saved.then(() => { setOpen(false); toast.success(tr("已保存")) }, (err: unknown) => setError(errorText(err))).finally(() => setSaving(false))
+        }}>
+          <Field data-invalid={!!error || undefined}>
+            <FieldLabel htmlFor="s-email">{tr("工作邮箱")}</FieldLabel>
+            <Input
+              id="s-email"
+              type="email"
+              className="h-9 text-sm"
+              placeholder="name@example.com"
+              autoComplete="email"
+              autoFocus
+              disabled={saving}
+              value={draft}
+              onChange={(e) => { setDraft(e.target.value); setError(undefined) }}
+              aria-invalid={!!error || undefined}
+              aria-describedby={error ? "s-email-error" : undefined}
+            />
+            {error && <FieldError id="s-email-error" className="text-xs">{error}</FieldError>}
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
+            <Button type="submit" disabled={!dirty || !valid || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  </>
+}
+
+function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave: (password: string) => void | Promise<unknown> }) {
+  const session = React.useContext(EditContext)!
+  const [open, setOpen] = React.useState(false)
+  const [draft, setDraft] = React.useState("")
+  const [show, setShow] = React.useState(false)
+  const [error, setError] = React.useState<string>()
+  const [saving, setSaving] = React.useState(false)
+  const allOk = PASSWORD_RULES.every((rule) => rule.test(draft))
+
+  const openDialog = () => {
+    session.request(() => {
+      setDraft("")
+      setShow(false)
+      setError(undefined)
+      setOpen(true)
+    })
+  }
+
+  return <>
+    <SettingRow inline label={tr("密码")} description={mustChange ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined}>
+      <ValueText>••••••••</ValueText>
+      <Button type="button" variant="secondary" size="sm" onClick={openDialog}>{tr("更改")}</Button>
+    </SettingRow>
+    <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next) }}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{tr("修改密码")}</DialogTitle>
+          <DialogDescription>{tr("修改密码后，所有设备都将退出登录，需要重新登录。")}</DialogDescription>
+        </DialogHeader>
+        <form noValidate className="flex flex-col gap-4" onSubmit={(e) => {
+          e.preventDefault()
+          const invalid = validatePassword(draft)
+          if (invalid) { setError(invalid); return }
+          const saved = onSave(draft)
+          if (!saved) { setOpen(false); toast.success(tr("已保存")); return }
+          setSaving(true)
+          saved.then(() => setOpen(false), (err: unknown) => setError(errorText(err))).finally(() => setSaving(false))
+        }}>
+          <Field data-invalid={!!error || undefined}>
+            <FieldLabel htmlFor="s-password">{tr("新密码")}</FieldLabel>
+            <div className="relative">
+              <Input
+                id="s-password"
+                type={show ? "text" : "password"}
+                className="h-9 pr-10 text-sm"
+                autoComplete="new-password"
+                autoFocus
+                disabled={saving}
+                value={draft}
+                onChange={(e) => { setDraft(e.target.value); setError(undefined) }}
+                aria-invalid={!!error || undefined}
+                aria-describedby={error ? "s-password-error" : undefined}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="absolute inset-y-0 right-1 my-auto text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent"
+                aria-label={show ? tr("隐藏密码") : tr("显示密码")}
+                aria-pressed={show}
+                disabled={saving}
+                onClick={() => setShow((v) => !v)}
+              >
+                {show ? <EyeOff /> : <Eye />}
+              </Button>
+            </div>
+            <ul className="mt-1 flex flex-col gap-1 text-xs" aria-label={tr("密码要求")}>
+              {PASSWORD_RULES.map((rule) => {
+                const ok = rule.test(draft)
+                return (
+                  <li key={rule.label()} className={cn("flex items-center gap-1.5 transition-colors", ok ? "text-success" : "text-muted-foreground")}>
+                    <span aria-hidden="true" className="inline-flex size-3.5 shrink-0 items-center justify-center">
+                      {ok ? <Check className="size-3.5" /> : <span className="size-1 rounded-full bg-current opacity-60" />}
+                    </span>
+                    {rule.label()}
+                  </li>
+                )
+              })}
+            </ul>
+            {error && <FieldError id="s-password-error" className="text-xs">{error}</FieldError>}
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
+            <Button type="submit" disabled={!allOk || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存密码")}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  </>
+}
+
 function TextSetting({ id, label, description, value, onSave, type = "text", suffix, validate }: {
   id: string; label: string; description?: string; value: string; onSave: (value: string) => void | Promise<unknown>
   type?: "text" | "email" | "password"; suffix?: string; validate?: (value: string) => string | undefined
@@ -292,7 +461,7 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
         <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty || saving}><Check /></RowAction>
       </div> : <>
         <ValueText>{type === "password" ? "••••••••" : `${value}${suffix ?? ""}`}</ValueText>
-        <RowAction ref={editRef} label={tr("编辑{0}", [label])} type="button" className="text-muted-foreground hover:text-foreground" onClick={() => session.request(() => { setDraft(value); setError(undefined); session.setActive(id) })}><Pencil /></RowAction>
+        <Button ref={editRef} type="button" variant="secondary" size="sm" onClick={() => session.request(() => { setDraft(value); setError(undefined); session.setActive(id) })}>{tr("更改")}</Button>
       </>}
     </SettingRow>
   </form>
@@ -324,12 +493,12 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <Block title={tr("个人资料")}>
       <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{data.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
-      {([[tr("角色"), <Badge key="r" variant="secondary">{tr("所有者")}</Badge>], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><span className="text-muted-foreground">{v}</span></SettingRow>)}
+      {([[tr("角色"), tr("所有者")], [tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><ValueText>{v}</ValueText></SettingRow>)}
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
     </Block>
     <Block title={tr("登录凭据")}>
-      <TextSetting id="s-email" label={tr("工作邮箱")} value={data.email} type="email" onSave={(email) => setData((d) => ({ ...d, email }))} validate={(v) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tr("请输入有效的邮箱地址。") : undefined} />
-      <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={() => {}} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
+      <EmailSetting value={data.email} onSave={(email) => setData((d) => ({ ...d, email }))} />
+      <PasswordSetting onSave={() => {}} />
     </Block>
     <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
       <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>
@@ -424,12 +593,12 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     <Block title={tr("个人资料")}>
       <SettingRow inline label={tr("头像")}><Avatar className="size-10"><AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <SettingRow inline label={tr("你的名字")}><ValueText>{name || "—"}</ValueText></SettingRow>
-      <SettingRow inline label={tr("角色")}><Badge variant="secondary">{role}</Badge></SettingRow>
+      <SettingRow inline label={tr("角色")}><ValueText>{role}</ValueText></SettingRow>
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={me.user.timezone || DEFAULT_ZONE} tag={tr("跟随工作区|时区")} zone={orgZone} onSave={(value) => zone.mutate({ scope: "personal", value })} />
     </Block>
     <Block title={tr("登录凭据")} description={account.must_change_password ? tr("首次登录请先设置自己的密码。") : undefined}>
-      <TextSetting id="s-email" label={tr("工作邮箱")} value={person?.email ?? ""} type="email" onSave={(email) => credentials.mutateAsync({ email })} validate={(v) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tr("请输入有效的邮箱地址。") : undefined} />
-      <TextSetting id="s-password" label={tr("密码")} value="" type="password" description={session.active === "s-password" || account.must_change_password ? tr("修改密码后，所有设备都将退出登录，需要重新登录。") : undefined} onSave={(password) => credentials.mutateAsync({ password })} validate={(v) => v.length < 8 ? tr("密码至少需要 8 个字符。") : undefined} />
+      <EmailSetting value={person?.email ?? ""} onSave={(email) => credentials.mutateAsync({ email })} />
+      <PasswordSetting mustChange={account.must_change_password} onSave={(password) => credentials.mutateAsync({ password })} />
     </Block>
     <Block title={tr("退出登录")} description={tr("仅退出当前设备。修改密码会退出所有设备。")}>
       <SettingRow inline label={tr("在这台设备上退出")}><Button type="button" variant="secondary" onClick={() => session.request(() => { session.close(); void logout().then(() => window.location.assign("/login"), () => toast.error(tr("网络错误，请重试。"))) })}><LogOut data-icon="inline-start" />{tr("退出登录")}</Button></SettingRow>

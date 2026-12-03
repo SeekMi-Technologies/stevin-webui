@@ -261,7 +261,7 @@ function SlackEmailVerification(props: { providers?: readonly SsoProvider[] }) {
                   </InputOTP>
                   {error && <FieldError id="slack-code-error">{error}</FieldError>}
                 </Field>
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={code.length < 6 || !!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {resendSeconds > 0
                     ? <span className="px-3 text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">{tr("{0} 后可重新发送", [`${Math.floor(resendSeconds / 60)}:${String(resendSeconds % 60).padStart(2, "0")}`])}</span>
@@ -290,13 +290,16 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
   useEffect(() => {
     if (errorCode && !Object.hasOwn(SSO_ERRORS, errorCode)) console.error(`[auth] unknown SSO error code: ${errorCode}`)
   }, [errorCode])
+  const invitedEmail = (params.get("email") || "").trim().toLowerCase()
   const [email, setEmail] = useState(() => params.get("email") || keptEmail())
-  const [step, setStep] = useState<LoginStep>(params.get("email") ? "password" : "email")
+  const [step, setStep] = useState<LoginStep>("email")
   const [method, setMethod] = useState<LoginMethod>("password")
+  const invited = Boolean(invitedEmail) && email.trim().toLowerCase() === invitedEmail
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [sentEmail, setSentEmail] = useState("")
   const [code, setCode] = useState("")
+  const [resent, setResent] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState<"login" | "send" | "verify" | null>(null)
   const [resendUntil, setResendUntil] = useState(0)
@@ -310,13 +313,13 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     function onPopState() {
       navigationRevision.current++
       if (location.pathname !== loginPath) return
-      const invited = new URLSearchParams(location.search).get("email")
-      const verifying = invited || (hasVerificationEntry.current && history.state?.stevinLoginVerify)
+      const verifying = hasVerificationEntry.current && Boolean(history.state?.stevinLoginVerify)
       setStep(verifying ? "password" : "email")
       setMethod("password")
       setPassword("")
       setShowPassword(false)
       setCode("")
+      setResent(false)
       setError("")
     }
     window.addEventListener("popstate", onPopState)
@@ -351,7 +354,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
       history.back()
       return
     }
-    // An invitation opens directly at verification and has no email entry to go back to.
+    // Return to the editable email step (clearing ?email= so normal login stays available).
     const url = new URL(location.href)
     url.searchParams.delete("email")
     history.replaceState(history.state, "", url)
@@ -360,13 +363,15 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     setPassword("")
     setShowPassword(false)
     setCode("")
+    setResent(false)
     setError("")
   }
 
-  function returnToCodeMethod() {
+  function returnToPassword() {
     setStep("password")
-    setMethod("code")
+    setMethod("password")
     setCode("")
+    setResent(false)
     setError("")
   }
 
@@ -394,12 +399,14 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
     const revision = navigationRevision.current
     const address = (resend ? sentEmail : email).trim()
     setError("")
+    setResent(false)
     setBusy("send")
     try {
       await sendEmailCode({ email: address })
       if (revision !== navigationRevision.current) return
       setSentEmail(address)
       setCode("")
+      setResent(resend)
       setStep("code")
       setResendSeconds(60)
       setResendUntil(Date.now() + 60_000)
@@ -438,11 +445,12 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
   const address = (step === "code" ? sentEmail : email).trim()
   const emailLine = (
     <div className="flex h-12 items-center gap-3 rounded-xl border px-3 text-sm">
-      <Avatar className="size-8 shrink-0"><AvatarFallback className="bg-muted text-xs font-medium uppercase">{address.split("@")[0].slice(0, 2)}</AvatarFallback></Avatar>
+      <Avatar className="size-6 shrink-0"><AvatarFallback className="text-[11px] font-medium">{address.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
       <span className="min-w-0 flex-1 truncate" title={address}>{address}</span>
-      <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-sm font-normal text-muted-foreground" disabled={!!busy} onClick={editEmail}>{tr("更改")}</Button>
+      <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-sm font-normal text-muted-foreground hover:text-foreground" disabled={!!busy} onClick={editEmail}>{tr("更改")}</Button>
     </div>
   )
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
   const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
   return (
     <AuthShell>
@@ -457,7 +465,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                   <Input className="h-9 text-sm" id="email" type="email" autoComplete="username" placeholder="name@example.com" autoFocus value={email} onChange={(event) => { setEmail(event.target.value); setError("") }} aria-invalid={!!error || undefined} aria-describedby={error ? "email-error" : undefined} />
                   {error && <FieldError id="email-error">{error}</FieldError>}
                 </Field>
-                <Button type="submit" className="h-9 w-full">{tr("继续|登录")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={!validEmail}>{tr("继续|登录")}</Button>
               </FieldGroup>
             </form>
             {/* Drawn as the console's own failure notes are (the Live page's): tinted, with the sign. */}
@@ -480,15 +488,16 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
           {step === "password" && <>
             <LoginHeading />
             {emailLine}
-            {/* Password by default; the code a tab away (no auto-send: the person picks it). The
-                form under the tabs is the panel, so the triggers point at nothing. */}
-            <Tabs value={method} onValueChange={(value) => { if (value === "password" || value === "code") { setMethod(value); setError("") } }}>
-              <TabsList aria-label={tr("登录方式")} className="w-full">
-                <TabsTrigger value="password" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("密码")}</TabsTrigger>
-                <TabsTrigger value="code" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("邮箱验证码")}</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            {method === "code" ? (
+            {/* Invited users have no password yet, so only email code sign-in is shown. */}
+            {!invited && (
+              <Tabs value={method} onValueChange={(value) => { if (value === "password" || value === "code") { setMethod(value); setError("") } }}>
+                <TabsList aria-label={tr("登录方式")} className="w-full">
+                  <TabsTrigger value="password" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("密码")}</TabsTrigger>
+                  <TabsTrigger value="code" aria-controls={undefined} className="flex-1" disabled={!!busy}>{tr("邮箱验证码")}</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+            {invited || method === "code" ? (
               <form key="code" onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
                 <FieldGroup className="gap-4">
                   <Field>
@@ -506,16 +515,16 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                 <Field>
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel htmlFor="password">{tr("密码")}</FieldLabel>
-                    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground" disabled={!!busy} onClick={() => { setMethod("code"); setError("") }}>{tr("忘记密码？")}</Button>
+                    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground" disabled={!!busy} onClick={() => void sendCode()}>{busy === "send" ? tr("发送中…") : tr("忘记密码？")}</Button>
                   </div>
                   {/* The same Input as 邮箱 (so the two boxes match), the eye laid over its right end. */}
                   <div className="relative">
                     <Input className="h-9 pr-10 text-sm" id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" autoFocus value={password} onChange={(event) => { setPassword(event.target.value); setError("") }} disabled={!!busy} aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
-                    <Button type="button" variant="ghost" size="icon-xs" className="absolute top-1/2 right-1.5 size-7 h-7! -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground aria-pressed:text-foreground" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
+                    <Button type="button" variant="ghost" size="icon-sm" className="absolute inset-y-0 right-1 my-auto text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent" aria-label={showPassword ? tr("隐藏密码") : tr("显示密码")} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword((on) => !on)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
                   </div>
                   {error && <FieldError id="password-error">{error}</FieldError>}
                 </Field>
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "login" && <Spinner aria-hidden="true" />}{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={!password || !!busy}>{busy === "login" && <Spinner aria-hidden="true" />}{busy === "login" ? tr("登录中…") : tr("登录")}</Button>
               </FieldGroup>
             </form>
             )}
@@ -529,6 +538,7 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                   <FieldLabel htmlFor="code">{tr("验证码")}</FieldLabel>
                   <InputOTP id="code" maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(value) => {
                     setCode(value)
+                    setResent(false)
                     if (value.length === 6) void verifyCode(value)
                   }} disabled={!!busy} aria-invalid={!!error} aria-describedby={"code-hint" + (error ? " code-error" : "") + (isLiveAuth ? "" : " code-demo")} containerClassName="w-full">
                     <InputOTPGroup className="w-full">
@@ -540,26 +550,29 @@ function StandardLoginPage({ providers: given, notice }: { providers?: readonly 
                     <FieldDescription id="code-hint" className="text-xs text-pretty">
                       {tr("输入我们发送的 6 位验证码，10 分钟内有效。")}
                     </FieldDescription>
+                    {resent && <FieldDescription className="text-xs text-foreground" aria-live="polite">{tr("验证码已重新发送。")}</FieldDescription>}
                     {!isLiveAuth && <FieldDescription id="code-demo" className="text-xs">{tr("演示模式：除 000000 外，任意 6 位数字都可以。")}</FieldDescription>}
                   </div>
                 </Field>
-                <Button type="submit" className="h-9 w-full" disabled={!!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
+                <Button type="submit" className="h-9 w-full" disabled={code.length < 6 || !!busy}>{busy === "verify" && <Spinner aria-hidden="true" />}{busy === "verify" ? tr("验证中…") : tr("验证")}</Button>
               </FieldGroup>
             </form>
           </>}
           {step === "code" && (
             <div className="flex flex-wrap items-center gap-x-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground"
-                disabled={!!busy}
-                onClick={returnToCodeMethod}
-              >
-                <ArrowLeft aria-hidden="true" />
-                {tr("返回")}
-              </Button>
+              {!invited && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground"
+                  disabled={!!busy}
+                  onClick={returnToPassword}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                  {tr("改用密码登录")}
+                </Button>
+              )}
               {resendSeconds > 0 ? (
                 <span className="ml-auto text-right text-sm leading-5 text-muted-foreground tabular-nums" aria-live="polite">
                   {tr("{0} 后可重新发送", [mmss(resendSeconds)])}

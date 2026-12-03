@@ -5,7 +5,7 @@
 // someone else's answers 409, and the form reloads the newer text.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, Copy, FileText, LockKeyhole, Maximize2, Monitor, Pencil, Phone, Plus, X } from "lucide-react"
+import { Check, Copy, FileText, LockKeyhole, Maximize2, Monitor, Phone, Plus, X } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
@@ -195,7 +195,7 @@ function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, cus
             <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={fullLabel} className="text-muted-foreground hover:text-foreground"><Maximize2 /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{fullLabel}</TooltipContent></Tooltip>
             <PromptDialogContent title={label} description={tr("只读预览，关闭后返回原位置。")}><div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{excerpt}</div></PromptDialogContent>
           </Dialog>}
-          <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={editLabel} className="text-muted-foreground hover:text-foreground"><Pencil /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{editLabel}</TooltipContent></Tooltip>
+          <DialogTrigger asChild><Button type="button" variant="secondary" size="sm">{tr("更改")}</Button></DialogTrigger>
         </div>
       </PromptSettingRow>
       {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-md bg-sidebar px-3 py-2.5 text-sm leading-6 text-muted-foreground">{tr("尚未添加规则")}</p>}
