@@ -10,6 +10,12 @@ const lib = await import("data:text/javascript;base64," + Buffer.from(outputText
 const tz = "Asia/Shanghai"
 const rule = (r) => `DTSTART;TZID=${tz}:19700101T000000\nRRULE:${r}`
 
+test("GitHub triggers use the core's events and fall back only on older cores", () => {
+  assert.deepEqual(lib.githubTriggerEvents(["pull_request"]), ["pull_request"])
+  assert.deepEqual(lib.githubTriggerEvents([]), [])
+  assert.ok(lib.githubTriggerEvents().includes("issues"))
+})
+
 test("schedule fields build the rule core's editor writes", () => {
   assert.equal(lib.buildRule({ freq: "daily", days: [], date: 1, time: "09:30" }, tz), rule("FREQ=DAILY;BYHOUR=9;BYMINUTE=30"))
   assert.equal(lib.buildRule({ freq: "weekdays", days: [], date: 1, time: "08:00" }, tz), rule("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=8;BYMINUTE=0"))
