@@ -314,7 +314,7 @@ function EmailSetting({ value, onSave }: { value: string; onSave: (email: string
             <Input
               id="s-email"
               type="email"
-              className="h-9 text-sm"
+              className={SETTING_INPUT}
               placeholder="name@example.com"
               autoComplete="email"
               autoFocus
@@ -380,7 +380,7 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
               <Input
                 id="s-password"
                 type={show ? "text" : "password"}
-                className="h-9 pr-10 text-sm"
+                className={cn(SETTING_INPUT, "pr-8")}
                 autoComplete="new-password"
                 autoFocus
                 disabled={saving}
@@ -393,7 +393,7 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="absolute inset-y-0 right-1 my-auto text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent"
+                className="absolute inset-y-0 right-0 my-auto size-7 text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent"
                 aria-label={show ? tr("隐藏密码") : tr("显示密码")}
                 aria-pressed={show}
                 disabled={saving}
