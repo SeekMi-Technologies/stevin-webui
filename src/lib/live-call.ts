@@ -10,7 +10,7 @@
 import * as React from "react"
 
 import { restoreSession } from "@/lib/auth-api"
-import { DEFAULT_MIC, DUCK, duckStart, duckStep, micConstraints, pickMic, savedDuck, savedMic } from "@/lib/mic"
+import { DEFAULT_MIC, micConstraints, pickMic, savedMic } from "@/lib/mic"
 
 export type CallState = "idle" | "connecting" | "live" | "ending"
 // at: when the line began (its place in the record); seen: when it last changed (the one being said now).
@@ -31,7 +31,6 @@ export type CallError = "unavailable" | "refused" | "network" | "mic" | "dropped
 const RATE = 24000
 const HIGHPASS_HZ = 150
 const CAPTION_PAUSE_MS = 1200
-const LEVEL_MS = 40
 
 function iceGathered(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === "complete") return Promise.resolve()
@@ -55,7 +54,7 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   // current call: a call cancelled mid-startup (the page left while the admission, the
   // microphone prompt or ICE was pending) releases what it got and goes no further, and an
   // old socket can never tear down a newer call.
-  type Call = { ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; ending?: boolean; meter?: number }
+  type Call = { ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; ending?: boolean }
   const r = React.useRef<Call>({})
   const alive = React.useRef(true)
 
@@ -66,7 +65,6 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
         try { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ event: "stop" })); c.ws.close(1000) } catch { /* gone */ }
       }
     }
-    if (c.meter) clearInterval(c.meter)
     try { c.pc?.close() } catch { /* gone */ }
     if (c.audio) { c.audio.pause(); c.audio.srcObject = null }
     c.out?.getTracks().forEach((t) => t.stop())
@@ -193,23 +191,6 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       const dest = c.ctx.createMediaStreamDestination()
       lower.connect(dest)
       c.out = dest.stream
-      // Stevin's voice gives way as soon as you speak; core stops it a moment later. Only with
-      // echo cancellation on: without it the microphone hears Stevin and would duck him for himself.
-      if (plain && savedDuck()) {
-        const meter = c.ctx.createAnalyser()
-        meter.fftSize = 1024
-        lower.connect(meter)
-        const buf = new Float32Array(meter.fftSize)
-        let duck = duckStart()
-        c.meter = window.setInterval(() => {
-          meter.getFloatTimeDomainData(buf)
-          let sum = 0
-          for (const v of buf) sum += v * v
-          const level = c.track && !c.track.enabled ? 0 : Math.sqrt(sum / buf.length)
-          duck = duckStep(duck, level, performance.now())
-          if (c.audio) c.audio.volume = duck.ducked ? DUCK.volume : 1
-        }, LEVEL_MS)
-      }
     } catch { return fail("mic", c) }
     if (gone()) return release(c)
     let admission: { call_sid: string; stream_sid: string; token: string }
