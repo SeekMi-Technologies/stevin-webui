@@ -175,7 +175,7 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
     <Panel ref={card} className="flex flex-col gap-3.5 p-4"
       onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing && card.current?.contains(e.target as Node)) { e.stopPropagation(); onClose() } }}>
       <div className="flex flex-col gap-0.5">
-        <span className="text-[15px] font-semibold text-foreground">{tr("通过邮箱邀请新成员")}</span>
+        <span className="text-base font-semibold text-foreground">{tr("通过邮箱邀请新成员")}</span>
         <span className="text-xs text-muted-foreground">{tr("支持一次粘贴多个邮箱，自动按行拆分")}</span>
       </div>
       <ul className="flex flex-col gap-2">
@@ -252,39 +252,39 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
               : <Avatar className={cn("size-10", m.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[m.account]}>{m.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
             <div className="flex min-w-0 flex-col gap-0.5 pr-8">
               <DialogTitle className="flex min-w-0 items-center gap-1.5 leading-snug"><span className="truncate">{pending ? m.email : m.name}</span>{m.self && <Badge variant="outline">{tr("你")}</Badge>}</DialogTitle>
-              <DialogDescription className="truncate text-[13px]">{pending ? tr("已邀请，尚未登录") : m.email || tr("没有邮箱")}</DialogDescription>
+              <DialogDescription className="truncate text-xs">{pending ? tr("已邀请，尚未登录") : m.email || tr("没有邮箱")}</DialogDescription>
             </div>
           </DialogHeader>
           <Panel>
             <PanelRow className={row}>
-              <span className="text-[13px] text-muted-foreground">{tr("角色")}</span>
+              <span className="text-xs text-muted-foreground">{tr("角色")}</span>
               {onRole ? <MenuSelect id="member-role" size="sm" align="end" value={m.role} label={tr("{0} 的角色", [m.name])} className="-mr-2 h-7! rounded-lg border-transparent bg-transparent py-0 px-2.5 font-normal text-foreground hover:bg-foreground/10 data-[state=open]:bg-foreground/10" onValueChange={(v) => onRole(v as Role)}
                 options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], disabled: r === "owner" }))} /> : <span>{ROLE_LABEL[m.role]}</span>}
             </PanelRow>
             {withAccounts && !pending && <PanelRow className={row}>
-              <span className="text-[13px] text-muted-foreground">{tr("控制台账号")}</span>
+              <span className="text-xs text-muted-foreground">{tr("控制台账号")}</span>
               <StatusBadge tone={ACCOUNT[m.account].tone}>{ACCOUNT[m.account].label}</StatusBadge>
             </PanelRow>}
             {withAccounts && m.created && <PanelRow className={row}>
-              <span className="text-[13px] text-muted-foreground">{pending ? tr("邀请时间") : tr("加入时间")}</span>
+              <span className="text-xs text-muted-foreground">{pending ? tr("邀请时间") : tr("加入时间")}</span>
               <Joined value={m.created} />
             </PanelRow>}
             {m.email && <PanelRow className={row}>
-              <span className="shrink-0 text-[13px] text-muted-foreground">{tr("邮箱")}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{tr("邮箱")}</span>
               <span className="flex min-w-0 items-center gap-1">
                 <span className="truncate" title={m.email}>{m.email}</span>
                 <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0 text-muted-foreground hover:text-foreground" aria-label={tr("复制邮箱")} onClick={() => { void navigator.clipboard?.writeText(m.email); toast.success(tr("已复制")) }}><Copy /></Button>
               </span>
             </PanelRow>}
             {m.dept && <PanelRow className={row}>
-              <span className="text-[13px] text-muted-foreground">{tr("部门")}</span>
+              <span className="text-xs text-muted-foreground">{tr("部门")}</span>
               <span className="truncate">{m.dept}</span>
             </PanelRow>}
             {channels.length ? channels.map(({ id, account }) => {
               const label = CHANNEL_LABEL[id] ?? id
               return (
                 <PanelRow key={`${id}-${account}`} className={row}>
-                  <span className="shrink-0 text-[13px] text-muted-foreground">{label}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
                   <span className="flex min-w-0 items-center gap-1">
                     <span className="truncate tabular-nums" title={account}>{account}</span>
                     <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0 text-muted-foreground hover:text-foreground" aria-label={tr("复制 {0} ID", [label])} onClick={() => { void navigator.clipboard?.writeText(account); toast.success(tr("已复制")) }}><Copy /></Button>
@@ -292,7 +292,7 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
                 </PanelRow>
               )
             }) : <PanelRow className={row}>
-              <span className="text-[13px] text-muted-foreground">{tr("已绑定渠道")}</span>
+              <span className="text-xs text-muted-foreground">{tr("已绑定渠道")}</span>
               <span className="text-muted-foreground">{tr("未绑定")}</span>
             </PanelRow>}
           </Panel>
@@ -650,7 +650,7 @@ export function PeoplePage() {
                       variant="ghost"
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleSection(sec.id)}
-                      className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-[15px] font-semibold text-foreground aria-expanded:bg-transparent hover:bg-foreground/[0.04]"
+                      className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-base font-semibold text-foreground aria-expanded:bg-transparent hover:bg-foreground/[0.04]"
                     >
                       <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
                       <span>{sec.title}</span>

@@ -33,7 +33,7 @@ function Part({ title, note, className, children }: { title: string; note?: stri
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <div className="flex min-h-6 items-center justify-between gap-3">
-        <h4 className="text-[15px] font-semibold">{title}</h4>
+        <h4 className="text-base font-semibold">{title}</h4>
         {note && <span className="text-xs text-muted-foreground tabular-nums">{note}</span>}
       </div>
       <Panel className={cn(USAGE_CARD, className)}>{children}</Panel>
@@ -81,7 +81,7 @@ function ModelBreakdown({ rows }: { rows: { id: string; label: string; credits: 
               <Progress aria-label={tr("模型 {0} 用量占比", [m.label])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
             </div>
             <div className="flex shrink-0 items-baseline justify-end gap-3 tabular-nums">
-              <span className="text-[13px] text-foreground">{m.credits.toLocaleString()}</span>
+              <span className="text-sm text-foreground">{m.credits.toLocaleString()}</span>
               <span className="w-9 text-right text-xs text-muted-foreground">{Math.round(m.share)}%</span>
             </div>
           </div>
@@ -320,7 +320,7 @@ function LivePlan() {
         <PanelHead action={<>
             {billing && currentPlans?.manageable && <Button variant="secondary" className={SETTING_BUTTON} disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
         </>}>{planLabel(u.plan_name)}<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-[13px] text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
+        <p className="text-xs text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
         {currentPlans?.scheduled_plan && currentPlans.scheduled_effective_at && (
           <p className="text-xs text-muted-foreground">{tr("将于 {0} 切换为 {1}", [day(currentPlans.scheduled_effective_at), planLabel(currentPlans.scheduled_plan)])}</p>
         )}
@@ -330,7 +330,7 @@ function LivePlan() {
         : plans.isFetching ? <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>
         : <Button variant="secondary" className={cn("self-start", SETTING_BUTTON)} onClick={() => void refetchPlans()}>{tr("立即重试")}</Button>)}
       {currentPlans && currentPlans.plans.length > 0 && <div className="flex flex-col gap-2">
-        <h4 className="flex min-h-6 items-center text-[15px] font-semibold">{tr("全部套餐")}</h4>
+        <h4 className="flex min-h-6 items-center text-base font-semibold">{tr("全部套餐")}</h4>
         <PlanCards
           plans={currentPlans.plans}
           onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name, waitForPlan: p.state === "upgrade", returnToPlans: p.state === "downgrade" }) : undefined}
@@ -348,7 +348,7 @@ function PlanCards({ plans, onPick, disabled }: { plans: Plans["plans"]; onPick?
       {plans.map((p) => (
         <Panel key={p.name} className={cn(USAGE_CARD, "flex flex-col gap-1", p.state === "current" && "border-info-border/60")}>
           <PanelHead>{planLabel(p.name)}{p.state === "current" && <Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge>}</PanelHead>
-          <span className="text-[13px] text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
           {onPick && p.action && <Button className={cn("mt-2 self-start", p.state === "upgrade" ? SETTING_PRIMARY_BUTTON : SETTING_BUTTON)} variant={p.state === "upgrade" ? "default" : "secondary"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
         </Panel>
       ))}
@@ -403,10 +403,10 @@ function DemoPlan() {
               <Button className={SETTING_PRIMARY_BUTTON} onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
             </div>
         }>Pro<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-[13px] text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
+        <p className="text-xs text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
       </Panel>
       <div className="flex flex-col gap-2">
-        <h4 className="flex min-h-6 items-center text-[15px] font-semibold">{tr("全部套餐")}</h4>
+        <h4 className="flex min-h-6 items-center text-base font-semibold">{tr("全部套餐")}</h4>
         <PlanCards plans={demoPlans} onPick={() => toast(tr("升级在支付页完成"))} />
       </div>
     </div>

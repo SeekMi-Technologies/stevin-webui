@@ -239,13 +239,13 @@
   .voice-ready > p:last-child { margin-top: .75rem; }
 }
 
-.auth-size-a [data-slot="card"] { padding-block: 28px; font-size: 15px; line-height: 22px; }
+.auth-size-a [data-slot="card"] { padding-block: 28px; font-size: 14px; line-height: 20px; }
 .auth-size-a [data-slot="card-content"] { padding-inline: 28px; gap: 24px; }
 .auth-size-a h1 { font-size: 24px; line-height: 32px; font-weight: 500; }
 .auth-size-a [data-slot="field-group"] { gap: 20px; }
 .auth-size-a [data-slot="field"] { gap: 10px; }
-.auth-size-a [data-slot="card"] p, .auth-size-a [data-slot="field-label"] { font-size: 15px; line-height: 22px; }
-.auth-size-a [data-slot="card"] p.text-xs { font-size: 13px; line-height: 20px; }
+.auth-size-a [data-slot="card"] p, .auth-size-a [data-slot="field-label"] { font-size: 14px; line-height: 20px; }
+.auth-size-a [data-slot="card"] p.text-xs { font-size: 12px; line-height: 18px; }
 .auth-size-a [data-slot="input"], .auth-size-a [data-slot="card"] [data-slot="button"] { height: 36px; font-size: 14px; line-height: 20px; }
 .auth-size-a [data-slot="card"] [data-variant="ghost"] { font-size: 14px; line-height: 20px; }
 
@@ -284,7 +284,7 @@
 .dark [data-sonner-toaster] [data-sonner-toast][data-styled=true] { box-shadow: 0 8px 24px rgb(0 0 0 / .45); }
 [data-sonner-toast] [data-content] { flex: 1; min-width: 0; gap: 2px; align-self: flex-start; }
 [data-sonner-toast] [data-title] { font-size: 14px; font-weight: 400; line-height: 20px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-[data-sonner-toast] [data-description] { font-size: 13px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); }
+[data-sonner-toast] [data-description] { font-size: 12px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); }
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] [data-icon] { width: 18px; height: 20px; margin: 0 !important; align-self: flex-start; display: flex; align-items: center; justify-content: center; transform: translateY(-1px); }
 [data-sonner-toast] [data-icon] svg { width: 18px; height: 18px; }
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] [data-close-button] { order: 3 !important; position: static !important; transform: none !important; width: 28px !important; height: 28px !important; border: 0 !important; background: transparent !important; color: var(--muted-foreground) !important; border-radius: 8px !important; flex-shrink: 0; align-self: flex-start; margin-top: -5px !important; left: auto !important; top: auto !important; }

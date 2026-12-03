@@ -294,7 +294,7 @@ function AppSidebar({ route }: { route: string }) {
                 <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
                   <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-[13px] font-medium text-foreground">{displayName}</span>
+                    <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
                     {planName && (
                       <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                         <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
