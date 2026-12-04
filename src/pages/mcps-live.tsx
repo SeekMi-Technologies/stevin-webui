@@ -234,7 +234,10 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
     guard.request(() => { reset(false); if (toAvailable) (onBrowseAvailable ?? scrollToAvailable)() })
   }
   const register = useMutation({
-    mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
+    mutationFn: (allowManagedUrl: boolean) => api<{ resource_id: string }>("/api/resources/custom", {
+      method: "POST",
+      body: { name: i, url: u, summary: desc.trim(), auth, ...(allowManagedUrl && { allow_managed_url: true }) },
+    }),
     onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
     onError: (e) => {
       const conflict = e instanceof ApiError ? managedMcpUrlConflict(e.status, e.detail) : null
@@ -267,6 +270,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
                   reset(false)
                   navigate(managedConflict.route)
                 }}>{tr("前往插件管理")}</a>
+                <span className="mt-1 block">{tr("如需使用不同的凭据，可以继续添加独立连接。")}</span>
               </FieldError>
               : <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>}
           </Field>
@@ -304,7 +308,9 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
         <Alert><Info /><AlertDescription>{tr("请仅接入受信任的第三方服务器。Stevin 无法控制其提供的工具范围，也无法保证这些工具不会变更。")}</AlertDescription></Alert>
         <DialogFooter>
           <Button variant="secondary" onClick={() => close()}>{tr("取消")}</Button>
-          <Button disabled={!ready || register.isPending || !!managedConflict} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
+          <Button disabled={!ready || register.isPending} onClick={() => register.mutate(!!managedConflict)}>
+            {managedConflict ? tr("单独添加") : tr("注册并安装")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

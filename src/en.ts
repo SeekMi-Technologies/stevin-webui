@@ -1485,6 +1485,8 @@ export const en: Record<string, string> = {
   "由 GitHub 账号所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。": "The GitHub account owner authorizes the installation. No separate personal GitHub account link is needed for everyday use.",
   "前往 GitHub 插件管理": "Manage in the GitHub plugin",
   "前往插件管理": "Manage in the plugin",
+  "如需使用不同的凭据，可以继续添加独立连接。": "To use different credentials, you can continue with a separate connection.",
+  "单独添加": "Add separately",
   "断开后，Stevin 将停止使用此安装。要卸载应用，请前往应用提供方。": "Stevin will stop using this installation. To uninstall the app, go to the app provider.",
   "连接|卡片": "Connection",
   "每天、工作日、每周或每月的某个时间": "At a time every day, weekday, week or month",
