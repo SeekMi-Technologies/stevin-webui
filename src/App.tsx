@@ -43,6 +43,7 @@ import { ListSkeleton, intent } from "@/components/page-table"
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
 const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
+const OnboardingDemoPage = isLiveAuth ? null : lazyPage(() => import("@/pages/onboarding-demo").then((m) => m.OnboardingDemoPage))
 const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
 const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) => m.IntegrationsPage))
 const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
@@ -465,7 +466,10 @@ export default function App() {
   const found = ALL.find((p) => p.id === base)
   const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
-  const Page = cur.page as React.ComponentType<{ sub?: string }>
+  const isOnboardingDemo = !!OnboardingDemoPage && (cur.id === "activity" || cur.id === "live") && new URLSearchParams(location.search).get("demo") === "onboarding"
+  const Page = isOnboardingDemo
+    ? OnboardingDemoPage
+    : cur.page as React.ComponentType<{ sub?: string }>
   // The demo knows its records' names; live, a page reads its own record (and says when it is
   // missing), so any id on a page that has records passes through under the page's name.
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
@@ -527,7 +531,7 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
+              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}><Page key={cur.id} sub={isOnboardingDemo ? cur.id : (detail ? sub : undefined)} /></Suspense></ErrorBoundary></PageGate>}
             </div>
           </ScrollArea>
         </SidebarInset>

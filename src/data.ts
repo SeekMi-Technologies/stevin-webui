@@ -1,6 +1,7 @@
 import { tr } from "@/i18n"
 import type { Plans } from "@/lib/billing"
 import feishuLogo from "@/assets/providers/feishu.png"
+import slackLogo from "@/assets/providers/slack.png"
 export type TaskStatus = "running" | "review" | "done" | "failed" | "queued" | "cancelled"
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
@@ -250,6 +251,7 @@ export type Integration = {
 }
 
 export const integrations: Integration[] = [
+  { id: "slack", name: "Slack", short: tr("在 Slack 里和 Stevin 对话、交办工作"), desc: tr("连接 Slack，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在频道里 @ 它，它会读取对话上下文并直接回复。"), status: "off", caps: 9, icon: "message", logo: slackLogo },
   { id: "feishu", name: tr("飞书"), short: tr("在飞书里和 Stevin 对话、交办工作"), desc: tr("连接飞书，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在群里 @ 它，它会读取对话的上下文并直接回复，帮你更快推进工作。"), status: "connected", caps: 9, icon: "message", logo: feishuLogo, appId: "cli_a5f2…9c1e", lastUsed: tr("今天 {0}", ["14:32"]) },
   { id: "lark", name: "Lark", short: tr("在 Lark 里和 Stevin 对话、交办工作"), desc: tr("连接 Lark，在团队平时沟通的地方使用 Stevin。私聊 Stevin 或在群里 @ 它，它会读取对话的上下文并直接回复，帮你更快推进工作。同一时间只能连接飞书或 Lark 中的一个。"), status: "off", caps: 9, icon: "message", logo: feishuLogo },
   { id: "github", name: "GitHub", short: tr("处理 issue 和 PR，查阅仓库内容"), desc: tr("连接 GitHub 账号，让 Stevin 在各处都能用到你的仓库。"), status: "connected", caps: 4, icon: "git", appId: "Iv1.9a6b…d4f2", lastUsed: tr("今天 {0}", ["15:02"]) },

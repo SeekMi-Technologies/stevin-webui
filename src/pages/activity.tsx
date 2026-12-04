@@ -185,7 +185,7 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
 // A task's own address, the list's filters kept in it.
 const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
 
-export function ActivityPage({ sub }: { sub?: string }) {
+export function ActivityPage({ sub, onboardingPreview, previewReadOnly = false }: { sub?: string; onboardingPreview?: React.ReactNode; previewReadOnly?: boolean }) {
   const { live, can, visible } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
@@ -278,6 +278,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(setupKey) === "1" } catch { return false } })
   const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
+    if (previewReadOnly) return
     const on = (event: KeyboardEvent) => {
       if (
         (event.key !== "n" && event.key !== "N")
@@ -295,7 +296,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
-  }, [])
+  }, [previewReadOnly])
 
   // Live, the status and automation filters are applied to the full ledger before paging.
   const all = live ? feed.rows ?? [] : items.filter(matches)
@@ -403,14 +404,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
   })
-  const mayCreate = can("tasks:write")
-  const canDecide = (task: Task) => !live || !!(task.canApprove || task.canReject)
+  const mayCreate = !previewReadOnly && can("tasks:write")
+  const canDecide = (task: Task) => !previewReadOnly && (!live || !!(task.canApprove || task.canReject))
 
   return (
     <div className="flex flex-col gap-6">
       {/* Getting started, compact: where you are (a line, a slim bar and n/m), the steps left as
           links onward, the finished ones folded behind one line. Skip hides the card. */}
-      {!skipped && todo.length > 0 && (
+      {onboardingPreview ?? (!skipped && todo.length > 0 && (
         <Collapsible open={setupOpen} onOpenChange={setSetupOpen}>
           <Card className="gap-0 py-0">
             <CardHeader className="py-4">
@@ -465,7 +466,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             </CollapsibleContent>
           </Card>
         </Collapsible>
-      )}
+      ))}
 
       <div className="flex flex-col gap-3">
         {((live && !feed.data) || total > 0) && (

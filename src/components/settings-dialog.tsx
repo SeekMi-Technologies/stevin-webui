@@ -93,7 +93,7 @@ type SettingsData = {
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 export const EditContext = React.createContext<EditSession | null>(null)
-const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 
 // The usage charts are read when their section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
@@ -136,7 +136,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   // Live, the dialog reads the signed-in account from core while it is open.
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
-  const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? live && can("models:write") : !live || s.id !== "models" || !!account.data?.models.choices.length
+  const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? (!live || can("models:write")) : !live || s.id !== "models" || !!account.data?.models.choices.length
   const groups = GROUPS.map((g) => ({
     ...g,
     items: g.items.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase()))),
@@ -214,7 +214,7 @@ function BlockHead({ title, description, action }: { title: string; description?
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
         <h3 className="text-base font-semibold tracking-[-0.01em]">{title}</h3>
-        {description && <p className="text-xs leading-5 text-muted-foreground">{description}</p>}
+        {description && <p className="text-[13px] leading-5 text-muted-foreground">{description}</p>}
       </div>
       {action}
     </div>
@@ -455,7 +455,7 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
         <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className={cn(SETTING_INPUT, "w-44 sm:w-52")} />
-        {suffix && <span className="text-xs text-muted-foreground">{suffix}</span>}
+        {suffix && <span className="text-sm text-muted-foreground">{suffix}</span>}
         <RowAction label={tr("取消修改{0}", [label])} type="button" disabled={saving} onClick={finish}><X /></RowAction>
         <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty || saving}><Check /></RowAction>
       </div> : <>
@@ -524,7 +524,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       {(value, select) => <MenuSelect value={value} onValueChange={select} label={m.label} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={MODELS.map((x) => ({ value: x, label: x }))} />}
     </ConfirmSetting>)}
   </Block>
-  if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <><StatusBadge tone="idle">{tr("未关联")}</StatusBadge><Button variant="secondary" className={SETTING_BUTTON} onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button></>}</SettingRow>)}</Block>
+  if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <Button variant="secondary" className={SETTING_BUTTON} onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button>}</SettingRow>)}</Block>
   if (id === "voice") return <>
     <Block title={tr("通话设置")} description={tr("只保存在这台设备的浏览器里。")}>
       <ConfirmSetting label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。")} value={data.mic} display={() => tr("系统默认")} onSave={(mic) => setData((d) => ({ ...d, mic }))}>
@@ -533,7 +533,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <MicPermission />
     </Block>
   </>
-  if (id === "voice-prompts") return <VoicePrompts />
+  if (id === "voice-prompts") return <VoicePrompts phoneEnabled={false} />
   return null
 }
 
@@ -640,11 +640,10 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
         {ids.feishu_open_id ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>}
       </SettingRow>}
       {ids.slack_available && <SettingRow inline label="Slack">
-        {ids.slack_linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <>
-          <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>
-          {/* Core's link flow: a form post that leaves for Slack and comes back to /account. */}
+        {ids.slack_linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : (
+          /* Core's link flow: a form post that leaves for Slack and comes back to /account. */
           <form method="post" action="/auth/sso/slack/link"><Button type="submit" variant="secondary" className={SETTING_BUTTON}>{tr("关联")}</Button></form>
-        </>}
+        )}
       </SettingRow>}
       {account.whatsapp_enabled && <WhatsAppRow />}
       {account.phone_enabled && <PhoneRow />}
