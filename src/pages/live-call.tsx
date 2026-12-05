@@ -159,17 +159,19 @@ export function LiveCallPage() {
   const [ended, setEnded] = React.useState<number | null>(null)
   const name = brand(config.data?.assistant_name || "Stevin")
   const live = call.state === "live"
+  const talked = React.useRef(0)
   React.useEffect(() => {
     if (!live || !call.startedAt) return
     const at = call.startedAt
     const t = setInterval(() => setSecs(Math.floor((Date.now() - at) / 1000)), 1000)
-    return () => clearInterval(t)
+    // The moment the call stops being live, rounded as the call history rounds it.
+    return () => { clearInterval(t); talked.current = Math.round((Date.now() - at) / 1000) }
   }, [live, call.startedAt])
   const wasLive = React.useRef(false)
   React.useEffect(() => {
     if (live) wasLive.current = true
-    else if (call.state === "idle" && wasLive.current) { wasLive.current = false; setEnded(secs) }
-  }, [live, call.state, secs])
+    else if (call.state === "idle" && wasLive.current) { wasLive.current = false; setEnded(talked.current) }
+  }, [live, call.state])
   React.useEffect(() => {
     const on = () => call.setMuted(!call.muted)
     window.addEventListener("hl:mute", on)
