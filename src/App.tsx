@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -29,10 +29,12 @@ import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner }
 import { SessionGate, useSession, warm } from "@/session"
 import { integrationsListQuery, mcpsCatalogQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
 import { automationsListQuery, libraryListQuery } from "@/lib/page-queries"
+import { demoSessionSummary } from "@/lib/sessions"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE_IDS } from "@/components/customize"
+import { SidebarSessions } from "@/components/sidebar-sessions"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
 import { useHasDetailHead, DetailSkeleton } from "@/components/detail"
@@ -50,6 +52,7 @@ const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
 const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
+const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage))
 const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
 
 const NAV = [
@@ -58,6 +61,7 @@ const NAV = [
     items: [
       { id: "activity", label: tr("活动"), icon: Inbox, page: ActivityPage },
       { id: "live", label: tr("实时对话"), icon: Mic, page: LivePage },
+      { id: "sessions", label: tr("最近对话"), icon: MessageSquare, page: SessionsPage },
       { id: "automations", label: tr("自动化"), icon: Zap, page: AutomationsPage },
       { id: "library", label: tr("资料库"), icon: Folder, page: LibraryPage },
     ],
@@ -88,13 +92,18 @@ const NAV_ICON = "[&_svg]:size-[18px] group-data-[collapsible=icon]:p-[7px]!"
 
 type SidebarItem = { id: string; label: string; icon: typeof Plug; href?: string }
 const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
-  .flatMap((i): SidebarItem[] => (i.id === "integrations" ? [{ id: "customize", label: tr("自定义|页面"), icon: Plug, href: "integrations" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
+  .flatMap((i): SidebarItem[] => (i.id === "integrations" ? [{ id: "customize", label: tr("自定义|页面"), icon: Plug, href: "integrations" }] : CUSTOMIZE_IDS.includes(i.id) || i.id === "sessions" ? [] : [i]))
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
   activity: (id) => tasks.find((task) => String(task.id) === id)?.title,
   automations: (id) => (id === "new" ? tr("新建自动化") : automations.find((a) => String(a.id) === id)?.name),
   library: (id) => library.find((l) => String(l.id) === id)?.name,
+  sessions: (id) => {
+    let decoded = id
+    try { decoded = decodeURIComponent(id) } catch { /* keep raw */ }
+    return demoSessionSummary(decoded)?.title || (isLiveAuth ? tr("对话|页面") : undefined)
+  },
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
   mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
   skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
@@ -216,7 +225,7 @@ export async function signOut() {
   window.location.assign("/login")
 }
 
-function AppSidebar({ route }: { route: string }) {
+function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId?: string }) {
   const { theme, setTheme } = useTheme()
   const sidebar = useSidebar_()
   const { me } = useSession()
@@ -269,20 +278,26 @@ function AppSidebar({ route }: { route: string }) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup className="px-2 pt-1">
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-0.5">
-              {sidebar.map((i) => (
-                <SidebarMenuItem key={i.id}>
-                  <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
-                    <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+      <SidebarContent className="flex min-h-0 flex-col overflow-hidden">
+        <ScrollArea
+          type="auto"
+          className="h-full min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block! [&_[data-slot=scroll-area-scrollbar]]:w-2 [&_[data-slot=scroll-area-scrollbar]]:p-[2px] [&_[data-slot=scroll-area-scrollbar]]:border-l-0 [&_[data-slot=scroll-area-thumb]]:bg-foreground/30 [&_[data-slot=scroll-area-thumb]:hover]:bg-foreground/45 [&_[data-slot=scroll-area-thumb]]:transition-colors group-data-[collapsible=icon]:[&_[data-slot=scroll-area-scrollbar]]:hidden"
+        >
+          <SidebarGroup className="px-2 pt-1">
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5">
+                {sidebar.map((i) => (
+                  <SidebarMenuItem key={i.id}>
+                    <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
+                      <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarSessions route={route} activeSessionId={activeSessionId} navIconClass={NAV_ICON} />
+        </ScrollArea>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-2 group-data-[collapsible=icon]:border-t-0">
         <SidebarMenu>
@@ -469,6 +484,7 @@ export default function App() {
   // The demo knows its records' names; live, a page reads its own record (and says when it is
   // missing), so any id on a page that has records passes through under the page's name.
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
+  const isSessionDetail = cur.id === "sessions" && !!detail
   return (
     <SessionGate>
     <TooltipProvider>
@@ -486,15 +502,34 @@ export default function App() {
         >
           {tr("跳到主内容")}
         </a>
-        <AppSidebar route={cur.id} />
+        <AppSidebar route={cur.id} activeSessionId={cur.id === "sessions" ? sub : undefined} />
         {/* The page is a panel on the sidebar's ground (shadcn's inset sidebar). */}
         {/* The page beside the sidebar, no box around it. It scrolls in shadcn's ScrollArea (a
             thin bar that floats over the page, shown while you scroll). The top bar has no line
             until the page scrolls under it; then it stays at the top with a hairline. */}
         <SidebarInset id="main" tabIndex={-1} className="h-svh overflow-hidden outline-none">
+          {isSessionDetail && (
+            <div className="flex h-full min-h-0 flex-col">
+              <header className="shrink-0 border-b border-border bg-background/95 backdrop-blur">
+                <div className="flex h-14 w-full items-center gap-2 px-6">
+                  <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
+                  <h1 className="sr-only">{detail}</h1>
+                  <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex min-w-0 items-center gap-2 empty:hidden" />
+                  <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
+                    <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
+                  </div>
+                </div>
+              </header>
+              <div className="flex min-h-0 flex-1 flex-col">
+                {!online && !status && <div className="mx-auto w-full max-w-[740px] px-6 pt-3"><OfflineBanner /></div>}
+                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><DetailSkeleton tabs={false} /></div>}><Page key={cur.id} sub={sub} /></Suspense></ErrorBoundary></PageGate>
+              </div>
+            </div>
+          )}
           {/* Radix wraps the content in a display:table div that grows to fit anything wide; as a
               block, a wide table scrolls in its own box and the page never scrolls sideways. The
               scrollbar sits above the sticky top bar (z-20 over its z-10), so the bar never covers it. */}
+          {!isSessionDetail && (
           <ScrollArea ref={setScroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
             <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
               scrolled ? "border-border" : "border-transparent")}>
@@ -530,6 +565,7 @@ export default function App() {
               {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
             </div>
           </ScrollArea>
+          )}
         </SidebarInset>
       </SidebarProvider>
       <SettingsDialog section={section} />
