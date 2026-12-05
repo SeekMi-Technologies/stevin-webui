@@ -57,6 +57,12 @@ export type SessionSource = {
   url: string
 }
 
+export type SessionSuggestion = {
+  label: string
+  prompt: string
+  icon?: "sheet" | "doc" | "mail" | "task"
+}
+
 export type SessionMessage = {
   id: number
   role: "user" | "assistant" | string
@@ -68,6 +74,7 @@ export type SessionMessage = {
   steps?: SessionSteps
   artifact?: SessionArtifact
   sources?: SessionSource[]
+  suggestions?: SessionSuggestion[]
   streaming?: boolean
 }
 
@@ -204,6 +211,7 @@ function buildDemoSessions(): DemoSessionRecord[] {
       steps?: SessionSteps
       artifact?: SessionArtifact
       sources?: SessionSource[]
+      suggestions?: SessionSuggestion[]
     }>
   }> = [
     {
@@ -279,6 +287,16 @@ function buildDemoSessions(): DemoSessionRecord[] {
               title: "Stevin-Security-Overview-2026Q4.pdf (v3) · Library",
               domain: "stevin",
               url: "https://stevin.app/library/security-overview-2026q4",
+            },
+          ],
+          suggestions: [
+            {
+              label: t("生成续约跟踪表格", "Create a spreadsheet"),
+              prompt: t(
+                "把这两家 Q4 续约风险客户的金额、到期日、卡点和负责人整理成一份可导出表格。",
+                "Create a structured renewal tracking spreadsheet for both Q4 at-risk accounts with ARR, renewal date, blocker, and owner.",
+              ),
+              icon: "sheet",
             },
           ],
           artifact: {
@@ -724,6 +742,7 @@ function buildDemoSessions(): DemoSessionRecord[] {
       ...(m.steps ? { steps: m.steps } : {}),
       ...(m.artifact ? { artifact: m.artifact } : {}),
       ...(m.sources ? { sources: m.sources } : {}),
+      ...(m.suggestions ? { suggestions: m.suggestions } : {}),
     }))
     const firstUser = messages.find((m) => m.role === "user")
     const title = (firstUser?.text ?? "").trim().slice(0, 120)
@@ -885,6 +904,94 @@ export function buildSessionInspector(
     tools: Array.from(tools),
     skills: tools.size > 0 ? ["workspace", "docs"] : [],
   }
+}
+
+export function appendDemoMessage(
+  sessionId: string,
+  msg: Omit<SessionMessage, "id">,
+): SessionMessage | null {
+  const records = demoRecords()
+  const idx = records.findIndex((r) => r.summary.session_id === sessionId)
+  if (idx < 0) return null
+  const maxId = records.reduce((m, r) => Math.max(m, r.last_id), 1000)
+  const createdMsg: SessionMessage = { ...msg, id: maxId + 1 }
+  const rec = records[idx]
+  rec.messages = [...rec.messages, createdMsg]
+  rec.last_id = createdMsg.id
+  rec.summary = {
+    ...rec.summary,
+    last_at: createdMsg.created ?? new Date().toISOString(),
+    message_count: rec.messages.length,
+  }
+  if (idx > 0) {
+    records.splice(idx, 1)
+    records.unshift(rec)
+  }
+  demoVersion += 1
+  for (const fn of demoListeners) fn()
+  return createdMsg
+}
+
+export function createDemoSession(prompt: string): SessionSummary {
+  const records = demoRecords()
+  const maxId = records.reduce((m, r) => Math.max(m, r.last_id), 1000)
+  const now = new Date().toISOString()
+  const sessionId = `dm:kuei:web:new_${Date.now()}`
+  const me = lang === "en" ? "Siyuan Chen" : "陈思远"
+  const reply =
+    lang === "en"
+      ? `Got it—I've reviewed your workspace context for:\n\n> ${prompt.trim()}\n\nHere's a quick breakdown to get started:\n\n- **Context checked**: Pulled relevant workspace notes and recent activity.\n- **Next step**: Tell me which detail you want to refine, or reply below to continue the thread.`
+      : `收到，我已结合工作区上下文帮你整理了初步思路：\n\n> ${prompt.trim()}\n\n- **已完成检查**：检索了近期相关记录与文档上下文。\n- **下一步**：你可以直接在下方继续追问，或指定需要补充的重点细节。`
+  const messages: SessionMessage[] = [
+    { id: maxId + 1, role: "user", speaker: me, text: prompt.trim(), truncated: false, created: now },
+    {
+      id: maxId + 2,
+      role: "assistant",
+      speaker: null,
+      text: reply,
+      truncated: false,
+      created: now,
+      reasoning: {
+        durationSec: 2,
+        text:
+          lang === "en"
+            ? "Understanding the user's request, checking recent workspace context, and structuring a concise starting response."
+            : "理解当前问题意图，先核对工作区近期上下文与相关文档，再给出结构化的初步结论与下一步建议。",
+      },
+      steps: {
+        summary:
+          lang === "en"
+            ? "Used Workspace Context, checked 2 sources"
+            : "已调用 工作区上下文，检索 2 项记录",
+        items: [
+          {
+            label: lang === "en" ? "Search workspace documents" : "检索工作区相关文档",
+            icon: "search",
+            status: "done",
+            duration: "320ms",
+          },
+          {
+            label: lang === "en" ? "Load recent activity context" : "加载近期活动上下文",
+            icon: "doc",
+            status: "done",
+            duration: "180ms",
+          },
+        ],
+      },
+    },
+  ]
+  const summary: SessionSummary = {
+    session_id: sessionId,
+    kind: "dm",
+    title: prompt.trim().slice(0, 120),
+    first_at: now,
+    last_at: now,
+    message_count: messages.length,
+  }
+  records.unshift({ summary, last_id: maxId + 2, messages })
+  demoVersion += 1
+  for (const fn of demoListeners) fn()
+  return summary
 }
 
 export function demoListSessions(beforeId?: number | null, limit = 8): SessionListResponse {

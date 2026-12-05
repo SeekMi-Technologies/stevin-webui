@@ -1,24 +1,36 @@
 import * as React from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowUpRight,
+  AudioLines,
+  Blocks,
   BookOpen,
+  Brain,
   Check,
   ChevronDown,
   ChevronRight,
   Code2,
   Copy,
+  CornerDownLeft,
+  FileCode2,
+  FileSpreadsheet,
   FileText,
   Globe,
   LoaderCircle,
   Lock,
+  Mic,
   Paperclip,
   Pencil,
+  Plug,
+  Plus,
   RotateCw,
   Search,
+  Square,
   ThumbsDown,
   ThumbsUp,
   Volume2,
   Wrench,
+  X,
 } from "lucide-react"
 
 import { Markdown } from "@/components/markdown"
@@ -36,12 +48,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Tooltip,
   TooltipContent,
@@ -57,6 +81,9 @@ import {
 } from "@/components/ui/trace"
 import { When } from "@/components/when"
 import { lang, tr } from "@/i18n"
+import { MODEL_ENDPOINT, type Account, type ModelCard } from "@/lib/account"
+import { api, errorText } from "@/lib/api"
+import { navigate } from "@/lib/router"
 import {
   buildSessionInspector,
   sessionChannelLabel,
@@ -68,6 +95,7 @@ import {
   type SessionReasoning,
   type SessionSource,
   type SessionSteps,
+  type SessionSuggestion,
   type SessionToolStep,
 } from "@/lib/sessions"
 import { stamp } from "@/lib/time"
@@ -80,6 +108,7 @@ function copyText(text: string, done: string) {
     () => toast.error(tr("复制失败"))
   )
 }
+
 function stepIcon(kind: SessionToolStep["icon"]) {
   switch (kind) {
     case "search":
@@ -289,6 +318,35 @@ export function SourcesSection({ sources }: { sources: SessionSource[] }) {
           ))}
         </ul>
       </div>
+    </div>
+  )
+}
+
+export function FollowUpSuggestions({
+  suggestions,
+  onSelect,
+}: {
+  suggestions: SessionSuggestion[]
+  onSelect: (prompt: string) => void
+}) {
+  if (!suggestions.length) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      {suggestions.map((item, idx) => (
+        <button
+          key={`${item.label}-${idx}`}
+          type="button"
+          onClick={() => onSelect(item.prompt)}
+          className="inline-flex items-center gap-2 rounded-lg bg-muted/65 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+        >
+          {item.icon === "sheet" ? (
+            <FileSpreadsheet className="size-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <FileText className="size-4 shrink-0 text-muted-foreground" />
+          )}
+          <span>{item.label}</span>
+        </button>
+      ))}
     </div>
   )
 }
@@ -652,6 +710,217 @@ export function UserMessageActions({
   )
 }
 
+const DEMO_MODELS: ModelCard[] = [
+  { id: "claude-sonnet-4-5", display_name: "Claude Sonnet 4.5" },
+  { id: "claude-opus-4-5", display_name: "Claude Opus 4.5" },
+  { id: "gpt-5.1", display_name: "GPT-5.1" },
+  { id: "gemini-2.5-pro", display_name: "Gemini 2.5 Pro" },
+]
+
+let demoChatModel: string = DEMO_MODELS[0].id
+const demoModelListeners = new Set<() => void>()
+
+function subscribeDemoModel(listener: () => void) {
+  demoModelListeners.add(listener)
+  return () => {
+    demoModelListeners.delete(listener)
+  }
+}
+
+function getDemoModel() {
+  return demoChatModel
+}
+
+function setDemoModel(value: string) {
+  demoChatModel = value
+  for (const fn of demoModelListeners) fn()
+}
+
+export function ChatModelSelector({ live }: { live: boolean }) {
+  const qc = useQueryClient()
+  const demoSelected = React.useSyncExternalStore(
+    subscribeDemoModel,
+    getDemoModel,
+    getDemoModel
+  )
+
+  const accountQuery = useQuery({
+    queryKey: ["account"],
+    queryFn: () => api<Account>("/api/account"),
+    enabled: live,
+    staleTime: 60_000,
+  })
+
+  const updateModel = useMutation({
+    mutationFn: (value: string | null) =>
+      api(MODEL_ENDPOINT.chat, {
+        method: "PUT",
+        body: { model: value },
+      }),
+    onSuccess: () => {
+      toast.success(tr("已切换对话模型"))
+      void qc.invalidateQueries({ queryKey: ["account"] })
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+
+  const models = live ? accountQuery.data?.models : undefined
+  const choices: ModelCard[] = live ? (models?.choices ?? []) : DEMO_MODELS
+  const defaultName = live
+    ? models?.deployment_default || "Auto"
+    : DEMO_MODELS[0].display_name
+  const defaultChoice = choices.find(
+    (c) =>
+      c.id === models?.deployment_default ||
+      c.display_name === models?.deployment_default
+  )
+  const selectedId = live
+    ? (models?.chat ?? defaultChoice?.id ?? "")
+    : demoSelected
+
+  const activeLabel =
+    choices.find((c) => c.id === selectedId)?.display_name ??
+    models?.unavailable?.chat?.display_name ??
+    (selectedId || defaultName)
+
+  const canSelect = choices.length > 0
+
+  if (!canSelect) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
+        <span>{activeLabel}</span>
+      </span>
+    )
+  }
+
+  const handleSelect = (choice: ModelCard) => {
+    if (live) {
+      const isDeploymentDefault =
+        choice.id === models?.deployment_default ||
+        choice.display_name === models?.deployment_default
+      if (isDeploymentDefault) {
+        if (models?.chat !== null) updateModel.mutate(null)
+        return
+      }
+      if (choice.id !== selectedId) updateModel.mutate(choice.id)
+    } else {
+      if (choice.id === selectedId) return
+      setDemoModel(choice.id)
+      const label = choice.display_name
+      toast.success(tr("已切换对话模型：{0}", [label]))
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={updateModel.isPending}
+          aria-label={tr("选择对话模型")}
+          className="h-7 gap-1 px-2 text-xs font-medium text-foreground/80 hover:text-foreground"
+        >
+          <span className="max-w-[160px] truncate">{activeLabel}</span>
+          <ChevronDown className="size-3 text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-52">
+        {choices.map((choice) => (
+          <DropdownMenuItem
+            key={choice.id}
+            onSelect={() => handleSelect(choice)}
+            className="flex items-center justify-between gap-2"
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate">{choice.display_name}</span>
+              {(live
+                ? choice.id === models?.deployment_default ||
+                  choice.display_name === models?.deployment_default
+                : choice.id === DEMO_MODELS[0].id) && (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {tr("默认")}
+                </span>
+              )}
+            </span>
+            {selectedId === choice.id && (
+              <Check className="size-3.5 shrink-0" />
+            )}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const DICTATION_LANGUAGES = [
+  { id: "auto", label: "Auto" },
+  { id: "zh", label: "中文" },
+  { id: "en", label: "English" },
+  { id: "ja", label: "日本語" },
+  { id: "ko", label: "한국어" },
+] as const
+
+function DictationSettingsMenu() {
+  const [dictLang, setDictLang] = React.useState<string>("auto")
+  const activeLabel =
+    DICTATION_LANGUAGES.find((l) => l.id === dictLang)?.label ?? "Auto"
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={tr("听写设置")}
+          className="size-6 text-muted-foreground hover:text-foreground"
+        >
+          <ChevronDown className="size-3" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top" className="w-56">
+        <div className="flex items-center gap-2.5 px-2.5 py-2">
+          <Mic className="size-3.5 shrink-0 text-muted-foreground" />
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <div className="h-full w-1/3 rounded-full bg-foreground/25" />
+          </div>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          {tr("听写设置")}
+        </DropdownMenuLabel>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className="flex items-center justify-between gap-2">
+            <span>{tr("语言")}</span>
+            <span className="ml-auto text-xs text-muted-foreground">
+              {activeLabel}
+            </span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-40">
+            {DICTATION_LANGUAGES.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                onSelect={() => {
+                  setDictLang(item.id)
+                  toast.success(tr("听写语言已切换为 {0}", [item.label]))
+                }}
+                className="flex items-center justify-between gap-2"
+              >
+                <span>{item.label}</span>
+                {dictLang === item.id && (
+                  <Check className="size-3.5 shrink-0" />
+                )}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function SessionInspectorPanel({
   sessionId,
   kind,
@@ -912,5 +1181,494 @@ export function RenameSessionDialog({
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+export type ComposerAttachment = {
+  id: string
+  kind: "file" | "library" | "skill"
+  label: string
+}
+
+const QUICK_LIBRARY_DOCS = [
+  { id: "lib-renewal", label: "2026 Q2 企业续约台账" },
+  { id: "lib-security", label: "客户安全合规清单" },
+  { id: "lib-pricing", label: "产品定价与方案手册" },
+  { id: "lib-weekly", label: "销售周报模板" },
+]
+
+const QUICK_CONNECTORS = [
+  { id: "feishu", badge: "F", label: "飞书", connected: true },
+  { id: "slack", badge: "S", label: "Slack", connected: true },
+  { id: "google", badge: "G", label: "Google Workspace", connected: false },
+]
+
+const QUICK_SKILLS = [
+  "deep-research",
+  "feishu-sync",
+  "renewal-brief",
+  "weekly-summary",
+  "skill-creator",
+]
+
+export function ComposerAttachmentPills({
+  items,
+  onRemove,
+  className,
+}: {
+  items: ComposerAttachment[]
+  onRemove: (id: string) => void
+  className?: string
+}) {
+  if (items.length === 0) return null
+  return (
+    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
+      {items.map((item) => (
+        <span
+          key={item.id}
+          className="inline-flex max-w-[220px] items-center gap-1.5 rounded-lg border border-border/80 bg-muted/60 px-2 py-0.5 text-xs text-foreground"
+        >
+          {item.kind === "file" ? (
+            <Paperclip className="size-3 shrink-0 text-muted-foreground" />
+          ) : item.kind === "skill" ? (
+            <FileCode2 className="size-3 shrink-0 text-muted-foreground" />
+          ) : (
+            <BookOpen className="size-3 shrink-0 text-muted-foreground" />
+          )}
+          <span className="truncate">{item.label}</span>
+          <button
+            type="button"
+            onClick={() => onRemove(item.id)}
+            aria-label={tr("移除")}
+            className="ml-0.5 rounded p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export function ComposerAttachMenu({
+  live,
+  side = "bottom",
+  buttonClassName,
+  onAttach,
+}: {
+  live: boolean
+  side?: "top" | "bottom"
+  buttonClassName?: string
+  onAttach?: (item: ComposerAttachment) => void
+}) {
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
+  const [skillQuery, setSkillQuery] = React.useState("")
+  const [memoryOn, setMemoryOn] = React.useState(true)
+
+  const filteredSkills = React.useMemo(() => {
+    const q = skillQuery.trim().toLowerCase()
+    if (!q) return QUICK_SKILLS
+    return QUICK_SKILLS.filter((s) => s.toLowerCase().includes(q))
+  }, [skillQuery])
+
+  const emitAttach = (item: ComposerAttachment) => {
+    if (onAttach) {
+      onAttach(item)
+    } else {
+      toast.success(tr("已添加「{0}」", [item.label]))
+    }
+  }
+
+  return (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? [])
+          for (const f of files) {
+            emitAttach({
+              id: `file:${f.name}:${f.size}:${Date.now()}`,
+              kind: "file",
+              label: f.name,
+            })
+          }
+          e.target.value = ""
+        }}
+      />
+      <DropdownMenu onOpenChange={(o) => !o && setSkillQuery("")}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={tr("添加附件或工具")}
+            className={cn(
+              "size-8 rounded-lg text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
+              buttonClassName
+            )}
+          >
+            <Plus className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          side={side}
+          sideOffset={6}
+          className="w-56"
+        >
+          <DropdownMenuItem
+            onSelect={() => {
+              if (live) {
+                toast.info(tr("附件上传将在实时对话接入后开放"))
+                return
+              }
+              fileInputRef.current?.click()
+            }}
+          >
+            <Paperclip className="size-3.5 text-muted-foreground" />
+            <span>{tr("上传或添加文件")}</span>
+          </DropdownMenuItem>
+
+          {!live && (
+            <>
+              <DropdownMenuSeparator />
+
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="[&>svg:last-child]:size-3.5 [&>svg:last-child]:text-muted-foreground">
+                  <BookOpen className="size-3.5 text-muted-foreground" />
+                  <span>{tr("资料库")}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent sideOffset={6} className="w-56">
+                  {QUICK_LIBRARY_DOCS.map((doc) => (
+                    <DropdownMenuItem
+                      key={doc.id}
+                      onSelect={() =>
+                        emitAttach({
+                          id: `lib:${doc.id}`,
+                          kind: "library",
+                          label: doc.label,
+                        })
+                      }
+                    >
+                      <FileText className="size-3.5 text-muted-foreground" />
+                      <span className="truncate">{doc.label}</span>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => navigate("library")}>
+                    <BookOpen className="size-3.5 text-muted-foreground" />
+                    <span className="flex-1">{tr("管理资料库")}</span>
+                    <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="[&>svg:last-child]:size-3.5 [&>svg:last-child]:text-muted-foreground">
+                  <Plug className="size-3.5 text-muted-foreground" />
+                  <span>{tr("技能与工具")}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent sideOffset={6} className="w-60">
+                  <div className="p-1">
+                    <Input
+                      value={skillQuery}
+                      onChange={(e) => setSkillQuery(e.target.value)}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      placeholder={tr("搜索技能与工具")}
+                      className="h-7 text-xs"
+                    />
+                  </div>
+                  <DropdownMenuSeparator />
+
+                  {!skillQuery.trim() && (
+                    <>
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger className="[&>svg:last-child]:ml-1 [&>svg:last-child]:size-3.5 [&>svg:last-child]:text-muted-foreground">
+                          <Blocks className="size-3.5 text-muted-foreground" />
+                          <span className="flex-1">{tr("连接器")}</span>
+                          <span className="flex items-center gap-1">
+                            {QUICK_CONNECTORS.slice(0, 2).map((c) => (
+                              <span
+                                key={c.id}
+                                className="inline-flex size-4 items-center justify-center rounded border border-border/80 bg-muted text-[10px] font-medium text-muted-foreground"
+                              >
+                                {c.badge}
+                              </span>
+                            ))}
+                          </span>
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent sideOffset={6} className="w-48">
+                          {QUICK_CONNECTORS.map((c) => (
+                            <DropdownMenuItem
+                              key={c.id}
+                              onSelect={() => navigate("mcps")}
+                            >
+                              <span className="inline-flex size-4 items-center justify-center rounded border border-border/80 bg-muted text-[10px] font-medium text-muted-foreground">
+                                {c.badge}
+                              </span>
+                              <span className="flex-1">{c.label}</span>
+                              {c.connected && <Check className="size-3.5" />}
+                            </DropdownMenuItem>
+                          ))}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => navigate("mcps")}>
+                            <Blocks className="size-3.5 text-muted-foreground" />
+                            <span className="flex-1">
+                              {tr("管理 MCP 连接器")}
+                            </span>
+                            <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                          </DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
+
+                  {filteredSkills.length === 0 ? (
+                    <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                      {tr("没有匹配的技能")}
+                    </p>
+                  ) : (
+                    filteredSkills.map((skill) => (
+                      <DropdownMenuItem
+                        key={skill}
+                        onSelect={() =>
+                          emitAttach({
+                            id: `skill:${skill}`,
+                            kind: "skill",
+                            label: skill,
+                          })
+                        }
+                      >
+                        <FileCode2 className="size-3.5 text-muted-foreground" />
+                        <span className="truncate">{skill}</span>
+                      </DropdownMenuItem>
+                    ))
+                  )}
+
+                  <DropdownMenuSeparator />
+
+                  <DropdownMenuItem onSelect={() => navigate("skills")}>
+                    <Plug className="size-3.5 text-muted-foreground" />
+                    <span className="flex-1">{tr("添加或管理技能")}</span>
+                    <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onSelect={(e) => {
+                  e.preventDefault()
+                  setMemoryOn((v) => {
+                    const next = !v
+                    toast.info(
+                      next ? tr("已开启会话记忆") : tr("已关闭会话记忆")
+                    )
+                    return next
+                  })
+                }}
+              >
+                <Brain className="size-3.5 text-muted-foreground" />
+                <span className="flex-1">{tr("记忆")}</span>
+                {memoryOn && <Check className="size-3.5" />}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}
+
+export function SessionReplyComposer({
+  live,
+  busy,
+  draft,
+  onSend,
+  onStop,
+}: {
+  live: boolean
+  busy: boolean
+  draft?: { text: string; seq: number } | null
+  onSend: (text: string) => void
+  onStop?: () => void
+}) {
+  const [text, setText] = React.useState("")
+  const [attachments, setAttachments] = React.useState<ComposerAttachment[]>([])
+  const [lastDraftSeq, setLastDraftSeq] = React.useState(0)
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
+
+  if (draft && draft.seq !== lastDraftSeq) {
+    setLastDraftSeq(draft.seq)
+    setText(draft.text)
+  }
+
+  React.useEffect(() => {
+    if (draft) textareaRef.current?.focus()
+  }, [draft])
+
+  React.useLayoutEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = "auto"
+    el.style.height = `${el.scrollHeight}px`
+    if (el.selectionStart === el.value.length) {
+      const vp = el.closest<HTMLElement>("[data-slot=scroll-area-viewport]")
+      if (vp) vp.scrollTop = vp.scrollHeight
+    }
+  }, [text])
+
+  const submit = () => {
+    const prompt = text.trim()
+    if (!prompt || busy) return
+    if (live) {
+      toast.info(
+        tr("当前历史会话接口为只读，可前往「实时对话」发起语音或实时交流")
+      )
+      return
+    }
+    setText("")
+    setAttachments([])
+    onSend(prompt)
+  }
+
+  return (
+    <div className="shrink-0 bg-background px-6 pt-2 pb-3">
+      <div className="mx-auto w-full max-w-[740px]">
+        <div
+          className={cn(
+            "rounded-2xl border bg-background px-3.5 py-2.5 shadow-xs transition-colors",
+            "focus-within:border-ring/60"
+          )}
+        >
+          <ComposerAttachmentPills
+            items={attachments}
+            onRemove={(id) =>
+              setAttachments((prev) => prev.filter((item) => item.id !== id))
+            }
+            className="mb-2"
+          />
+          <div className="flex items-end gap-2">
+            <ScrollArea className="max-h-[280px] min-w-0 flex-1 overflow-hidden [&>[data-slot=scroll-area-viewport]]:max-h-[280px] [&>[data-slot=scroll-area-viewport]>div]:!block">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault()
+                    submit()
+                  }
+                }}
+                placeholder={
+                  live
+                    ? tr("历史对话仅供查看 · 可前往「实时对话」继续交流")
+                    : tr("回复…")
+                }
+                aria-label={tr("回复…")}
+                className="block min-h-[28px] w-full resize-none overflow-hidden bg-transparent py-[2px] pr-2 text-sm leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+            </ScrollArea>
+            {busy && onStop ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    onClick={onStop}
+                    aria-label={tr("停止生成")}
+                    className="size-7 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90"
+                  >
+                    <Square className="size-3 fill-current" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{tr("停止生成")}</TooltipContent>
+              </Tooltip>
+            ) : (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant={text.trim() ? "default" : "ghost"}
+                disabled={!text.trim()}
+                onClick={submit}
+                aria-label={tr("发送")}
+                className="size-7 shrink-0 rounded-lg"
+              >
+                <CornerDownLeft className="size-3.5" />
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-2 flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+          <div className="flex items-center gap-0.5">
+            <ComposerAttachMenu
+              live={live}
+              side="top"
+              buttonClassName="size-7"
+              onAttach={(item) =>
+                setAttachments((prev) =>
+                  prev.some((x) => x.id === item.id) ? prev : [...prev, item]
+                )
+              }
+            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={tr("实时对话")}
+                  onClick={() => navigate("live")}
+                  className="size-7 text-muted-foreground hover:text-foreground"
+                >
+                  <Mic className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("进入语音对话")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={tr("实时对话")}
+                  onClick={() => navigate("live")}
+                  className="size-7 text-muted-foreground hover:text-foreground"
+                >
+                  <AudioLines className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("实时对话")}</TooltipContent>
+            </Tooltip>
+            <DictationSettingsMenu />
+          </div>
+
+          <span className="hidden truncate sm:inline">
+            {live ? (
+              <span className="inline-flex items-center gap-1">
+                <Lock className="size-3 shrink-0" />
+                <span>{tr("历史对话仅供查看与搜索 · 仅本人可见")}</span>
+              </span>
+            ) : (
+              tr("Stevin 可能会出错，请核对重要信息。")
+            )}
+          </span>
+
+          <ChatModelSelector live={live} />
+        </div>
+      </div>
+    </div>
   )
 }

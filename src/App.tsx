@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -50,6 +50,7 @@ const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) 
 const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
 const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
 const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
+const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage))
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
 const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage))
@@ -59,6 +60,7 @@ const NAV = [
   {
     id: "workspace", label: tr("工作区"), icon: LayoutGrid,
     items: [
+      { id: "new", label: tr("新建|对话"), icon: Plus, page: NewChatPage },
       { id: "activity", label: tr("活动"), icon: Inbox, page: ActivityPage },
       { id: "live", label: tr("实时对话"), icon: Mic, page: LivePage },
       { id: "sessions", label: tr("最近对话"), icon: MessageSquare, page: SessionsPage },
@@ -485,6 +487,7 @@ export default function App() {
   // missing), so any id on a page that has records passes through under the page's name.
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
   const isSessionDetail = cur.id === "sessions" && !!detail
+  const isNewChat = cur.id === "new" && !status
   return (
     <SessionGate>
     <TooltipProvider>
@@ -508,7 +511,19 @@ export default function App() {
             thin bar that floats over the page, shown while you scroll). The top bar has no line
             until the page scrolls under it; then it stays at the top with a hairline. */}
         <SidebarInset id="main" tabIndex={-1} className="h-svh overflow-hidden outline-none">
-          {isSessionDetail && (
+          {isNewChat ? (
+            <div className="flex h-full min-h-0 flex-col">
+              <header className="shrink-0 md:hidden">
+                <div className="flex h-14 w-full items-center gap-2 px-6">
+                  <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
+                </div>
+              </header>
+              <div className="flex min-h-0 flex-1 flex-col">
+                {!online && <div className="mx-auto w-full max-w-[600px] px-6 pt-3"><OfflineBanner /></div>}
+                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="flex-1" />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
+              </div>
+            </div>
+          ) : isSessionDetail ? (
             <div className="flex h-full min-h-0 flex-col">
               <header className="shrink-0 border-b border-border bg-background/95 backdrop-blur">
                 <div className="flex h-14 w-full items-center gap-2 px-6">
@@ -525,46 +540,42 @@ export default function App() {
                 <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><DetailSkeleton tabs={false} /></div>}><Page key={cur.id} sub={sub} /></Suspense></ErrorBoundary></PageGate>
               </div>
             </div>
-          )}
-          {/* Radix wraps the content in a display:table div that grows to fit anything wide; as a
-              block, a wide table scrolls in its own box and the page never scrolls sideways. The
-              scrollbar sits above the sticky top bar (z-20 over its z-10), so the bar never covers it. */}
-          {!isSessionDetail && (
-          <ScrollArea ref={setScroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
-            <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
-              scrolled ? "border-border" : "border-transparent")}>
-              <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
-                {/* On a phone the sidebar is a drawer: this opens it. */}
-                <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
-                {detail ? (
-                  // A second-level page: ← and the list it belongs to as a breadcrumb for
-                  // plugin and connector pages. The record's name is the h1, in the page's own
-                  // head right under it; until that head is drawn the bar holds a hidden one.
-                  <>
-                    <nav aria-label={tr("面包屑")} className="flex min-w-0">
-                      <a href={returnPath(pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 text-xl hover:bg-foreground/[0.08]">
-                        <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
-                        <span className="truncate">{cur.label}</span>
-                      </a>
-                    </nav>
-                    {!hasDetailHead && <h1 className="sr-only">{detail}</h1>}
-                  </>
-                ) : (
-                  <h1 className="shrink-0 text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
-                )}
-                <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
-                <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
-                  <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
+          ) : (
+            <ScrollArea ref={setScroller} type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
+              <header className={cn("sticky top-0 z-10 bg-background/95 backdrop-blur transition-[border-color] border-b",
+                scrolled ? "border-border" : "border-transparent")}>
+                <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
+                  {/* On a phone the sidebar is a drawer: this opens it. */}
+                  <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
+                  {detail ? (
+                    // A second-level page: ← and the list it belongs to as a breadcrumb for
+                    // plugin and connector pages. The record's name is the h1, in the page's own
+                    // head right under it; until that head is drawn the bar holds a hidden one.
+                    <>
+                      <nav aria-label={tr("面包屑")} className="flex min-w-0">
+                        <a href={returnPath(pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 text-xl hover:bg-foreground/[0.08]">
+                          <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
+                          <span className="truncate">{cur.label}</span>
+                        </a>
+                      </nav>
+                      {!hasDetailHead && <h1 className="sr-only">{detail}</h1>}
+                    </>
+                  ) : (
+                    <h1 className="shrink-0 text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
+                  )}
+                  <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
+                  <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
+                    <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
+                  </div>
                 </div>
+              </header>
+              {/* 3 below the bar's line: the first row of every page (its segments, the head's tile, a card)
+                  starts level with the sidebar's 搜索. */}
+              <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
+                {!online && !status && <OfflineBanner />}
+                {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
               </div>
-            </header>
-            {/* 3 below the bar's line: the first row of every page (its segments, the head's tile, a card)
-                starts level with the sidebar's 搜索. */}
-            <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
-              {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
-            </div>
-          </ScrollArea>
+            </ScrollArea>
           )}
         </SidebarInset>
       </SidebarProvider>

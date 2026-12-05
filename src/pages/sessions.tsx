@@ -25,6 +25,7 @@ import {
   MessageSquare,
   Pencil,
   Pin,
+  Plus,
   Search,
   Share,
   Trash2,
@@ -50,9 +51,11 @@ import { TopBar } from "@/components/top-bar"
 import {
   ArtifactCard,
   AssistantActions,
+  FollowUpSuggestions,
   LinkifiedText,
   ReasoningTrace,
   SessionInspectorPanel,
+  SessionReplyComposer,
   SourcesSection,
   StepsTrace,
   UserMessageActions,
@@ -93,6 +96,7 @@ import { lang, tr } from "@/i18n"
 import { ApiError } from "@/lib/api"
 import { navigate, pathOf } from "@/lib/router"
 import {
+  appendDemoMessage,
   deleteDemoSession,
   demoListSessions,
   demoSearchSessions,
@@ -396,6 +400,10 @@ function SessionsList() {
         <ListIcons>
           <ListSearch value={q} onChange={setQ} label={tr("搜索对话内容")} />
         </ListIcons>
+        <Button aria-label={tr("新建对话")} onClick={() => navigate("new")}>
+          <Plus data-icon="inline-start" className="max-sm:m-0" />
+          <span className="max-sm:hidden">{tr("新建对话")}</span>
+        </Button>
       </TopBar>
 
       {searching ? (
@@ -631,14 +639,250 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     const initial = demoSessionMessages(sessionId, null, DEMO_MSG_LIMIT)
     return initial ? [initial] : []
   })
+  const [liveDraft, setLiveDraft] = React.useState<SessionMessage | null>(null)
+  const liveDraftRef = React.useRef(liveDraft)
+  React.useLayoutEffect(() => {
+    liveDraftRef.current = liveDraft
+  }, [liveDraft])
+  const [composerDraft, setComposerDraft] = React.useState<{
+    text: string
+    seq: number
+  } | null>(null)
   const [inspectorOpen, setInspectorOpen] = React.useState(false)
   const [editingTitle, setEditingTitle] = React.useState(false)
   const [titleDraft, setTitleDraft] = React.useState("")
   const titleInputRef = React.useRef<HTMLInputElement>(null)
+  const timersRef = React.useRef<number[]>([])
   const metaVersion = React.useSyncExternalStore(
     subscribeDemoSessions,
     getDemoSessionsVersion,
     getDemoSessionsVersion
+  )
+
+  React.useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) window.clearTimeout(id)
+      timersRef.current = []
+    }
+  }, [])
+
+  const stopDemoTurn = React.useCallback(() => {
+    for (const id of timersRef.current) window.clearTimeout(id)
+    timersRef.current = []
+    const draft = liveDraftRef.current
+    if (draft?.text) {
+      const created = new Date().toISOString()
+      const saved = appendDemoMessage(sessionId, {
+        role: "assistant",
+        speaker: null,
+        text: draft.text,
+        truncated: false,
+        created,
+        reasoning: draft.reasoning
+          ? { ...draft.reasoning, streaming: false }
+          : undefined,
+        steps: draft.steps
+          ? {
+              ...draft.steps,
+              running: false,
+              items: draft.steps.items.map((item) =>
+                item.status === "running" ? { ...item, status: "done" } : item
+              ),
+            }
+          : undefined,
+      })
+      if (saved) {
+        setDemoPages((prev) => {
+          if (!prev.length) return prev
+          const copy = [...prev]
+          const last = copy[copy.length - 1]
+          copy[copy.length - 1] = {
+            ...last,
+            messages: [...last.messages, saved],
+          }
+          return copy
+        })
+      }
+    }
+    liveDraftRef.current = null
+    setLiveDraft(null)
+    toast.info(tr("已停止生成"))
+  }, [sessionId])
+
+  const runDemoTurn = React.useCallback(
+    (prompt: string, skipUserAppend = false) => {
+      for (const id of timersRef.current) window.clearTimeout(id)
+      timersRef.current = []
+
+      const now = new Date().toISOString()
+      const userSpeaker =
+        me.user.name || (lang === "en" ? "Siyuan Chen" : "陈思远")
+      if (!skipUserAppend) {
+        const userMsg = appendDemoMessage(sessionId, {
+          role: "user",
+          speaker: userSpeaker,
+          text: prompt,
+          truncated: false,
+          created: now,
+        })
+        if (userMsg) {
+          setDemoPages((prev) => {
+            if (!prev.length) return prev
+            const copy = [...prev]
+            const last = copy[copy.length - 1]
+            copy[copy.length - 1] = {
+              ...last,
+              messages: [...last.messages, userMsg],
+            }
+            return copy
+          })
+        }
+      }
+
+      const draftId = Date.now()
+      const thinkingText =
+        lang === "en"
+          ? `Reviewing the thread context and checking workspace sources related to "${prompt.slice(0, 60)}" before drafting a structured answer.`
+          : `结合当前对话上下文，检索与「${prompt.slice(0, 40)}」相关的工作区文档和近期记录，梳理出可直接执行的结论与下一步动作。`
+
+      const runningSteps: SessionMessage["steps"] = {
+        summary:
+          lang === "en"
+            ? "Searching workspace context…"
+            : "正在检索工作区上下文…",
+        running: true,
+        items: [
+          {
+            label:
+              lang === "en"
+                ? "Read recent thread messages"
+                : "读取当前对话上下文",
+            icon: "doc",
+            status: "done",
+            duration: "140ms",
+          },
+          {
+            label:
+              lang === "en"
+                ? "Search connected docs & records"
+                : "检索已连接文档与记录",
+            icon: "search",
+            status: "running",
+          },
+        ],
+      }
+
+      setLiveDraft({
+        id: draftId,
+        role: "assistant",
+        speaker: null,
+        text: "",
+        truncated: false,
+        created: null,
+        streaming: true,
+        reasoning: { durationSec: 1, text: thinkingText, streaming: true },
+        steps: runningSteps,
+      })
+
+      const fullReply =
+        lang === "en"
+          ? `Here is a quick synthesis for **${prompt.trim()}**:\n\n- **Key takeaway**: Checked your recent workspace context and aligned the points with the active thread.\n- **Recommended next step**: Confirm the owner and deadline so I can turn this into a follow-up task or draft.\n\nLet me know if you want me to refine any part or export it as a doc.`
+          : `结合上下文，针对「**${prompt.trim()}**」整理了以下要点：\n\n- **核心结论**：已核对当前对话与工作区相关文档，信息口径一致，无新增冲突项。\n- **建议下一步**：确认负责人与时间节点后，我可以直接帮你生成跟进任务或对外回复草稿。\n\n如果需要我补充具体细节或导出成文档，直接回复即可。`
+
+      const doneSteps: SessionMessage["steps"] = {
+        summary:
+          lang === "en"
+            ? "Used Workspace Context, read 2 sources"
+            : "已调用 工作区上下文，读取 2 份资料",
+        running: false,
+        items: [
+          {
+            label:
+              lang === "en"
+                ? "Read recent thread messages"
+                : "读取当前对话上下文",
+            icon: "doc",
+            status: "done",
+            duration: "140ms",
+          },
+          {
+            label:
+              lang === "en"
+                ? "Search connected docs & records"
+                : "检索已连接文档与记录",
+            detail:
+              lang === "en"
+                ? "Matched 2 relevant workspace notes"
+                : "命中 2 条相关工作区记录",
+            icon: "search",
+            status: "done",
+            duration: "460ms",
+          },
+        ],
+      }
+
+      const t1 = window.setTimeout(() => {
+        setLiveDraft((prev) =>
+          prev
+            ? {
+                ...prev,
+                reasoning: {
+                  durationSec: 2,
+                  text: thinkingText,
+                  streaming: false,
+                },
+                steps: doneSteps,
+              }
+            : null
+        )
+      }, 900)
+      timersRef.current.push(t1)
+
+      const chunks = fullReply.split(/(?<=[，。；\n]| )/)
+      let acc = ""
+      chunks.forEach((chunk, i) => {
+        const tid = window.setTimeout(
+          () => {
+            acc += chunk
+            const isLast = i === chunks.length - 1
+            if (!isLast) {
+              setLiveDraft((prev) => (prev ? { ...prev, text: acc } : null))
+            } else {
+              const finalNow = new Date().toISOString()
+              const saved = appendDemoMessage(sessionId, {
+                role: "assistant",
+                speaker: null,
+                text: fullReply,
+                truncated: false,
+                created: finalNow,
+                reasoning: {
+                  durationSec: 2,
+                  text: thinkingText,
+                  streaming: false,
+                },
+                steps: doneSteps,
+              })
+              setLiveDraft(null)
+              if (saved) {
+                setDemoPages((prev) => {
+                  if (!prev.length) return prev
+                  const copy = [...prev]
+                  const last = copy[copy.length - 1]
+                  copy[copy.length - 1] = {
+                    ...last,
+                    messages: [...last.messages, saved],
+                  }
+                  return copy
+                })
+              }
+            }
+          },
+          1050 + i * 35
+        )
+        timersRef.current.push(tid)
+      })
+    },
+    [me.user.name, sessionId]
   )
 
   const liveInitial = useQuery({
@@ -665,8 +909,9 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       const base = liveInitial.data?.messages ?? []
       return [...earlierLivePages.flat(), ...base]
     }
-    return demoPages.flatMap((p) => p.messages)
-  }, [live, liveInitial.data, earlierLivePages, demoPages])
+    const base = demoPages.flatMap((p) => p.messages)
+    return liveDraft ? [...base, liveDraft] : base
+  }, [live, liveInitial.data, earlierLivePages, demoPages, liveDraft])
 
   const loadEarlier = async () => {
     if (earlierCursor == null || loadingEarlier) return
@@ -1033,6 +1278,24 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                 {m.sources && m.sources.length > 0 && (
                                   <SourcesSection sources={m.sources} />
                                 )}
+                                {!m.streaming &&
+                                  m.suggestions &&
+                                  m.suggestions.length > 0 && (
+                                    <FollowUpSuggestions
+                                      suggestions={m.suggestions}
+                                      onSelect={(prompt) => {
+                                        if (live) {
+                                          toast.info(
+                                            tr(
+                                              "当前历史会话接口为只读，可前往「实时对话」发起语音或实时交流"
+                                            )
+                                          )
+                                          return
+                                        }
+                                        runDemoTurn(prompt)
+                                      }}
+                                    />
+                                  )}
                                 {m.truncated && (
                                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                     <Info className="size-3.5 shrink-0" />
@@ -1046,6 +1309,17 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                     <AssistantActions
                                       text={m.text}
                                       created={m.created}
+                                      onRegenerate={
+                                        !live && index === messages.length - 1
+                                          ? () => {
+                                              const lastUser = [...messages]
+                                                .reverse()
+                                                .find((x) => x.role === "user")
+                                              if (lastUser)
+                                                runDemoTurn(lastUser.text, true)
+                                            }
+                                          : undefined
+                                      }
                                     />
                                   </MessageFooter>
                                 )}
@@ -1082,6 +1356,20 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                   <UserMessageActions
                                     text={m.text}
                                     created={m.created}
+                                    onRetry={
+                                      !live && !isOtherMember
+                                        ? () => runDemoTurn(m.text, true)
+                                        : undefined
+                                    }
+                                    onEdit={
+                                      !live && !isOtherMember
+                                        ? () =>
+                                            setComposerDraft((prev) => ({
+                                              text: m.text,
+                                              seq: (prev?.seq ?? 0) + 1,
+                                            }))
+                                        : undefined
+                                    }
                                   />
                                 </MessageFooter>
                               </MessageContent>
@@ -1098,6 +1386,14 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           </MessageScroller>
         </MessageScrollerProvider>
 
+        {/* Pinned bottom Reply composer matching Claude-style thread layout */}
+        <SessionReplyComposer
+          live={live}
+          busy={liveDraft !== null}
+          draft={composerDraft}
+          onSend={(prompt) => runDemoTurn(prompt)}
+          onStop={stopDemoTurn}
+        />
       </div>
 
       {inspectorOpen && (
