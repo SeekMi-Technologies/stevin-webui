@@ -54,6 +54,7 @@ import {
   FollowUpSuggestions,
   LinkifiedText,
   ReasoningTrace,
+  SessionChannelIcon,
   SessionInspectorPanel,
   SessionReplyComposer,
   SourcesSection,
@@ -482,7 +483,11 @@ function SessionsList() {
                       <span aria-hidden="true" className="shrink-0">
                         ·
                       </span>
-                      <span className="shrink-0">
+                      <span className="inline-flex shrink-0 items-center gap-1">
+                        <SessionChannelIcon
+                          channel={channel}
+                          className="size-3"
+                        />
                         {sessionChannelLabel(channel)}
                       </span>
                       <span aria-hidden="true" className="shrink-0">
@@ -561,11 +566,15 @@ function SessionsList() {
                   title={s.title || tr("无标题对话")}
                   meta={
                     <span className="tabular-nums">
-                      {[
-                        sessionKindLabel(s.kind),
-                        sessionChannelLabel(channel),
-                        tr("{0} 条消息", [s.message_count]),
-                      ].join(" · ")}
+                      {sessionKindLabel(s.kind)}{" · "}
+                      <span className="inline-flex items-center gap-1">
+                        <SessionChannelIcon
+                          channel={channel}
+                          className="size-3"
+                        />
+                        {sessionChannelLabel(channel)}
+                      </span>
+                      {" · "}{tr("{0} 条消息", [s.message_count])}
                       {" · "}
                       <When
                         value={s.last_at}
@@ -1079,6 +1088,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   <Pin className="size-3.5 shrink-0 text-muted-foreground" />
                 )}
                 <span className="truncate">{title}</span>
+                <SessionChannelIcon channel={channel} className="size-4" />
               </button>
             )}
             <DropdownMenu>
