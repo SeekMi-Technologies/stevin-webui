@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -64,6 +64,7 @@ const NAV = [
     items: [
       { id: "activity", label: tr("活动"), icon: Inbox, page: ActivityPage },
       { id: "live", label: tr("实时对话"), icon: Mic, page: LivePage },
+      ...TEAM_TABS,
       { id: "automations", label: tr("自动化"), icon: Zap, page: AutomationsPage },
       { id: "library", label: tr("资料库"), icon: Folder, page: LibraryPage },
     ],
@@ -77,10 +78,6 @@ const NAV = [
       { id: "skills", label: tr("技能"), icon: Lightbulb, page: SkillsPage },
       { id: "mcps", label: tr("MCP|列表"), icon: Wrench, page: McpsPage },
     ],
-  },
-  {
-    id: "org", label: tr("工作区"), icon: Building2,
-    items: [...TEAM_TABS],
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
