@@ -21,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { demoMcpTools, mcpCatalog, mcpInstalled, type DemoMcpTool } from "@/data"
 import { lang, tr } from "@/i18n"
 import { CustomizeAdd } from "@/components/customize-add"
-import { CustomizeNav, scrollToAvailable } from "@/components/customize"
+import { scrollToAvailable } from "@/components/customize"
 import { BRAND_ICONS } from "@/components/brand-icon"
 import { navigate } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
@@ -75,7 +75,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar primary={<CustomizeNav current="mcps" />}>
+      <ListToolbar>
         {(connected.length > 0 || available.length > 0 || tools.searching) && (
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />

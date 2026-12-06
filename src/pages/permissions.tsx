@@ -1,6 +1,6 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { IconTip, InlineEmpty, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
+import { IconTip, InlineEmpty, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, CircleHelp, History, ListFilter, Lock, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -144,8 +144,9 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableRow className="h-12 hover:bg-transparent has-aria-expanded:bg-transparent">
         <TableCell className="pl-0! font-medium text-foreground max-sm:pb-0!">
           <div className="flex min-w-0 items-center gap-1">
-            <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-base font-semibold whitespace-normal aria-expanded:bg-transparent hover:bg-foreground/[0.04]" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
-              <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+            <Button id={`permission-trigger-${g.id}`} variant="ghost" className={cn(LIST_SECTION_TOGGLE, "whitespace-normal")} aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
+              <span>{g.title}</span><span className="text-xs font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+              <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
             </Button>
             {g.hint && <HelpTip size="icon-xs" label={tr("关于「{0}」", [g.title])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">{g.hint}</HelpTip>}
           </div>
@@ -239,10 +240,10 @@ function PermissionsSkeleton() {
           </div>
           {groupWidths.map((width, i) => (
             <div key={i} className="grid min-h-[52.5px] grid-cols-[40%_repeat(4,minmax(0,1fr))] items-center max-sm:h-auto max-sm:grid-cols-4">
-              <div className="flex min-w-0 items-center gap-2 max-sm:col-span-4 max-sm:min-h-11 max-sm:pt-2 max-sm:pb-0">
-                <Skeleton className="size-4 shrink-0 rounded-sm" />
+              <div className="flex min-w-0 items-center gap-2.5 max-sm:col-span-4 max-sm:min-h-11 max-sm:pt-2 max-sm:pb-0">
                 <Skeleton className={cn("h-3.5", width)} />
-                <Skeleton className="h-3 w-4 shrink-0" />
+                <Skeleton className="h-3 w-3 shrink-0" />
+                <Skeleton className="size-4 shrink-0 rounded-sm" />
               </div>
               {ROLES.map((role) => (
                 <div key={role} className="flex min-h-9 items-center justify-center">

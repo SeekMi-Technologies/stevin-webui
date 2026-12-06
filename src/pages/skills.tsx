@@ -17,7 +17,7 @@ import { dayOf } from "@/lib/time"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { CustomizeAdd } from "@/components/customize-add"
 import { DemoCustomMcpDialog } from "@/pages/mcps"
-import { CustomizeNav, scrollToAvailableWhenReady } from "@/components/customize"
+import { scrollToAvailableWhenReady } from "@/components/customize"
 import { navigate } from "@/lib/router"
 import { FilesEditor, LiveSkillsPage, type Ref } from "@/pages/skills-live"
 import { skillDisplayTitle, skillIconKind, type SkillIconKind } from "@/lib/skills"
@@ -97,7 +97,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar primary={<CustomizeNav current="skills" />}>
+      <ListToolbar>
         <ListIcons>
           {(teamRows.length > 0 || mineRows.length > 0 || tools.searching) && <>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />

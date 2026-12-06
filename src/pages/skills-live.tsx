@@ -9,7 +9,7 @@ import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
 import { LiveCustomMcpDialog } from "@/pages/mcps-live"
-import { CustomizeNav, scrollToAvailableWhenReady } from "@/components/customize"
+import { scrollToAvailableWhenReady } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
@@ -160,7 +160,7 @@ function LiveSkillList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar primary={<CustomizeNav current="skills" />}>
+      <ListToolbar>
         <ListIcons>
           {(!data || allRows.length > 0) && <>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />

@@ -1,6 +1,3 @@
-// The Explore navigation shared by the three list pages.
-import { DetailTabs } from "@/components/detail"
-import { navigate } from "@/lib/router"
 import { tr } from "@/i18n"
 
 export const EXPLORE_LABEL = tr("探索")
@@ -11,12 +8,6 @@ export const CUSTOMIZE = [
   { id: "mcps", label: tr("MCP|列表") },
 ] as const
 export const CUSTOMIZE_IDS: string[] = CUSTOMIZE.map((c) => c.id)
-
-export function CustomizeNav({ current }: { current: (typeof CUSTOMIZE)[number]["id"] }) {
-  return (
-    <DetailTabs value={current} onValueChange={navigate} tabs={CUSTOMIZE} label={EXPLORE_LABEL} variant="plain" />
-  )
-}
 
 export function scrollToAvailable() {
   requestAnimationFrame(() => document.getElementById("available")?.scrollIntoView({ behavior: "smooth", block: "start" }))

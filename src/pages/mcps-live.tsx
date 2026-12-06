@@ -8,7 +8,7 @@ import { ArrowRight, ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Power,
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
-import { CustomizeNav, scrollToAvailable } from "@/components/customize"
+import { scrollToAvailable } from "@/components/customize"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
@@ -114,7 +114,7 @@ function LiveMcpList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar primary={<CustomizeNav current="mcps" />}>
+      <ListToolbar>
         {(!installed.data || catalogLoading || installedRows.length > 0 || availableRows.length > 0 || tools.searching) && (
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />

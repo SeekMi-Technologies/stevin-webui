@@ -32,7 +32,7 @@ import { automationsListQuery, libraryListQuery } from "@/lib/page-queries"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
-import { CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
+import { CUSTOMIZE, CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
 import { useHasDetailHead, DetailSkeleton, DetailTabs } from "@/components/detail"
@@ -57,7 +57,6 @@ const TEAM_TABS = [
   { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
   { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
 ] as const
-type TeamTab = (typeof TEAM_TABS)[number]["id"]
 
 const NAV = [
   {
@@ -223,11 +222,11 @@ function useSidebar_() {
   })
 }
 
-function TeamTabs({ value }: { value: TeamTab }) {
+function GroupedListTabs({ value, team }: { value: string; team: boolean }) {
   const { visible } = useSession()
-  const tabs = TEAM_TABS.filter(({ id }) => visible(id))
+  const tabs = team ? TEAM_TABS.filter(({ id }) => visible(id)) : CUSTOMIZE
   return (
-    <DetailTabs value={value} onValueChange={navigate} tabs={tabs} label={TEAM_LABEL} variant="plain" className="mb-4" />
+    <DetailTabs value={value} onValueChange={navigate} tabs={tabs} label={team ? TEAM_LABEL : EXPLORE_LABEL} variant="plain" activationMode="manual" />
   )
 }
 
@@ -559,7 +558,7 @@ export default function App() {
               {!online && !status && <OfflineBanner />}
               {status ? <status.page /> : (
                 <PageGate id={cur.id} label={cur.label}>
-                  {teamTab && <TeamTabs value={teamTab.id} />}
+                  {!detail && (teamTab || CUSTOMIZE_IDS.includes(cur.id)) && <GroupedListTabs value={cur.id} team={!!teamTab} />}
                   <ErrorBoundary at={route}>
                     <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
                       <Page key={cur.id} sub={detail ? sub : undefined} />

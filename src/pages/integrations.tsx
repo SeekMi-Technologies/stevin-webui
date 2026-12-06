@@ -17,7 +17,7 @@ import { integrations as seed, mcpCatalog, mcpInstalled, type Integration } from
 import { lang, tr } from "@/i18n"
 import { CustomizeAdd } from "@/components/customize-add"
 import { DemoCustomMcpDialog } from "@/pages/mcps"
-import { CustomizeNav, scrollToAvailableWhenReady } from "@/components/customize"
+import { scrollToAvailableWhenReady } from "@/components/customize"
 import { navigate } from "@/lib/router"
 import { BRAND_ICONS } from "@/components/brand-icon"
 import { PluginDescription } from "@/components/plugin-description"
@@ -121,7 +121,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar primary={<CustomizeNav current="integrations" />}>
+      <ListToolbar>
         {items.length > 0 && (
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />

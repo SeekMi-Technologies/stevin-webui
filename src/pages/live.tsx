@@ -286,7 +286,7 @@ function DemoLivePage() {
     // waits on your approval shows in the conversation's flow. The page never scrolls: it is exactly the space under the top
     // bar (the shell's 56 bar and its 1px line, 3 above, 16 below), and when that is short the voice's
     // area gives way first (128 down to 64, the bars' tallest), then the transcript view's record.
-    <div className={cn("-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3", view === "transcript" && "gap-4")}>
+    <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col">
       <TopBar slot="actions">
         <HeadMore>
           <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
@@ -301,7 +301,6 @@ function DemoLivePage() {
         tabs={LIVE_TABS}
         label={tr("实时对话")}
         variant="plain"
-        className="shrink-0"
       />
     <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden",
       // Dead centre reads low, so the voice sits a little above it (space below, up to 96).

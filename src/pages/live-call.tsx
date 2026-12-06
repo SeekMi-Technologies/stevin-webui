@@ -183,7 +183,7 @@ export function LiveCallPage() {
     </Alert>
   )
   return (
-    <div className={cn("-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3", view === "transcript" && "gap-4")}>
+    <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col">
       <TopBar slot="actions">
         <HeadMore>
           <DropdownMenuCheckboxItem checked={hifi} disabled={live} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
@@ -200,7 +200,6 @@ export function LiveCallPage() {
         tabs={LIVE_TABS}
         label={tr("实时对话")}
         variant="plain"
-        className="shrink-0"
       />
       <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden", view === "voice" && !inCall && "pb-[min(12svh,6rem)]")}>
         {view === "voice" ? (

@@ -421,18 +421,19 @@ export function Prop({ label, children }: { label: string; children: React.React
   )
 }
 
-// Shadcn line tabs with an optional full-width divider.
-export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className, variant = "divided" }: {
+// Plain top-level tabs include the spacing before page content.
+export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className, variant = "divided", activationMode }: {
   value: T
   onValueChange: (value: T) => void
   tabs: readonly { id: T; label: string }[]
   label: string
   className?: string
   variant?: "divided" | "plain"
+  activationMode?: React.ComponentProps<typeof Tabs>["activationMode"]
 }) {
   const plain = variant === "plain"
   return (
-    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} className={cn("min-w-0 gap-0", !plain && "border-b", className)}>
+    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} activationMode={activationMode} className={cn("min-w-0 gap-0", plain ? "mb-3 shrink-0" : "border-b", className)}>
       <TabsList
         variant="line"
         aria-label={label}
