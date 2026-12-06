@@ -70,7 +70,7 @@ const NAV = [
   },
   {
     // 技能, 插件 and MCP are one sidebar entry, 探索: one address,
-    // /customize, with the list in ?tab= and an open record in &details=.
+    // /explore, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
       { id: "integrations", label: tr("插件"), icon: Plug, page: IntegrationsPage },
@@ -224,7 +224,8 @@ function useSidebar_() {
 
 function GroupedListTabs({ value, team }: { value: string; team: boolean }) {
   const { visible } = useSession()
-  const tabs = team ? TEAM_TABS.filter(({ id }) => visible(id)) : CUSTOMIZE
+  const tabs = (team ? TEAM_TABS : CUSTOMIZE).filter(({ id }) => visible(id))
+  if (tabs.length <= 1) return null
   return (
     <DetailTabs value={value} onValueChange={navigate} tabs={tabs} label={team ? TEAM_LABEL : EXPLORE_LABEL} variant="plain" activationMode="manual" />
   )
@@ -427,7 +428,7 @@ function PageGate({ id, label, children }: { id: string; label: string; children
   return visible(id) ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
 
-// /customize with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
+// /explore with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
 // entry opens. With none, 插件's own no-access page answers.
 function CustomizeRedirect() {
   const { visible } = useSession()
@@ -488,7 +489,7 @@ export default function App() {
   }, [base, sub, online, section, teamTab])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
-  if (base === "customize") return <SessionGate><CustomizeRedirect /></SessionGate>
+  if (base === "explore") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)

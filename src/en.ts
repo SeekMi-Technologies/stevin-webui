@@ -1476,7 +1476,7 @@ export const en: Record<string, string> = {
   "邮箱格式不对": "That doesn’t look like an email address",
   "自动化|来源": "Automation",
   "还差 {0} 步，Stevin 就能替团队干活了。": "1 more step and Stevin can get to work for your team.||{0} more steps and Stevin can get to work for your team.",
-  "这个插件已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。": "This plugin is deprecated. Install {0} from the MCPs page instead. Existing connections keep working until disconnected.",
+  "这个插件已弃用，请改到 MCP 页面安装 {0}。已有连接在断开前可继续使用。": "This plugin is deprecated. Install {0} from the MCP page instead. Existing connections keep working until disconnected.",
   "连接 {0}": "Connect {0}",
   "连接|卡片": "Connection",
   "每天、工作日、每周或每月的某个时间": "At a time every day, weekday, week or month",
