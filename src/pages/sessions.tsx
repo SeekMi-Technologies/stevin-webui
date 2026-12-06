@@ -50,6 +50,7 @@ import { TopBar } from "@/components/top-bar"
 import {
   ArtifactCard,
   AssistantActions,
+  isAppChannel,
   LinkifiedText,
   ReasoningTrace,
   SessionChannelIcon,
@@ -843,7 +844,9 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   <Pin className="size-3.5 shrink-0 text-muted-foreground" />
                 )}
                 <span className="truncate">{title}</span>
-                <SessionChannelIcon channel={channel} className="size-4" />
+                {isAppChannel(channel) && (
+                  <SessionChannelIcon channel={channel} className="size-4" />
+                )}
               </button>
             )}
             <DropdownMenu>
