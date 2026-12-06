@@ -239,17 +239,49 @@
 }
 
 @layer base {
+  :root, .dark {
+    --scrollbar-track-size: 8px;
+    --scrollbar-inset: 2px;
+    --scrollbar-thumb: color-mix(in oklab, var(--foreground) 30%, transparent);
+    --scrollbar-thumb-hover: color-mix(in oklab, var(--foreground) 45%, transparent);
+  }
+
   /* Every lucide icon at the sidebar's weight. */
   svg.lucide {
     stroke-width: 1.75;
   }
   * {
     @apply border-border outline-ring/50;
-    /* Any scroller that is not a ScrollArea (the sidebar list, the palette, a wide table):
-       a thin thumb on a transparent track, like ScrollArea's own bar. */
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+  }
+
+  @media (forced-colors: none) {
+    /* Native scrollbars use the same track and thumb as ScrollArea. The standard
+       properties override these pseudo-elements when set to a non-auto value. */
+    @supports selector(::-webkit-scrollbar) {
+      ::-webkit-scrollbar {
+        width: var(--scrollbar-track-size);
+        height: var(--scrollbar-track-size);
+      }
+      ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        border: var(--scrollbar-inset) solid transparent;
+        border-radius: 9999px;
+        background: var(--scrollbar-thumb) padding-box;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background-color: var(--scrollbar-thumb-hover);
+      }
     }
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb) transparent;
+      }
+    }
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";

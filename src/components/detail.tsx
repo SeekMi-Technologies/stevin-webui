@@ -421,20 +421,38 @@ export function Prop({ label, children }: { label: string; children: React.React
   )
 }
 
-// The parts of a second-level page (or of the task dialog) as tabs: shadcn's Tabs in its line
-// variant, on a hairline as wide as the page, the chosen one underlined on that line. No counts.
-export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className }: {
+// Plain top-level tabs include the spacing before page content.
+export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className, variant = "divided", activationMode }: {
   value: T
   onValueChange: (value: T) => void
-  tabs: { id: T; label: string }[]
+  tabs: readonly { id: T; label: string }[]
   label: string
   className?: string
+  variant?: "divided" | "plain"
+  activationMode?: React.ComponentProps<typeof Tabs>["activationMode"]
 }) {
+  const plain = variant === "plain"
   return (
-    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} className={cn("min-w-0 gap-0 border-b", className)}>
-      <TabsList variant="line" aria-label={label} className="max-w-full justify-start gap-5 overflow-x-auto overflow-y-clip p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-10 [&::-webkit-scrollbar]:hidden">
+    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} activationMode={activationMode} className={cn("min-w-0 gap-0", plain ? "mb-3 shrink-0" : "border-b", className)}>
+      <TabsList
+        variant="line"
+        aria-label={label}
+        className={cn(
+          "max-w-full justify-start overflow-x-auto overflow-y-clip p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-10 [&::-webkit-scrollbar]:hidden",
+          // Offset the trigger's inline padding and 1px border to align its label with the page.
+          plain ? "-ms-[calc(var(--spacing)+1px)] gap-4" : "gap-5",
+        )}
+      >
         {tabs.map((t) => (
-          <TabsTrigger key={t.id} value={t.id} aria-controls={undefined} className="h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium">
+          <TabsTrigger
+            key={t.id}
+            value={t.id}
+            aria-controls={undefined}
+            className={cn(
+              "h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium",
+              plain && "group-data-horizontal/tabs:after:inset-x-1 data-[state=inactive]:hover:after:opacity-25",
+            )}
+          >
             {t.label}
           </TabsTrigger>
         ))}
