@@ -132,11 +132,14 @@ function stepIcon(kind: SessionToolStep["icon"]) {
 export function SessionChannelIcon({
   channel,
   className,
+  monochrome = false,
 }: {
   channel: SessionChannel
   className?: string
+  monochrome?: boolean
 }) {
   const label = sessionChannelLabel(channel)
+  const logo = channel === "slack" ? slackLogo : feishuLogo
 
   return (
     <span
@@ -145,15 +148,34 @@ export function SessionChannelIcon({
       title={label}
       className={cn(
         "inline-flex size-3.5 shrink-0 items-center justify-center [&>img]:size-full [&>img]:object-contain [&>svg]:size-full",
+        monochrome && "text-muted-foreground",
         className
       )}
     >
-      {channel === "slack" ? (
-        <img src={slackLogo} alt="" />
-      ) : channel === "feishu" ? (
-        <img src={feishuLogo} alt="" />
+      {channel === "slack" || channel === "feishu" ? (
+        monochrome ? (
+          <span
+            className="size-full bg-current"
+            style={{
+              maskImage: `url(${logo})`,
+              WebkitMaskImage: `url(${logo})`,
+              maskSize: "contain",
+              WebkitMaskSize: "contain",
+              maskRepeat: "no-repeat",
+              WebkitMaskRepeat: "no-repeat",
+              maskPosition: "center",
+              WebkitMaskPosition: "center",
+            }}
+          />
+        ) : (
+          <img src={logo} alt="" />
+        )
       ) : channel === "whatsapp" ? (
-        <BrandIcon icon={BRAND_ICONS.whatsapp} className="text-[#25D366]" />
+        monochrome ? (
+          <BrandIcon icon={BRAND_ICONS.whatsapp} />
+        ) : (
+          <BrandIcon icon={BRAND_ICONS.whatsapp} className="text-[#25D366]" />
+        )
       ) : channel === "web" ? (
         <Globe className="text-muted-foreground" />
       ) : channel === "phone" ? (
@@ -163,6 +185,10 @@ export function SessionChannelIcon({
       )}
     </span>
   )
+}
+
+export function isAppChannel(channel: SessionChannel): boolean {
+  return channel === "slack" || channel === "feishu" || channel === "whatsapp"
 }
 
 export function ReasoningTrace({

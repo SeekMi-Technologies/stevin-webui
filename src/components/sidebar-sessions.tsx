@@ -14,6 +14,7 @@ import {
 
 import { intent } from "@/components/page-table"
 import {
+  isAppChannel,
   RenameSessionDialog,
   SessionChannelIcon,
 } from "@/components/session-elements"
@@ -328,6 +329,7 @@ export function SidebarSessions({
                   const pinned = isSessionPinned(s.session_id)
                   const archived = isSessionArchived(s.session_id)
                   const title = getSessionTitle(s.session_id, s.title || tr("无标题对话"))
+                  const channel = parseSessionChannel(s.session_id)
                   const href = sessionHref(s.session_id)
                   return (
                     <SidebarMenuItem
@@ -356,10 +358,9 @@ export function SidebarSessions({
                           <span className="block min-w-0 flex-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]">
                             {title}
                           </span>
-                          <SessionChannelIcon
-                            channel={parseSessionChannel(s.session_id)}
-                            className="transition-opacity group-hover/menu-item:opacity-0 group-focus-within/menu-item:opacity-0 group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:opacity-0"
-                          />
+                          {isAppChannel(channel) && (
+                            <SessionChannelIcon channel={channel} monochrome />
+                          )}
                         </a>
                       </SidebarMenuButton>
                       <DropdownMenu>
