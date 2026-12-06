@@ -650,7 +650,7 @@ export function PeoplePage() {
                       variant="ghost"
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleSection(sec.id)}
-                      className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-base font-semibold text-foreground aria-expanded:bg-transparent hover:bg-foreground/[0.04]"
+                      className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-sm font-semibold text-foreground aria-expanded:bg-transparent hover:bg-foreground/[0.04]"
                     >
                       <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
                       <span>{sec.title}</span>

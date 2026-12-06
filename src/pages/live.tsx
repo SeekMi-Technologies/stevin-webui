@@ -1,24 +1,24 @@
 import { PageEmpty } from "@/components/page-table"
 import { VoiceLens } from "@/components/voice-lens"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, Mic, BookOpen, Check, ChevronLeft, ChevronRight, Circle, Headphones, Phone } from "lucide-react"
+import { ArrowDown, Mic, Check, ChevronLeft, ChevronRight, Circle, Headphones, Phone } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
 import { CallControls } from "@/components/call-controls"
 import { useDraftGuard } from "@/components/draft-guard"
-import { CALL_LEAVE } from "@/lib/live-text"
+import { TopBar } from "@/components/top-bar"
+import { CALL_LEAVE, LIVE_TABS, type LiveView } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { earlierTranscript, liveAsks, transcript } from "@/data"
 import { lang, tr } from "@/i18n"
-import { HeadMore } from "@/components/detail"
+import { DetailTabs, HeadMore } from "@/components/detail"
 import { LiveCallPage } from "@/pages/live-call"
 import { useSession } from "@/session"
 
@@ -104,7 +104,7 @@ function DemoLivePage() {
   // The page opens at rest (准备好, 开始通话): a call starts only when you start it.
   const [state, setState] = useState<State>("idle")
   useDraftGuard(state !== "idle", CALL_LEAVE)
-  const [view, setView] = useState("voice")
+  const [view, setView] = useState<LiveView>("voice")
   const [muted, setMuted] = useState(false)
   const [hifi, setHifi] = useState(false)
   const [secs, setSecs] = useState(0)
@@ -287,24 +287,22 @@ function DemoLivePage() {
     // bar (the shell's 56 bar and its 1px line, 3 above, 16 below), and when that is short the voice's
     // area gives way first (128 down to 64, the bars' tallest), then the transcript view's record.
     <div className={cn("-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3", view === "transcript" && "gap-4")}>
-      {/* As every other page: the view switch at the left of the first row (level with the
-          sidebar's 搜索), ⋯ at its right; the call's state shows in the voice itself. */}
-      <div className="flex shrink-0 items-center gap-2">
-        <Tabs value={view} onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}>
-          <TabsList className="max-sm:group-data-horizontal/tabs:h-10">
-            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><Mic />{tr("语音")}</TabsTrigger>
-            <TabsTrigger value="transcript" aria-label={tr("逐字稿")} aria-controls={undefined}><BookOpen />{tr("逐字稿")}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="ml-auto">
-          <HeadMore>
-            <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
-            <DropdownMenuItem><Phone />+86 400 820 1688</DropdownMenuItem>
-          </HeadMore>
-        </div>
-      </div>
+      <TopBar slot="actions">
+        <HeadMore>
+          <DropdownMenuCheckboxItem checked={hifi} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
+          <DropdownMenuItem><Phone />+86 400 820 1688</DropdownMenuItem>
+        </HeadMore>
+      </TopBar>
+      <DetailTabs
+        value={view}
+        onValueChange={(v) => { setView(v); stick.current = true; setAway(false) }}
+        tabs={LIVE_TABS}
+        label={tr("实时对话")}
+        variant="plain"
+        className="shrink-0"
+      />
     <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden",
       // Dead centre reads low, so the voice sits a little above it (space below, up to 96).
       view === "voice" && "pb-[min(12svh,6rem)]")}>

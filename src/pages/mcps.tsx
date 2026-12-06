@@ -21,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { demoMcpTools, mcpCatalog, mcpInstalled, type DemoMcpTool } from "@/data"
 import { lang, tr } from "@/i18n"
 import { CustomizeAdd } from "@/components/customize-add"
-import { CustomizeNav, demoCustomizeCounts, scrollToAvailable } from "@/components/customize"
+import { CustomizeNav, scrollToAvailable } from "@/components/customize"
 import { BRAND_ICONS } from "@/components/brand-icon"
 import { navigate } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
@@ -52,7 +52,6 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   const connected = tools.rows.filter((m) => m.installed)
   const available = tools.rows.filter((m) => !m.installed)
   const [expanded, setExpanded] = useState({ connected: false, available: false })
-  const navCounts = demoCustomizeCounts("mcps", installed.length + catalog.length)
   const mine = sub ? installed.find((m) => m.id === sub) : undefined
   const listed = sub && !mine ? mcpCatalog.find((m) => m.id === sub) : undefined
   if (mine || listed) return (
@@ -76,7 +75,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar primary={<CustomizeNav current="mcps" counts={navCounts} />}>
+      <ListToolbar primary={<CustomizeNav current="mcps" />}>
         {(connected.length > 0 || available.length > 0 || tools.searching) && (
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />

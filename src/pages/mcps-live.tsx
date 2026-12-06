@@ -8,7 +8,7 @@ import { ArrowRight, ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Power,
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
-import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
+import { CustomizeNav, scrollToAvailable } from "@/components/customize"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
@@ -64,7 +64,6 @@ function LiveMcpList() {
   // Custom registrations nobody holds installed (an undone install): offered beside the
   // directory, where they can be installed again or forgotten for good.
   const registered = useQuery(mcpsCatalogQuery("custom"))
-  const counts = useCustomizeCounts()
   const known = new Map([...(catalog.data?.entries ?? []), ...(registered.data?.entries ?? [])].map((e) => [e.resource_id, e]))
   type Row = { id: string; title: string; summary: string; source: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
   const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true }))
@@ -115,7 +114,7 @@ function LiveMcpList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!installed.data || catalogLoading} primary={<CustomizeNav current="mcps" counts={counts.counts} loading={counts.loading} />}>
+      <ListToolbar primary={<CustomizeNav current="mcps" />}>
         {(!installed.data || catalogLoading || installedRows.length > 0 || availableRows.length > 0 || tools.searching) && (
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />

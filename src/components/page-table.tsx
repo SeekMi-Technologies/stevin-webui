@@ -260,7 +260,7 @@ export function ListSection({ id, title, count, action, children }: {
   return (
     <section id={id} className="min-w-0">
       <header className="mb-2 flex min-h-8 items-center gap-2.5">
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
         {action && <div className="ml-auto">{action}</div>}
       </header>

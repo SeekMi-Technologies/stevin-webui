@@ -17,7 +17,7 @@ import { dayOf } from "@/lib/time"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { CustomizeAdd } from "@/components/customize-add"
 import { DemoCustomMcpDialog } from "@/pages/mcps"
-import { CustomizeNav, demoCustomizeCounts, scrollToAvailableWhenReady } from "@/components/customize"
+import { CustomizeNav, scrollToAvailableWhenReady } from "@/components/customize"
 import { navigate } from "@/lib/router"
 import { FilesEditor, LiveSkillsPage, type Ref } from "@/pages/skills-live"
 import { skillDisplayTitle, skillIconKind, type SkillIconKind } from "@/lib/skills"
@@ -59,7 +59,6 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
   const mineRows = tools.rows.filter((s) => s.section === "mine")
   const othersRows = tools.rows.filter((s) => s.section === "others")
   const [expanded, setExpanded] = useState({ team: false, mine: false, others: false })
-  const navCounts = demoCustomizeCounts("skills", items.length)
   // A save writes into the skill itself too (the shell's breadcrumb and ⌘K read the same list).
   const save = (id: string, patch: Partial<Skill>) => {
     const source = seed.find((x) => x.id === id)
@@ -98,7 +97,7 @@ function DemoSkillsPage({ sub }: { sub?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar primary={<CustomizeNav current="skills" counts={navCounts} />}>
+      <ListToolbar primary={<CustomizeNav current="skills" />}>
         <ListIcons>
           {(teamRows.length > 0 || mineRows.length > 0 || tools.searching) && <>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />

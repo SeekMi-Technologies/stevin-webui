@@ -17,7 +17,7 @@ import { integrations as seed, mcpCatalog, mcpInstalled, type Integration } from
 import { lang, tr } from "@/i18n"
 import { CustomizeAdd } from "@/components/customize-add"
 import { DemoCustomMcpDialog } from "@/pages/mcps"
-import { CustomizeNav, demoCustomizeCounts, scrollToAvailableWhenReady } from "@/components/customize"
+import { CustomizeNav, scrollToAvailableWhenReady } from "@/components/customize"
 import { navigate } from "@/lib/router"
 import { BRAND_ICONS } from "@/components/brand-icon"
 import { PluginDescription } from "@/components/plugin-description"
@@ -117,12 +117,11 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
   const connected = tools.rows.filter(yours)
   const available = tools.rows.filter((i) => !yours(i))
   const [expanded, setExpanded] = useState({ connected: false, available: false })
-  const navCounts = demoCustomizeCounts("integrations", items.length)
   if (shown) return <><IntegrationDetail i={shown} onConnected={() => { set(shown.id, "connected"); toast.success(tr("{0} 已连接", [shown.name])) }} onConnect={() => isBuiltin(shown) ? set(shown.id, "connected") : setConnecting(shown)} onDisconnect={() => isBuiltin(shown) ? set(shown.id, "off") : setDisconnecting(shown)} />{dialogs}</>
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar primary={<CustomizeNav current="integrations" counts={navCounts} />}>
+      <ListToolbar primary={<CustomizeNav current="integrations" />}>
         {items.length > 0 && (
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />

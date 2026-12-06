@@ -9,7 +9,7 @@ import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
 import { LiveCustomMcpDialog } from "@/pages/mcps-live"
-import { CustomizeNav, scrollToAvailableWhenReady, useCustomizeCounts } from "@/components/customize"
+import { CustomizeNav, scrollToAvailableWhenReady } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
@@ -117,7 +117,6 @@ function LiveSkillList() {
   const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${s.section === "others" ? s.owner : ""}`, byName((s: Row) => s.title || s.name))
   const sectionRows = (section: Section) => tools.rows.filter((s) => s.section === section)
   const [expanded, setExpanded] = React.useState({ team: false, mine: false, others: false })
-  const counts = useCustomizeCounts()
   const toggle = useMutation({
     mutationFn: (s: SkillRow) => api(`${skillApi(s)}/enabled`, { method: "PUT", body: { enabled: !s.enabled } }),
     onSuccess: (_, s) => toast.success(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
@@ -161,7 +160,7 @@ function LiveSkillList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data} primary={<CustomizeNav current="skills" counts={counts.counts} loading={counts.loading} />}>
+      <ListToolbar primary={<CustomizeNav current="skills" />}>
         <ListIcons>
           {(!data || allRows.length > 0) && <>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
