@@ -339,7 +339,7 @@ export function SidebarSessions({
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
-                        className="h-8 rounded-lg px-2.5 pr-8 text-sm font-normal text-text-secondary hover:bg-sidebar-accent/50 hover:text-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-foreground data-active:hover:bg-sidebar-accent"
+                        className="h-8 rounded-lg px-2.5 pr-2.5 text-sm font-normal text-text-secondary transition-[padding,background-color,color] hover:bg-sidebar-accent/50 hover:text-foreground group-hover/menu-item:pr-8 group-focus-within/menu-item:pr-8 group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:pr-8 data-active:bg-sidebar-accent data-active:font-medium data-active:text-foreground data-active:hover:bg-sidebar-accent [&>span:last-child]:text-clip"
                       >
                         <a
                           href={href}
@@ -359,7 +359,11 @@ export function SidebarSessions({
                             {title}
                           </span>
                           {isAppChannel(channel) && (
-                            <SessionChannelIcon channel={channel} monochrome />
+                            <SessionChannelIcon
+                              channel={channel}
+                              monochrome
+                              className="size-3 text-muted-foreground/60"
+                            />
                           )}
                         </a>
                       </SidebarMenuButton>
