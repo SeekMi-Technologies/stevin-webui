@@ -13,7 +13,10 @@ import {
 } from "lucide-react"
 
 import { intent } from "@/components/page-table"
-import { RenameSessionDialog } from "@/components/session-elements"
+import {
+  RenameSessionDialog,
+  SessionChannelIcon,
+} from "@/components/session-elements"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   DropdownMenu,
@@ -45,6 +48,7 @@ import {
   getSessionTitle,
   isSessionArchived,
   isSessionPinned,
+  parseSessionChannel,
   renameDemoSession,
   sessionKindLabel,
   subscribeDemoSessions,
@@ -352,6 +356,10 @@ export function SidebarSessions({
                           <span className="block min-w-0 flex-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]">
                             {title}
                           </span>
+                          <SessionChannelIcon
+                            channel={parseSessionChannel(s.session_id)}
+                            className="transition-opacity group-hover/menu-item:opacity-0 group-focus-within/menu-item:opacity-0 group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:opacity-0"
+                          />
                         </a>
                       </SidebarMenuButton>
                       <DropdownMenu>

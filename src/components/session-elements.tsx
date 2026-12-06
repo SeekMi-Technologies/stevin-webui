@@ -11,8 +11,10 @@ import {
   Globe,
   LoaderCircle,
   Lock,
+  MessageSquare,
   Paperclip,
   Pencil,
+  Phone,
   RotateCw,
   Search,
   ThumbsDown,
@@ -21,6 +23,7 @@ import {
   Wrench,
 } from "lucide-react"
 
+import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
 import { Markdown } from "@/components/markdown"
 import { Button } from "@/components/ui/button"
 import {
@@ -56,6 +59,8 @@ import {
   TraceTitle,
 } from "@/components/ui/trace"
 import { When } from "@/components/when"
+import feishuLogo from "@/assets/providers/feishu.png"
+import slackLogo from "@/assets/providers/slack.png"
 import { lang, tr } from "@/i18n"
 import {
   buildSessionInspector,
@@ -93,6 +98,42 @@ function stepIcon(kind: SessionToolStep["icon"]) {
     default:
       return <Wrench className="size-3.5" />
   }
+}
+
+export function SessionChannelIcon({
+  channel,
+  className,
+}: {
+  channel: SessionChannel
+  className?: string
+}) {
+  const label = sessionChannelLabel(channel)
+
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "inline-flex size-3.5 shrink-0 items-center justify-center [&>img]:size-full [&>img]:object-contain [&>svg]:size-full",
+        className
+      )}
+    >
+      {channel === "slack" ? (
+        <img src={slackLogo} alt="" />
+      ) : channel === "feishu" ? (
+        <img src={feishuLogo} alt="" />
+      ) : channel === "whatsapp" ? (
+        <BrandIcon icon={BRAND_ICONS.whatsapp} className="text-[#25D366]" />
+      ) : channel === "web" ? (
+        <Globe className="text-muted-foreground" />
+      ) : channel === "phone" ? (
+        <Phone className="text-muted-foreground" />
+      ) : (
+        <MessageSquare className="text-muted-foreground" />
+      )}
+    </span>
+  )
 }
 
 export function ReasoningTrace({
@@ -793,7 +834,11 @@ export function SessionInspectorPanel({
             {tr("类型|对话")}
           </span>
           <span className="min-w-0 truncate text-right text-foreground">
-            {sessionKindLabel(kind)} · {sessionChannelLabel(channel)}
+            {sessionKindLabel(kind)} ·{" "}
+            <span className="inline-flex items-center gap-1">
+              <SessionChannelIcon channel={channel} className="size-3.5" />
+              {sessionChannelLabel(channel)}
+            </span>
           </span>
 
           <span className="shrink-0 whitespace-nowrap text-muted-foreground">
