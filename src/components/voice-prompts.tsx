@@ -5,7 +5,7 @@
 // someone else's answers 409, and the form reloads the newer text.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, Copy, FileText, LockKeyhole, Maximize2, Monitor, Pencil, Phone, Plus, X } from "lucide-react"
+import { Check, Copy, FileText, LockKeyhole, Maximize2, Monitor, Phone, Plus, X } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
@@ -23,8 +23,11 @@ import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { useSession } from "@/session"
 
-import { SettingRow, SETTING_ROWS } from "@/components/settings"
+import { SettingRow, SETTING_BADGE, SETTING_BUTTON, SETTING_ICON_BUTTON, SETTING_ROWS, SETTING_TOKENS } from "@/components/settings"
 import { FieldGroup } from "@/components/ui/field"
+import { cn } from "@/lib/utils"
+
+const PROMPT_BADGE = cn(SETTING_BADGE, "bg-info-soft/55")
 
 type Audience = "internal" | "external"
 
@@ -90,26 +93,32 @@ export function VoicePrompts() {
   const head: Head = (action) => <>
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-base font-medium">{tr("语音提示词")}</h3>
-        <p className="text-xs text-muted-foreground">{tr("对整个工作区生效，保存后应用于新通话。")}</p>
+        <h3 className="text-base font-semibold tracking-[-0.01em]">{tr("语音提示词")}</h3>
+        <p className="text-xs leading-5 text-muted-foreground">{tr("对整个工作区生效，保存后应用于新通话。")}</p>
       </div>
       {action}
     </div>
-    <fieldset className="mb-2 min-w-0">
+    <fieldset className="mb-1 min-w-0">
       <legend className="mb-2 text-xs font-medium text-muted-foreground">{tr("通话场景")}</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {AUDIENCES.map(({ value, label, description, icon: Icon }) => <label key={value} className="relative min-w-0 cursor-pointer">
-          <input type="radio" name={groupName} value={value} checked={audience === value} onChange={() => setAudience(value)} className="peer sr-only" />
-          <span className="flex h-full items-center gap-3 rounded-md border px-3 py-2.5 hover:bg-muted/50 peer-checked:border-foreground/35 peer-checked:bg-sidebar peer-focus-visible:ring-1 peer-focus-visible:ring-info-border">
-            <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-sm font-medium">{tr(label)}</span><span className="text-xs text-muted-foreground">{tr(description)}</span></span>
-            <Check aria-hidden="true" className={`size-4 shrink-0 ${audience === value ? "" : "invisible"}`} />
-          </span>
-        </label>)}
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        {AUDIENCES.map(({ value, label, description, icon: Icon }) => {
+          const selected = audience === value
+          return <label key={value} className="relative min-w-0 cursor-pointer">
+            <input type="radio" name={groupName} value={value} checked={selected} onChange={() => setAudience(value)} className="peer sr-only" />
+            <span className={cn(
+              "flex h-full items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors peer-focus-visible:ring-1 peer-focus-visible:ring-info-border",
+              selected ? "border-info-border/30 bg-info-soft/55 hover:bg-info-soft/65" : "border-border bg-transparent hover:bg-foreground/[0.04]",
+            )}>
+              <Icon aria-hidden="true" className={`size-4 shrink-0 ${selected ? "text-info" : "text-muted-foreground"}`} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-sm font-medium">{tr(label)}</span><span className="text-xs leading-5 text-muted-foreground">{tr(description)}</span></span>
+              <Check aria-hidden="true" className={`size-4 shrink-0 text-info ${selected ? "" : "invisible"}`} />
+            </span>
+          </label>
+        })}
       </div>
     </fieldset>
   </>
-  return <section className="flex flex-col gap-3"><PromptEditor key={audience} audience={audience} head={head} /></section>
+  return <section className="flex flex-col gap-2.5"><PromptEditor key={audience} audience={audience} head={head} /></section>
 }
 
 type Head = (action: React.ReactNode) => React.ReactNode
@@ -117,7 +126,7 @@ type Head = (action: React.ReactNode) => React.ReactNode
 function PromptEditor({ audience, head }: { audience: Audience; head: Head }) {
   const view = useQuery({ queryKey: ["voice-prompt", audience], queryFn: () => api<PromptView>(`/api/voice/prompts/${audience}`) })
   if (view.error && !view.data) {
-    return <>{head(null)}<div className="flex items-center gap-3 py-4 text-sm"><span className="text-destructive">{errorText(view.error)}</span><Button variant="secondary" onClick={() => void view.refetch()}>{tr("重试")}</Button></div></>
+    return <>{head(null)}<div className="flex items-center gap-3 py-4 text-sm"><span className="text-destructive">{errorText(view.error)}</span><Button variant="secondary" className={SETTING_BUTTON} onClick={() => void view.refetch()}>{tr("重试")}</Button></div></>
   }
   if (!view.data) return <>{head(null)}<div className="flex justify-center py-8" aria-busy="true"><Spinner /></div></>
   // A new revision remounts the form (fresh draft) — also what a 409 refetch produces.
@@ -132,19 +141,19 @@ function PromptDialogContent({ title, description, children, actions, fillBody =
   return <DialogContent showCloseButton={false}
     // The field being edited takes the focus on open, else the text itself (not ✕, which would show its ring).
     onOpenAutoFocus={(e) => { e.preventDefault(); const box = e.currentTarget as HTMLElement; (box.querySelector<HTMLElement>("textarea, input") ?? box.querySelector<HTMLElement>("[data-prompt-body]") ?? box).focus() }}
-    className="flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
-    <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
-      <DialogTitle className="shrink-0 text-base font-medium">{title}</DialogTitle>
+    className={cn("flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
+    <div className="flex h-12 shrink-0 items-center gap-3 pr-3 pl-6">
+      <DialogTitle className="shrink-0 text-base font-semibold">{title}</DialogTitle>
       <DialogDescription className="min-w-0 truncate text-xs text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
-      <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto shrink-0" disabled={pending} aria-label={tr("关闭")}><X /></Button></DialogClose>
+      <DialogClose asChild><Button variant="ghost" size="icon" className={cn(SETTING_ICON_BUTTON, "ml-auto shrink-0")} disabled={pending} aria-label={tr("关闭")}><X /></Button></DialogClose>
     </div>
-    {fillBody ? <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 pb-5 text-sm leading-6 max-sm:px-4">{children}</div>
+    {fillBody ? <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 text-sm leading-6 max-sm:px-4">{children}</div>
       // Text that scrolls sits in a frame, so it ends at the frame's edge and not at the buttons.
-      : <ScrollBox className="mx-6 min-h-0 flex-1 rounded-xl border has-[[data-prompt-body]:focus-visible]:border-info-border max-sm:mx-4">
+      : <ScrollBox className="mx-6 min-h-0 flex-1 rounded-xl border border-border has-[[data-prompt-body]:focus-visible]:border-info-border max-sm:mx-4">
         {/* Focusable, so the keyboard scrolls text that has nothing else to focus. */}
         <div tabIndex={0} aria-label={title} data-prompt-body className="p-4 text-sm leading-6 outline-none">{children}</div>
       </ScrollBox>}
-    <div className="flex shrink-0 items-center justify-end gap-2 px-6 py-4 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
+    <div className="flex shrink-0 items-center justify-end gap-2 px-6 pt-3 pb-4 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
       {actions ?? <DialogClose asChild><Button variant="secondary">{tr("关闭")}</Button></DialogClose>}
     </div>
   </DialogContent>
@@ -162,8 +171,8 @@ function Excerpt({ children, onOverflow }: { children: React.ReactNode; onOverfl
     observer.observe(node)
     return () => observer.disconnect()
   }, [children, onOverflow])
-  return <div className="rounded-md bg-sidebar px-3 py-2.5">
-    <div ref={excerpt} className="line-clamp-2 whitespace-pre-wrap text-sm leading-6 text-foreground/80 [overflow-wrap:anywhere]">{children}</div>
+  return <div className="rounded-xl bg-secondary px-3.5 py-2.5">
+    <div ref={excerpt} className="line-clamp-2 whitespace-pre-wrap text-sm leading-5 text-foreground [overflow-wrap:anywhere]">{children}</div>
   </div>
 }
 
@@ -186,19 +195,19 @@ function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, cus
   const editLabel = tr("编辑{0}", [label])
   const fullLabel = tr("查看全文")
   return <Dialog open={editing} onOpenChange={(open) => { if (pending) return; if (open) setBuffer(value); setEditing(open) }}>
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 py-2.5!">
       <PromptSettingRow label={label} description={hint}>
-        {custom && <Badge variant="secondary">{tr("自定义")}</Badge>}
+        {custom && <Badge variant="info" className={PROMPT_BADGE}>{tr("自定义")}</Badge>}
         <div className="flex items-center gap-1">
           {/* The whole text, read-only, when the two lines under the row cut it short. */}
           {excerpt && more && <Dialog>
-            <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={fullLabel} className="text-muted-foreground hover:text-foreground"><Maximize2 /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{fullLabel}</TooltipContent></Tooltip>
+            <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={fullLabel} className={SETTING_ICON_BUTTON}><Maximize2 /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{fullLabel}</TooltipContent></Tooltip>
             <PromptDialogContent title={label} description={tr("只读预览，关闭后返回原位置。")}><div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{excerpt}</div></PromptDialogContent>
           </Dialog>}
-          <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={editLabel} className="text-muted-foreground hover:text-foreground"><Pencil /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{editLabel}</TooltipContent></Tooltip>
+          <DialogTrigger asChild><Button type="button" variant="secondary" className={SETTING_BUTTON}>{tr("更改")}</Button></DialogTrigger>
         </div>
       </PromptSettingRow>
-      {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-md bg-sidebar px-3 py-2.5 text-sm leading-6 text-muted-foreground">{tr("尚未添加规则")}</p>}
+      {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-sm leading-5 text-muted-foreground">{tr("尚未添加规则")}</p>}
     </div>
     <PromptDialogContent title={editLabel} description={hint} fillBody={fillBody} pending={pending} actions={<>
       {renderNote?.(buffer)}
@@ -216,7 +225,7 @@ function PromptTextSetting({ value, defaultValue, onSave, pending, label = tr("�
     onSave={(text) => onSave(text === defaultValue ? "" : text)}
     custom={!isDefault}
     excerpt={effective || undefined}
-    renderEditor={(text, setText) => <Textarea autoFocus aria-label={label} value={text} maxLength={8000} disabled={pending} onChange={(event) => setText(event.target.value)} spellCheck={false} rows={8} className="min-h-40 flex-1 resize-none overscroll-contain px-3 py-2.5 text-sm leading-6" />}
+    renderEditor={(text, setText) => <Textarea autoFocus aria-label={label} value={text} maxLength={8000} disabled={pending} onChange={(event) => setText(event.target.value)} spellCheck={false} rows={8} className="min-h-40 flex-1 resize-none overscroll-contain rounded-xl border-transparent bg-secondary px-3.5 py-2.5 text-sm leading-6 text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0" />}
     renderNote={(text) => <span className="mr-auto text-xs tabular-nums text-muted-foreground max-sm:w-full">{text.length.toLocaleString()} / 8,000</span>}
     renderActions={(text, setText) => hasDefault && <Button variant="ghost" disabled={pending || text === defaultValue} onClick={() => setText(defaultValue)}>{tr("使用平台默认")}</Button>}
   />
@@ -246,7 +255,7 @@ function HandoffSetting({ value, defaults, owner, pending, onSave }: { value: Ha
       {!draft.handoff_editable && <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{defaults}</p>}
       {draft.handoff_rules.map((rule, index) => (
         <div key={index} className="flex items-center gap-2">
-          <Input aria-label={label + ` ${index + 1}`} maxLength={1000} value={rule} onChange={(event) => setDraft({ ...draft, handoff_rules: draft.handoff_rules.map((item, position) => position === index ? event.target.value : item) })} placeholder={tr("什么时候把这件事交给后端")} className="text-xs" />
+          <Input aria-label={label + ` ${index + 1}`} maxLength={1000} value={rule} onChange={(event) => setDraft({ ...draft, handoff_rules: draft.handoff_rules.map((item, position) => position === index ? event.target.value : item) })} placeholder={tr("什么时候把这件事交给后端")} />
           <Button variant="ghost" size="icon-sm" aria-label={tr("删除这条规则")} onClick={() => setDraft({ ...draft, handoff_rules: draft.handoff_rules.filter((_, position) => position !== index) })}><X /></Button>
         </div>
       ))}
@@ -294,10 +303,10 @@ function PromptForm({ audience, head, view, reload }: { audience: Audience; head
       <PromptTextSetting label={tr("后端规则")} hint={tr("交给后台处理任务时遵循的工作区规则。")} value={draft.backend_rules} defaultValue="" hasDefault={false} pending={save.isPending} onSave={(backend_rules) => save.mutateAsync({ backend_rules })} />
       <div><Dialog>
         <PromptSettingRow label={tr("平台规则")} description={tr("通话中始终遵循的基础规则，由平台维护。") }>
-          <DialogTrigger asChild><Button variant="secondary"><LockKeyhole />{tr("查看规则")}</Button></DialogTrigger>
+          <DialogTrigger asChild><Button variant="secondary" className={SETTING_BUTTON}><LockKeyhole />{tr("查看规则")}</Button></DialogTrigger>
         </PromptSettingRow>
         <PromptDialogContent title={tr("平台规则")} description={`${audienceLabel(audience)} · ${tr("只读")}`}>
-          <div className="divide-y">
+          <div className="divide-y divide-border">
             {LOCKED_LABELS.filter(([key]) => view.locked[key]).map(([key, label]) => <section key={key} className="space-y-2 py-4 first:pt-0 last:pb-0"><h4 className="font-medium">{label}</h4><p className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{view.locked[key]}</p></section>)}
           </div>
         </PromptDialogContent>
@@ -321,12 +330,12 @@ function Preview({ audience, onReset, resetDisabled }: { audience: Audience; onR
   })
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); setCopied(false) }}>
-      <DialogTrigger asChild><Button variant="secondary" className="shrink-0"><FileText />{tr("预览完整提示词")}</Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant="secondary" className={cn(SETTING_BUTTON, "shrink-0")}><FileText />{tr("预览完整提示词")}</Button></DialogTrigger>
       <PromptDialogContent title={tr("预览完整提示词")} description={`${audienceLabel(audience)} · ${tr("已保存版本")}`}
         actions={<>
           <AlertDialog>
             <AlertDialogTrigger asChild><Button variant="ghost" disabled={resetDisabled}>{tr("恢复默认")}</Button></AlertDialogTrigger>
-            <AlertDialogContent>
+            <AlertDialogContent className={SETTING_TOKENS}>
               <AlertDialogHeader>
                 <AlertDialogTitle>{tr("将「{0}」的全部语音提示词恢复为平台默认？", [audienceLabel(audience)])}</AlertDialogTitle>
                 <AlertDialogDescription>{tr("恢复后对新通话生效。「{0}」不受影响。", [audienceLabel(audience === "internal" ? "external" : "internal")])}</AlertDialogDescription>
@@ -341,7 +350,7 @@ function Preview({ audience, onReset, resetDisabled }: { audience: Audience; onR
         </>}>
         <div aria-busy={q.isPending}>
           {q.isPending ? <div className="flex justify-center p-4"><Spinner /></div>
-            : q.error ? <div className="flex items-center justify-between gap-3"><p className="text-xs text-destructive">{errorText(q.error)}</p><Button variant="secondary" onClick={() => void q.refetch()}>{tr("重试")}</Button></div>
+            : q.error ? <div className="flex items-center justify-between gap-3"><p className="text-xs text-destructive">{errorText(q.error)}</p><Button variant="secondary" className={SETTING_BUTTON} onClick={() => void q.refetch()}>{tr("重试")}</Button></div>
             : <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{q.data?.instructions}</div>}
         </div>
       </PromptDialogContent>

@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/detail"
+import { SETTING_BADGE, SETTING_BUTTON, SETTING_PRIMARY_BUTTON } from "@/components/settings"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { byModel, daily, demoPlans } from "@/data"
@@ -23,6 +24,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 const config = { credits: { label: "Credits", color: "var(--chart-1)" } } satisfies ChartConfig
 const included = 10000
+const USAGE_CARD = "border border-border bg-transparent py-4"
+const PLAN_BADGE = cn(SETTING_BADGE, "bg-info-soft/55")
 
 // A part of 套餐 or 用量与限额, as a second-level page draws its parts: the heading on the page
 // (a quiet note at its right), what it holds on a pale block under it.
@@ -30,10 +33,10 @@ function Part({ title, note, className, children }: { title: string; note?: stri
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <div className="flex min-h-6 items-center justify-between gap-3">
-        <h4 className="text-sm font-medium">{title}</h4>
+        <h4 className="text-base font-semibold">{title}</h4>
         {note && <span className="text-xs text-muted-foreground tabular-nums">{note}</span>}
       </div>
-      <Panel className={cn("py-4", className)}>{children}</Panel>
+      <Panel className={cn(USAGE_CARD, className)}>{children}</Panel>
     </section>
   )
 }
@@ -61,6 +64,37 @@ function DailyChart({ days }: { days: { date: string; credits: number }[] }) {
         <Bar isAnimationActive={false} dataKey="credits" fill="var(--color-credits)" radius={[2, 2, 0, 0]} maxBarSize={18} />
       </BarChart>
     </ChartContainer>
+  )
+}
+
+function ModelBreakdown({ rows }: { rows: { id: string; label: string; credits: number; share: number }[] }) {
+  const [expanded, setExpanded] = React.useState(false)
+  const visible = expanded ? rows : rows.slice(0, 5)
+  const hidden = rows.length - 5
+  return (
+    <div className="flex flex-col">
+      <div className="divide-y divide-border">
+        {visible.map((m) => (
+          <div key={m.id} className="flex items-center gap-4 py-2.5">
+            <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={m.label}>{m.label}</span>
+            <div className="hidden w-32 shrink-0 sm:block">
+              <Progress aria-label={tr("模型 {0} 用量占比", [m.label])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
+            </div>
+            <div className="flex shrink-0 items-baseline justify-end gap-3 tabular-nums">
+              <span className="text-sm text-foreground">{m.credits.toLocaleString()}</span>
+              <span className="w-9 text-right text-xs text-muted-foreground">{Math.round(m.share)}%</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      {hidden > 0 && (
+        <div className="border-t border-border pt-2.5 pb-1">
+          <Button variant="secondary" className={SETTING_BUTTON} onClick={() => setExpanded((v) => !v)}>
+            {expanded ? tr("收起") : tr("显示全部 {0} 个模型", [rows.length])}
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -184,7 +218,7 @@ function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingRetu
         <Clock className="size-4 shrink-0 text-warning" aria-hidden="true" />
         <span>{tr("付款仍在处理中，页面会自动继续检测。")}</span>
       </span>
-      <Button variant="outline" size="sm" className="h-7 gap-1.5 border-warning/35 bg-background/85 text-xs font-medium text-foreground hover:bg-background" onClick={onRetry}>
+      <Button variant="outline" className="h-7 gap-1.5 rounded-lg border-warning/35 bg-background/85 px-2.5 text-sm font-normal text-foreground hover:bg-background" onClick={onRetry}>
         <RefreshCw className="size-3.5" aria-hidden="true" />
         {tr("重新检测")}
       </Button>
@@ -221,8 +255,8 @@ function LiveUsage() {
   return (
     <div className="flex flex-col gap-6">
       {banner}
-      <Panel className="flex flex-col gap-3 py-4">
-        <PanelHead action={<span className="text-xs text-muted-foreground">{day(u.period_start)} – {day(u.period_end)}</span>}>{tr("本计费周期")}<Badge variant="info">{planLabel(u.plan_name)}</Badge></PanelHead>
+      <Panel className={cn(USAGE_CARD, "flex flex-col gap-3")}>
+        <PanelHead action={<span className="text-xs text-muted-foreground">{day(u.period_start)} – {day(u.period_end)}</span>}>{tr("本计费周期")}<Badge variant="info" className={PLAN_BADGE}>{planLabel(u.plan_name)}</Badge></PanelHead>
           <div className="flex items-baseline justify-between">
             <span className="text-sm">{tr("已含额度")}</span>
             <span className="text-sm tabular-nums">{u.used_credits.toLocaleString()} / {u.included_credits.toLocaleString()} credits</span>
@@ -230,7 +264,7 @@ function LiveUsage() {
           <Progress aria-label={tr("已含额度")} value={Math.min(100, pct)} className={cn(pct >= 100 ? "[&_[data-slot=progress-indicator]]:bg-destructive" : pct >= 80 ? "[&_[data-slot=progress-indicator]]:bg-warning" : "[&_[data-slot=progress-indicator]]:bg-info-border")} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">{tr("已用 {0}% · {1}重置", [pct, day(u.period_end)])}{u.pricing_pending ? ` · ${tr("{0} 次运行正在计价", [u.pricing_pending])}` : ""}</p>
-            <Button variant="outline" size="sm" onClick={() => openSettings("plan")}>{tr("更换套餐")}</Button>
+            <Button variant="secondary" className={SETTING_BUTTON} onClick={() => openSettings("plan")}>{tr("更换套餐")}</Button>
           </div>
           {pct >= 100 && <p className="text-xs text-destructive">{tr("本期额度已用完，新的任务会被拒绝，直到升级或下个周期。")}</p>}
       </Panel>
@@ -238,16 +272,8 @@ function LiveUsage() {
         <Part title={tr("本期每日用量")} note={tr("今日消耗 {0} 额度", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])}>
           <DailyChart days={days} />
         </Part>
-        {u.by_model.length > 0 && <Part title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="flex flex-col gap-4">
-          {u.by_model.map((m) => (
-            <div key={m.model} className="flex flex-col gap-1.5">
-              <div className="flex justify-between text-sm">
-                <span>{named(m.model)}</span>
-                <span className="text-muted-foreground tabular-nums">{m.credits.toLocaleString()} · {Math.round(m.share)}%</span>
-              </div>
-              <Progress aria-label={tr("模型 {0} 用量占比", [named(m.model)])} value={m.share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
-            </div>
-          ))}
+        {u.by_model.length > 0 && <Part title={tr("按模型分解")} note={top ? `${named(top.model)} ${Math.round(top.share)}%` : undefined} className="py-1.5">
+          <ModelBreakdown rows={u.by_model.map((m) => ({ id: m.model, label: named(m.model), credits: m.credits, share: m.share }))} />
         </Part>}
       </div>
     </div>
@@ -290,11 +316,11 @@ function LivePlan() {
   return (
     <div className="flex flex-col gap-6">
       {banner}
-      <Panel className="flex flex-col gap-1 py-4">
+      <Panel className={cn(USAGE_CARD, "flex flex-col gap-1")}>
         <PanelHead action={<>
-            {billing && currentPlans?.manageable && <Button variant="outline" size="sm" disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
-        </>}>{planLabel(u.plan_name)}<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
+            {billing && currentPlans?.manageable && <Button variant="secondary" className={SETTING_BUTTON} disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
+        </>}>{planLabel(u.plan_name)}<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
+        <p className="text-xs text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
         {currentPlans?.scheduled_plan && currentPlans.scheduled_effective_at && (
           <p className="text-xs text-muted-foreground">{tr("将于 {0} 切换为 {1}", [day(currentPlans.scheduled_effective_at), planLabel(currentPlans.scheduled_plan)])}</p>
         )}
@@ -302,9 +328,9 @@ function LivePlan() {
       {!currentPlans && (plans.error
         ? <p className="text-sm text-destructive">{errorText(plans.error)}</p>
         : plans.isFetching ? <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>
-        : <Button className="self-start" variant="outline" size="sm" onClick={() => void refetchPlans()}>{tr("立即重试")}</Button>)}
+        : <Button variant="secondary" className={cn("self-start", SETTING_BUTTON)} onClick={() => void refetchPlans()}>{tr("立即重试")}</Button>)}
       {currentPlans && currentPlans.plans.length > 0 && <div className="flex flex-col gap-2">
-        <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
+        <h4 className="flex min-h-6 items-center text-base font-semibold">{tr("全部套餐")}</h4>
         <PlanCards
           plans={currentPlans.plans}
           onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name, waitForPlan: p.state === "upgrade", returnToPlans: p.state === "downgrade" }) : undefined}
@@ -320,10 +346,10 @@ function PlanCards({ plans, onPick, disabled }: { plans: Plans["plans"]; onPick?
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {plans.map((p) => (
-        <Panel key={p.name} className={cn("flex flex-col gap-1 py-4", p.state === "current" && "ring-1 ring-info-border ring-inset")}>
-          <PanelHead>{planLabel(p.name)}{p.state === "current" && <Badge variant="secondary">{tr("当前套餐")}</Badge>}</PanelHead>
-          <span className="text-sm text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
-          {onPick && p.action && <Button size="sm" className="mt-2" variant={p.state === "upgrade" ? "default" : "outline"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
+        <Panel key={p.name} className={cn(USAGE_CARD, "flex flex-col gap-1", p.state === "current" && "border-info-border/60")}>
+          <PanelHead>{planLabel(p.name)}{p.state === "current" && <Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge>}</PanelHead>
+          <span className="text-xs text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
+          {onPick && p.action && <Button className={cn("mt-2 self-start", p.state === "upgrade" ? SETTING_PRIMARY_BUTTON : SETTING_BUTTON)} variant={p.state === "upgrade" ? "default" : "secondary"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
         </Panel>
       ))}
     </div>
@@ -341,8 +367,8 @@ function DemoUsage() {
   const todayCredits = days[days.length - 1]?.credits ?? 0
   return (
     <div className="flex flex-col gap-6">
-      <Panel className="flex flex-col gap-3 py-4">
-        <PanelHead action={<span className="text-xs text-muted-foreground">{tr("10月1日 – 10月31日")}</span>}>{tr("本计费周期")}<Badge variant="info">{tr("Pro 套餐")}</Badge></PanelHead>
+      <Panel className={cn(USAGE_CARD, "flex flex-col gap-3")}>
+        <PanelHead action={<span className="text-xs text-muted-foreground">{tr("10月1日 – 10月31日")}</span>}>{tr("本计费周期")}<Badge variant="info" className={PLAN_BADGE}>{tr("Pro 套餐")}</Badge></PanelHead>
           <div className="flex items-baseline justify-between">
             <span className="text-sm">{tr("已含额度")}</span>
             <span className="text-sm tabular-nums">{used.toLocaleString()} / {included.toLocaleString()} credits</span>
@@ -350,7 +376,7 @@ function DemoUsage() {
           <Progress aria-label={tr("已含额度")} value={pct} className="[&_[data-slot=progress-indicator]]:bg-info-border" />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">{tr("已用 {0}% · 11月1日重置", [pct])}</p>
-            <Button variant="outline" size="sm" onClick={() => openSettings("plan")}>{tr("更换套餐")}</Button>
+            <Button variant="secondary" className={SETTING_BUTTON} onClick={() => openSettings("plan")}>{tr("更换套餐")}</Button>
           </div>
       </Panel>
 
@@ -358,19 +384,8 @@ function DemoUsage() {
         <Part title={tr("本期每日用量")} note={tr("今日消耗 {0} 额度", [todayCredits.toLocaleString()])}>
           <DailyChart days={days} />
         </Part>
-        <Part title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="flex flex-col gap-4">
-            {models.map((m) => {
-              const share = used ? Math.round((m.credits / used) * 100) : 0
-              return (
-                <div key={m.model} className="flex flex-col gap-1.5">
-                  <div className="flex justify-between text-sm">
-                    <span className="font-mono text-xs">{m.model}</span>
-                    <span className="text-muted-foreground tabular-nums">{m.credits.toLocaleString()} · {share}%</span>
-                  </div>
-                  <Progress aria-label={tr("模型 {0} 用量占比", [m.model])} value={share} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-chart-1" />
-                </div>
-              )
-            })}
+        <Part title={tr("按模型分解")} note={`${topModel.model} ${topModelShare}%`} className="py-1.5">
+          <ModelBreakdown rows={models.map((m) => ({ id: m.model, label: m.model, credits: m.credits, share: used ? (m.credits / used) * 100 : 0 }))} />
         </Part>
       </div>
 
@@ -381,17 +396,17 @@ function DemoUsage() {
 function DemoPlan() {
   return (
     <div className="flex flex-col gap-6">
-      <Panel className="flex flex-col gap-1 py-4">
+      <Panel className={cn(USAGE_CARD, "flex flex-col gap-1")}>
         <PanelHead action={
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="outline" size="sm">{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
-              <Button size="sm" onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
+              <Button variant="secondary" className={SETTING_BUTTON}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
+              <Button className={SETTING_PRIMARY_BUTTON} onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
             </div>
-        }>Pro<Badge variant="secondary">{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-sm text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
+        }>Pro<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
+        <p className="text-xs text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
       </Panel>
       <div className="flex flex-col gap-2">
-        <h4 className="flex min-h-6 items-center text-sm font-medium">{tr("全部套餐")}</h4>
+        <h4 className="flex min-h-6 items-center text-base font-semibold">{tr("全部套餐")}</h4>
         <PlanCards plans={demoPlans} onPick={() => toast(tr("升级在支付页完成"))} />
       </div>
     </div>

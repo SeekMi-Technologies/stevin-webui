@@ -1,6 +1,6 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { IconTip, InlineEmpty, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
+import { IconTip, InlineEmpty, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, CircleHelp, History, ListFilter, Lock, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -144,13 +144,14 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableRow className="h-12 hover:bg-transparent has-aria-expanded:bg-transparent">
         <TableCell className="pl-0! font-medium text-foreground max-sm:pb-0!">
           <div className="flex min-w-0 items-center gap-1">
-            <Button id={`permission-trigger-${g.id}`} variant="ghost" className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left whitespace-normal aria-expanded:bg-transparent hover:bg-muted/50" aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
-              <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} /><span>{g.title}</span><span className="text-sm font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+            <Button id={`permission-trigger-${g.id}`} variant="ghost" className={cn(LIST_SECTION_TOGGLE, "whitespace-normal")} aria-expanded={open} aria-controls={`permission-group-${g.id}`} onClick={onToggle}>
+              <span>{g.title}</span><span className="text-xs font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+              <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
             </Button>
             {g.hint && <HelpTip size="icon-xs" label={tr("关于「{0}」", [g.title])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">{g.hint}</HelpTip>}
           </div>
         </TableCell>
-        {ROLES.map((r) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center text-muted-foreground tabular-nums", hover === r && "bg-muted/40")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
+        {ROLES.map((r) => <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("text-center text-muted-foreground tabular-nums", hover === r && "bg-foreground/[0.03]")}>{rows.filter((x) => allowed(x.v[r])).length}/{rows.length}</TableCell>)}
       </TableRow>
       </TableBody>
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
@@ -175,7 +176,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
             const locked = r === "owner"
             const name = `${ROLE_LABEL[r]} · ${row.label}`
             return (
-              <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("px-1 text-center leading-5 max-sm:px-0!", (dirtyRoles.includes(r) || hover === r) && "bg-muted/40")}>
+              <TableCell key={r} onMouseEnter={() => onHover(r)} onMouseLeave={() => onHover(null)} className={cn("px-1 text-center leading-5 max-sm:px-0!", (dirtyRoles.includes(r) || hover === r) && "bg-foreground/[0.03]")}>
                 {row.scoped ? (
                   locked ? <span className="inline-flex h-6 items-center text-xs text-muted-foreground max-sm:text-[11px]">{VALUE_LABEL.label(row, row.v[r])}</span> : (
                     <span className="relative inline-flex max-w-full">
@@ -239,10 +240,10 @@ function PermissionsSkeleton() {
           </div>
           {groupWidths.map((width, i) => (
             <div key={i} className="grid min-h-[52.5px] grid-cols-[40%_repeat(4,minmax(0,1fr))] items-center max-sm:h-auto max-sm:grid-cols-4">
-              <div className="flex min-w-0 items-center gap-2 max-sm:col-span-4 max-sm:min-h-11 max-sm:pt-2 max-sm:pb-0">
-                <Skeleton className="size-4 shrink-0 rounded-sm" />
+              <div className="flex min-w-0 items-center gap-2.5 max-sm:col-span-4 max-sm:min-h-11 max-sm:pt-2 max-sm:pb-0">
                 <Skeleton className={cn("h-3.5", width)} />
-                <Skeleton className="h-3 w-4 shrink-0" />
+                <Skeleton className="h-3 w-3 shrink-0" />
+                <Skeleton className="size-4 shrink-0 rounded-sm" />
               </div>
               {ROLES.map((role) => (
                 <div key={role} className="flex min-h-9 items-center justify-center">
@@ -453,7 +454,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
             </div>
           </HelpTip>
           <IconTip label={tr("最近的改动")}>
-            <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="aria-expanded:bg-muted">
+            <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="aria-expanded:bg-foreground/10">
               <History />
             </Button>
           </IconTip>
@@ -463,7 +464,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       <Collapsible open={auditOpen} className="data-[state=closed]:hidden">
         <CollapsibleContent>
           {/* Drawn as the table below it: the same pale block, a 40-tall title row, 40-tall lines. */}
-          <div className="overflow-hidden rounded-xl bg-panel">
+          <div className="overflow-hidden rounded-xl border border-border bg-transparent">
             <div className="flex h-10 items-center px-4 text-sm font-medium">
               {tr("最近的改动")}
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>

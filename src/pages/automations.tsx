@@ -130,7 +130,7 @@ function TriggerRow({ d, set, onRemove }: { d: TriggerDraft; set: (p: Partial<Tr
     </ButtonGroup>
   </>
   return (
-    <Item className="flex-nowrap items-start rounded-xl bg-panel px-4 py-3">
+    <Item className="flex-nowrap items-start rounded-xl border border-border bg-transparent px-4 py-3">
       <ItemMedia variant="icon" className="mt-1 size-5 [&_svg]:size-4! [&_svg]:text-muted-foreground"><kind.icon /></ItemMedia>
       <ItemContent className="min-w-0 gap-2.5">
         {d.trigger === "schedule" ? <>
@@ -255,7 +255,7 @@ function AutomationForm({ d, set, strict, owner, onEnabled, head }: { d: Draft; 
       </Section>
       <Section title={tr("可用工具")} hint={tr("已选 {0} 个", [d.tools.length])}>
           <p className="-mt-2 text-sm text-muted-foreground">{tr("选择此自动化可使用的插件和 MCP 工具。未选择的工具不会被调用。")}</p>
-          <div className="overflow-hidden rounded-xl bg-panel text-sm">
+          <div className="overflow-hidden rounded-xl border border-border bg-transparent text-sm">
             <InputGroup className="rounded-none border-0 border-b bg-transparent shadow-none has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-transparent">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索插件和 MCP…")} aria-label={tr("搜索插件和 MCP")} />

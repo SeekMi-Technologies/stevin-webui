@@ -432,7 +432,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <CollapsibleContent>
               <CardContent className="flex flex-col gap-1 pt-0 pb-3">
                 {todo.map((s, i) => (
-                  <Item key={s.key} variant="outline" size="sm" asChild className="hover:bg-accent/60">
+                  <Item key={s.key} variant="outline" size="sm" asChild className="hover:bg-foreground/[0.04]">
                     <a href={s.href ?? "#account"} onClick={s.settings ? (e) => { e.preventDefault(); openSettings(s.settings) } : undefined}>
                       <ItemMedia>
                         <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground tabular-nums">{done.length + i + 1}</span>
@@ -772,7 +772,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="f-goal">{tr("想让 Stevin 做什么？")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 bg-sidebar dark:bg-sidebar" placeholder={tr("具体说明目标、范围和结果输出位置。Stevin 将在后台执行，涉及敏感操作时会先暂停并请求你的审批。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
+                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 rounded-xl border-transparent bg-secondary text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0" placeholder={tr("具体说明目标、范围和结果输出位置。Stevin 将在后台执行，涉及敏感操作时会先暂停并请求你的审批。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
                 {goalMissing && <FieldError>{tr("请先描述要做什么。")}</FieldError>}
               </Field>
               {/* Core runs a console task on the org's task model as the signed-in person, with no

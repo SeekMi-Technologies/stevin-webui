@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronDown, CircleArrowUp, CircleHelp, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, Mic, Monitor, Moon, PanelLeft, Plug, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -32,10 +32,10 @@ import { automationsListQuery, libraryListQuery } from "@/lib/page-queries"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
-import { CUSTOMIZE_IDS } from "@/components/customize"
+import { CUSTOMIZE, CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-import { useHasDetailHead, DetailSkeleton } from "@/components/detail"
+import { useHasDetailHead, DetailSkeleton, DetailTabs } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
 import { ListSkeleton, intent } from "@/components/page-table"
@@ -52,19 +52,26 @@ const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeopleP
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
 const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
 
+const TEAM_LABEL = tr("团队")
+const TEAM_TABS = [
+  { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
+  { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
+] as const
+
 const NAV = [
   {
     id: "workspace", label: tr("工作区"), icon: LayoutGrid,
     items: [
       { id: "activity", label: tr("活动"), icon: Inbox, page: ActivityPage },
       { id: "live", label: tr("实时对话"), icon: Mic, page: LivePage },
+      ...TEAM_TABS,
       { id: "automations", label: tr("自动化"), icon: Zap, page: AutomationsPage },
       { id: "library", label: tr("资料库"), icon: Folder, page: LibraryPage },
     ],
   },
   {
-    // 技能, 插件 and MCP are one sidebar entry, 自定义: one address,
-    // /customize, with the list in ?tab= and an open record in &details=.
+    // 技能, 插件 and MCP are one sidebar entry, 探索: one address,
+    // /explore, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
       { id: "integrations", label: tr("插件"), icon: Plug, page: IntegrationsPage },
@@ -72,23 +79,21 @@ const NAV = [
       { id: "mcps", label: tr("MCP|列表"), icon: Wrench, page: McpsPage },
     ],
   },
-  {
-    id: "org", label: tr("工作区"), icon: Building2,
-    items: [
-      { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
-      { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
-    ],
-  },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
-// The sidebar: every page, but 插件 / 技能 / MCP as the one 自定义 entry (opening 插件).
+// The sidebar groups 插件 / 技能 / MCP under 探索 and 成员 / 权限 under 团队.
 // The sidebar's icons: plain outlines, a little larger and lighter than the 16px ones elsewhere.
 // Collapsed to icons, the 32px button keeps them centred.
 const NAV_ICON = "[&_svg]:size-[18px] group-data-[collapsible=icon]:p-[7px]!"
 
 type SidebarItem = { id: string; label: string; icon: typeof Plug; href?: string }
 const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
-  .flatMap((i): SidebarItem[] => (i.id === "integrations" ? [{ id: "customize", label: tr("自定义|页面"), icon: Plug, href: "integrations" }] : CUSTOMIZE_IDS.includes(i.id) ? [] : [i]))
+  .flatMap((item): SidebarItem[] => {
+    if (item.id === "integrations") return [{ id: "customize", label: EXPLORE_LABEL, icon: Plug }]
+    if (item.id === "people") return [{ id: "team", label: TEAM_LABEL, icon: Users }]
+    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions") return []
+    return [item]
+  })
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
@@ -190,7 +195,7 @@ function usePathRoute() {
 }
 
 // Compact row density using the app's standard text-sm / text-xs type scale.
-const MENU_ROW = "h-8 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
+const MENU_ROW = "h-7 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
 
 // What a page's list reads from core, asked for as soon as the pointer or the focus reaches its
 // sidebar entry, so the list is usually there by the click.
@@ -202,11 +207,25 @@ const LISTS: Record<string, Parameters<typeof warm>[0][]> = isLiveAuth ? {
 const warmList = (id: string) => LISTS[id]?.forEach(warm)
 
 // The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
-// 自定义 opens the first of 插件 / 技能 / MCP they can reach, and hides when they reach none.
+// Each grouped entry opens its first visible page and hides when none are visible.
 function useSidebar_() {
   const { visible } = useSession()
   const firstCustomize = CUSTOMIZE_IDS.find(visible)
-  return SIDEBAR.flatMap((i) => i.id === "customize" ? (firstCustomize ? [{ ...i, href: firstCustomize }] : []) : visible(i.id) ? [i] : [])
+  const firstTeam = TEAM_TABS.find(({ id }) => visible(id))
+  return SIDEBAR.flatMap((item) => {
+    if (item.id === "customize") return firstCustomize ? [{ ...item, href: firstCustomize }] : []
+    if (item.id === "team") return firstTeam ? [{ ...item, href: firstTeam.id }] : []
+    return visible(item.id) ? [item] : []
+  })
+}
+
+function GroupedListTabs({ value, team }: { value: string; team: boolean }) {
+  const { visible } = useSession()
+  const tabs = (team ? TEAM_TABS : CUSTOMIZE).filter(({ id }) => visible(id))
+  if (tabs.length <= 1) return null
+  return (
+    <DetailTabs value={value} onValueChange={navigate} tabs={tabs} label={team ? TEAM_LABEL : EXPLORE_LABEL} variant="plain" activationMode="manual" />
+  )
 }
 
 // Sign out of this device: core ends the session and clears its cookie, then sign-in. If core
@@ -273,13 +292,18 @@ function AppSidebar({ route }: { route: string }) {
         <SidebarGroup className="px-2 pt-1">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
-              {sidebar.map((i) => (
-                <SidebarMenuItem key={i.id}>
-                  <SidebarMenuButton asChild isActive={i.id === "customize" ? CUSTOMIZE_IDS.includes(route) : route === i.id} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
-                    <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {sidebar.map((i) => {
+                const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
+                  : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
+                  : route === i.id
+                return (
+                  <SidebarMenuItem key={i.id}>
+                    <SidebarMenuButton asChild isActive={active} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
+                      <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -294,7 +318,7 @@ function AppSidebar({ route }: { route: string }) {
                 <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
                   <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-[13px] font-medium text-foreground">{displayName}</span>
+                    <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
                     {planName && (
                       <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                         <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
@@ -305,7 +329,7 @@ function AppSidebar({ route }: { route: string }) {
                   <span className="sr-only">{tr("账号")}</span>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="w-56 p-1">
+              <DropdownMenuContent side="top" align="start" className="w-56">
                 <DropdownMenuLabel className="flex min-w-0 items-center px-2 py-1.5 font-normal">
                   {me.user.email && <span className="min-w-0 truncate text-sm font-medium text-foreground" title={me.user.email}>{me.user.email}</span>}
                   {role && (
@@ -331,34 +355,42 @@ function AppSidebar({ route }: { route: string }) {
                 <DropdownMenuItem onSelect={() => openSettings()} className={MENU_ROW}><Settings /><span>{tr("设置")}</span><DropdownMenuShortcut>⇧⌘,</DropdownMenuShortcut></DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><Sun />{tr("外观")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="p-1">
+                  <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
-                      <DropdownMenuRadioItem value="light" className="h-8 text-sm"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="dark" className="h-8 text-sm"><Moon />{tr("深色")}</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="system" className="h-8 text-sm"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="light" className="h-7 text-sm"><Sun />{tr("浅色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="dark" className="h-7 text-sm"><Moon />{tr("深色")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="system" className="h-7 text-sm"><Monitor />{tr("跟随系统")}</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><Globe />{tr("语言")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="p-1">
+                  <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
-                      <DropdownMenuRadioItem value="zh" className="h-8 text-sm">中文</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="en" className="h-8 text-sm">English</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="zh" className="h-7 text-sm">中文</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="en" className="h-7 text-sm">English</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={MENU_ROW}><CircleHelp />{tr("获取帮助")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-56 p-1">
-                    <DropdownMenuItem asChild className="items-start gap-2 px-2 py-1.5 text-sm">
-                      <a href="mailto:support@stevinhq.com">
-                        <Mail className="mt-0.5 size-4" />
-                        <span className="flex min-w-0 flex-col">
-                          <span className="leading-snug">{tr("联系支持")}</span>
-                          <span className="text-xs leading-snug text-muted-foreground">support@stevinhq.com</span>
-                        </span>
-                      </a>
+                  <DropdownMenuSubContent className="w-60">
+                    <DropdownMenuItem
+                      className={MENU_ROW}
+                      onSelect={() => {
+                        void (async () => {
+                          try {
+                            await navigator.clipboard.writeText("support@stevinhq.com")
+                            toast.success(tr("已复制"))
+                          } catch {
+                            toast.error(tr("复制失败，请重试"))
+                          }
+                        })()
+                      }}
+                    >
+                      <Mail />
+                      <span className="flex-1 truncate">support@stevinhq.com</span>
+                      <Copy className="size-3.5 text-muted-foreground" />
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className={MENU_ROW}>
                       <a href="https://manual.stevinhq.com/" target="_blank" rel="noopener noreferrer">
@@ -393,7 +425,7 @@ function PageGate({ id, label, children }: { id: string; label: string; children
   return visible(id) ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
 
-// /customize with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
+// /explore with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
 // entry opens. With none, 插件's own no-access page answers.
 function CustomizeRedirect() {
   const { visible } = useSession()
@@ -437,6 +469,7 @@ export default function App() {
   // A page's record may be more than one segment (a skill is /skills/<publisher>/<name>).
   const [base, ...rest] = route.split("/")
   const sub = rest.join("/") || undefined
+  const teamTab = TEAM_TABS.find(({ id }) => id === base)
   useEffect(() => {
     let label: string
     if (section) label = tr("设置")
@@ -445,13 +478,15 @@ export default function App() {
     else if (base === "error") label = STATUS.error.label
     else {
       const page = ALL.find((item) => item.id === base)
-      label = !page ? STATUS.notfound.label : !sub && CUSTOMIZE_IDS.includes(base) ? tr("自定义|页面") : page.label
+      label = !page ? STATUS.notfound.label
+        : teamTab ? TEAM_LABEL
+        : !sub && CUSTOMIZE_IDS.includes(base) ? EXPLORE_LABEL : page.label
     }
     document.title = `${label} - Stevin`
-  }, [base, sub, online, section])
+  }, [base, sub, online, section, teamTab])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
-  if (base === "customize") return <SessionGate><CustomizeRedirect /></SessionGate>
+  if (base === "explore") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)
@@ -499,7 +534,7 @@ export default function App() {
                   // head right under it; until that head is drawn the bar holds a hidden one.
                   <>
                     <nav aria-label={tr("面包屑")} className="flex min-w-0">
-                      <a href={returnPath(pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-xl hover:bg-accent">
+                      <a href={returnPath(pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 text-xl hover:bg-foreground/[0.08]">
                         <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
                         <span className="truncate">{cur.label}</span>
                       </a>
@@ -507,7 +542,7 @@ export default function App() {
                     {!hasDetailHead && <h1 className="sr-only">{detail}</h1>}
                   </>
                 ) : (
-                  <h1 className="shrink-0 text-xl font-semibold">{CUSTOMIZE_IDS.includes(cur.id) ? tr("自定义|页面") : cur.label}</h1>
+                  <h1 className="shrink-0 text-xl font-semibold">{teamTab ? TEAM_LABEL : CUSTOMIZE_IDS.includes(cur.id) ? EXPLORE_LABEL : cur.label}</h1>
                 )}
                 <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
                 <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
@@ -519,7 +554,16 @@ export default function App() {
                 starts level with the sidebar's 搜索. */}
             <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
               {!online && !status && <OfflineBanner />}
-              {status ? <status.page /> : <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}><Page key={cur.id} sub={detail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>}
+              {status ? <status.page /> : (
+                <PageGate id={cur.id} label={cur.label}>
+                  {!detail && (teamTab || CUSTOMIZE_IDS.includes(cur.id)) && <GroupedListTabs value={cur.id} team={!!teamTab} />}
+                  <ErrorBoundary at={route}>
+                    <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
+                      <Page key={cur.id} sub={detail ? sub : undefined} />
+                    </Suspense>
+                  </ErrorBoundary>
+                </PageGate>
+              )}
             </div>
           </ScrollArea>
         </SidebarInset>
