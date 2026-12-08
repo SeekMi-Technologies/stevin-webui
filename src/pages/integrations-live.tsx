@@ -10,7 +10,7 @@ import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
 import { LiveCustomMcpDialog } from "@/pages/mcps-live"
-import { CustomizeNav, scrollToAvailableWhenReady, useCustomizeCounts } from "@/components/customize"
+import { scrollToAvailableWhenReady } from "@/components/customize"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
@@ -215,7 +215,6 @@ function LiveIntegrationList() {
   const tools = useListTools(items, (p) => `${p.title} ${p.description} ${p.info?.account ?? ""} ${p.info?.workspace ?? ""}`, byName((p: Provider) => p.title))
   const connected = tools.rows.filter(yours)
   const available = tools.rows.filter((p) => !yours(p))
-  const counts = useCustomizeCounts()
   const [expanded, setExpanded] = React.useState({ connected: false, available: false })
   useListed("integrations", tools.rows.map((p) => urlOf(`integrations/${p.id}`)))
   const write = can("integrations:write")
@@ -225,7 +224,7 @@ function LiveIntegrationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data} primary={<CustomizeNav current="integrations" counts={counts.counts} loading={counts.loading} />}>
+      <ListToolbar>
         {(!list.data || connected.length > 0 || available.length > 0 || tools.searching) && (
           <ListIcons>
             <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
