@@ -35,7 +35,7 @@ import { DAY_LABEL, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
-import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { buildRule, githubTriggerEvents, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { triggerText, triggersSummary } from "@/lib/trigger-copy"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
@@ -443,13 +443,13 @@ const toCore = (d: Draft): CoreTrigger =>
     : d.type === "github" ? { type: "github", repo: d.repo.trim(), event: d.event.trim(), ...(d.action.trim() ? { action: d.action.trim() } : {}) }
     : d.type === "feishu_base" ? { ...d.extra, type: "feishu_base", base: d.base.trim(), table: d.table.trim(), watched_field: d.watched_field.trim() }
     : { type: "custom" }
-const GITHUB_EVENTS = ["push", "pull_request", "issues", "issue_comment", "release", "workflow_run"]
 const DEFAULT_MODEL = "__default__"
 
 function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const queries = useQueryClient()
   const zone = zoneFor(useSession().me)
-  const access = useQuery({ ...automationsListQuery, enabled: !initial })
+  const access = useQuery(automationsListQuery)
+  const githubEvents = githubTriggerEvents(access.data?.github_app_events)
   const models: ModelAccess | undefined = initial ?? access.data
   const mcps = useQuery({ queryKey: ["automations", "mcp-options"], queryFn: () => api<{ resources: McpOption[]; builtin_tools?: BuiltinOption[] }>("/api/automations/mcp-options") })
   const [title, setTitle] = React.useState(initial?.title ?? "")
@@ -540,13 +540,13 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Plus data-icon="inline-start" />{tr("添加触发")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, blankSchedule(zone)])}><CalendarClock />{tr("按时间")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "github", repo: "", event: "issues", action: "" }])}><GitBranch />GitHub</DropdownMenuItem>
+                <DropdownMenuItem disabled={access.isPending} onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "github", repo: "", event: githubEvents.includes("issues") ? "issues" : githubEvents[0] ?? "", action: "" }])}><GitBranch />GitHub</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "feishu_base", base: "", table: "", watched_field: "", extra: {} }])}><Table2 />{tr("多维表格")}</DropdownMenuItem>
                 {!hasCustom && <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "custom" }])}><Webhook />Webhook</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           }>
-          {triggers.map((t) => <TriggerEditor key={t.key} t={t} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
+          {triggers.map((t) => <TriggerEditor key={t.key} t={t} githubEvents={githubEvents} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
           {!triggers.length && <Panel className="py-6 text-center text-muted-foreground">{tr("还没有触发条件。")}</Panel>}
         </Section>
         {hasCustom && <Field>
@@ -559,7 +559,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   )
 }
 
-function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: Partial<Draft>) => void; onRemove: () => void }) {
+function TriggerEditor({ t, githubEvents, onChange, onRemove }: { t: Draft; githubEvents: readonly string[]; onChange: (patch: Partial<Draft>) => void; onRemove: () => void }) {
   const Icon = KIND_ICON[t.type] ?? Zap
   const repos = useQuery({ queryKey: ["automations", "github-repos"], queryFn: () => api<{ repos: string[] | { full_name: string }[]; error?: string }>("/api/automations/github-repos"), enabled: t.type === "github", staleTime: 300_000 })
   const repoNames = (repos.data?.repos ?? []).map((r) => typeof r === "string" ? r : r.full_name)
@@ -589,7 +589,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
         </Field>
         <Field>
           <FieldLabel>{tr("事件")}</FieldLabel>
-          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} className="w-full" options={[...new Set([...GITHUB_EVENTS, t.event].filter(Boolean))].map((e) => ({ value: e, label: e }))} />
+          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} className="w-full" options={[...new Set([...githubEvents, t.event].filter(Boolean))].map((e) => ({ value: e, label: e }))} />
         </Field>
         <Field className="sm:col-span-3">
           <FieldLabel htmlFor={`g-act-${t.key}`}>{tr("动作")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>

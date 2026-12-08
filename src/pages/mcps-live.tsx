@@ -26,7 +26,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
-import { ACCESS, mcpNameFromUrl, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
+import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, managedToolSelection, mcpNameFromUrl, mcpNote, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
@@ -65,8 +65,8 @@ function LiveMcpList() {
   // directory, where they can be installed again or forgotten for good.
   const registered = useQuery(mcpsCatalogQuery("custom"))
   const known = new Map([...(catalog.data?.entries ?? []), ...(registered.data?.entries ?? [])].map((e) => [e.resource_id, e]))
-  type Row = { id: string; title: string; summary: string; source: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
-  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true }))
+  type Row = { id: string; title: string; summary: string; source: string; managedBy?: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
+  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, managedBy: r.managed_by, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true }))
   const ids = new Set(mine.map((r) => r.id))
   const available = (entries: Iterable<CatalogEntry>): Row[] => [...entries]
     .filter((e) => !ids.has(e.resource_id) && e.status === "not_installed")
@@ -142,12 +142,12 @@ function LiveMcpList() {
               const issue = (s.tone === "bad" || s.tone === "warn") && (r.detail || s.label)
               const source = SOURCE_LABEL[r.source] ?? r.source
               const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
-              const meta = r.source === "custom" && host ? `${source} · ${host}` : source
+              const meta = r.managedBy ? managedMcpLabel(r.managedBy) : r.source === "custom" && host ? `${source} · ${host}` : source
               return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} {...stated(s, meta, issue)}
                 onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
                 menu={<RowMenu items={[
                   { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
-                  ...(write ? ["separator" as const, { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : []),
+                  ...(write && !r.managedBy ? ["separator" as const, { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : []),
                 ]} />} />
             })}
           </ListSection>}
@@ -212,7 +212,6 @@ function UninstallDialog({ title, open, onOpenChange, onConfirm }: { title?: str
 }
 
 // 添加自定义 MCP: registered and installed in one act (POST /api/resources/custom).
-const IDENT = /^[a-z0-9-]{1,24}$/
 export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = true, onBrowseAvailable }: { open: boolean; onOpenChange: (v: boolean) => void; navigateOnSuccess?: boolean; onBrowseAvailable?: () => void }) {
   const queries = useQueryClient()
   const [id, setId] = React.useState("")
@@ -220,21 +219,30 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
   const [desc, setDesc] = React.useState("")
   const [url, setUrl] = React.useState("")
   const [auth, setAuth] = React.useState("auto")
-  const i = (manualName ? id : mcpNameFromUrl(url)).trim(), u = url.trim()
-  const idBad = !!i && !IDENT.test(i)
-  const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
+  const nameInput = manualName ? id : mcpNameFromUrl(url)
+  const i = normalizeMcpName(nameInput), u = url.trim()
+  const idBad = !!i && !VALID_MCP_NAME.test(i)
+  const urlBad = !!u && !/^https:\/\//i.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
+  const [managedConflict, setManagedConflict] = React.useState<ReturnType<typeof managedMcpUrlConflict>>(null)
   // Closing with something written asks first, as leaving an automation's editor does.
   const guard = useNavigationGuard()
-  const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
+  const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto"); setManagedConflict(null) } onOpenChange(v) }
   const close = (toAvailable = false) => {
     guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
     guard.request(() => { reset(false); if (toAvailable) (onBrowseAvailable ?? scrollToAvailable)() })
   }
   const register = useMutation({
-    mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
+    mutationFn: (allowManagedUrl: boolean) => api<{ resource_id: string }>("/api/resources/custom", {
+      method: "POST",
+      body: { name: i, url: u, summary: desc.trim(), auth, ...(allowManagedUrl && { allow_managed_url: true }) },
+    }),
     onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
-    onError: (e) => toast.error(errorText(e)),
+    onError: (e) => {
+      const conflict = e instanceof ApiError ? managedMcpUrlConflict(e.status, e.detail) : null
+      if (conflict) setManagedConflict(conflict)
+      else toast.error(errorText(e))
+    },
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
   return (
@@ -249,16 +257,27 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
           </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
-          <Field data-invalid={urlBad || undefined}>
+          <Field data-invalid={urlBad || !!managedConflict || undefined}>
             <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} aria-describedby={urlBad ? "m-url-error" : undefined} className="font-mono" />
-            {urlBad ? <FieldError id="m-url-error" className="text-xs">{tr("要以 https:// 开头的完整地址。")}</FieldError> : <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>}
+            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => { setUrl(e.target.value); setManagedConflict(null) }} disabled={register.isPending} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || !!managedConflict || undefined} aria-describedby={urlBad || managedConflict ? "m-url-error" : undefined} className="font-mono" />
+            {urlBad ? <FieldError id="m-url-error" className="text-xs">{tr("要以 https:// 开头的完整地址。")}</FieldError> : managedConflict
+              ? <FieldError id="m-url-error" className="text-xs">
+                {managedConflict.message}{" "}
+                <a className="underline" href={urlOf(managedConflict.route)} onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                  e.preventDefault()
+                  reset(false)
+                  navigate(managedConflict.route)
+                }}>{tr("前往插件管理")}</a>
+                <span className="mt-1 block">{tr("如需使用不同的凭据，可以继续添加独立连接。")}</span>
+              </FieldError>
+              : <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>}
           </Field>
           <Field data-invalid={idBad || undefined}>
             <FieldLabel htmlFor="m-id">{tr("名称")}</FieldLabel>
-            <Input id="m-id" value={i} onChange={(e) => { const value = e.target.value; setId(value); setManualName(!!value) }} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} aria-describedby={idBad ? "m-id-error" : undefined} className="font-mono" />
+            <Input id="m-id" value={nameInput} onChange={(e) => { const value = e.target.value; setId(value); setManualName(!!value) }} placeholder="linear" spellCheck={false} aria-invalid={idBad || undefined} aria-describedby={idBad ? "m-id-error" : undefined} className="font-mono" />
             <div className="flex items-baseline justify-between gap-3">
-              {idBad ? <FieldError id="m-id-error" className="text-xs">{tr("只能用小写字母、数字和 -。")}</FieldError> : <FieldDescription>{tr("按地址自动填好，可以改。显示在 MCP 列表里，也是每个工具名的前缀；小写字母、数字和 -。")}</FieldDescription>}
+              {idBad ? <FieldError id="m-id-error" className="text-xs">{tr("名称需为 1–24 个字母、数字或连字符，并以字母或数字开头。")}</FieldError> : <FieldDescription>{tr("按地址自动填好，可以改。显示在 MCP 列表里，也是每个工具名的前缀；小写字母、数字和 -。")}</FieldDescription>}
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{i.length}/24</span>
             </div>
           </Field>
@@ -288,7 +307,9 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
         <Alert><Info /><AlertDescription>{tr("请仅接入受信任的第三方服务器。Stevin 无法控制其提供的工具范围，也无法保证这些工具不会变更。")}</AlertDescription></Alert>
         <DialogFooter>
           <Button variant="secondary" onClick={() => close()}>{tr("取消")}</Button>
-          <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
+          <Button disabled={!ready || register.isPending} onClick={() => register.mutate(!!managedConflict)}>
+            {managedConflict ? tr("单独添加") : tr("注册并安装")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -354,6 +375,23 @@ function LiveMcp({ id }: { id: string }) {
   )
   if (!m) return <DetailSkeleton />
   const s = mcpState(m.status, m.connected)
+  const plugin = managedMcpPlugin(m.managed_by)
+  if (m.managed_by && plugin) return (
+    <div className="flex flex-col gap-8">
+      <DetailHead
+        media={<LogoImg src={m.logo} size="lg" fallback={<Server />} />}
+        title={m.title}
+        meta={managedMcpLabel(m.managed_by)}
+        status={{ tone: s.tone, label: s.label }}
+        actions={<Button asChild><a href={urlOf(plugin.route)} onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          navigate(plugin.route)
+        }}>{plugin.label}<ArrowRight data-icon="inline-end" /></a></Button>}
+      />
+      {m.detail && <p className="text-sm text-muted-foreground">{m.detail}</p>}
+    </div>
+  )
   const enabled = m.status !== "disabled"
   const install = () => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })
   const headMoreItems = write && m.installed ? <>
@@ -511,18 +549,20 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
 
 // The review approves an EXACT set of tools: every change saves the whole set, optimistic, and
 // is put back if core refuses it.
-function ToolReview({ m, editable, onSaved }: { m: McpDetail; editable: boolean; onSaved: () => void }) {
+export function ToolReview({ m, editable, onSaved, managedReviewPath }: { m: McpDetail; editable: boolean; onSaved: () => void; managedReviewPath?: string }) {
   const [filter, setFilter] = React.useState("all")
   const [allowed, setAllowed] = React.useState(() => new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name)))
   const [seen, setSeen] = React.useState(m)
-  if (seen !== m) { setSeen(m); setAllowed(new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name))) }
   const save = useMutation({
-    mutationFn: (next: Set<string>) => api<{ status: string; detail: string }>(`${path(m.resource_id)}/tools`, { method: "PUT", body: { tools: [...next] } }),
+    mutationFn: ({ next, acknowledge, dropped }: { next: Set<string>; acknowledge?: string[]; dropped?: string[] }) => api<{ status: string; detail: string }>(managedReviewPath ?? `${path(m.resource_id)}/tools`, {
+      method: "PUT", body: { tools: managedReviewPath ? managedToolSelection(m.tools, next, dropped) : [...next], acknowledge },
+    }),
     onError: (e, _next, before) => { setAllowed(before as Set<string>); toast.error(errorText(e)) },
     onMutate: () => allowed,
     onSettled: onSaved,
   })
-  const apply = (next: Set<string>) => { setAllowed(next); save.mutate(next) }
+  if (seen !== m && !save.isPending) { setSeen(m); setAllowed(new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name))) }
+  const apply = (next: Set<string>, acknowledge?: string[], dropped?: string[]) => { setAllowed(next); save.mutate({ next, acknowledge, dropped }) }
   if (!m.tools.length) return <InlineEmpty>{m.connected ? tr("这个服务器还没有报告任何工具。测试一下连接再看。") : tr("连接账号后，审核并启用需要的工具。")}</InlineEmpty>
   // tools and tool_groups are separate copies in core's answer: match them by name.
   const shown = new Set(m.tools.filter((t) => filter === "all" || (filter === "on") === allowed.has(t.name)).map((t) => t.name))
@@ -547,7 +587,13 @@ function ToolReview({ m, editable, onSaved }: { m: McpDetail; editable: boolean;
           if (!rows.length) return null
           const n = g.tools.filter((t) => allowed.has(t.name)).length
           const mode = n === g.tools.length ? "allow" : n === 0 ? "deny" : "custom"
-          const setMode = (v: string) => apply(v === "allow" ? new Set([...allowed, ...g.tools.map((t) => t.name)]) : new Set([...allowed].filter((x) => !g.tools.some((t) => t.name === x))))
+          const setMode = (v: string) => {
+            if (v === "allow") apply(new Set([...allowed, ...g.tools.filter((t) => !(managedReviewPath && t.changed)).map((t) => t.name)]))
+            else {
+              const group = g.tools.map((t) => t.name)
+              apply(new Set([...allowed].filter((x) => !group.includes(x))), undefined, group)
+            }
+          }
           return (
             <Collapsible key={g.access} defaultOpen={g.access === firstGroup} className="flex min-w-0 flex-col gap-2">
               <div className="flex min-h-10 items-center gap-3">
@@ -568,8 +614,11 @@ function ToolReview({ m, editable, onSaved }: { m: McpDetail; editable: boolean;
                   <div key={t.name} className="grid min-h-12 min-w-0 grid-cols-[12rem_minmax(0,1fr)_auto] items-center gap-4 border-t py-2.5 first:border-t-0 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1">
                     <span className="w-48 shrink-0 truncate max-sm:col-start-1 max-sm:row-start-1 max-sm:w-auto" title={t.name}>{t.label}</span>
                     <span className="min-w-0 truncate text-muted-foreground max-sm:col-start-1 max-sm:row-start-2 max-sm:w-full">{t.description}</span>
-                    <Switch className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" checked={allowed.has(t.name)} disabled={!editable || save.isPending} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
+                    {managedReviewPath && t.changed && !allowed.has(t.name) && editable
+                      ? <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => apply(new Set([...allowed, t.name]), [t.name])}>{tr("重新审核")}</Button>
+                      : <Switch className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" checked={allowed.has(t.name)} disabled={!editable || save.isPending} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
                       onCheckedChange={(v) => { const next = new Set(allowed); if (v) next.add(t.name); else next.delete(t.name); apply(next) }} />
+                    }
                   </div>
                 ))}
                 </Panel>
