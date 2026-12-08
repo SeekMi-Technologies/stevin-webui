@@ -250,6 +250,9 @@ export function ItemList({ children, filler = 0 }: { children: React.ReactNode; 
   </div>
 }
 
+export const LIST_SECTION_HEADER = "mb-2 flex min-h-9 items-center gap-2.5"
+export const LIST_SECTION_TOGGLE = "-ms-[calc(var(--spacing)+1px)] h-auto min-h-9 min-w-0 justify-start gap-2.5 px-1 text-start text-sm font-semibold text-foreground aria-expanded:bg-transparent hover:bg-foreground/[0.04]"
+
 export function ListSection({ id, title, count, action, children }: {
   id?: string
   title: string
@@ -259,8 +262,8 @@ export function ListSection({ id, title, count, action, children }: {
 }) {
   return (
     <section id={id} className="min-w-0">
-      <header className="mb-2 flex min-h-8 items-center gap-2.5">
-        <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
+      <header className={LIST_SECTION_HEADER}>
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
         {action && <div className="ml-auto">{action}</div>}
       </header>
@@ -438,15 +441,13 @@ export const LIST_COUNT = "text-muted-foreground tabular-nums @max-[52rem]:group
 // The bar over a list page: the segmented filter with a count on each segment at the left; at
 // the right: icon buttons (ListSearch, ListFilterMenu, ListSort),
 // then the page's own buttons.
-export function ListToolbar({ tabs, value, onValueChange, children, loading, primary }: {
+export function ListToolbar({ tabs, value, onValueChange, children, loading }: {
   tabs?: { value: string; label: string; count: number }[]
   // While core answers, the counts are left out: a 0 would read as an empty list.
   loading?: boolean
   value?: string
   onValueChange?: (v: string) => void
   children?: React.ReactNode
-  // What stands at the left instead of the segments (自定义's 插件 / 技能 / MCP).
-  primary?: React.ReactNode
 }) {
   // A segment from a stale or hand-edited address that this list does not have: open the first.
   // Not while core answers: the segments it decides are not known yet, and the address must hold.
@@ -461,11 +462,11 @@ export function ListToolbar({ tabs, value, onValueChange, children, loading, pri
       </TabsList>
     </Tabs>
   )
-  if (!primary && !tabs?.length) return children ? <ListActions titleRow>{children}</ListActions> : null
+  if (!tabs?.length) return children ? <ListActions titleRow>{children}</ListActions> : null
   return (
     <div className="@container">
     <div className={LIST_BAR}>
-      {primary ?? (tabs && value !== undefined && onValueChange ? segmentGroup(tabs, value, onValueChange, !!loading) : null)}
+      {value !== undefined && onValueChange && segmentGroup(tabs, value, onValueChange, !!loading)}
       {children && <ListActions>{children}</ListActions>}
     </div>
     </div>
@@ -737,7 +738,7 @@ function EmptyArt() {
   )
 }
 
-export function PageEmpty({ title, description, children, compact, className }: {
+export function PageEmpty({ title, description, children, className }: {
   title?: string
   description: string
   children?: React.ReactNode
@@ -748,7 +749,7 @@ export function PageEmpty({ title, description, children, compact, className }: 
     <Empty className={cn("justify-start border-0 bg-transparent pt-[clamp(4rem,18svh,11rem)]", className)}>
       <EmptyHeader className="max-w-md gap-3">
         <EmptyMedia className="mb-4"><EmptyArt /></EmptyMedia>
-        {title && <EmptyTitle className={cn("font-medium text-foreground", compact ? "text-base" : "text-lg")}>{title}</EmptyTitle>}
+        {title && <EmptyTitle className="text-base font-medium text-foreground">{title}</EmptyTitle>}
         <EmptyDescription className="text-sm">{description}</EmptyDescription>
       </EmptyHeader>
       {children && <EmptyContent className="max-w-md">{children}</EmptyContent>}
@@ -872,7 +873,7 @@ export function TablePager({ paged }: { paged: Paged }) {
 // state at the right; then a second section as the two-column cards of what can be added.
 // Shapes only, as in ListSkeleton: no rules between the rows.
 export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; cards?: number }) {
-  const head = (w: string) => <div className="mb-2 flex min-h-8 items-center gap-3"><Skeleton className={cn("h-3.5", w)} /><Skeleton className="h-3 w-3" /></div>
+  const head = (w: string) => <div className={LIST_SECTION_HEADER}><Skeleton className={cn("h-3.5", w)} /><Skeleton className="h-3 w-3" /></div>
   const NAME = ["w-24", "w-32", "w-20", "w-28"]
   const LINE = ["w-56", "w-40", "w-64", "w-48"]
   return (

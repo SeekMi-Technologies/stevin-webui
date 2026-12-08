@@ -31,7 +31,7 @@ const createToast = (
         <span className="truncate" title={typeof desc === "string" ? desc : undefined}>{desc}</span>
         <button
           type="button"
-          className={cn(ICON_LINK, "shrink-0 text-[13px] rounded-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border")}
+          className={cn(ICON_LINK, "shrink-0 text-xs rounded-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border")}
           onClick={() => { link.onClick(); if (id !== undefined) sonner.dismiss(id) }}
         >
           {link.label}<ArrowRight aria-hidden />

@@ -5,20 +5,20 @@ import { PageEmpty } from "@/components/page-table"
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowDown, Mic, BookOpen, Check, Circle, Headphones, Phone, TriangleAlert, X } from "lucide-react"
+import { ArrowDown, Mic, Check, Circle, Headphones, Phone, TriangleAlert, X } from "lucide-react"
 
-import { HeadMore } from "@/components/detail"
+import { DetailTabs, HeadMore } from "@/components/detail"
 import { VoiceLens } from "@/components/voice-lens"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { CallControls } from "@/components/call-controls"
 import { useDraftGuard } from "@/components/draft-guard"
-import { CALL_LEAVE } from "@/lib/live-text"
+import { TopBar } from "@/components/top-bar"
+import { CALL_LEAVE, LIVE_TABS, type LiveView } from "@/lib/live-text"
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api } from "@/lib/api"
@@ -86,7 +86,7 @@ export function LiveCallPage() {
   const [hifi, setHifiState] = React.useState(() => { try { return localStorage.getItem(HIFI_KEY) === "1" } catch { return false } })
   const setHifi = (on: boolean) => { setHifiState(on); try { localStorage.setItem(HIFI_KEY, on ? "1" : "0") } catch { /* private window */ } }
   const call = useLiveCall({ hifi })
-  const [view, setView] = React.useState("voice")
+  const [view, setView] = React.useState<LiveView>("voice")
   const [secs, setSecs] = React.useState(0)
   const [ended, setEnded] = React.useState<number | null>(null)
   const name = brand(config.data?.assistant_name || "Stevin")
@@ -183,25 +183,24 @@ export function LiveCallPage() {
     </Alert>
   )
   return (
-    <div className={cn("-mb-14 flex h-[calc(100svh-75px-1px)] flex-col gap-3", view === "transcript" && "gap-4")}>
-      <div className="flex shrink-0 items-center gap-2">
-        <Tabs value={view} onValueChange={(v) => { setView(v); setAway(false) }}>
-          <TabsList className="max-sm:group-data-horizontal/tabs:h-10">
-            <TabsTrigger value="voice" aria-label={tr("语音")} aria-controls={undefined}><Mic />{tr("语音")}</TabsTrigger>
-            <TabsTrigger value="transcript" aria-label={tr("逐字稿")} aria-controls={undefined}><BookOpen />{tr("逐字稿")}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="ml-auto">
-          <HeadMore>
-            <DropdownMenuCheckboxItem checked={hifi} disabled={live} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
-            {config.data?.phone_display && <>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
-              <DropdownMenuItem asChild><a href={`tel:${config.data.phone_line}`}><Phone />{config.data.phone_display}</a></DropdownMenuItem>
-            </>}
-          </HeadMore>
-        </div>
-      </div>
+    <div className="-mb-14 flex h-[calc(100svh-75px-1px)] flex-col">
+      <TopBar slot="actions">
+        <HeadMore>
+          <DropdownMenuCheckboxItem checked={hifi} disabled={live} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
+          {config.data?.phone_display && <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
+            <DropdownMenuItem asChild><a href={`tel:${config.data.phone_line}`}><Phone />{config.data.phone_display}</a></DropdownMenuItem>
+          </>}
+        </HeadMore>
+      </TopBar>
+      <DetailTabs
+        value={view}
+        onValueChange={(v) => { setView(v); setAway(false) }}
+        tabs={LIVE_TABS}
+        label={tr("实时对话")}
+        variant="plain"
+      />
       <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden", view === "voice" && !inCall && "pb-[min(12svh,6rem)]")}>
         {view === "voice" ? (
           <div className="flex min-h-0 flex-1 flex-col items-center text-center">
@@ -222,7 +221,7 @@ export function LiveCallPage() {
                     <span className={cn("rounded-full px-2 py-0.5 text-xs", last.who === "stevin" ? "bg-foreground text-background" : "border text-muted-foreground")}>{last.who === "you" ? tr("你") : last.who === "stevin" ? name : tr("系统")}</span>
                     {/* Two lines, anchored at the foot: a long line shows its newest words as they come. */}
                     <div className="flex max-h-16 w-full flex-col justify-end overflow-hidden">
-                      <p className={cn("text-lg leading-8", last.who !== "stevin" && "text-muted-foreground")}>{last.text}</p>
+                      <p className={cn("text-base leading-7", last.who !== "stevin" && "text-muted-foreground")}>{last.text}</p>
                     </div>
                   </div>
                 ) : (

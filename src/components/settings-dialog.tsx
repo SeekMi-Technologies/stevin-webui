@@ -19,7 +19,7 @@ import { closeSettings, openSettings, type SectionId } from "@/lib/settings-rout
 import { MenuSelect } from "@/components/menu-select"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { BAR_INSET } from "@/components/scroll-box"
-import { SETTING_BADGE, SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_PRIMARY_BUTTON, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
+import { SETTING_BADGE, SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -93,7 +93,7 @@ type SettingsData = {
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 export const EditContext = React.createContext<EditSession | null>(null)
-const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 
 // The usage charts are read when their section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
@@ -156,7 +156,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
         className={cn("flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
         <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5">
-          <DialogTitle className="text-[15px] font-semibold">{tr("设置")}</DialogTitle>
+          <DialogTitle className="text-base font-semibold">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon-sm" className={SETTING_ICON_BUTTON} aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
@@ -202,7 +202,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
     <AlertDialog open={!!pending} onOpenChange={(next) => !next && setPending(null)}>
       <AlertDialogContent className={SETTING_TOKENS}>
         <AlertDialogHeader><AlertDialogTitle>{tr("放弃未保存的修改？")}</AlertDialogTitle><AlertDialogDescription>{tr("修改尚未保存。离开后将恢复之前的设置。")}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel className={SETTING_BUTTON}>{tr("继续编辑")}</AlertDialogCancel><AlertDialogAction className={SETTING_PRIMARY_BUTTON} onClick={() => { const action = pending; setPending(null); setActive(null); setDirty(false); action?.() }}>{tr("放弃修改")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>{tr("继续编辑")}</AlertDialogCancel><AlertDialogAction onClick={() => { const action = pending; setPending(null); setActive(null); setDirty(false); action?.() }}>{tr("放弃修改")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     </EditContext.Provider>
@@ -213,8 +213,8 @@ function BlockHead({ title, description, action }: { title: string; description?
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h3>
-        {description && <p className="text-[13px] leading-5 text-muted-foreground">{description}</p>}
+        <h3 className="text-base font-semibold tracking-[-0.01em]">{title}</h3>
+        {description && <p className="text-xs leading-5 text-muted-foreground">{description}</p>}
       </div>
       {action}
     </div>
@@ -314,7 +314,6 @@ function EmailSetting({ value, onSave }: { value: string; onSave: (email: string
             <Input
               id="s-email"
               type="email"
-              className="h-9 text-sm"
               placeholder="name@example.com"
               autoComplete="email"
               autoFocus
@@ -327,8 +326,8 @@ function EmailSetting({ value, onSave }: { value: string; onSave: (email: string
             {error && <FieldError id="s-email-error" className="text-xs">{error}</FieldError>}
           </Field>
           <DialogFooter>
-            <Button type="button" variant="ghost" className={SETTING_GHOST_BUTTON} disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
-            <Button type="submit" className={SETTING_PRIMARY_BUTTON} disabled={!dirty || !valid || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
+            <Button type="submit" disabled={!dirty || !valid || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -380,7 +379,7 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
               <Input
                 id="s-password"
                 type={show ? "text" : "password"}
-                className="h-9 pr-10 text-sm"
+                className="pr-9"
                 autoComplete="new-password"
                 autoFocus
                 disabled={saving}
@@ -393,7 +392,7 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="absolute inset-y-0 right-1 my-auto text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent"
+                className="absolute inset-y-0 right-0.5 my-auto text-muted-foreground hover:bg-transparent hover:text-foreground active:translate-y-0! aria-pressed:text-foreground dark:hover:bg-transparent"
                 aria-label={show ? tr("隐藏密码") : tr("显示密码")}
                 aria-pressed={show}
                 disabled={saving}
@@ -418,8 +417,8 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
             {error && <FieldError id="s-password-error" className="text-xs">{error}</FieldError>}
           </Field>
           <DialogFooter>
-            <Button type="button" variant="ghost" className={SETTING_GHOST_BUTTON} disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
-            <Button type="submit" className={SETTING_PRIMARY_BUTTON} disabled={!allOk || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存密码")}</Button>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>{tr("取消")}</Button>
+            <Button type="submit" disabled={!allOk || saving}>{saving && <Spinner aria-hidden="true" />}{tr("保存密码")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -480,7 +479,7 @@ function ConfirmSetting<T extends string | boolean>({ label, description, hint, 
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent className={SETTING_TOKENS}>
         <AlertDialogHeader><AlertDialogTitle>{tr("确认修改{0}？", [label])}</AlertDialogTitle><AlertDialogDescription>{pending && tr("将「{0}」从「{1}」改为「{2}」。", [label, display(value), display(pending.value)])}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel className={SETTING_BUTTON}>{tr("取消")}</AlertDialogCancel><AlertDialogAction className={SETTING_PRIMARY_BUTTON} onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>{tr("取消")}</AlertDialogCancel><AlertDialogAction onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </>
@@ -665,7 +664,7 @@ function WhatsAppRow() {
   return <SettingRow inline label="WhatsApp" description={pair.data
     ? tr("用你的 WhatsApp 把这 6 位数字发给公司的 WhatsApp 号码。{0} 分钟内有效，只能使用一次。", [Math.max(1, Math.floor(pair.data.ttl_s / 60))])
     : tr("生成配对码，再用你的 WhatsApp 把它发给公司的 WhatsApp 号码。")}>
-    {pair.data && <span className="font-mono text-lg tracking-widest tabular-nums">{pair.data.code}</span>}
+    {pair.data && <span className="font-mono text-xl tracking-widest tabular-nums">{pair.data.code}</span>}
     <Button variant="secondary" className={SETTING_BUTTON} disabled={pair.isPending} onClick={() => pair.mutate()}>{pair.data ? tr("重新生成") : tr("生成配对码")}</Button>
   </SettingRow>
 }
@@ -755,7 +754,7 @@ function LiveQr({ url }: { url: string }) {
         <QRCodeSVG value={url} size={88} marginSize={2} className="shrink-0 rounded-lg border border-border bg-white" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-sm">{tr("实时对话")}</span>
-          <span className="truncate text-[13px] text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
+          <span className="truncate text-xs text-muted-foreground">{url.replace(/^https?:\/\//, "")}</span>
         </div>
         <Button variant="secondary" className={cn(SETTING_BUTTON, "shrink-0")} onClick={() => { void navigator.clipboard?.writeText(url); toast.success(tr("已复制")) }}><Copy />{tr("复制链接")}</Button>
       </div>

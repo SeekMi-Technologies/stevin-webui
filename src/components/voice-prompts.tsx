@@ -23,7 +23,7 @@ import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { useSession } from "@/session"
 
-import { SettingRow, SETTING_BADGE, SETTING_BUTTON, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_PRIMARY_BUTTON, SETTING_ROWS, SETTING_TOKENS } from "@/components/settings"
+import { SettingRow, SETTING_BADGE, SETTING_BUTTON, SETTING_ICON_BUTTON, SETTING_ROWS, SETTING_TOKENS } from "@/components/settings"
 import { FieldGroup } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
 
@@ -93,8 +93,8 @@ export function VoicePrompts() {
   const head: Head = (action) => <>
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-[16px] font-semibold tracking-[-0.01em]">{tr("语音提示词")}</h3>
-        <p className="text-[13px] leading-5 text-muted-foreground">{tr("对整个工作区生效，保存后应用于新通话。")}</p>
+        <h3 className="text-base font-semibold tracking-[-0.01em]">{tr("语音提示词")}</h3>
+        <p className="text-xs leading-5 text-muted-foreground">{tr("对整个工作区生效，保存后应用于新通话。")}</p>
       </div>
       {action}
     </div>
@@ -110,7 +110,7 @@ export function VoicePrompts() {
               selected ? "border-info-border/30 bg-info-soft/55 hover:bg-info-soft/65" : "border-border bg-transparent hover:bg-foreground/[0.04]",
             )}>
               <Icon aria-hidden="true" className={`size-4 shrink-0 ${selected ? "text-info" : "text-muted-foreground"}`} />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-sm font-medium">{tr(label)}</span><span className="text-[13px] leading-5 text-muted-foreground">{tr(description)}</span></span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-sm font-medium">{tr(label)}</span><span className="text-xs leading-5 text-muted-foreground">{tr(description)}</span></span>
               <Check aria-hidden="true" className={`size-4 shrink-0 text-info ${selected ? "" : "invisible"}`} />
             </span>
           </label>
@@ -143,8 +143,8 @@ function PromptDialogContent({ title, description, children, actions, fillBody =
     onOpenAutoFocus={(e) => { e.preventDefault(); const box = e.currentTarget as HTMLElement; (box.querySelector<HTMLElement>("textarea, input") ?? box.querySelector<HTMLElement>("[data-prompt-body]") ?? box).focus() }}
     className={cn("flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
     <div className="flex h-12 shrink-0 items-center gap-3 pr-3 pl-6">
-      <DialogTitle className="shrink-0 text-[15px] font-semibold">{title}</DialogTitle>
-      <DialogDescription className="min-w-0 truncate text-[13px] text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
+      <DialogTitle className="shrink-0 text-base font-semibold">{title}</DialogTitle>
+      <DialogDescription className="min-w-0 truncate text-xs text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
       <DialogClose asChild><Button variant="ghost" size="icon" className={cn(SETTING_ICON_BUTTON, "ml-auto shrink-0")} disabled={pending} aria-label={tr("关闭")}><X /></Button></DialogClose>
     </div>
     {fillBody ? <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 text-sm leading-6 max-sm:px-4">{children}</div>
@@ -154,7 +154,7 @@ function PromptDialogContent({ title, description, children, actions, fillBody =
         <div tabIndex={0} aria-label={title} data-prompt-body className="p-4 text-sm leading-6 outline-none">{children}</div>
       </ScrollBox>}
     <div className="flex shrink-0 items-center justify-end gap-2 px-6 pt-3 pb-4 max-sm:flex-wrap max-sm:px-4 max-sm:[&>button]:flex-1">
-      {actions ?? <DialogClose asChild><Button variant="secondary" className={SETTING_BUTTON}>{tr("关闭")}</Button></DialogClose>}
+      {actions ?? <DialogClose asChild><Button variant="secondary">{tr("关闭")}</Button></DialogClose>}
     </div>
   </DialogContent>
 }
@@ -172,7 +172,7 @@ function Excerpt({ children, onOverflow }: { children: React.ReactNode; onOverfl
     return () => observer.disconnect()
   }, [children, onOverflow])
   return <div className="rounded-xl bg-secondary px-3.5 py-2.5">
-    <div ref={excerpt} className="line-clamp-2 whitespace-pre-wrap text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">{children}</div>
+    <div ref={excerpt} className="line-clamp-2 whitespace-pre-wrap text-sm leading-5 text-foreground [overflow-wrap:anywhere]">{children}</div>
   </div>
 }
 
@@ -207,13 +207,13 @@ function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, cus
           <DialogTrigger asChild><Button type="button" variant="secondary" className={SETTING_BUTTON}>{tr("更改")}</Button></DialogTrigger>
         </div>
       </PromptSettingRow>
-      {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-[13px] leading-5 text-muted-foreground">{tr("尚未添加规则")}</p>}
+      {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-sm leading-5 text-muted-foreground">{tr("尚未添加规则")}</p>}
     </div>
     <PromptDialogContent title={editLabel} description={hint} fillBody={fillBody} pending={pending} actions={<>
       {renderNote?.(buffer)}
       {renderActions?.(buffer, setBuffer)}
-      <Button variant="secondary" className={SETTING_BUTTON} disabled={pending} onClick={() => setEditing(false)}>{tr("取消")}</Button>
-      <Button className={SETTING_PRIMARY_BUTTON} disabled={pending || JSON.stringify(buffer) === JSON.stringify(value)} onClick={() => void onSave(buffer).then(() => setEditing(false), () => undefined)}>{pending && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
+      <Button variant="secondary" disabled={pending} onClick={() => setEditing(false)}>{tr("取消")}</Button>
+      <Button disabled={pending || JSON.stringify(buffer) === JSON.stringify(value)} onClick={() => void onSave(buffer).then(() => setEditing(false), () => undefined)}>{pending && <Spinner aria-hidden="true" />}{tr("保存")}</Button>
     </>}>{renderEditor(buffer, setBuffer)}</PromptDialogContent>
   </Dialog>
 }
@@ -227,7 +227,7 @@ function PromptTextSetting({ value, defaultValue, onSave, pending, label = tr("�
     excerpt={effective || undefined}
     renderEditor={(text, setText) => <Textarea autoFocus aria-label={label} value={text} maxLength={8000} disabled={pending} onChange={(event) => setText(event.target.value)} spellCheck={false} rows={8} className="min-h-40 flex-1 resize-none overscroll-contain rounded-xl border-transparent bg-secondary px-3.5 py-2.5 text-sm leading-6 text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0" />}
     renderNote={(text) => <span className="mr-auto text-xs tabular-nums text-muted-foreground max-sm:w-full">{text.length.toLocaleString()} / 8,000</span>}
-    renderActions={(text, setText) => hasDefault && <Button variant="ghost" className={SETTING_GHOST_BUTTON} disabled={pending || text === defaultValue} onClick={() => setText(defaultValue)}>{tr("使用平台默认")}</Button>}
+    renderActions={(text, setText) => hasDefault && <Button variant="ghost" disabled={pending || text === defaultValue} onClick={() => setText(defaultValue)}>{tr("使用平台默认")}</Button>}
   />
 }
 
@@ -255,11 +255,11 @@ function HandoffSetting({ value, defaults, owner, pending, onSave }: { value: Ha
       {!draft.handoff_editable && <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{defaults}</p>}
       {draft.handoff_rules.map((rule, index) => (
         <div key={index} className="flex items-center gap-2">
-          <Input aria-label={label + ` ${index + 1}`} maxLength={1000} value={rule} onChange={(event) => setDraft({ ...draft, handoff_rules: draft.handoff_rules.map((item, position) => position === index ? event.target.value : item) })} placeholder={tr("什么时候把这件事交给后端")} className={cn(SETTING_INPUT, "text-[13px]")} />
-          <Button variant="ghost" size="icon-sm" className={SETTING_ICON_BUTTON} aria-label={tr("删除这条规则")} onClick={() => setDraft({ ...draft, handoff_rules: draft.handoff_rules.filter((_, position) => position !== index) })}><X /></Button>
+          <Input aria-label={label + ` ${index + 1}`} maxLength={1000} value={rule} onChange={(event) => setDraft({ ...draft, handoff_rules: draft.handoff_rules.map((item, position) => position === index ? event.target.value : item) })} placeholder={tr("什么时候把这件事交给后端")} />
+          <Button variant="ghost" size="icon-sm" aria-label={tr("删除这条规则")} onClick={() => setDraft({ ...draft, handoff_rules: draft.handoff_rules.filter((_, position) => position !== index) })}><X /></Button>
         </div>
       ))}
-      <div><Button variant="secondary" className={SETTING_BUTTON} disabled={draft.handoff_rules.length >= 100} onClick={() => setDraft({ ...draft, handoff_rules: [...draft.handoff_rules, ""] })}><Plus data-icon="inline-start" />{tr("添加规则")}</Button></div>
+      <div><Button variant="secondary" disabled={draft.handoff_rules.length >= 100} onClick={() => setDraft({ ...draft, handoff_rules: [...draft.handoff_rules, ""] })}><Plus data-icon="inline-start" />{tr("添加规则")}</Button></div>
     </fieldset>}
   />
 }
@@ -334,19 +334,19 @@ function Preview({ audience, onReset, resetDisabled }: { audience: Audience; onR
       <PromptDialogContent title={tr("预览完整提示词")} description={`${audienceLabel(audience)} · ${tr("已保存版本")}`}
         actions={<>
           <AlertDialog>
-            <AlertDialogTrigger asChild><Button variant="ghost" className={SETTING_GHOST_BUTTON} disabled={resetDisabled}>{tr("恢复默认")}</Button></AlertDialogTrigger>
+            <AlertDialogTrigger asChild><Button variant="ghost" disabled={resetDisabled}>{tr("恢复默认")}</Button></AlertDialogTrigger>
             <AlertDialogContent className={SETTING_TOKENS}>
               <AlertDialogHeader>
                 <AlertDialogTitle>{tr("将「{0}」的全部语音提示词恢复为平台默认？", [audienceLabel(audience)])}</AlertDialogTitle>
                 <AlertDialogDescription>{tr("恢复后对新通话生效。「{0}」不受影响。", [audienceLabel(audience === "internal" ? "external" : "internal")])}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel className={SETTING_BUTTON}>{tr("取消")}</AlertDialogCancel>
-                <AlertDialogAction className={SETTING_PRIMARY_BUTTON} onClick={onReset}>{tr("恢复默认")}</AlertDialogAction>
+                <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+                <AlertDialogAction onClick={onReset}>{tr("恢复默认")}</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-          <Button variant="secondary" className={SETTING_BUTTON} disabled={!q.data || !!q.error} onClick={() => void copy(q.data?.instructions ?? "")}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{copied ? tr("已复制") : tr("复制")}</Button>
+          <Button variant="secondary" disabled={!q.data || !!q.error} onClick={() => void copy(q.data?.instructions ?? "")}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{copied ? tr("已复制") : tr("复制")}</Button>
         </>}>
         <div aria-busy={q.isPending}>
           {q.isPending ? <div className="flex justify-center p-4"><Spinner /></div>
