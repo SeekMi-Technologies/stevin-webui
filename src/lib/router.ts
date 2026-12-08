@@ -3,9 +3,9 @@
 // sends (401 → /login, Stripe → /usage, MCP OAuth → /mcps/{id}) lands on the right page here.
 // A route is the path without its leading slash; "/" is the activity page.
 //
-// 自定义 is the exception: 插件, 技能 and MCP share /customize, the list in ?tab= and an open
-// record in &details= (/customize?tab=mcps&details=41). Their routes stay integrations/<id>,
-// skills/<publisher>/<name>, mcps/<id>; the old paths (/plugins, /skills, /mcps) rewrite here.
+// 探索 is the exception: 插件, 技能 and MCP share /explore, the list in ?tab= and an open
+// record in &details= (/explore?tab=mcps&details=41). Their routes stay integrations/<id>,
+// skills/<publisher>/<name>, mcps/<id>; old paths (/customize, /plugins, /skills, /mcps) rewrite here.
 
 // Paths Traefik sends to core, never to this app. A link to one is a full page load.
 const CORE_PATH = /^\/(api|auth|webhook|static|docs)(\/|$)|^\/(openapi\.json|healthz|readyz|version)$|^\/mcps\/(oauth\/callback|[^/]+\/authorize)$|^\/live\/manifest\.webmanifest$/
@@ -22,7 +22,11 @@ export function isCorePath(pathname: string): boolean {
 const PAGE_PATHS: Record<string, string> = { people: "members" }
 
 function cleanRoute(route: string): string {
-  return route.replace(/^[#/]+/, "").replace(/^plugins(?=\/|$)/, "integrations").replace(/^members(?=\/|$)/, "people")
+  return route
+    .replace(/^[#/]+/, "")
+    .replace(/^customize(?=\/|$)/, "explore")
+    .replace(/^plugins(?=\/|$)/, "integrations")
+    .replace(/^members(?=\/|$)/, "people")
 }
 
 function searchParams(search: string): URLSearchParams {
@@ -43,10 +47,10 @@ function plainPath(route: string): string {
 // The route a URL shows. A legacy hash address (#people, /automations#/41) still opens its page.
 export function routeOf(pathname: string, hash = "", search = ""): string {
   const path = cleanRoute(pathname.replace(/^\/+|\/+$/g, ""))
-  if (path === "customize") {
+  if (path === "explore") {
     const params = searchParams(search)
     const tab = params.get("tab")
-    if (!tab || !Object.prototype.hasOwnProperty.call(CUSTOMIZE_PAGES, tab)) return "customize"
+    if (!tab || !Object.prototype.hasOwnProperty.call(CUSTOMIZE_PAGES, tab)) return "explore"
     const page = CUSTOMIZE_PAGES[tab as keyof typeof CUSTOMIZE_PAGES]
     const details = params.get("details")
     return details ? `${page}/${details}` : page
@@ -61,7 +65,7 @@ export function routeOf(pathname: string, hash = "", search = ""): string {
 // Full address for a route, retaining non-routing query state supplied by the caller.
 export function urlOf(route: string, search = ""): string {
   const clean = cleanRoute(route)
-  if (clean === "customize") return withSearch("/customize", search)
+  if (clean === "explore") return withSearch("/explore", search)
 
   const [page, ...rest] = clean.split("/")
   const tab = Object.prototype.hasOwnProperty.call(CUSTOMIZE_TABS, page)
@@ -75,7 +79,7 @@ export function urlOf(route: string, search = ""): string {
     const details = rest.join("/")
     if (details) query.push(`details=${encodeURIComponent(details).replace(/%2F/g, "/")}`)
     const remaining = params.toString()
-    return `/customize?${query.join("&")}${remaining ? `&${remaining}` : ""}`
+    return `/explore?${query.join("&")}${remaining ? `&${remaining}` : ""}`
   }
   return withSearch(plainPath(clean), search)
 }
@@ -83,7 +87,7 @@ export function urlOf(route: string, search = ""): string {
 export function pathOf(route: string): string {
   const clean = cleanRoute(route)
   const page = clean.split("/")[0]
-  if (clean === "customize" || Object.prototype.hasOwnProperty.call(CUSTOMIZE_TABS, page)) return urlOf(clean)
+  if (clean === "explore" || Object.prototype.hasOwnProperty.call(CUSTOMIZE_TABS, page)) return urlOf(clean)
   return plainPath(clean)
 }
 
@@ -127,7 +131,8 @@ export function canonicalUrl(pathname: string, search: string, hash: string): st
 
 function canonicalPage(pathname: string, search: string, hash: string): string | null {
   const path = pathname.replace(/^\/+|\/+$/g, "")
-  if (path === "customize") return null
+  if (path === "explore") return null
+  if (path === "customize") return urlOf(routeOf(pathname, hash, search), search) + hash
 
   const legacyHash = !!hash.replace(/^#\/?/, "") &&
     (!path || (/^#\//.test(hash) && !path.includes("/")))
