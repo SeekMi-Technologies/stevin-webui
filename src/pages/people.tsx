@@ -1,7 +1,7 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, useListTools, RowMenu } from "@/components/page-table"
+import { byName, LIST_SECTION_HEADER, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, useListTools, RowMenu } from "@/components/page-table"
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ChevronRight, Copy, Fingerprint, KeyRound, Mail, MessageCircle, Phone, Plus, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
@@ -67,12 +67,6 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
   return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: PLACEHOLDER.test(p.email ?? "") ? "" : p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("已激活") }, disabled: { tone: "bad", label: tr("已停用|成员") }, none: { tone: "idle", label: tr("仅聊天") }, invited: { tone: "info", label: tr("已邀请") } } as const
-const AVATAR_TONE: Record<Person["account"], string> = {
-  invited: "bg-background text-info ring-1 ring-inset ring-info/35",
-  active: "bg-background text-success ring-1 ring-inset ring-success/35",
-  none: "bg-background text-violet ring-1 ring-inset ring-violet/35",
-  disabled: "bg-muted text-muted-foreground",
-}
 // The demo's join dates, so the column reads as it will live: hours to months ago, by row.
 const DEMO_JOINED = [400, 390, 380, 120, 95, 60, 0.05, 30, 21, 200, 9, 1.2, 0.002, 3, 150, 140, 130, 110, 100, 90, 80, 70, 50, 40, 20, 12, 6, 2, 0.5, 0.3]
 const demoCreated = (i: number) => new Date(Date.now() - (DEMO_JOINED[i] ?? 100) * 86400000).toISOString()
@@ -247,9 +241,9 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
       <DialogContent className="gap-4 rounded-2xl p-5 sm:max-w-md">
         {m && <>
           <DialogHeader className="flex-row items-center gap-3">
-            {pending
-              ? <Avatar className="size-10"><AvatarFallback className={AVATAR_TONE.invited}>{m.email.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-              : <Avatar className={cn("size-10", m.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[m.account]}>{m.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
+            <Avatar size="lg">
+              <AvatarFallback>{(pending ? m.email : m.name).slice(0, 1).toUpperCase()}</AvatarFallback>
+            </Avatar>
             <div className="flex min-w-0 flex-col gap-0.5 pr-8">
               <DialogTitle className="flex min-w-0 items-center gap-1.5 leading-snug"><span className="truncate">{pending ? m.email : m.name}</span>{m.self && <Badge variant="outline">{tr("你")}</Badge>}</DialogTitle>
               <DialogDescription className="truncate text-xs">{pending ? tr("已邀请，尚未登录") : m.email || tr("没有邮箱")}</DialogDescription>
@@ -334,6 +328,7 @@ function ChannelIdentities({ person }: { person: Person }) {
 function MemberSkeleton() {
   return (
     <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
+      <div className={LIST_SECTION_HEADER}><Skeleton className="h-3.5 w-16" /><Skeleton className="h-3 w-3" /></div>
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="-mx-2 flex h-[60px] items-center px-2 sm:pr-0">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -645,16 +640,16 @@ export function PeoplePage() {
               const isLast = secIdx === sections.length - 1
               return (
                 <section key={sec.id} className={cn("min-w-0", !isCollapsed && !isLast && "pb-5")}>
-                  <header className={cn("flex min-h-12 items-center gap-3", isCollapsed && !isLast && "border-b")}>
+                  <header className={cn(LIST_SECTION_HEADER, isCollapsed && "mb-0", isCollapsed && !isLast && "border-b")}>
                     <Button
                       variant="ghost"
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleSection(sec.id)}
-                      className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-base font-semibold text-foreground aria-expanded:bg-transparent hover:bg-foreground/[0.04]"
+                      className={LIST_SECTION_TOGGLE}
                     >
-                      <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
                       <span>{sec.title}</span>
-                      <span className="text-sm font-normal tabular-nums text-muted-foreground">{sec.rows.length}</span>
+                      <span className="text-xs font-normal tabular-nums text-muted-foreground">{sec.rows.length}</span>
+                      <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
                     </Button>
                     {!isCollapsed && !searching && sec.rows.length > sec.limit && (
                       <Button variant="ghost" size="sm" className="ml-auto" onClick={() => toggleShowAll(sec.id)}>
@@ -676,7 +671,7 @@ export function PeoplePage() {
                           {visibleRows.map((p) => PENDING(p) ? (
                             <OpenableTableRow key={`invite-${p.id ?? p.email}`} className="group/row" onOpen={() => openMember(p)}>
                               <TableCell className="max-w-0">
-                                <NameCell media={<Avatar><AvatarFallback className={AVATAR_TONE.invited}>{p.email.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
+                                <NameCell media={<Avatar><AvatarFallback>{p.email.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
                                   title={p.email} subTitle={p.email} sub={tr("已邀请，尚未登录")} />
                               </TableCell>
                               <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
@@ -687,7 +682,7 @@ export function PeoplePage() {
                             <OpenableTableRow key={p.id ?? p.email} className="group/row" onOpen={() => openMember(p)}>
                               <TableCell className="max-w-0">
                                 <NameCell
-                                  media={<Avatar className={cn(p.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[p.account]}>{p.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
+                                  media={<Avatar><AvatarFallback>{p.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
                                   title={<span className={cn(p.account === "disabled" && "text-muted-foreground")}>{p.name}</span>}
                                   badge={<>{p.role === "owner" && <Badge variant="secondary" className="sm:hidden">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
                                   sub={p.email || undefined} subTitle={p.email || undefined} />
