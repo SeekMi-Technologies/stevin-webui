@@ -148,6 +148,9 @@ export function SidebarSessions({
 
   const decodedActive = activeSessionId ? safeDecode(activeSessionId) : undefined
   const hasFilter = statusFilter !== "active" || kindFilter !== "all" || sortMode !== "activity"
+  const isLoading = live && liveQuery.isLoading
+  const isError = live && liveQuery.isError && !liveQuery.data
+  const showFilterTrigger = rawSessions.length > 0 || hasFilter
 
   const statusLabel =
     statusFilter === "active"
@@ -204,21 +207,22 @@ export function SidebarSessions({
               </CollapsibleTrigger>
             </SidebarGroupLabel>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={tr("筛选与排序")}
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground data-[state=open]:bg-foreground/15 data-[state=open]:text-foreground",
-                    hasFilter
-                      ? "bg-foreground/10 text-foreground opacity-100"
-                      : "opacity-0 group-hover/recents-head:opacity-100 data-[state=open]:opacity-100",
-                  )}
-                >
-                  <ListFilter className="size-3.5" />
-                </button>
-              </DropdownMenuTrigger>
+            {showFilterTrigger && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={tr("筛选与排序")}
+                    className={cn(
+                      "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground data-[state=open]:bg-foreground/15 data-[state=open]:text-foreground",
+                      hasFilter
+                        ? "bg-foreground/10 text-foreground opacity-100"
+                        : "opacity-0 group-hover/recents-head:opacity-100 data-[state=open]:opacity-100",
+                    )}
+                  >
+                    <ListFilter className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
               <DropdownMenuContent
                 side="right"
                 align="start"
@@ -317,8 +321,9 @@ export function SidebarSessions({
                     </DropdownMenuItem>
                   </>
                 )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
 
           <CollapsibleContent>
@@ -446,21 +451,61 @@ export function SidebarSessions({
                     </SidebarMenuItem>
                   )
                 })}
-                {sessions.length === 0 && (
-                  <p className="px-2.5 py-2 text-xs text-muted-foreground">
-                    {statusFilter === "archived" ? tr("暂无已归档对话") : tr("暂无匹配对话")}
+                {isLoading ? (
+                  <div className="flex flex-col gap-1 px-2.5 py-1" aria-hidden="true">
+                    <div className="h-5 w-4/5 animate-pulse rounded-md bg-sidebar-accent/50" />
+                    <div className="h-5 w-3/5 animate-pulse rounded-md bg-sidebar-accent/40" />
+                    <div className="h-5 w-2/3 animate-pulse rounded-md bg-sidebar-accent/30" />
+                  </div>
+                ) : isError ? (
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-muted-foreground">
+                    <span>{tr("加载失败")}</span>
+                    <button
+                      type="button"
+                      onClick={() => void liveQuery.refetch()}
+                      className="text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      {tr("重试")}
+                    </button>
+                  </div>
+                ) : rawSessions.length === 0 ? (
+                  <p className="px-2.5 py-1.5 text-xs text-muted-foreground/75">
+                    {tr("暂无对话")}
                   </p>
+                ) : sessions.length === 0 ? (
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-muted-foreground">
+                    <span>
+                      {statusFilter === "archived"
+                        ? tr("暂无已归档对话")
+                        : tr("暂无匹配对话")}
+                    </span>
+                    {hasFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter("active")
+                          setKindFilter("all")
+                          setSortMode("activity")
+                        }}
+                        className="shrink-0 text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
+                      >
+                        {tr("重置筛选")}
+                      </button>
+                    )}
+                  </div>
+                ) : null}
+                {rawSessions.length > 0 && (
+                  <SidebarMenuItem className="mt-1">
+                    <SidebarMenuButton
+                      asChild
+                      className="h-8 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground active:bg-sidebar-accent/50"
+                    >
+                      <a href={pathOf("sessions")}>
+                        <span>{tr("查看全部")}</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
                 )}
-                <SidebarMenuItem className="mt-1">
-                  <SidebarMenuButton
-                    asChild
-                    className="h-8 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground active:bg-sidebar-accent/50"
-                  >
-                    <a href={pathOf("sessions")}>
-                      <span>{tr("查看全部")}</span>
-                    </a>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
           </CollapsibleContent>

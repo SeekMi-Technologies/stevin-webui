@@ -2286,6 +2286,8 @@ export const en: Record<string, string> = {
   "线上历史会话暂为只读，暂不支持删除": "Live session history is read-only and cannot be deleted yet",
   "暂无已归档对话": "No archived sessions",
   "暂无匹配对话": "No matching sessions",
+  "暂无对话": "No sessions yet",
+  "加载失败": "Failed to load",
   "分享对话": "Share session",
   "分享": "Share",
   "会话详情面板": "Session inspector",
