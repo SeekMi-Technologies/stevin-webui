@@ -63,7 +63,7 @@ import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 
-const SIDEBAR_LIMIT = 10
+const SIDEBAR_LIMIT = 20
 
 type StatusFilter = "active" | "archived" | "all"
 type KindFilter = "all" | SessionKind
