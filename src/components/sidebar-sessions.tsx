@@ -10,6 +10,7 @@ import {
   ListFilter,
   MessageSquare,
   Pin,
+  Search,
 } from "lucide-react"
 
 import { intent } from "@/components/page-table"
@@ -121,10 +122,22 @@ export function SidebarSessions({
     getDemoSessionsVersion,
   )
 
-  const rawSessions: SessionSummary[] = React.useMemo(() => {
+  const { rawSessions, hasMore } = React.useMemo<{
+    rawSessions: SessionSummary[]
+    hasMore: boolean
+  }>(() => {
     void demoVersion
-    if (live) return liveQuery.data?.sessions ?? []
-    return demoListSessions(null, SIDEBAR_LIMIT).sessions
+    if (live) {
+      return {
+        rawSessions: liveQuery.data?.sessions ?? [],
+        hasMore: liveQuery.data?.next_before_id != null,
+      }
+    }
+    const page = demoListSessions(null, SIDEBAR_LIMIT)
+    return {
+      rawSessions: page.sessions,
+      hasMore: page.next_before_id != null,
+    }
   }, [live, liveQuery.data, demoVersion])
 
   const sessions = React.useMemo(() => {
@@ -208,21 +221,32 @@ export function SidebarSessions({
             </SidebarGroupLabel>
 
             {showFilterTrigger && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={tr("筛选与排序")}
-                    className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground data-[state=open]:bg-foreground/15 data-[state=open]:text-foreground",
-                      hasFilter
-                        ? "bg-foreground/10 text-foreground opacity-100"
-                        : "opacity-0 group-hover/recents-head:opacity-100 data-[state=open]:opacity-100",
-                    )}
+              <div className="flex items-center gap-0.5">
+                {rawSessions.length > 0 && (
+                  <a
+                    href={pathOf("sessions")}
+                    aria-label={tr("搜索对话")}
+                    title={tr("搜索对话")}
+                    className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] group-hover/recents-head:opacity-100 focus-visible:opacity-100 group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/recents-head:opacity-100 hover:bg-foreground/10 hover:text-foreground"
                   >
-                    <ListFilter className="size-3.5" />
-                  </button>
-                </DropdownMenuTrigger>
+                    <Search className="size-3.5" />
+                  </a>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={tr("筛选与排序")}
+                      className={cn(
+                        "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground data-[state=open]:bg-foreground/15 data-[state=open]:text-foreground",
+                        hasFilter
+                          ? "bg-foreground/10 text-foreground opacity-100"
+                          : "opacity-0 group-hover/recents-head:opacity-100 data-[state=open]:opacity-100",
+                      )}
+                    >
+                      <ListFilter className="size-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
               <DropdownMenuContent
                 side="right"
                 align="start"
@@ -321,8 +345,9 @@ export function SidebarSessions({
                     </DropdownMenuItem>
                   </>
                 )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             )}
           </div>
 
@@ -494,7 +519,7 @@ export function SidebarSessions({
                     )}
                   </div>
                 ) : null}
-                {rawSessions.length > 0 && (
+                {hasMore && (
                   <SidebarMenuItem className="mt-1">
                     <SidebarMenuButton
                       asChild
