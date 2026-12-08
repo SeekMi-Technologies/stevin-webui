@@ -532,10 +532,8 @@ function SessionsList() {
         <ListSkeleton />
       ) : allSessions.length === 0 ? (
         <PageEmpty
-          title={tr("还没有历史对话")}
-          description={tr(
-            "你在 Slack、飞书、WhatsApp 或网页中与 Stevin 的对话记录会显示在这里。仅包含你本人参与过的对话。"
-          )}
+          title={tr("还没有对话")}
+          description={tr("你与 Stevin 的对话会显示在这里。")}
         />
       ) : filteredSessions.length === 0 && !hasMore ? (
         <NoMatch>{tr("该分类下暂无对话")}</NoMatch>

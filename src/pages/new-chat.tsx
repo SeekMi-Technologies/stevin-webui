@@ -20,8 +20,41 @@ import { createDemoSession } from "@/lib/sessions"
 import { toast } from "@/lib/toast"
 import { useSession } from "@/session"
 
+function currentHour(timeZone?: string | null): number {
+  if (timeZone) {
+    try {
+      const raw = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        hour: "numeric",
+        hour12: false,
+      }).format(new Date())
+      const h = Number.parseInt(raw, 10)
+      if (!Number.isNaN(h)) return h % 24
+    } catch {
+      // Fall back to browser local hour if the timezone string is invalid.
+    }
+  }
+  return new Date().getHours()
+}
+
+function timeGreeting(hour: number, name?: string | null): string {
+  const who = name?.trim()
+  if (hour >= 5 && hour < 11) {
+    return who ? tr("早上好，{0}", [who]) : tr("早上好")
+  }
+  if (hour >= 11 && hour < 14) {
+    return who ? tr("中午好，{0}", [who]) : tr("中午好")
+  }
+  if (hour >= 14 && hour < 18) {
+    return who ? tr("下午好，{0}", [who]) : tr("下午好")
+  }
+  return who ? tr("晚上好，{0}", [who]) : tr("晚上好")
+}
+
 export function NewChatPage() {
-  const { live } = useSession()
+  const { live, me } = useSession()
+  const zone = me.user.timezone || me.org_timezone || me.default_timezone
+  const greeting = timeGreeting(currentHour(zone), me.user.name)
   const [text, setText] = React.useState("")
   const [attachments, setAttachments] = React.useState<ComposerAttachment[]>([])
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
@@ -66,7 +99,7 @@ export function NewChatPage() {
         <div className="mb-6 flex items-center justify-center gap-3">
           <StevinMark className="size-7 text-foreground" />
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            {tr("今天想一起推进什么？")}
+            {greeting}
           </h1>
         </div>
 
