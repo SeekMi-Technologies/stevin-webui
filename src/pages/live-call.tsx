@@ -23,6 +23,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { tr } from "@/i18n"
 import { api } from "@/lib/api"
 import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
+
+// A past call as core serves it (console/routers/live.py): one row in the list, the
+// read-back timeline when one is opened. Both are the operator's own calls only.
+type CallRow = { call_sid: string; started_at: string; duration_s: number | null; end_reason: string; turns: number | null; first_words: string }
+type CallItem = { at: string; who: "you" | "stevin" | "job"; text?: string; job?: { id: string; title: string; state: string; result: string; request?: string } }
+type CallDetail = { call_sid: string; items: CallItem[]; duration_s: number | null; end_reason: string; turns: number | null }
 import { brand, cn } from "@/lib/utils"
 
 type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
@@ -42,7 +48,7 @@ const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).pad
 function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void; compact?: boolean }) {
   const waiting = job.state === "confirm" || (job.state === "approval" && !!job.approval_id)
   const running = job.state === "running"
-  const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : <Check className="text-chart-2" />
+  const icon = running ? <Spinner /> : waiting ? <Circle className="size-2.5! fill-chart-3 text-chart-3" /> : job.state === "failed" ? <X className="text-destructive" /> : job.state === "cancelled" ? <X className="text-muted-foreground" /> : <Check className="text-chart-2" />
   const last = job.steps[job.steps.length - 1]
   const step = last?.text && last.text !== "…" ? last.text : ""
   const title = job.title || job.request
@@ -77,7 +83,69 @@ function WorkItem({ job, onDecide, compact }: { job: Job; onDecide: (job: Job, c
         </ItemActions>
       </div>
       {error && <span className="pl-7 text-xs text-destructive">{error}</span>}
+      {/* The whole answer: what was said aloud may have been cut short. */}
+      {!running && !waiting && job.result?.trim() && (
+        <details className="pl-7 text-xs text-muted-foreground">
+          <summary className="cursor-pointer select-none">{tr("完整回答")}</summary>
+          <p className="mt-1 whitespace-pre-wrap break-words text-foreground">{job.result}</p>
+        </details>
+      )}
     </Item>
+  )
+}
+
+function CallHistory({ name }: { name: string }) {
+  const [open, setOpen] = React.useState<string | null>(null)
+  const calls = useQuery({ queryKey: ["live", "calls"], queryFn: () => api<{ calls: CallRow[] }>("/api/live/calls"), staleTime: 30_000 })
+  const detail = useQuery({
+    queryKey: ["live", "calls", open],
+    queryFn: () => api<CallDetail>(`/api/live/calls/${open}`),
+    enabled: open !== null,
+  })
+  if (!calls.data?.calls.length) return null
+  const fmt = new Intl.DateTimeFormat(undefined, { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })
+  if (open !== null) return (
+    <div className="flex w-full max-w-[34rem] flex-col gap-2 text-left">
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setOpen(null)}>{tr("返回")}</Button>
+        {detail.data?.duration_s != null && <span className="text-xs text-muted-foreground">{tr("用时 {0}", [mmss(Math.round(detail.data.duration_s))])}</span>}
+      </div>
+      <ScrollArea className="max-h-[50vh]">
+        <div className="flex flex-col gap-3 pr-3">
+          {(detail.data?.items ?? []).map((item, i) => item.who === "job" ? (
+            <div key={i} className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+              {item.job!.state === "done" ? <Check className="size-3.5 shrink-0 text-chart-2" /> : item.job!.state === "cancelled" || item.job!.state === "failed" ? <X className="size-3.5 shrink-0 text-muted-foreground" /> : <Circle className="size-2.5 shrink-0 fill-chart-3 text-chart-3" />}
+              <span className="min-w-0 flex-1 truncate">{item.job!.title || item.job!.request}</span>
+              {item.job!.result && (
+                <details className="shrink-0 text-xs text-muted-foreground">
+                  <summary className="cursor-pointer select-none">{tr("完整回答")}</summary>
+                  <p className="mt-1 max-w-[28rem] whitespace-pre-wrap break-words text-foreground">{item.job!.result}</p>
+                </details>
+              )}
+            </div>
+          ) : (
+            <div key={i} className={cn("flex flex-col gap-0.5", item.who === "you" && "items-end")}>
+              <span className="text-xs text-muted-foreground">{item.who === "you" ? tr("你") : name}</span>
+              <p className={cn("max-w-[85%] text-sm leading-6", item.who === "you" && "rounded-2xl bg-muted px-3.5 py-2")}>{item.text}</p>
+            </div>
+          ))}
+          {detail.isLoading && <Spinner className="self-center" />}
+        </div>
+      </ScrollArea>
+    </div>
+  )
+  return (
+    <div className="flex w-full max-w-[34rem] flex-col gap-1 text-left">
+      <span className="text-xs text-muted-foreground">{tr("最近的通话")}</span>
+      {calls.data.calls.map((c) => (
+        <button key={c.call_sid} type="button" onClick={() => setOpen(c.call_sid)}
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted">
+          <span className="shrink-0 text-xs text-muted-foreground">{fmt.format(new Date(c.started_at))}</span>
+          <span className="min-w-0 flex-1 truncate">{c.first_words || tr("（没有说话）")}</span>
+          {c.duration_s != null && <span className="shrink-0 text-xs text-muted-foreground">{mmss(Math.round(c.duration_s))}</span>}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -91,17 +159,19 @@ export function LiveCallPage() {
   const [ended, setEnded] = React.useState<number | null>(null)
   const name = brand(config.data?.assistant_name || "Stevin")
   const live = call.state === "live"
+  const talked = React.useRef(0)
   React.useEffect(() => {
     if (!live || !call.startedAt) return
     const at = call.startedAt
     const t = setInterval(() => setSecs(Math.floor((Date.now() - at) / 1000)), 1000)
-    return () => clearInterval(t)
+    // The moment the call stops being live, rounded as the call history rounds it.
+    return () => { clearInterval(t); talked.current = Math.round((Date.now() - at) / 1000) }
   }, [live, call.startedAt])
   const wasLive = React.useRef(false)
   React.useEffect(() => {
     if (live) wasLive.current = true
-    else if (call.state === "idle" && wasLive.current) { wasLive.current = false; setEnded(secs) }
-  }, [live, call.state, secs])
+    else if (call.state === "idle" && wasLive.current) { wasLive.current = false; setEnded(talked.current) }
+  }, [live, call.state])
   React.useEffect(() => {
     const on = () => call.setMuted(!call.muted)
     window.addEventListener("hl:mute", on)
@@ -119,7 +189,7 @@ export function LiveCallPage() {
   // The model hears and speaks at once (full duplex), so a call has no "listening" or "speaking"
   // turn to show: only what stands apart from the talk itself — a decision it waits on, work running.
   const phase = waiting.length ? "waiting" : running.length ? "thinking" : "open"
-  const label = call.state === "connecting" ? tr("正在接通…") : call.state === "ending" ? tr("正在结束…") : !live ? tr("就绪") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("处理中"), open: tr("通话中") }[phase]
+  const label = call.state === "connecting" ? tr("正在接通…") : call.state === "ending" ? tr("正在结束…") : live && call.unstable ? tr("网络不稳，正在重连…") : !live ? tr("就绪") : call.muted && phase === "open" ? tr("已静音") : { waiting: tr("等你确认"), thinking: tr("处理中"), open: tr("通话中") }[phase]
   // The line being said now: the one that changed last, not the one that began last — your
   // words keep arriving on a line that began before Stevin's reply did.
   const last = call.lines.reduce<typeof call.lines[number] | undefined>((a, l) => !a || (l.seen ?? l.at) >= (a.seen ?? a.at) ? l : a, undefined)
@@ -234,6 +304,7 @@ export function LiveCallPage() {
               {!inCall && <>
                 {controls}
                 {errorNote ? <div className="w-full max-w-[34rem]">{errorNote}</div> : <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>}
+                <CallHistory name={name} />
               </>}
             </div>
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
