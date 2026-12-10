@@ -76,8 +76,8 @@ const NAV = [
     ],
   },
   {
-    // 技能, 插件 and MCP are one sidebar entry, 探索: one address,
-    // /explore, with the list in ?tab= and an open record in &details=.
+    // 技能, 插件 and MCP are one sidebar entry, 插件 (Plugins): one address,
+    // /plugins, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
       { id: "integrations", label: tr("插件"), icon: Plug, page: IntegrationsPage },
@@ -87,7 +87,7 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
-// The sidebar groups 插件 / 技能 / MCP under 探索 and 成员 / 权限 under 团队.
+// The sidebar groups 插件 / 技能 / MCP under 插件 (Plugins) and 成员 / 权限 under 团队.
 // The sidebar's icons: plain outlines, a little larger and lighter than the 16px ones elsewhere.
 // Collapsed to icons, the 32px button keeps them centred.
 const NAV_ICON = "[&_svg]:size-[18px] group-data-[collapsible=icon]:p-[7px]!"
@@ -443,7 +443,7 @@ function PageGate({ id, label, children }: { id: string; label: string; children
   return visible(id) ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
 
-// /explore with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
+// /plugins with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
 // entry opens. With none, 插件's own no-access page answers.
 function CustomizeRedirect() {
   const { visible } = useSession()
@@ -504,7 +504,7 @@ export default function App() {
   }, [base, sub, online, section, teamTab])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
-  if (base === "explore") return <SessionGate><CustomizeRedirect /></SessionGate>
+  if (base === "plugins") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)
