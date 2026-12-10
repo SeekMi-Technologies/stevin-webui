@@ -39,7 +39,7 @@ function withSearch(path: string, search: string): string {
 }
 
 function plainPath(route: string): string {
-  if (route === "activity" || route === "") return "/"
+  if (route === "new" || route === "") return "/"
   const [page, ...rest] = route.split("/")
   return `/${[PAGE_PATHS[page] ?? page, ...rest].join("/")}`
 }
@@ -59,7 +59,7 @@ export function routeOf(pathname: string, hash = "", search = ""): string {
   if (legacy && !path) return legacy
   // Core's own pages address a record as /<page>#/<id> (the agent still links that way).
   if (/^#\//.test(hash) && legacy && !path.includes("/")) return `${path}/${legacy}`
-  return path || "activity"
+  return path || "new"
 }
 
 // Full address for a route, retaining non-routing query state supplied by the caller.

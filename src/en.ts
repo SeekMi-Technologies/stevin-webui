@@ -5,6 +5,7 @@ export const en: Record<string, string> = {
   "新建|对话": "New",
   "新建对话": "New session",
   "对话分类": "Session filters",
+  "最近活动": "Recent activity",
   "早上好": "Good morning",
   "早上好，{0}": "Good morning, {0}",
   "中午好": "Good afternoon",

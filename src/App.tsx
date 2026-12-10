@@ -97,7 +97,7 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
   .flatMap((item): SidebarItem[] => {
     if (item.id === "integrations") return [{ id: "customize", label: EXPLORE_LABEL, icon: Plug }]
     if (item.id === "people") return [{ id: "team", label: TEAM_LABEL, icon: Users }]
-    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions" || item.id === "sessions") return []
+    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions" || item.id === "sessions" || item.id === "activity") return []
     return [item]
   })
 
@@ -310,6 +310,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
                 {sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
+                    : i.id === "new" ? route === "new" || route === "activity"
                     : route === i.id
                   return (
                     <SidebarMenuItem key={i.id}>
@@ -539,17 +540,17 @@ export default function App() {
             until the page scrolls under it; then it stays at the top with a hairline. */}
         <SidebarInset id="main" tabIndex={-1} className="h-svh overflow-hidden outline-none">
           {isNewChat ? (
-            <div className="flex h-full min-h-0 flex-col">
-              <header className="shrink-0 md:hidden">
+            <ScrollArea type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
+              <header className="sticky top-0 z-10 bg-background/95 backdrop-blur md:hidden">
                 <div className="flex h-14 w-full items-center gap-2 px-6">
                   <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
                 </div>
               </header>
-              <div className="flex min-h-0 flex-1 flex-col">
-                {!online && <div className="mx-auto w-full max-w-[600px] px-6 pt-3"><OfflineBanner /></div>}
+              <div className="flex min-h-full flex-col">
+                {!online && <div className="mx-auto w-full max-w-[640px] px-6 pt-3"><OfflineBanner /></div>}
                 <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="flex-1" />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
               </div>
-            </div>
+            </ScrollArea>
           ) : isSessionDetail ? (
             <div className="flex h-full min-h-0 flex-col">
               <header className="shrink-0 border-b border-border bg-background/95 backdrop-blur">
