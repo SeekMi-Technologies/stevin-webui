@@ -32,8 +32,8 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { tr } from "@/i18n"
@@ -424,7 +424,7 @@ function CallHistoryList({ calls, query, loading, error, onRetry, onOpen }: { ca
   )
 }
 
-function LiveConfigSheet({
+function LiveConfigDialog({
   open,
   onOpenChange,
   hifi,
@@ -458,13 +458,13 @@ function LiveConfigSheet({
   const micChoices = [{ value: DEFAULT_MIC, label: tr("系统默认") }, ...micOptions(devices)]
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        <SheetHeader className="border-b px-5 py-3.5">
-          <SheetTitle>{tr("实时对话配置")}</SheetTitle>
-          <SheetDescription>{tr("通话设备、电话接入与工作区语音提示词。")}</SheetDescription>
-        </SheetHeader>
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[85vh] w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <DialogHeader className="shrink-0 border-b px-5 py-4 text-left">
+          <DialogTitle>{tr("实时对话配置")}</DialogTitle>
+          <DialogDescription>{tr("通话设备、电话接入与工作区语音提示词。")}</DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
           <section className={cn("rounded-xl border border-border/70 bg-surface-muted/30 px-3.5 py-1", SETTING_TOKENS)}>
             <div className={SETTING_ROWS}>
               <SettingRow inline label={tr("麦克风")}>
@@ -504,13 +504,13 @@ function LiveConfigSheet({
             </div>
           )}
         </div>
-        <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3">
-          <Button size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="shrink-0 border-t px-5 py-3">
+          <Button size="sm" className="h-8 px-4 text-xs" onClick={() => onOpenChange(false)}>
             {tr("完成")}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -833,7 +833,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
             <div className="flex w-full shrink-0 justify-center px-6 pb-4 pt-2">{controls}</div>
           </div>
       )}
-      <LiveConfigSheet
+      <LiveConfigDialog
         open={configOpen}
         onOpenChange={setConfigOpen}
         hifi={hifi}
