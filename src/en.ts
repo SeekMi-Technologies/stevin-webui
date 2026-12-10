@@ -2341,4 +2341,9 @@ export const en: Record<string, string> = {
   "线上历史会话暂为只读，暂不支持置顶": "Live session history is read-only and cannot be pinned yet",
   "线上历史会话暂为只读，暂不支持归档": "Live session history is read-only and cannot be archived yet",
   "默认": "Default",
+  "实时对话配置": "Live configuration",
+  "通话设备、电话接入与工作区语音提示词。": "Call device, phone line, and workspace voice prompts.",
+  "未配置号码": "Not configured",
+  "需要配置工作区号码": "Phone number required",
+  "配置工作区电话号码后才能编辑外部来电提示词，目前仅可查看默认配置。": "Add a workspace phone number to edit external call prompts. Defaults remain read-only until then.",
 }

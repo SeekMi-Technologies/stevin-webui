@@ -82,13 +82,14 @@ const LOCKED_LABELS: [string, string][] = [
   ["no_handoff_rules", tr("不转交的情形")],
 ]
 
-export function VoicePrompts() {
+export function VoicePrompts({ phoneEnabled = false }: { phoneEnabled?: boolean }) {
   const { live, can } = useSession()
   const session = React.useContext(EditContext)
   const [audience, setAudienceState] = React.useState<Audience>("internal")
   const groupName = React.useId()
   const setAudience = (a: Audience) => (session ?? { request: (f: () => void) => f() }).request(() => setAudienceState(a))
   if (!live || !can("models:write")) return null
+  const externalLocked = audience === "external" && !phoneEnabled
   // The page's head, as a settings Block draws it, with the scenario cards under it.
   const head: Head = (action) => <>
     <div className="flex items-start justify-between gap-4">
@@ -110,27 +111,36 @@ export function VoicePrompts() {
               selected ? "border-info-border/30 bg-info-soft/55 hover:bg-info-soft/65" : "border-border bg-transparent hover:bg-foreground/[0.04]",
             )}>
               <Icon aria-hidden="true" className={`size-4 shrink-0 ${selected ? "text-info" : "text-muted-foreground"}`} />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-sm font-medium">{tr(label)}</span><span className="text-xs leading-5 text-muted-foreground">{tr(description)}</span></span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="flex items-center gap-1.5 text-sm font-medium">{tr(label)}{value === "external" && !phoneEnabled && <LockKeyhole aria-hidden="true" className="size-3.5 text-muted-foreground" />}</span><span className="text-[13px] leading-5 text-muted-foreground">{tr(description)}</span></span>
               <Check aria-hidden="true" className={`size-4 shrink-0 text-info ${selected ? "" : "invisible"}`} />
             </span>
           </label>
         })}
       </div>
     </fieldset>
+    {externalLocked && (
+      <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft/50 px-3.5 py-2.5 text-[13px]">
+        <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+        <div className="flex flex-col gap-0.5">
+          <p className="font-medium text-foreground">{tr("需要配置工作区号码")}</p>
+          <p className="leading-5 text-muted-foreground">{tr("配置工作区电话号码后才能编辑外部来电提示词，目前仅可查看默认配置。")}</p>
+        </div>
+      </div>
+    )}
   </>
-  return <section className="flex flex-col gap-2.5"><PromptEditor key={audience} audience={audience} head={head} /></section>
+  return <section className="flex flex-col gap-2.5"><PromptEditor key={audience} audience={audience} head={head} readOnly={externalLocked} /></section>
 }
 
 type Head = (action: React.ReactNode) => React.ReactNode
 
-function PromptEditor({ audience, head }: { audience: Audience; head: Head }) {
+function PromptEditor({ audience, head, readOnly }: { audience: Audience; head: Head; readOnly: boolean }) {
   const view = useQuery({ queryKey: ["voice-prompt", audience], queryFn: () => api<PromptView>(`/api/voice/prompts/${audience}`) })
   if (view.error && !view.data) {
     return <>{head(null)}<div className="flex items-center gap-3 py-4 text-sm"><span className="text-destructive">{errorText(view.error)}</span><Button variant="secondary" className={SETTING_BUTTON} onClick={() => void view.refetch()}>{tr("重试")}</Button></div></>
   }
   if (!view.data) return <>{head(null)}<div className="flex justify-center py-8" aria-busy="true"><Spinner /></div></>
   // A new revision remounts the form (fresh draft) — also what a 409 refetch produces.
-  return <PromptForm key={view.data.revision} audience={audience} head={head} view={view.data} reload={() => void view.refetch()} />
+  return <PromptForm key={view.data.revision} audience={audience} head={head} view={view.data} reload={() => void view.refetch()} readOnly={readOnly} />
 }
 
 // A dialog drawn as Activity's task card and 新建任务 are: a 56 px head with the title (its hint
@@ -182,9 +192,9 @@ function PromptSettingRow(props: Omit<React.ComponentProps<typeof SettingRow>, "
   </div>
 }
 
-function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, custom, excerpt, renderEditor, renderNote, renderActions, fillBody }: {
+function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, custom, excerpt, renderEditor, renderNote, renderActions, fillBody, readOnly = false }: {
   // `excerpt` is the field's text as it reads now; nothing when the field is empty.
-  label: string; hint?: string; value: Value; onSave: (value: Value) => Promise<unknown>; pending: boolean; custom: boolean; excerpt?: React.ReactNode; fillBody?: boolean
+  label: string; hint?: string; value: Value; onSave: (value: Value) => Promise<unknown>; pending: boolean; custom: boolean; excerpt?: React.ReactNode; fillBody?: boolean; readOnly?: boolean
   renderNote?: (value: Value) => React.ReactNode
   renderEditor: (value: Value, setValue: (value: Value) => void) => React.ReactNode
   renderActions?: (value: Value, setValue: (value: Value) => void) => React.ReactNode
@@ -204,7 +214,7 @@ function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, cus
             <Tooltip><TooltipTrigger asChild><DialogTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={fullLabel} className={SETTING_ICON_BUTTON}><Maximize2 /></Button></DialogTrigger></TooltipTrigger><TooltipContent>{fullLabel}</TooltipContent></Tooltip>
             <PromptDialogContent title={label} description={tr("只读预览，关闭后返回原位置。")}><div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{excerpt}</div></PromptDialogContent>
           </Dialog>}
-          <DialogTrigger asChild><Button type="button" variant="secondary" className={SETTING_BUTTON}>{tr("更改")}</Button></DialogTrigger>
+          <DialogTrigger asChild><Button type="button" variant="secondary" className={SETTING_BUTTON} disabled={readOnly}>{tr("更改")}</Button></DialogTrigger>
         </div>
       </PromptSettingRow>
       {excerpt ? <Excerpt onOverflow={setMore}>{excerpt}</Excerpt> : <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-sm leading-5 text-muted-foreground">{tr("尚未添加规则")}</p>}
@@ -218,10 +228,10 @@ function EditablePromptSetting<Value>({ label, hint, value, onSave, pending, cus
   </Dialog>
 }
 
-function PromptTextSetting({ value, defaultValue, onSave, pending, label = tr("人设"), hint, hasDefault = true }: { value: string; defaultValue: string; onSave: (value: string) => Promise<unknown>; pending: boolean; label?: string; hint?: string; hasDefault?: boolean }) {
+function PromptTextSetting({ value, defaultValue, onSave, pending, label = tr("人设"), hint, hasDefault = true, readOnly = false }: { value: string; defaultValue: string; onSave: (value: string) => Promise<unknown>; pending: boolean; label?: string; hint?: string; hasDefault?: boolean; readOnly?: boolean }) {
   const isDefault = !value.trim()
   const effective = isDefault ? defaultValue : value
-  return <EditablePromptSetting label={label} hint={hint} value={effective} pending={pending} fillBody
+  return <EditablePromptSetting label={label} hint={hint} value={effective} pending={pending} readOnly={readOnly} fillBody
     onSave={(text) => onSave(text === defaultValue ? "" : text)}
     custom={!isDefault}
     excerpt={effective || undefined}
@@ -234,11 +244,11 @@ function PromptTextSetting({ value, defaultValue, onSave, pending, label = tr("�
 
 type Handoff = Pick<Draft, "handoff_rules" | "handoff_editable">
 
-function HandoffSetting({ value, defaults, owner, pending, onSave }: { value: Handoff; defaults: string; owner: boolean; pending: boolean; onSave: (value: Handoff) => Promise<unknown> }) {
+function HandoffSetting({ value, defaults, owner, pending, onSave, readOnly = false }: { value: Handoff; defaults: string; owner: boolean; pending: boolean; onSave: (value: Handoff) => Promise<unknown>; readOnly?: boolean }) {
   const label = tr("转交规则")
   const customRules = value.handoff_rules.filter((rule) => rule.trim())
   const usesDefault = !value.handoff_editable || !customRules.length
-  return <EditablePromptSetting label={label} value={value} pending={pending} onSave={onSave} custom={customRules.length > 0}
+  return <EditablePromptSetting label={label} value={value} pending={pending} readOnly={readOnly} onSave={onSave} custom={customRules.length > 0}
     hint={usesDefault ? tr("下面的规则追加在默认规则之后。") : tr("下面的列表完全替代默认规则。")}
     excerpt={<>
       {usesDefault && defaults}
@@ -264,7 +274,7 @@ function HandoffSetting({ value, defaults, owner, pending, onSave }: { value: Ha
   />
 }
 
-function PromptForm({ audience, head, view, reload }: { audience: Audience; head: Head; view: PromptView; reload: () => void }) {
+function PromptForm({ audience, head, view, reload, readOnly }: { audience: Audience; head: Head; view: PromptView; reload: () => void; readOnly: boolean }) {
   const queries = useQueryClient()
   const { me } = useSession()
   const owner = me.user.role === "owner"
@@ -293,14 +303,14 @@ function PromptForm({ audience, head, view, reload }: { audience: Audience; head
 
   return (
     <>
-      {head(<Preview audience={audience} onReset={() => reset.mutate()} resetDisabled={save.isPending || reset.isPending} />)}
+      {head(<Preview audience={audience} onReset={() => reset.mutate()} resetDisabled={readOnly || save.isPending || reset.isPending} />)}
       <fieldset disabled={save.isPending || reset.isPending} className="min-w-0 border-0 p-0">
       <FieldGroup className={SETTING_ROWS}>
-      <PromptTextSetting hint={tr("设置 Stevin 的角色、语气和表达方式。")} value={draft.persona} defaultValue={view.defaults.persona} pending={save.isPending} onSave={(persona) => save.mutateAsync({ persona })} />
-      <PromptTextSetting label={tr("插话反馈")} hint={tr("倾听时使用的简短回应。")} value={draft.backchannel} defaultValue={view.defaults.backchannel} pending={save.isPending} onSave={(backchannel) => save.mutateAsync({ backchannel })} />
-      <PromptTextSetting label={tr("打断处理")} hint={tr("用户插话时如何停止和继续回应。")} value={draft.interruption} defaultValue={view.defaults.interruption} pending={save.isPending} onSave={(interruption) => save.mutateAsync({ interruption })} />
-      <HandoffSetting value={{ handoff_rules: draft.handoff_rules, handoff_editable: draft.handoff_editable }} defaults={view.defaults.handoff_rules} owner={owner} pending={save.isPending} onSave={save.mutateAsync} />
-      <PromptTextSetting label={tr("后端规则")} hint={tr("交给后台处理任务时遵循的工作区规则。")} value={draft.backend_rules} defaultValue="" hasDefault={false} pending={save.isPending} onSave={(backend_rules) => save.mutateAsync({ backend_rules })} />
+      <PromptTextSetting hint={tr("设置 Stevin 的角色、语气和表达方式。")} value={draft.persona} defaultValue={view.defaults.persona} pending={save.isPending} readOnly={readOnly} onSave={(persona) => save.mutateAsync({ persona })} />
+      <PromptTextSetting label={tr("插话反馈")} hint={tr("倾听时使用的简短回应。")} value={draft.backchannel} defaultValue={view.defaults.backchannel} pending={save.isPending} readOnly={readOnly} onSave={(backchannel) => save.mutateAsync({ backchannel })} />
+      <PromptTextSetting label={tr("打断处理")} hint={tr("用户插话时如何停止和继续回应。")} value={draft.interruption} defaultValue={view.defaults.interruption} pending={save.isPending} readOnly={readOnly} onSave={(interruption) => save.mutateAsync({ interruption })} />
+      <HandoffSetting value={{ handoff_rules: draft.handoff_rules, handoff_editable: draft.handoff_editable }} defaults={view.defaults.handoff_rules} owner={owner} pending={save.isPending} readOnly={readOnly} onSave={save.mutateAsync} />
+      <PromptTextSetting label={tr("后端规则")} hint={tr("交给后台处理任务时遵循的工作区规则。")} value={draft.backend_rules} defaultValue="" hasDefault={false} pending={save.isPending} readOnly={readOnly} onSave={(backend_rules) => save.mutateAsync({ backend_rules })} />
       <div><Dialog>
         <PromptSettingRow label={tr("平台规则")} description={tr("通话中始终遵循的基础规则，由平台维护。") }>
           <DialogTrigger asChild><Button variant="secondary" className={SETTING_BUTTON}><LockKeyhole />{tr("查看规则")}</Button></DialogTrigger>

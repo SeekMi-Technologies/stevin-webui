@@ -5,12 +5,15 @@ import { ItemList, ItemRow, ListSearch, LogoTile, NoMatch, PageEmpty } from "@/c
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { AudioLines, FileText, Mic, Headphones, Phone, Share, TriangleAlert } from "lucide-react"
+import { AudioLines, FileText, Mic, Phone, Share, SlidersHorizontal, TriangleAlert } from "lucide-react"
 
-import { DetailTabs, HeadMore } from "@/components/detail"
+import { DetailTabs } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
 import { StepsTrace } from "@/components/session-elements"
+import { MenuSelect } from "@/components/menu-select"
+import { SETTING_CONTROL, SETTING_MENU, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
 import { VoiceLens } from "@/components/voice-lens"
+import { VoicePrompts } from "@/components/voice-prompts"
 import { When } from "@/components/when"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -19,7 +22,6 @@ import { CallControls } from "@/components/call-controls"
 import { useDraftGuard } from "@/components/draft-guard"
 import { TopBar } from "@/components/top-bar"
 import { CALL_LEAVE } from "@/lib/live-text"
-import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Item, ItemFooter, ItemTitle } from "@/components/ui/item"
 import { Message, MessageContent } from "@/components/ui/message"
 import {
@@ -31,11 +33,15 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
 import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
 import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
+import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
 import { navigate } from "@/lib/router"
+import { useSession } from "@/session"
 import type { SessionToolStep } from "@/lib/sessions"
 import { toast } from "@/lib/toast"
 
@@ -418,6 +424,96 @@ function CallHistoryList({ calls, query, loading, error, onRetry, onOpen }: { ca
   )
 }
 
+function LiveConfigSheet({
+  open,
+  onOpenChange,
+  hifi,
+  onHifiChange,
+  inCall,
+  phoneDisplay,
+  phoneLine,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  hifi: boolean
+  onHifiChange: (on: boolean) => void
+  inCall: boolean
+  phoneDisplay?: string
+  phoneLine?: string
+}) {
+  const { can } = useSession()
+  const [devices, setDevices] = React.useState<MediaDeviceInfo[]>([])
+  const [saved, setSaved] = React.useState(savedMic)
+
+  React.useEffect(() => {
+    if (!open) return
+    const media = navigator.mediaDevices
+    if (!media?.enumerateDevices) return
+    const read = () => { void media.enumerateDevices().then(setDevices).catch(() => {}) }
+    read()
+    media.addEventListener("devicechange", read)
+    return () => { media.removeEventListener("devicechange", read) }
+  }, [open])
+
+  const micChoices = [{ value: DEFAULT_MIC, label: tr("系统默认") }, ...micOptions(devices)]
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+        <SheetHeader className="border-b px-5 py-3.5">
+          <SheetTitle>{tr("实时对话配置")}</SheetTitle>
+          <SheetDescription>{tr("通话设备、电话接入与工作区语音提示词。")}</SheetDescription>
+        </SheetHeader>
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          <section className={cn("rounded-xl border border-border/70 bg-surface-muted/30 px-3.5 py-1", SETTING_TOKENS)}>
+            <div className={SETTING_ROWS}>
+              <SettingRow inline label={tr("麦克风")}>
+                <MenuSelect
+                  label={tr("麦克风")}
+                  value={pickMic(saved, devices)}
+                  onValueChange={(id) => { saveMic(id); setSaved(id); toast.success(tr("已保存")) }}
+                  align="end"
+                  className={SETTING_CONTROL}
+                  contentClassName={SETTING_MENU}
+                  options={micChoices}
+                />
+              </SettingRow>
+              <SettingRow inline label={tr("高保真音频")}>
+                <Switch
+                  aria-label={tr("高保真音频")}
+                  checked={hifi}
+                  disabled={inCall}
+                  onCheckedChange={onHifiChange}
+                />
+              </SettingRow>
+              <SettingRow inline label={tr("电话接入")}>
+                {phoneDisplay ? (
+                  <a href={`tel:${phoneLine || phoneDisplay}`} className="inline-flex items-center gap-1.5 text-sm tabular-nums text-foreground hover:underline">
+                    <Phone className="size-3.5 text-muted-foreground" />
+                    {phoneDisplay}
+                  </a>
+                ) : (
+                  <span className="text-sm text-muted-foreground">{tr("未配置号码")}</span>
+                )}
+              </SettingRow>
+            </div>
+          </section>
+          {can("models:write") && (
+            <div className={SETTING_TOKENS}>
+              <VoicePrompts phoneEnabled={Boolean(phoneDisplay)} />
+            </div>
+          )}
+        </div>
+        <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3">
+          <Button size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)}>
+            {tr("完成")}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
 export function LiveCallPage({ sub }: { sub?: string }) {
   const qc = useQueryClient()
   const config = useQuery({ queryKey: ["live", "config"], queryFn: () => api<LiveConfig>("/api/live/config"), staleTime: 300_000 })
@@ -428,6 +524,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
   const call = useLiveCall({ hifi })
   const [view, setView] = React.useState<LiveTab>("voice")
   const [search, setSearch] = React.useState("")
+  const [configOpen, setConfigOpen] = React.useState(false)
   const [secs, setSecs] = React.useState(0)
   const [ended, setEnded] = React.useState<number | null>(null)
   const name = brand(config.data?.assistant_name || "Stevin")
@@ -560,14 +657,10 @@ export function LiveCallPage({ sub }: { sub?: string }) {
             <span className="hidden sm:inline">{tr("逐字稿")}</span>
           </Button>
         )}
-        <HeadMore>
-          <DropdownMenuCheckboxItem checked={hifi} disabled={live} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
-          {config.data?.phone_display && <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
-            <DropdownMenuItem asChild><a href={`tel:${config.data.phone_line}`}><Phone />{config.data.phone_display}</a></DropdownMenuItem>
-          </>}
-        </HeadMore>
+        <Button size="sm" className="h-8 gap-1.5" onClick={() => setConfigOpen(true)}>
+          <SlidersHorizontal className="size-4" />
+          {tr("配置")}
+        </Button>
       </TopBar>
       {!inCall && (
         <div className="mx-auto w-full max-w-[970px] shrink-0 px-6 pt-[3px]">
@@ -740,6 +833,15 @@ export function LiveCallPage({ sub }: { sub?: string }) {
             <div className="flex w-full shrink-0 justify-center px-6 pb-4 pt-2">{controls}</div>
           </div>
       )}
+      <LiveConfigSheet
+        open={configOpen}
+        onOpenChange={setConfigOpen}
+        hifi={hifi}
+        onHifiChange={setHifi}
+        inCall={inCall}
+        phoneDisplay={config.data?.phone_display}
+        phoneLine={config.data?.phone_line}
+      />
     </div>
   )
 }
