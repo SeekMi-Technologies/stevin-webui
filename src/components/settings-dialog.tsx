@@ -136,7 +136,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   // Live, the dialog reads the signed-in account from core while it is open.
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
-  const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? (!live || can("models:write")) : !live || s.id !== "models" || !!account.data?.models.choices.length
+  const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? live && can("models:write") : !live || s.id !== "models" || !!account.data?.models.choices.length
   const groups = GROUPS.map((g) => ({
     ...g,
     items: g.items.filter((s) => shown(s) && [s.label, ...s.find].some((t) => t.toLowerCase().includes(q.trim().toLowerCase()))),
@@ -533,7 +533,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <MicPermission />
     </Block>
   </>
-  if (id === "voice-prompts") return <VoicePrompts phoneEnabled={false} />
+  if (id === "voice-prompts") return <VoicePrompts />
   return null
 }
 

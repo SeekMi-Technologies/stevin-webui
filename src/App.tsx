@@ -493,7 +493,7 @@ export default function App() {
   const found = ALL.find((p) => p.id === base)
   const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
-  const isOnboardingDemo = !!OnboardingDemoPage && (cur.id === "activity" || cur.id === "live") && new URLSearchParams(location.search).get("demo") === "onboarding"
+  const isOnboardingDemo = !!OnboardingDemoPage && cur.id === "activity" && new URLSearchParams(location.search).get("demo") === "onboarding"
   const Page = isOnboardingDemo
     ? OnboardingDemoPage
     : cur.page as React.ComponentType<{ sub?: string }>
