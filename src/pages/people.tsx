@@ -30,7 +30,7 @@ import { api, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
 import type { CorePerson, Invited, PeopleView } from "@/lib/people"
 import { useSession } from "@/session"
-import { tr } from "@/i18n"
+import { lang, tr } from "@/i18n"
 import { LoadError } from "@/components/page-table"
 import { Panel, PanelRow } from "@/components/detail"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -352,7 +352,7 @@ export function PeoplePage() {
   const { live } = useSession()
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
-  const integrationsQuery = useQuery({ ...integrationsListQuery, enabled: live })
+  const integrationsQuery = useQuery({ ...integrationsListQuery(lang), enabled: live })
   const integrations = integrationsQuery.data?.integrations
   const hasFeishuOrLark = integrations ? integrations.some((p) => (p.id === "feishu" || p.id === "lark") && p.connected) : true
   const hasSlack = !!integrations?.some((p) => p.id === "slack" && p.connected)
