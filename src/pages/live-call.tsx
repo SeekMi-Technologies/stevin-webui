@@ -669,7 +669,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
             <span className="hidden sm:inline">{tr("逐字稿")}</span>
           </Button>
         )}
-        <Button size="sm" className="h-8 gap-1.5" onClick={() => setConfigOpen(true)}>
+        <Button variant="secondary" size="sm" className="h-8 gap-1.5" onClick={() => setConfigOpen(true)}>
           <SlidersHorizontal className="size-4" />
           {tr("配置")}
         </Button>
