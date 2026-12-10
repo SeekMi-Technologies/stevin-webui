@@ -111,6 +111,7 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
     try { decoded = decodeURIComponent(id) } catch { /* keep raw */ }
     return demoSessionSummary(decoded)?.title || (isLiveAuth ? tr("对话|页面") : undefined)
   },
+  live: () => (isLiveAuth ? tr("实时对话") : undefined),
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
   mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
   skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
@@ -515,7 +516,8 @@ export default function App() {
   // The demo knows its records' names; live, a page reads its own record (and says when it is
   // missing), so any id on a page that has records passes through under the page's name.
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
-  const isSessionDetail = cur.id === "sessions" && !!detail
+  const isSessionDetail = (cur.id === "sessions" || cur.id === "live") && !!detail
+  const isLiveFullHeight = cur.id === "live" && isLiveAuth && !detail
   const isNewChat = cur.id === "new" && !status
   return (
     <SessionGate>
@@ -552,12 +554,16 @@ export default function App() {
                 <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
               </div>
             </ScrollArea>
-          ) : isSessionDetail ? (
+          ) : isSessionDetail || isLiveFullHeight ? (
             <div className="flex h-full min-h-0 flex-col">
-              <header className="shrink-0 border-b border-border bg-background/95 backdrop-blur">
-                <div className="flex h-14 w-full items-center gap-2 px-6">
+              <header className={cn("shrink-0 border-b bg-background/95 backdrop-blur", isSessionDetail ? "border-border" : "border-transparent")}>
+                <div className={cn("flex h-14 w-full items-center gap-2 px-6", !isSessionDetail && "mx-auto max-w-[970px]")}>
                   <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
-                  <h1 className="sr-only">{detail}</h1>
+                  {isSessionDetail ? (
+                    <h1 className="sr-only">{detail}</h1>
+                  ) : (
+                    <h1 className="shrink-0 text-xl font-semibold">{cur.label}</h1>
+                  )}
                   <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex min-w-0 items-center gap-2 empty:hidden" />
                   <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
                     <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
@@ -566,7 +572,9 @@ export default function App() {
               </header>
               <div className="flex min-h-0 flex-1 flex-col">
                 {!online && !status && <div className="mx-auto w-full max-w-[740px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={sub} /></Suspense></ErrorBoundary></PageGate>
+                {status ? <status.page /> : (
+                  <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={isSessionDetail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>
+                )}
               </div>
             </div>
           ) : (

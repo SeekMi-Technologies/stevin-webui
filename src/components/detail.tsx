@@ -572,7 +572,6 @@ export function BlockSkeleton({ blocks = 3 }: { blocks?: number }) {
     </SkeletonGroup>
   )
 }
-
 // What stands in for a conversation or voice-call transcript while core answers:
 // centered single-column message stream (max-w-[740px] on the caller) with alternating
 // right-aligned user bubbles and left-aligned assistant paragraphs.

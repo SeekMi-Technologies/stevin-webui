@@ -193,7 +193,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                 ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限访问此内容。")}</p>
                 : live && LIVE_SECTIONS.includes(section)
                 ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
-                : <SectionBody key={section} id={section} data={data} setData={setData} />}
+                : <SectionBody key={section} id={section} data={data} setData={setData} phoneEnabled={live ? !!account.data?.phone_enabled : false} />}
               {live && section === "voice" && typeof account.data?.voice.live_url === "string" && <LiveQr url={account.data.voice.live_url} />}
             </div>
           </ScrollArea>
@@ -486,7 +486,7 @@ function ConfirmSetting<T extends string | boolean>({ label, description, hint, 
   </>
 }
 
-function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData; setData: React.Dispatch<React.SetStateAction<SettingsData>> }) {
+function SectionBody({ id, data, setData, phoneEnabled }: { id: SectionId; data: SettingsData; setData: React.Dispatch<React.SetStateAction<SettingsData>>; phoneEnabled: boolean }) {
   const { theme, setTheme } = useTheme()
   const session = React.useContext(EditContext)!
   if (id === "account") return <>
@@ -532,7 +532,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
       <MicPermission />
     </Block>
   </>
-  if (id === "voice-prompts") return <VoicePrompts />
+  if (id === "voice-prompts") return <VoicePrompts phoneEnabled={phoneEnabled} />
   return null
 }
 
