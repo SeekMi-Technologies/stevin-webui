@@ -37,7 +37,7 @@ import { CUSTOMIZE, CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-import { useHasDetailHead, DetailSkeleton, DetailTabs } from "@/components/detail"
+import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
 import { ListSkeleton, intent } from "@/components/page-table"
@@ -549,7 +549,7 @@ export default function App() {
               </header>
               <div className="flex min-h-full flex-col">
                 {!online && <div className="mx-auto w-full max-w-[640px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="flex-1" />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
+                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
               </div>
             </ScrollArea>
           ) : isSessionDetail ? (
@@ -566,7 +566,7 @@ export default function App() {
               </header>
               <div className="flex min-h-0 flex-1 flex-col">
                 {!online && !status && <div className="mx-auto w-full max-w-[740px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><DetailSkeleton tabs={false} /></div>}><Page key={cur.id} sub={sub} /></Suspense></ErrorBoundary></PageGate>
+                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={sub} /></Suspense></ErrorBoundary></PageGate>
               </div>
             </div>
           ) : (

@@ -16,7 +16,7 @@ import { TaskDetailDialog } from "@/components/task-detail-dialog"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { tr } from "@/i18n"
@@ -92,11 +92,15 @@ function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: stri
         </div>
         <CollapsibleContent>
           {loading ? (
-            <div className="flex flex-col gap-1.5 px-2.5 py-1.5">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-7 w-full rounded-md" />
+            <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-0.5">
+              {Array.from({ length: 5 }, (_, i) => (
+                <div key={i} className="flex h-9 w-full items-center gap-2.5 px-2.5">
+                  <Skeleton className="size-3.5 shrink-0 rounded-full" />
+                  <Skeleton className={cn("h-3.5 max-w-full", i === 0 ? "w-56" : i === 1 ? "w-44" : i === 2 ? "w-64" : i === 3 ? "w-48" : "w-52")} />
+                  <Skeleton className="ml-auto h-3 w-16 shrink-0" />
+                </div>
               ))}
-            </div>
+            </SkeletonGroup>
           ) : (
             <div className="flex flex-col gap-0.5">
               {items.map((t) => {

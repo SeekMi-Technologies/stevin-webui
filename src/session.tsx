@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { openSettings } from "@/lib/settings-route"
 import { api, type Me } from "@/lib/api"
 import { ErrorPage } from "@/pages/status"
@@ -50,6 +51,48 @@ function sessionFor(me: Me, live: boolean): Session {
   }
 }
 
+function AppShellSkeleton() {
+  return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex h-svh w-full overflow-hidden bg-background">
+      <div className="hidden w-60 shrink-0 flex-col gap-5 border-r border-sidebar-border bg-sidebar p-3 md:flex">
+        <div className="flex items-center gap-2 px-2 py-1.5">
+          <Skeleton className="size-5 rounded-md" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+        <div className="flex flex-col gap-1">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="flex h-8 items-center gap-2.5 px-2.5">
+              <Skeleton className="size-4 shrink-0 rounded-md" />
+              <Skeleton className={i % 2 === 0 ? "h-3.5 w-20" : "h-3.5 w-24"} />
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-col gap-1">
+          <Skeleton className="mx-2.5 mb-1 h-3 w-16" />
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex h-8 items-center px-2.5">
+              <Skeleton className={i === 0 ? "h-3.5 w-36" : i === 1 ? "h-3.5 w-28" : i === 2 ? "h-3.5 w-40" : "h-3.5 w-32"} />
+            </div>
+          ))}
+        </div>
+        <div className="mt-auto flex items-center gap-2.5 px-2 py-1.5">
+          <Skeleton className="size-7 shrink-0 rounded-full" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-2.5 w-28" />
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col items-center px-6 pt-16 sm:pt-24">
+        <div className="w-full max-w-[640px]">
+          <Skeleton className="mb-3.5 ml-1 h-5 w-24" />
+          <Skeleton className="h-[116px] w-full rounded-2xl" />
+        </div>
+      </div>
+    </SkeletonGroup>
+  )
+}
+
 // Nothing of the console draws until core says who you are. No session: core's 401 sends you
 // to /login?next=<here> (lib/api.ts), the same place its own pages would.
 function LiveSession({ children }: { children: React.ReactNode }) {
@@ -58,7 +101,7 @@ function LiveSession({ children }: { children: React.ReactNode }) {
   const mustChange = !!data?.user.must_change_password
   React.useEffect(() => { if (mustChange) openSettings("account") }, [mustChange])
   if (error && (error as { status?: number }).status !== 401) return <div className="mx-auto max-w-[970px] px-6"><ErrorPage error={error} /></div>
-  if (!data) return <div aria-busy="true" className="h-svh" />
+  if (!data) return <AppShellSkeleton />
   return <Context.Provider value={sessionFor(data, true)}>{children}</Context.Provider>
 }
 
