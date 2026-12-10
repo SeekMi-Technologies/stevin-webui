@@ -7,8 +7,9 @@ const source = await readFile(new URL("../src/lib/router.ts", import.meta.url), 
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } })
 const router = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
 
-test("paths map to routes, / is activity", () => {
-  assert.equal(router.routeOf("/"), "activity")
+test("paths map to routes, / is new", () => {
+  assert.equal(router.routeOf("/"), "new")
+  assert.equal(router.routeOf("/new"), "new")
   assert.equal(router.routeOf("/activity"), "activity")
   assert.equal(router.routeOf("/members"), "people")
   assert.equal(router.routeOf("/people"), "people")
@@ -44,7 +45,8 @@ test("legacy hash addresses still open their page", () => {
 })
 
 test("routes map back to paths", () => {
-  assert.equal(router.pathOf("activity"), "/")
+  assert.equal(router.pathOf("new"), "/")
+  assert.equal(router.pathOf("activity"), "/activity")
   assert.equal(router.pathOf("#people"), "/members")
   assert.equal(router.pathOf("automations/new"), "/automations/new")
 })
