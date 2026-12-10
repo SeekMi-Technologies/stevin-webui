@@ -5,13 +5,13 @@ import { ItemList, ItemRow, ListSearch, LogoTile, NoMatch, PageEmpty } from "@/c
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { AudioLines, FileText, Mic, Phone, Share, SlidersHorizontal, TriangleAlert } from "lucide-react"
+import { AudioLines, FileText, Mic, Phone, Share, SlidersHorizontal, TriangleAlert, X } from "lucide-react"
 
 import { DetailTabs } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
 import { StepsTrace } from "@/components/session-elements"
 import { MenuSelect } from "@/components/menu-select"
-import { SETTING_CONTROL, SETTING_MENU, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
+import { SETTING_CONTROL, SETTING_ICON_BUTTON, SETTING_MENU, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
 import { VoiceLens } from "@/components/voice-lens"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { When } from "@/components/when"
@@ -32,7 +32,8 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { FieldGroup } from "@/components/ui/field"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -459,56 +460,67 @@ function LiveConfigDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <DialogHeader className="shrink-0 border-b px-5 py-4 text-left">
-          <DialogTitle>{tr("实时对话配置")}</DialogTitle>
-          <DialogDescription>{tr("通话设备、电话接入与工作区语音提示词。")}</DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          <section className={cn("rounded-xl border border-border/70 bg-surface-muted/30 px-3.5 py-1", SETTING_TOKENS)}>
-            <div className={SETTING_ROWS}>
-              <SettingRow inline label={tr("麦克风")}>
-                <MenuSelect
-                  label={tr("麦克风")}
-                  value={pickMic(saved, devices)}
-                  onValueChange={(id) => { saveMic(id); setSaved(id); toast.success(tr("已保存")) }}
-                  align="end"
-                  className={SETTING_CONTROL}
-                  contentClassName={SETTING_MENU}
-                  options={micChoices}
-                />
-              </SettingRow>
-              <SettingRow inline label={tr("高保真音频")}>
-                <Switch
-                  aria-label={tr("高保真音频")}
-                  checked={hifi}
-                  disabled={inCall}
-                  onCheckedChange={onHifiChange}
-                />
-              </SettingRow>
-              <SettingRow inline label={tr("电话接入")}>
-                {phoneDisplay ? (
-                  <a href={`tel:${phoneLine || phoneDisplay}`} className="inline-flex items-center gap-1.5 text-sm tabular-nums text-foreground hover:underline">
-                    <Phone className="size-3.5 text-muted-foreground" />
-                    {phoneDisplay}
-                  </a>
-                ) : (
-                  <span className="text-sm text-muted-foreground">{tr("未配置号码")}</span>
-                )}
-              </SettingRow>
-            </div>
-          </section>
-          {can("models:write") && (
-            <div className={SETTING_TOKENS}>
-              <VoicePrompts phoneEnabled={Boolean(phoneDisplay)} />
-            </div>
-          )}
+      <DialogContent
+        showCloseButton={false}
+        onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
+        className={cn(
+          "flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-3xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none",
+          SETTING_TOKENS,
+        )}
+      >
+        <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5">
+          <DialogTitle className="text-base font-semibold">{tr("实时对话配置")}</DialogTitle>
+          <DialogDescription className="sr-only">{tr("通话设备、电话接入与工作区语音提示词。")}</DialogDescription>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon-sm" className={SETTING_ICON_BUTTON} aria-label={tr("关闭")}>
+              <X />
+            </Button>
+          </DialogClose>
         </div>
-        <DialogFooter className="shrink-0 border-t px-5 py-3">
-          <Button size="sm" className="h-8 px-4 text-xs" onClick={() => onOpenChange(false)}>
-            {tr("完成")}
-          </Button>
-        </DialogFooter>
+        <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-scrollbar]]:my-1">
+          <div className="flex flex-col gap-9 px-8 py-6 max-sm:px-4">
+            <section className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-base font-semibold tracking-[-0.01em]">{tr("通话设置")}</h3>
+                <p className="text-xs leading-5 text-muted-foreground">{tr("只保存在这台设备的浏览器里。")}</p>
+              </div>
+              <FieldGroup className={SETTING_ROWS}>
+                <SettingRow inline label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。下次通话生效。")}>
+                  <MenuSelect
+                    label={tr("麦克风")}
+                    value={pickMic(saved, devices)}
+                    onValueChange={(id) => { saveMic(id); setSaved(id); toast.success(tr("已保存")) }}
+                    align="end"
+                    className={SETTING_CONTROL}
+                    contentClassName={SETTING_MENU}
+                    options={micChoices}
+                  />
+                </SettingRow>
+                <SettingRow inline label={tr("高保真音频")}>
+                  <Switch
+                    aria-label={tr("高保真音频")}
+                    checked={hifi}
+                    disabled={inCall}
+                    onCheckedChange={onHifiChange}
+                  />
+                </SettingRow>
+                <SettingRow inline label={tr("电话接入")}>
+                  {phoneDisplay ? (
+                    <a href={`tel:${phoneLine || phoneDisplay}`} className="inline-flex items-center gap-1.5 text-sm tabular-nums text-foreground hover:underline">
+                      <Phone className="size-3.5 text-muted-foreground" />
+                      {phoneDisplay}
+                    </a>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">{tr("未配置号码")}</span>
+                  )}
+                </SettingRow>
+              </FieldGroup>
+            </section>
+            {can("models:write") && (
+              <VoicePrompts phoneEnabled={Boolean(phoneDisplay)} />
+            )}
+          </div>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   )
