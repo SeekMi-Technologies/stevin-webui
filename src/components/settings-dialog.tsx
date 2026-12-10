@@ -46,7 +46,7 @@ import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/l
 import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 
 // `find` is what a section holds, so the search reaches a setting by its own name.
 const GROUPS: {
@@ -510,8 +510,8 @@ function SectionBody({ id, data, setData, phoneEnabled }: { id: SectionId; data:
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
     <ZoneSetting hint={tr("成员没选自己的时区时用这个。")} value={data.orgZone} tag={tr("部署默认|时区")} zone={"America/Los_Angeles"} onSave={(orgZone) => setData((d) => ({ ...d, orgZone }))} />
   </Block>
-  if (id === "plan") return <section className="flex flex-col gap-3"><BlockHead title={tr("套餐")} description={tr("对整个工作区生效。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><PlanPage /></React.Suspense></section>
-  if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense></section>
+  if (id === "plan") return <section className="flex flex-col gap-3"><BlockHead title={tr("套餐")} description={tr("对整个工作区生效。")} /><React.Suspense fallback={<SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></SkeletonGroup>}><PlanPage /></React.Suspense></section>
+  if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></SkeletonGroup>}><UsagePage /></React.Suspense></section>
   if (id === "appearance") return <Block title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
     <ConfirmSetting immediate label={tr("主题")} value={theme} display={(v) => ({ light: tr("浅色"), dark: tr("深色"), system: tr("跟随系统") })[v]} onSave={setTheme}>
       {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as typeof theme)} label={tr("主题")} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />}

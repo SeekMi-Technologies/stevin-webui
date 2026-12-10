@@ -572,7 +572,6 @@ export function BlockSkeleton({ blocks = 3 }: { blocks?: number }) {
     </SkeletonGroup>
   )
 }
-
 // What stands in for a conversation or voice-call transcript while core answers:
 // centered single-column message stream (max-w-[740px] on the caller) with alternating
 // right-aligned user bubbles and left-aligned assistant paragraphs.
@@ -594,6 +593,34 @@ export function ConversationSkeleton() {
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-5/6" />
         <Skeleton className="h-4 w-2/3" />
+      </div>
+    </SkeletonGroup>
+  )
+}
+
+// What stands in for the New chat page while its chunk arrives: matches the 640px centered
+// StevinLogo + composer + recent activity rows without flashing on fast loads.
+export function NewChatSkeleton() {
+  return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-1 flex-col items-center px-6 pt-16 pb-16 sm:pt-24">
+      <div className="w-full max-w-[640px]">
+        <div className="mb-3.5 pl-1">
+          <Skeleton className="h-5 w-24 rounded-md" />
+        </div>
+        <Skeleton className="h-[116px] w-full rounded-2xl" />
+      </div>
+      <div className="mt-10 flex w-full max-w-[640px] flex-col gap-1 pt-4">
+        <div className="flex items-center justify-between px-2.5 pb-1">
+          <Skeleton className="h-3.5 w-16" />
+          <Skeleton className="h-3.5 w-12" />
+        </div>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex h-9 w-full items-center gap-2.5 px-2.5">
+            <Skeleton className="size-3.5 shrink-0 rounded-full" />
+            <Skeleton className={cn("h-3.5 max-w-full", i === 0 ? "w-56" : i === 1 ? "w-44" : i === 2 ? "w-64" : "w-48")} />
+            <Skeleton className="ml-auto h-3 w-16 shrink-0" />
+          </div>
+        ))}
       </div>
     </SkeletonGroup>
   )

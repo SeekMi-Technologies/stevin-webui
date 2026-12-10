@@ -32,7 +32,7 @@ import {
   Users,
 } from "lucide-react"
 
-import { DetailSkeleton, DetailTabs, useListed } from "@/components/detail"
+import { ConversationSkeleton, DetailTabs, useListed } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import {
@@ -532,82 +532,82 @@ function SessionsList() {
         <ListSkeleton />
       ) : allSessions.length === 0 ? (
         <PageEmpty
-          title={tr("还没有历史对话")}
-          description={tr(
-            "你在 Slack、飞书、WhatsApp 或网页中与 Stevin 的对话记录会显示在这里。仅包含你本人参与过的对话。"
-          )}
+          title={tr("还没有对话")}
+          description={tr("你与 Stevin 的对话会显示在这里。")}
         />
-      ) : filteredSessions.length === 0 ? (
+      ) : filteredSessions.length === 0 && !hasMore ? (
         <NoMatch>{tr("该分类下暂无对话")}</NoMatch>
       ) : (
         <>
-          <ItemList>
-            {filteredSessions.map((s) => {
-              const channel = parseSessionChannel(s.session_id)
-              const href = sessionUrl(s.session_id)
-              return (
-                <ItemRow
-                  key={s.session_id}
-                  onOpen={() => openSession(s.session_id)}
-                  onIntent={
-                    live
-                      ? () =>
-                          warm({
-                            queryKey: ["sessions", "messages", s.session_id],
-                            queryFn: () =>
-                              fetchSessionMessages(
-                                s.session_id,
-                                null,
-                                MSG_LIMIT
-                              ),
-                          })
-                      : undefined
-                  }
-                  media={<LogoTile>{kindIcon(s.kind)}</LogoTile>}
-                  title={s.title || tr("无标题对话")}
-                  meta={
-                    <span className="tabular-nums">
-                      {sessionKindLabel(s.kind)}{" · "}
-                      <span className="inline-flex items-center gap-1">
-                        <SessionChannelIcon
-                          channel={channel}
-                          className="size-3"
+          {filteredSessions.length > 0 && (
+            <ItemList>
+              {filteredSessions.map((s) => {
+                const channel = parseSessionChannel(s.session_id)
+                const href = sessionUrl(s.session_id)
+                return (
+                  <ItemRow
+                    key={s.session_id}
+                    onOpen={() => openSession(s.session_id)}
+                    onIntent={
+                      live
+                        ? () =>
+                            warm({
+                              queryKey: ["sessions", "messages", s.session_id],
+                              queryFn: () =>
+                                fetchSessionMessages(
+                                  s.session_id,
+                                  null,
+                                  MSG_LIMIT
+                                ),
+                            })
+                        : undefined
+                    }
+                    media={<LogoTile>{kindIcon(s.kind)}</LogoTile>}
+                    title={s.title || tr("无标题对话")}
+                    meta={
+                      <span className="tabular-nums">
+                        {sessionKindLabel(s.kind)}{" · "}
+                        <span className="inline-flex items-center gap-1">
+                          <SessionChannelIcon
+                            channel={channel}
+                            className="size-3"
+                          />
+                          {sessionChannelLabel(channel)}
+                        </span>
+                        {" · "}{tr("{0} 条消息", [s.message_count])}
+                        {" · "}
+                        <When
+                          value={s.last_at}
+                          label={tr("最近活跃")}
+                          className=""
                         />
-                        {sessionChannelLabel(channel)}
                       </span>
-                      {" · "}{tr("{0} 条消息", [s.message_count])}
-                      {" · "}
-                      <When
-                        value={s.last_at}
-                        label={tr("最近活跃")}
-                        className=""
+                    }
+                    menu={
+                      <RowMenu
+                        items={[
+                          {
+                            label: tr("查看对话"),
+                            icon: Eye,
+                            onSelect: () => openSession(s.session_id),
+                          },
+                          {
+                            label: tr("复制链接"),
+                            icon: Link2,
+                            onSelect: () =>
+                              copyText(
+                                `${window.location.origin}${href}`,
+                                tr("已复制链接")
+                              ),
+                          },
+                        ]}
                       />
-                    </span>
-                  }
-                  menu={
-                    <RowMenu
-                      items={[
-                        {
-                          label: tr("查看对话"),
-                          icon: Eye,
-                          onSelect: () => openSession(s.session_id),
-                        },
-                        {
-                          label: tr("复制链接"),
-                          icon: Link2,
-                          onSelect: () =>
-                            copyText(
-                              `${window.location.origin}${href}`,
-                              tr("已复制链接")
-                            ),
-                        },
-                      ]}
-                    />
-                  }
-                />
-              )
-            })}
-          </ItemList>
+                    }
+                  />
+                )
+              })}
+            </ItemList>
+          )}
 
           {hasMore ? (
             <div
@@ -993,7 +993,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   if (live && !liveInitial.data) {
     return (
       <div className="mx-auto w-full max-w-[740px] px-6 py-8">
-        <DetailSkeleton tabs={false} />
+        <ConversationSkeleton />
       </div>
     )
   }
