@@ -37,7 +37,7 @@ import { CUSTOMIZE, CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-import { useHasDetailHead, DetailSkeleton, DetailTabs } from "@/components/detail"
+import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
 import { ListSkeleton, intent } from "@/components/page-table"
@@ -571,7 +571,7 @@ export default function App() {
               <div className="flex min-h-0 flex-1 flex-col">
                 {!online && !status && <div className="mx-auto w-full max-w-[740px] px-6 pt-3"><OfflineBanner /></div>}
                 {status ? <status.page /> : (
-                  <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><DetailSkeleton tabs={false} /></div>}><Page key={cur.id} sub={isSessionDetail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>
+                  <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={isSessionDetail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>
                 )}
               </div>
             </div>

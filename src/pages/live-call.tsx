@@ -1,4 +1,4 @@
-import { ItemList, ItemRow, ListSearch, LogoTile, NoMatch, PageEmpty } from "@/components/page-table"
+import { ItemList, ItemRow, ListSearch, ListSkeleton, LogoTile, NoMatch, PageEmpty } from "@/components/page-table"
 // Live (实时对话) on core: a real voice session (lib/live-call.ts) in the demo page's shape —
 // the voice in the middle with the latest line under it and the call pill below, or the whole
 // record; what Stevin started shows as work items, and one waiting on you can be answered here
@@ -7,7 +7,7 @@ import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { AudioLines, ChevronDown, FileText, Mic, Phone, Share, SlidersHorizontal, TriangleAlert, X } from "lucide-react"
 
-import { DetailTabs } from "@/components/detail"
+import { ConversationSkeleton, DetailTabs } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
 import { StepsTrace } from "@/components/session-elements"
 import { MenuSelect } from "@/components/menu-select"
@@ -36,6 +36,7 @@ import {
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { FieldGroup } from "@/components/ui/field"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { tr } from "@/i18n"
@@ -273,9 +274,7 @@ function CallDetailView({ callSid, summary, onNewCall }: { callSid: string; summ
                 )}
 
                 {detail.isLoading ? (
-                  <div className="flex justify-center py-12">
-                    <Spinner className="size-4 text-muted-foreground" />
-                  </div>
+                  <ConversationSkeleton />
                 ) : detail.isError ? (
                   <div className="flex flex-col items-center gap-3 py-12 text-center">
                     <p className="text-sm text-muted-foreground">
@@ -338,7 +337,7 @@ function CallDetailView({ callSid, summary, onNewCall }: { callSid: string; summ
 
 const RECENT_CALLS_OPEN_KEY = "stevin-recent-calls-open"
 
-function RecentCallsPreview({ calls, onOpen, onViewAll }: { calls: CallRow[]; onOpen: (call: CallRow) => void; onViewAll: () => void }) {
+function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: CallRow[]; loading?: boolean; onOpen: (call: CallRow) => void; onViewAll: () => void }) {
   const [expanded, setExpanded] = React.useState(() => {
     try { return localStorage.getItem(RECENT_CALLS_OPEN_KEY) !== "0" } catch { return true }
   })
@@ -346,7 +345,7 @@ function RecentCallsPreview({ calls, onOpen, onViewAll }: { calls: CallRow[]; on
     setExpanded(next)
     try { localStorage.setItem(RECENT_CALLS_OPEN_KEY, next ? "1" : "0") } catch { /* ignore */ }
   }
-  if (!calls.length) return null
+  if (!loading && !calls.length) return null
   const preview = calls.slice(0, 3)
   return (
     <Collapsible open={expanded} onOpenChange={toggleExpanded} className="flex w-full max-w-[640px] shrink-0 flex-col gap-1 border-t border-border/60 pt-4 text-left">
@@ -369,23 +368,35 @@ function RecentCallsPreview({ calls, onOpen, onViewAll }: { calls: CallRow[]; on
         </button>
       </div>
       <CollapsibleContent>
-        <div className="flex flex-col gap-0.5">
-          {preview.map((c) => (
-            <button
-              key={c.call_sid}
-              type="button"
-              onClick={() => onOpen(c)}
-              className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-accent/60"
-            >
-              <Mic className="size-3.5 shrink-0 text-muted-foreground/70" />
-              <span className="min-w-0 flex-1 truncate text-foreground">{c.first_words || tr("无对话内容")}</span>
-              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                <When value={c.started_at} className="" />
-                {c.duration_s != null && <><span>·</span><span>{mmss(Math.round(c.duration_s))}</span></>}
-              </span>
-            </button>
-          ))}
-        </div>
+        {loading ? (
+          <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-0.5">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="flex h-9 w-full items-center gap-2.5 px-2.5">
+                <Skeleton className="size-3.5 shrink-0 rounded-full" />
+                <Skeleton className={cn("h-3.5 max-w-full", i === 0 ? "w-56" : i === 1 ? "w-44" : "w-64")} />
+                <Skeleton className="ml-auto h-3 w-16 shrink-0" />
+              </div>
+            ))}
+          </SkeletonGroup>
+        ) : (
+          <div className="flex flex-col gap-0.5">
+            {preview.map((c) => (
+              <button
+                key={c.call_sid}
+                type="button"
+                onClick={() => onOpen(c)}
+                className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-accent/60"
+              >
+                <Mic className="size-3.5 shrink-0 text-muted-foreground/70" />
+                <span className="min-w-0 flex-1 truncate text-foreground">{c.first_words || tr("无对话内容")}</span>
+                <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                  <When value={c.started_at} className="" />
+                  {c.duration_s != null && <><span>·</span><span>{mmss(Math.round(c.duration_s))}</span></>}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </CollapsibleContent>
     </Collapsible>
   )
@@ -396,8 +407,8 @@ function CallHistoryList({ calls, query, loading, error, onRetry, onOpen }: { ca
   const filtered = q ? calls.filter((c) => (c.first_words || "").toLowerCase().includes(q)) : calls
   if (loading) {
     return (
-      <div className="flex flex-1 items-center justify-center py-12">
-        <Spinner className="size-4 text-muted-foreground" />
+      <div className="mx-auto w-full max-w-[970px] flex-1 px-6 py-2">
+        <ListSkeleton rows={6} />
       </div>
     )
   }
@@ -802,7 +813,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
                 </div>
               )}
             </div>
-            {!inCall && <RecentCallsPreview calls={recentCalls} onOpen={openCall} onViewAll={() => setView("history")} />}
+            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsQuery.isPending} onOpen={openCall} onViewAll={() => setView("history")} />}
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
             {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-2">{errorNote && <div className="w-full max-w-[34rem]">{errorNote}</div>}{controls}</div>}
           </div>

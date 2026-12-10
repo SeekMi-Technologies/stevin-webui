@@ -572,3 +572,29 @@ export function BlockSkeleton({ blocks = 3 }: { blocks?: number }) {
     </SkeletonGroup>
   )
 }
+
+// What stands in for a conversation or voice-call transcript while core answers:
+// centered single-column message stream (max-w-[740px] on the caller) with alternating
+// right-aligned user bubbles and left-aligned assistant paragraphs.
+export function ConversationSkeleton() {
+  return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-6 py-4">
+      <div className="flex justify-end">
+        <Skeleton className="h-10 w-52 max-w-[75%] rounded-2xl" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-3/4" />
+      </div>
+      <div className="flex justify-end">
+        <Skeleton className="h-10 w-64 max-w-[75%] rounded-2xl" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    </SkeletonGroup>
+  )
+}
