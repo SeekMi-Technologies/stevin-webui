@@ -5,7 +5,7 @@ import { ItemList, ItemRow, ListSearch, LogoTile, NoMatch, PageEmpty } from "@/c
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { AudioLines, FileText, Mic, Phone, Share, SlidersHorizontal, TriangleAlert, X } from "lucide-react"
+import { AudioLines, ChevronDown, FileText, Mic, Phone, Share, SlidersHorizontal, TriangleAlert, X } from "lucide-react"
 
 import { DetailTabs } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
@@ -18,6 +18,7 @@ import { When } from "@/components/when"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { CallControls } from "@/components/call-controls"
 import { useDraftGuard } from "@/components/draft-guard"
 import { TopBar } from "@/components/top-bar"
@@ -335,13 +336,30 @@ function CallDetailView({ callSid, summary, onNewCall }: { callSid: string; summ
   )
 }
 
+const RECENT_CALLS_OPEN_KEY = "stevin-recent-calls-open"
+
 function RecentCallsPreview({ calls, onOpen, onViewAll }: { calls: CallRow[]; onOpen: (call: CallRow) => void; onViewAll: () => void }) {
+  const [expanded, setExpanded] = React.useState(() => {
+    try { return localStorage.getItem(RECENT_CALLS_OPEN_KEY) !== "0" } catch { return true }
+  })
+  const toggleExpanded = (next: boolean) => {
+    setExpanded(next)
+    try { localStorage.setItem(RECENT_CALLS_OPEN_KEY, next ? "1" : "0") } catch { /* ignore */ }
+  }
   if (!calls.length) return null
   const preview = calls.slice(0, 3)
   return (
-    <div className="flex w-full max-w-[30rem] shrink-0 flex-col gap-1 border-t border-border/60 pt-4 text-left">
+    <Collapsible open={expanded} onOpenChange={toggleExpanded} className="flex w-full max-w-[640px] shrink-0 flex-col gap-1 border-t border-border/60 pt-4 text-left">
       <div className="flex items-center justify-between px-2.5 pb-0.5">
-        <span className="text-xs font-medium text-muted-foreground">{tr("最近通话")}</span>
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+          >
+            <ChevronDown className={cn("size-3.5 transition-transform", !expanded && "-rotate-90")} />
+            <span>{tr("最近通话")}</span>
+          </button>
+        </CollapsibleTrigger>
         <button
           type="button"
           onClick={onViewAll}
@@ -350,24 +368,26 @@ function RecentCallsPreview({ calls, onOpen, onViewAll }: { calls: CallRow[]; on
           {tr("查看全部")}
         </button>
       </div>
-      <div className="flex flex-col gap-0.5">
-        {preview.map((c) => (
-          <button
-            key={c.call_sid}
-            type="button"
-            onClick={() => onOpen(c)}
-            className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-accent/60"
-          >
-            <Mic className="size-3.5 shrink-0 text-muted-foreground/70" />
-            <span className="min-w-0 flex-1 truncate text-foreground">{c.first_words || tr("无对话内容")}</span>
-            <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-              <When value={c.started_at} className="" />
-              {c.duration_s != null && <><span>·</span><span>{mmss(Math.round(c.duration_s))}</span></>}
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
+      <CollapsibleContent>
+        <div className="flex flex-col gap-0.5">
+          {preview.map((c) => (
+            <button
+              key={c.call_sid}
+              type="button"
+              onClick={() => onOpen(c)}
+              className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-accent/60"
+            >
+              <Mic className="size-3.5 shrink-0 text-muted-foreground/70" />
+              <span className="min-w-0 flex-1 truncate text-foreground">{c.first_words || tr("无对话内容")}</span>
+              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                <When value={c.started_at} className="" />
+                {c.duration_s != null && <><span>·</span><span>{mmss(Math.round(c.duration_s))}</span></>}
+              </span>
+            </button>
+          ))}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -697,7 +717,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
           />
         </div>
       ) : activeView === "voice" ? (
-      <div className={cn("mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col justify-center gap-3 overflow-hidden px-6 pb-4", !inCall && !recentCalls.length && "pb-[min(12svh,6rem)]")}>
+      <div className={cn("mx-auto flex min-h-0 w-full max-w-[688px] flex-1 flex-col justify-center gap-3 overflow-hidden px-6 pb-4", !inCall && !recentCalls.length && "pb-[min(12svh,6rem)]")}>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-4 pb-2 text-center">
             {/* The stage: the voice, what it is doing, the latest words, and what it is working on. */}
             <div className={cn("flex min-h-0 w-full flex-1 flex-col items-center justify-center", inCall ? "gap-4" : "gap-4")}>
