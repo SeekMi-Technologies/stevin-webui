@@ -494,6 +494,7 @@ export default function App() {
     else if (base === "login") label = tr("登录")
     else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
+    else if (base === "new") label = tr("新建对话")
     else {
       const page = ALL.find((item) => item.id === base)
       label = !page ? STATUS.notfound.label
