@@ -32,7 +32,7 @@ import {
   Users,
 } from "lucide-react"
 
-import { DetailSkeleton, DetailTabs, useListed } from "@/components/detail"
+import { ConversationSkeleton, DetailTabs, useListed } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import {
@@ -993,7 +993,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   if (live && !liveInitial.data) {
     return (
       <div className="mx-auto w-full max-w-[740px] px-6 py-8">
-        <DetailSkeleton tabs={false} />
+        <ConversationSkeleton />
       </div>
     )
   }

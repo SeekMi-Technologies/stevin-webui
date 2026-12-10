@@ -20,6 +20,7 @@ import {
   SessionChannelIcon,
 } from "@/components/session-elements"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -477,11 +478,13 @@ export function SidebarSessions({
                   )
                 })}
                 {isLoading ? (
-                  <div className="flex flex-col gap-1 px-2.5 py-1" aria-hidden="true">
-                    <div className="h-5 w-4/5 animate-pulse rounded-md bg-sidebar-accent/50" />
-                    <div className="h-5 w-3/5 animate-pulse rounded-md bg-sidebar-accent/40" />
-                    <div className="h-5 w-2/3 animate-pulse rounded-md bg-sidebar-accent/30" />
-                  </div>
+                  <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-0.5">
+                    {Array.from({ length: 4 }, (_, i) => (
+                      <div key={i} className="flex h-8 items-center px-2.5">
+                        <Skeleton className={i === 0 ? "h-3.5 w-4/5" : i === 1 ? "h-3.5 w-3/5" : i === 2 ? "h-3.5 w-2/3" : "h-3.5 w-3/4"} />
+                      </div>
+                    ))}
+                  </SkeletonGroup>
                 ) : isError ? (
                   <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-muted-foreground">
                     <span>{tr("加载失败")}</span>
