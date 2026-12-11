@@ -8,6 +8,7 @@ import {
   Brain,
   Check,
   ChevronDown,
+  ChevronUp,
   Code2,
   Copy,
   CornerDownLeft,
@@ -24,13 +25,8 @@ import {
   Phone,
   Plug,
   Plus,
-  RotateCw,
   Search,
   Square,
-  ThumbsDown,
-  ThumbsUp,
-  Volume2,
-  Wrench,
   X,
 } from "lucide-react"
 
@@ -100,32 +96,112 @@ import {
   type SessionSource,
   type SessionSteps,
   type SessionSuggestion,
-  type SessionToolStep,
 } from "@/lib/sessions"
-import { stamp } from "@/lib/time"
+import { stamp, when } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
+
+type ActionIconProps = {
+  className?: string
+  strokeWidth?: number
+}
+
+function ActionCopyIcon({ className, strokeWidth = 1.55 }: ActionIconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect x="3" y="3" width="9.5" height="9.5" rx="2" />
+      <path d="M12.5 7.5H15a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H9.5a2 2 0 0 1-2-2v-2.5" />
+    </svg>
+  )
+}
+
+function ActionSpeakIcon({ className, strokeWidth = 1.55 }: ActionIconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M3 8.2a1.4 1.4 0 0 1 1.4-1.4h2.1l3.6-2.9a.85.85 0 0 1 1.4.66v10.88a.85.85 0 0 1-1.4.66L6.5 13.2H4.4A1.4 1.4 0 0 1 3 11.8V8.2Z" />
+      <path d="M14.1 7.8a3.2 3.2 0 0 1 0 4.4" />
+      <path d="M16.3 5.8a6 6 0 0 1 0 8.4" />
+    </svg>
+  )
+}
+
+function ActionThumbUpIcon({ className, strokeWidth = 1.55 }: ActionIconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M5.2 9.2H4.4A1.4 1.4 0 0 0 3 10.6v3.7a1.6 1.6 0 0 0 1.6 1.6h8.2a2.2 2.2 0 0 0 2.15-1.74l.8-3.6a1.9 1.9 0 0 0-1.85-2.31H11.2l.45-2.3a1.9 1.9 0 0 0-1.56-2.23.95.95 0 0 0-1.02.47L6.7 8.1a2 2 0 0 1-1.5 1.1Z" />
+    </svg>
+  )
+}
+
+function ActionThumbDownIcon({ className, strokeWidth = 1.55 }: ActionIconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M5.2 10.8H4.4A1.4 1.4 0 0 1 3 9.4V5.7a1.6 1.6 0 0 1 1.6-1.6h8.2a2.2 2.2 0 0 1 2.15 1.74l.8 3.6a1.9 1.9 0 0 1-1.85 2.31H11.2l.45 2.3a1.9 1.9 0 0 1-1.56 2.23.95.95 0 0 1-1.02-.47L6.7 11.9a2 2 0 0 0-1.5-1.1Z" />
+    </svg>
+  )
+}
+
+function ActionRefreshIcon({ className, strokeWidth = 1.55 }: ActionIconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M4.2 8.6A6 6 0 0 1 15.2 6.8" />
+      <path d="M15.8 3.8v3.2h-3.2" />
+      <path d="M15.8 11.4a6 6 0 0 1-11 1.8" />
+      <path d="M4.2 16.2V13h3.2" />
+    </svg>
+  )
+}
 
 function copyText(text: string, done: string) {
   void navigator.clipboard?.writeText(text).then(
     () => toast.success(done),
     () => toast.error(tr("复制失败"))
   )
-}
-
-function stepIcon(kind: SessionToolStep["icon"]) {
-  switch (kind) {
-    case "search":
-      return <Search className="size-3.5" />
-    case "doc":
-      return <FileText className="size-3.5" />
-    case "code":
-      return <Code2 className="size-3.5" />
-    case "globe":
-      return <Globe className="size-3.5" />
-    default:
-      return <Wrench className="size-3.5" />
-  }
 }
 
 export function SessionChannelIcon({
@@ -224,10 +300,14 @@ export function ReasoningTrace({
             <TraceTitle>{label}</TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
-          <p className="text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-            {reasoning.text}
-          </p>
+        <TraceCollapsibleContent className="border-l-0 pt-2 pl-0">
+          <div className="rounded-xl border border-border/80 bg-background px-4 py-3">
+            <ScrollArea className="max-h-80 w-full [&>[data-slot=scroll-area-viewport]]:max-h-80 [&>[data-slot=scroll-area-viewport]>div]:!block">
+              <p className="pr-3 text-[13px] leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                {reasoning.text}
+              </p>
+            </ScrollArea>
+          </div>
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>
@@ -266,15 +346,11 @@ export function StepsTrace({
             {steps.items.map((step, idx) => (
               <div
                 key={idx}
-                className="flex items-center gap-2.5 px-3 py-2 text-xs transition-colors hover:bg-muted/35"
+                className="flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] transition-colors hover:bg-muted/30"
               >
-                <span className="shrink-0 text-muted-foreground">
-                  {step.status === "running" ? (
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                  ) : (
-                    stepIcon(step.icon)
-                  )}
-                </span>
+                {step.status === "running" && (
+                  <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+                )}
                 <span className="shrink-0 text-muted-foreground">
                   {step.label}
                 </span>
@@ -298,7 +374,7 @@ export function StepsTrace({
                     </span>
                   ))}
                 {step.status === "error" && (
-                  <span className="shrink-0 font-medium text-destructive">
+                  <span className="shrink-0 text-xs font-medium text-destructive">
                     {tr("失败")}
                   </span>
                 )}
@@ -488,14 +564,15 @@ function RelativeTimestamp({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span
+        <time
+          dateTime={date.toISOString()}
           className={cn(
-            "cursor-default text-xs text-muted-foreground/80 tabular-nums",
+            "shrink-0 cursor-default whitespace-nowrap text-xs text-muted-foreground/80 tabular-nums",
             className
           )}
         >
-          <When value={value} />
-        </span>
+          {when(value)}
+        </time>
       </TooltipTrigger>
       <TooltipContent>{exactFull}</TooltipContent>
     </Tooltip>
@@ -570,10 +647,12 @@ export function AssistantActions({
   text,
   created,
   onRegenerate,
+  className,
 }: {
   text: string
   created: string | null
   onRegenerate?: () => void
+  className?: string
 }) {
   const [copied, setCopied] = React.useState(false)
   const [speaking, setSpeaking] = React.useState(false)
@@ -618,20 +697,20 @@ export function AssistantActions({
   }
 
   return (
-    <div className="flex items-center gap-0.5 pt-1 text-muted-foreground">
+    <div className={cn("flex h-7 items-center gap-0 text-muted-foreground", className)}>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={tr("复制消息")}
             onClick={handleCopy}
-            className="size-7 text-muted-foreground hover:text-foreground"
+            className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
           >
             {copied ? (
-              <Check className="size-3.5" />
+              <Check className="size-[15px]" strokeWidth={1.6} />
             ) : (
-              <Copy className="size-3.5" />
+              <ActionCopyIcon className="size-[15px]" />
             )}
           </Button>
         </TooltipTrigger>
@@ -642,16 +721,16 @@ export function AssistantActions({
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={speaking ? tr("停止朗读") : tr("朗读回复")}
             aria-pressed={speaking}
             onClick={handleSpeak}
             className={cn(
-              "size-7 text-muted-foreground hover:text-foreground",
+              "size-7 rounded-lg text-muted-foreground hover:text-foreground",
               speaking && "bg-accent text-foreground"
             )}
           >
-            <Volume2 className="size-3.5" />
+            <ActionSpeakIcon className="size-[15px]" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>
@@ -663,16 +742,16 @@ export function AssistantActions({
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={tr("有帮助")}
             aria-pressed={vote === "up"}
             onClick={() => handleVote("up")}
             className={cn(
-              "size-7 text-muted-foreground hover:text-foreground",
+              "size-7 rounded-lg text-muted-foreground hover:text-foreground",
               vote === "up" && "bg-accent text-foreground"
             )}
           >
-            <ThumbsUp className="size-3.5" />
+            <ActionThumbUpIcon className="size-[15px]" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{tr("有帮助")}</TooltipContent>
@@ -682,16 +761,16 @@ export function AssistantActions({
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={tr("待改进")}
             aria-pressed={vote === "down"}
             onClick={() => handleVote("down")}
             className={cn(
-              "size-7 text-muted-foreground hover:text-foreground",
+              "size-7 rounded-lg text-muted-foreground hover:text-foreground",
               vote === "down" && "bg-accent text-foreground"
             )}
           >
-            <ThumbsDown className="size-3.5" />
+            <ActionThumbDownIcon className="size-[15px]" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{tr("待改进")}</TooltipContent>
@@ -702,19 +781,19 @@ export function AssistantActions({
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
               aria-label={tr("重新生成")}
               onClick={onRegenerate}
-              className="size-7 text-muted-foreground hover:text-foreground"
+              className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
             >
-              <RotateCw className="size-3.5" />
+              <ActionRefreshIcon className="size-[15px]" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{tr("重新生成")}</TooltipContent>
         </Tooltip>
       )}
 
-      {created && <RelativeTimestamp value={created} className="ml-1.5" />}
+      {created && <RelativeTimestamp value={created} className="ml-1.5 text-xs leading-none" />}
     </div>
   )
 }
@@ -739,19 +818,19 @@ export function UserMessageActions({
   }
 
   return (
-    <div className="flex items-center gap-0.5 text-muted-foreground">
-      {created && <RelativeTimestamp value={created} className="mr-1.5" />}
+    <div className="flex h-7 items-center gap-0 text-muted-foreground">
+      {created && <RelativeTimestamp value={created} className="mr-1.5 text-xs leading-none" />}
       {onRetry && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
               aria-label={tr("重新发送")}
               onClick={onRetry}
-              className="size-7 text-muted-foreground hover:text-foreground"
+              className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
             >
-              <RotateCw className="size-3.5" />
+              <ActionRefreshIcon className="size-[15px]" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{tr("重新发送")}</TooltipContent>
@@ -762,12 +841,12 @@ export function UserMessageActions({
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
               aria-label={tr("编辑消息")}
               onClick={onEdit}
-              className="size-7 text-muted-foreground hover:text-foreground"
+              className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
             >
-              <Pencil className="size-3.5" />
+              <Pencil className="size-[14px]" strokeWidth={1.6} />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{tr("编辑消息")}</TooltipContent>
@@ -777,15 +856,15 @@ export function UserMessageActions({
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={tr("复制消息")}
             onClick={handleCopy}
-            className="size-7 text-muted-foreground hover:text-foreground"
+            className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
           >
             {copied ? (
-              <Check className="size-3.5" />
+              <Check className="size-[15px]" strokeWidth={1.6} />
             ) : (
-              <Copy className="size-3.5" />
+              <ActionCopyIcon className="size-[15px]" />
             )}
           </Button>
         </TooltipTrigger>
@@ -1754,10 +1833,277 @@ export function SessionReplyComposer({
               tr("Stevin 可能会出错，请核对重要信息。")
             )}
           </span>
-
-          <ChatModelSelector live={live} />
         </div>
       </div>
+    </div>
+  )
+}
+
+export function UserMessageFold({
+  text,
+  forceExpanded = false,
+  children,
+}: {
+  text: string
+  forceExpanded?: boolean
+  children: React.ReactNode
+}) {
+  const [open, setOpen] = React.useState(false)
+  const [overflows, setOverflows] = React.useState(false)
+  const clipRef = React.useRef<HTMLDivElement>(null)
+  const expanded = open || forceExpanded
+
+  React.useLayoutEffect(() => {
+    const el = clipRef.current
+    if (!el || expanded) return
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 2)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text, expanded])
+
+  const folded = overflows && !expanded
+
+  return (
+    <div className="min-w-0">
+      <div
+        ref={clipRef}
+        className={cn(
+          !expanded && "max-h-44 overflow-hidden",
+          folded &&
+            "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]"
+        )}
+      >
+        {children}
+      </div>
+      {overflows && (
+        <div className="-mr-1.5 -mb-1 mt-1 flex justify-end select-none">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={expanded}
+            onClick={() => setOpen((v) => !v)}
+            className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+          >
+            {expanded ? tr("收起") : tr("展开全部")}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export type SessionRailItem = {
+  id: number
+  prompt: string
+  reply?: string
+}
+
+export function SessionMessageRail({
+  items,
+  activeId,
+  onSelect,
+}: {
+  items: SessionRailItem[]
+  activeId: number | null
+  onSelect: (id: number) => void
+}) {
+  const [hovered, setHovered] = React.useState<{
+    item: SessionRailItem
+    top: number
+  } | null>(null)
+  const closeTimer = React.useRef<number | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (closeTimer.current) window.clearTimeout(closeTimer.current)
+    }
+  }, [])
+
+  if (items.length < 2) return null
+
+  const showPreview = (item: SessionRailItem, target: HTMLElement) => {
+    if (closeTimer.current) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+    setHovered({
+      item,
+      top: target.offsetTop + target.offsetHeight / 2,
+    })
+  }
+
+  const scheduleHide = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current)
+    closeTimer.current = window.setTimeout(() => setHovered(null), 120)
+  }
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={tr("消息导航")}
+      aria-orientation="vertical"
+      onMouseLeave={scheduleHide}
+      className="group/rail absolute top-1/2 right-2.5 z-10 hidden w-6 -translate-y-1/2 flex-col sm:flex"
+    >
+      {items.map((item, idx) => {
+        const lit = item.id === (hovered?.item.id ?? activeId)
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-label={`${idx + 1}/${items.length}: ${item.prompt.slice(0, 60)}`}
+            aria-current={item.id === activeId ? "true" : undefined}
+            onMouseEnter={(e) => showPreview(item, e.currentTarget)}
+            onFocus={(e) => showPreview(item, e.currentTarget)}
+            onBlur={scheduleHide}
+            onClick={() => onSelect(item.id)}
+            className="flex w-full shrink-0 cursor-pointer items-center justify-end rounded-sm py-[5px] pr-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "h-[2px] rounded-full transition-[width,background-color] duration-150 ease-out",
+                lit
+                  ? "w-3 bg-foreground/45 group-hover/rail:w-5 group-hover/rail:bg-foreground group-focus-within/rail:w-5 group-focus-within/rail:bg-foreground"
+                  : "w-2 bg-foreground/20 group-hover/rail:w-3.5 group-hover/rail:bg-foreground/45 group-focus-within/rail:w-3.5 group-focus-within/rail:bg-foreground/45"
+              )}
+            />
+          </button>
+        )
+      })}
+
+      {hovered && (
+        <div
+          onMouseEnter={() => {
+            if (closeTimer.current) {
+              window.clearTimeout(closeTimer.current)
+              closeTimer.current = null
+            }
+          }}
+          onMouseLeave={scheduleHide}
+          style={{ top: hovered.top }}
+          className="pointer-events-auto absolute right-8 w-72 -translate-y-1/2 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg"
+        >
+          <div className="flex flex-col gap-1">
+            <p className="line-clamp-2 text-xs leading-snug font-medium text-foreground">
+              {hovered.item.prompt}
+            </p>
+            {hovered.item.reply && (
+              <p className="line-clamp-3 text-xs leading-snug text-muted-foreground">
+                {hovered.item.reply}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function SessionFindBar({
+  query,
+  onQueryChange,
+  matchCount,
+  activeIndex,
+  onStep,
+  onClose,
+}: {
+  query: string
+  onQueryChange: (next: string) => void
+  matchCount: number
+  activeIndex: number
+  onStep: (delta: -1 | 1) => void
+  onClose: () => void
+}) {
+  const inputRef = React.useRef<HTMLInputElement>(null)
+
+  React.useEffect(() => {
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [])
+
+  const trimmed = query.trim()
+  const status = !trimmed
+    ? ""
+    : matchCount === 0
+      ? tr("无匹配")
+      : `${activeIndex + 1}/${matchCount}`
+
+  return (
+    <div
+      role="search"
+      className="absolute top-3 right-4 z-20 flex w-80 max-w-[calc(100%-2rem)] items-center gap-1 rounded-xl border border-border bg-popover/95 px-2.5 py-1.5 text-popover-foreground shadow-md backdrop-blur-sm"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault()
+          onClose()
+        } else if (
+          e.key === "Enter" &&
+          e.target === inputRef.current &&
+          !e.nativeEvent.isComposing
+        ) {
+          e.preventDefault()
+          if (matchCount > 0) onStep(e.shiftKey ? -1 : 1)
+        }
+      }}
+    >
+      <Search className="size-3.5 shrink-0 text-muted-foreground" />
+      <input
+        ref={inputRef}
+        type="text"
+        value={query}
+        onChange={(e) => onQueryChange(e.target.value)}
+        placeholder={tr("在当前对话中查找…")}
+        aria-label={tr("在当前对话中查找…")}
+        className="min-w-0 flex-1 bg-transparent text-sm text-popover-foreground outline-none placeholder:text-muted-foreground"
+      />
+      {status && (
+        <span
+          aria-live="polite"
+          className="shrink-0 px-1 text-xs text-muted-foreground tabular-nums"
+        >
+          {status}
+        </span>
+      )}
+      <div className="mx-0.5 h-4 w-px bg-border" />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={matchCount === 0}
+        onClick={() => onStep(-1)}
+        aria-label={tr("上一个匹配")}
+        title={tr("上一个匹配")}
+        className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+      >
+        <ChevronUp className="size-3.5" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={matchCount === 0}
+        onClick={() => onStep(1)}
+        aria-label={tr("下一个匹配")}
+        title={tr("下一个匹配")}
+        className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+      >
+        <ChevronDown className="size-3.5" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        onClick={onClose}
+        aria-label={tr("关闭查找")}
+        title={tr("关闭查找")}
+        className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+      >
+        <X className="size-3.5" />
+      </Button>
     </div>
   )
 }

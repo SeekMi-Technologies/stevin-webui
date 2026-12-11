@@ -7,7 +7,6 @@ import { ArrowUp, AudioLines, ChevronDown, GitBranch, MessageCircle, Mic, Monito
 
 import { StevinLogo } from "@/components/brand"
 import {
-  ChatModelSelector,
   ComposerAttachmentPills,
   ComposerAttachMenu,
   type ComposerAttachment,
@@ -287,10 +286,6 @@ export function NewChatPage() {
               )}
             </div>
           </div>
-        </div>
-
-        <div className="mt-2 flex items-center justify-end px-1">
-          <ChatModelSelector live={live} />
         </div>
       </div>
 

@@ -56,11 +56,15 @@ import {
   LinkifiedText,
   ReasoningTrace,
   SessionChannelIcon,
+  SessionFindBar,
   SessionInspectorPanel,
+  SessionMessageRail,
   SessionReplyComposer,
   SourcesSection,
   StepsTrace,
   UserMessageActions,
+  UserMessageFold,
+  type SessionRailItem,
 } from "@/components/session-elements"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -124,7 +128,6 @@ import {
   type SessionSearchHit,
   type SessionSummary,
 } from "@/lib/sessions"
-import { stamp } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { useUrlState } from "@/lib/url-state"
 import { cn } from "@/lib/utils"
@@ -214,33 +217,6 @@ function HighlightedSnippet({ text, query }: { text: string; query: string }) {
       )}
     </>
   )
-}
-
-function dayKey(iso: string | null): string {
-  const d = stamp(iso)
-  if (!d) return ""
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-}
-
-function dayDividerLabel(iso: string | null): string {
-  const d = stamp(iso)
-  if (!d) return ""
-  const now = new Date()
-  const today = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  ).getTime()
-  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  const diffDays = Math.round((today - target) / 86_400_000)
-  if (diffDays === 0) return tr("今天")
-  if (diffDays === 1) return tr("昨天")
-  const sameYear = d.getFullYear() === now.getFullYear()
-  return d.toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", {
-    ...(sameYear ? {} : { year: "numeric" }),
-    month: "short",
-    day: "numeric",
-  })
 }
 
 export function SessionsPage({ sub }: { sub?: string }) {
@@ -659,6 +635,10 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     seq: number
   } | null>(null)
   const [inspectorOpen, setInspectorOpen] = React.useState(false)
+  const [findOpen, setFindOpen] = React.useState(false)
+  const [findQuery, setFindQuery] = React.useState("")
+  const [findIndex, setFindIndex] = React.useState(0)
+  const [activeRailId, setActiveRailId] = React.useState<number | null>(null)
   const [editingTitle, setEditingTitle] = React.useState(false)
   const [titleDraft, setTitleDraft] = React.useState("")
   const titleInputRef = React.useRef<HTMLInputElement>(null)
@@ -957,6 +937,94 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     }
   }, [activeHighlight, messages])
 
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault()
+        setFindOpen(true)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
+  const railItems = React.useMemo<SessionRailItem[]>(() => {
+    const items: SessionRailItem[] = []
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i]
+      if (m.role !== "user") continue
+      let reply: string | undefined
+      for (let j = i + 1; j < messages.length; j++) {
+        if (messages[j].role === "user") break
+        if (messages[j].role === "assistant" && messages[j].text.trim()) {
+          reply = messages[j].text.replace(/[#>*`[\]()_~]/g, " ").trim()
+          break
+        }
+      }
+      items.push({ id: m.id, prompt: m.text.trim() || tr("用户消息"), reply })
+    }
+    return items
+  }, [messages])
+
+  const normalizedFind = findOpen ? findQuery.trim().toLowerCase() : ""
+  const findMatchIds = React.useMemo(() => {
+    if (!normalizedFind) return []
+    return messages
+      .filter((m) => m.text.toLowerCase().includes(normalizedFind))
+      .map((m) => m.id)
+  }, [messages, normalizedFind])
+
+  const safeFindIndex =
+    findMatchIds.length > 0 ? findIndex % findMatchIds.length : 0
+  const activeFindId =
+    findMatchIds.length > 0 ? findMatchIds[safeFindIndex] : null
+
+  React.useEffect(() => {
+    if (activeFindId == null) return
+    msgRefs.current[activeFindId]?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    })
+  }, [activeFindId])
+
+  const stepFind = React.useCallback(
+    (delta: -1 | 1) => {
+      if (findMatchIds.length === 0) return
+      setFindIndex(
+        (prev) => (prev + delta + findMatchIds.length) % findMatchIds.length
+      )
+    },
+    [findMatchIds.length]
+  )
+
+  const updateActiveRailFromScroll = React.useCallback(
+    (viewport: HTMLDivElement) => {
+      if (railItems.length < 2) return
+      const vpRect = viewport.getBoundingClientRect()
+      const anchorY = vpRect.top + Math.min(180, vpRect.height * 0.35)
+      let bestId = railItems[0].id
+      let bestDist = Infinity
+      for (const item of railItems) {
+        const el = msgRefs.current[item.id]
+        if (!el) continue
+        const top = el.getBoundingClientRect().top
+        const dist = Math.abs(top - anchorY)
+        if (top <= anchorY + 24 && dist < bestDist) {
+          bestDist = dist
+          bestId = item.id
+        } else if (bestDist === Infinity && dist < bestDist) {
+          bestId = item.id
+        }
+      }
+      setActiveRailId((prev) => (prev === bestId ? prev : bestId))
+    },
+    [railItems]
+  )
+
+  const scrollMessageToTop = React.useCallback((id: number) => {
+    msgRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [])
+
   const cachedSummary = React.useMemo(() => {
     if (!live) return demoSessionSummary(sessionId)
     const fromList = qc.getQueryData<{
@@ -1085,13 +1153,13 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 title={live ? title : tr("点击重命名")}
                 className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
               >
+                {isAppChannel(channel) && (
+                  <SessionChannelIcon channel={channel} className="size-4" />
+                )}
                 {pinned && (
                   <Pin className="size-3.5 shrink-0 text-muted-foreground" />
                 )}
                 <span className="truncate">{title}</span>
-                {isAppChannel(channel) && (
-                  <SessionChannelIcon channel={channel} className="size-4" />
-                )}
               </button>
             )}
             <DropdownMenu>
@@ -1175,37 +1243,76 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
         </TopBar>
 
         <TopBar slot="actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => copyText(window.location.href, tr("已复制链接"))}
-            className="h-8 gap-1.5 text-text-secondary hover:text-foreground"
-          >
-            <Share className="size-4" />
-            <span className="hidden sm:inline">{tr("分享")}</span>
-          </Button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={inspectorOpen ? "secondary" : "ghost"}
-                size="icon-sm"
-                aria-label={tr("会话详情面板")}
-                aria-pressed={inspectorOpen}
-                onClick={() => setInspectorOpen((v) => !v)}
-                className="hidden size-8 text-text-secondary hover:text-foreground lg:inline-flex"
-              >
-                <ListChecks className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{tr("会话详情面板")}</TooltipContent>
-          </Tooltip>
+          <ListIcons>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={findOpen ? "secondary" : "ghost"}
+                  size="icon"
+                  aria-label={tr("在当前对话中查找")}
+                  aria-pressed={findOpen}
+                  onClick={() => setFindOpen((v) => !v)}
+                >
+                  <Search />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("在当前对话中查找")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={tr("分享对话")}
+                  onClick={() => copyText(window.location.href, tr("已复制链接"))}
+                >
+                  <Share />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("分享对话")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={inspectorOpen ? "secondary" : "ghost"}
+                  size="icon"
+                  aria-label={tr("会话详情面板")}
+                  aria-pressed={inspectorOpen}
+                  onClick={() => setInspectorOpen((v) => !v)}
+                  className="hidden lg:inline-flex"
+                >
+                  <ListChecks />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("会话详情面板")}</TooltipContent>
+            </Tooltip>
+          </ListIcons>
         </TopBar>
 
         {/* Main conversation thread using shadcn AI Elements: MessageScroller + Message + Bubble */}
         <MessageScrollerProvider>
           <MessageScroller className="flex-1">
-            <MessageScrollerViewport>
-              <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-6 px-6 pt-4 pb-10">
+            {findOpen && (
+              <SessionFindBar
+                query={findQuery}
+                onQueryChange={(next) => {
+                  setFindQuery(next)
+                  setFindIndex(0)
+                }}
+                matchCount={findMatchIds.length}
+                activeIndex={safeFindIndex}
+                onStep={stepFind}
+                onClose={() => {
+                  setFindOpen(false)
+                  setFindQuery("")
+                  setFindIndex(0)
+                }}
+              />
+            )}
+            <MessageScrollerViewport
+              onScroll={(e) => updateActiveRailFromScroll(e.currentTarget)}
+            >
+              <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-2 px-6 pt-4 pb-10">
                 {earlierCursor != null && (
                   <div className="flex justify-center">
                     <Button
@@ -1230,9 +1337,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   </p>
                 ) : (
                   messages.map((m, index) => {
-                    const prev = index > 0 ? messages[index - 1] : null
-                    const showDate =
-                      dayKey(m.created) !== dayKey(prev?.created ?? null)
                     const isAssistant = m.role === "assistant"
                     const speakerName = m.speaker || myDisplayName
                     const isOtherMember =
@@ -1240,7 +1344,10 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                       kind === "group" &&
                       !!m.speaker &&
                       m.speaker !== myDisplayName
-                    const isHighlighted = activeHighlight === m.id
+                    const isHighlighted =
+                      activeHighlight === m.id || activeFindId === m.id
+                    const isFindMatch =
+                      normalizedFind.length > 0 && findMatchIds.includes(m.id)
 
                     return (
                       <MessageScrollerItem key={m.id}>
@@ -1250,16 +1357,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                           }}
                           className="flex flex-col gap-4"
                         >
-                          {showDate && m.created && (
-                            <div className="flex items-center gap-3 py-1">
-                              <div className="h-px flex-1 bg-border" />
-                              <span className="text-xs text-muted-foreground tabular-nums">
-                                {dayDividerLabel(m.created)}
-                              </span>
-                              <div className="h-px flex-1 bg-border" />
-                            </div>
-                          )}
-
                           {isAssistant ? (
                             <Message
                               align="start"
@@ -1269,7 +1366,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                   "bg-info-soft/40 p-3 ring-1 ring-info-border"
                               )}
                             >
-                              <MessageContent className="gap-3">
+                              <MessageContent className="gap-1.5">
                                 {(m.reasoning || m.steps) && (
                                   <div className="flex flex-col gap-1.5">
                                     {m.reasoning && (
@@ -1318,7 +1415,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                   </div>
                                 )}
                                 {!m.streaming && (
-                                  <MessageFooter className="gap-1 px-0">
+                                  <MessageFooter className="-mt-0.5 gap-1 px-0 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
                                     <AssistantActions
                                       text={m.text}
                                       created={m.created}
@@ -1340,7 +1437,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                             </Message>
                           ) : (
                             <Message align={isOtherMember ? "start" : "end"}>
-                              <MessageContent className="gap-1.5">
+                              <MessageContent className="gap-1">
                                 {kind === "group" && (
                                   <MessageHeader
                                     className={cn(
@@ -1362,7 +1459,14 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                         "bg-info-soft/50 ring-1 ring-info-border"
                                     )}
                                   >
-                                    <LinkifiedText text={m.text} />
+                                    <UserMessageFold
+                                      text={m.text}
+                                      forceExpanded={
+                                        isFindMatch || isHighlighted
+                                      }
+                                    >
+                                      <LinkifiedText text={m.text} />
+                                    </UserMessageFold>
                                   </BubbleContent>
                                 </Bubble>
                                 <MessageFooter className="gap-1 px-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
@@ -1395,6 +1499,14 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 )}
               </MessageScrollerContent>
             </MessageScrollerViewport>
+            <SessionMessageRail
+              items={railItems}
+              activeId={activeRailId ?? railItems[railItems.length - 1]?.id ?? null}
+              onSelect={(id) => {
+                setActiveRailId(id)
+                scrollMessageToTop(id)
+              }}
+            />
             <MessageScrollerButton />
           </MessageScroller>
         </MessageScrollerProvider>

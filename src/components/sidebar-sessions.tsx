@@ -365,12 +365,12 @@ export function SidebarSessions({
                   return (
                     <SidebarMenuItem
                       key={s.session_id}
-                      className="rounded-lg transition-colors has-[[data-slot=dropdown-menu-trigger][data-state=open]]:bg-sidebar-accent/50"
+                      className="rounded-lg has-[[data-slot=dropdown-menu-trigger][data-state=open]]:bg-sidebar-accent"
                     >
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
-                        className="h-8 rounded-lg px-2.5 pr-2.5 text-sm font-normal text-text-secondary transition-[padding,background-color,color] hover:bg-sidebar-accent/50 hover:text-foreground group-hover/menu-item:pr-8 group-focus-within/menu-item:pr-8 group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:pr-8 data-active:bg-sidebar-accent data-active:font-medium data-active:text-foreground data-active:hover:bg-sidebar-accent [&>span:last-child]:text-clip"
+                        className="h-8 gap-1.5 rounded-lg px-2.5 group-has-data-[sidebar=menu-action]/menu-item:pr-2.5 text-sm font-normal text-text-secondary transition-none hover:bg-sidebar-accent hover:text-foreground group-hover/menu-item:pr-8! group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:pr-8! data-active:bg-sidebar-accent data-active:text-foreground data-active:hover:bg-sidebar-accent group-hover/menu-item:[&>span:last-child]:text-clip group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:[&>span:last-child]:text-clip"
                       >
                         <a
                           href={href}
@@ -385,25 +385,24 @@ export function SidebarSessions({
                               : undefined,
                           )}
                         >
-                          {pinned && <Pin className="size-3 shrink-0 text-muted-foreground" />}
-                          <span className="block min-w-0 flex-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]">
-                            {title}
-                          </span>
                           {isAppChannel(channel) && (
                             <SessionChannelIcon
                               channel={channel}
                               monochrome
-                              className="size-3 text-muted-foreground/60"
+                              className="size-3 text-muted-foreground/70"
                             />
                           )}
+                          {pinned && <Pin className="size-3 shrink-0 text-muted-foreground" />}
+                          <span className="block min-w-0 flex-1 truncate group-hover/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)] group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]">
+                            {title}
+                          </span>
                         </a>
                       </SidebarMenuButton>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <SidebarMenuAction
-                            showOnHover
                             aria-label={tr("更多选项")}
-                            className="top-1/2! right-1 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-foreground data-[state=open]:bg-foreground/15 data-[state=open]:text-foreground data-[state=open]:opacity-100"
+                            className="top-1/2! right-1 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-none hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/menu-item:opacity-100 data-[state=open]:bg-foreground/15 data-[state=open]:text-foreground data-[state=open]:opacity-100 md:opacity-0"
                           >
                             <Ellipsis className="size-4" />
                           </SidebarMenuAction>
