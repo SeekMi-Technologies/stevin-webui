@@ -47,7 +47,6 @@ import {
   fetchSessions,
   getDemoSessionsVersion,
   getSessionTitle,
-  isSessionArchived,
   isSessionPinned,
   parseSessionChannel,
   sessionKindLabel,
@@ -61,7 +60,6 @@ import { useSession, warm } from "@/session"
 
 const SIDEBAR_LIMIT = 20
 
-type StatusFilter = "active" | "archived" | "all"
 type KindFilter = "all" | SessionKind
 type SortMode = "activity" | "messages"
 
@@ -99,7 +97,6 @@ export function SidebarSessions({
 }) {
   const { live, visible } = useSession()
   const [open, setOpen] = React.useState(true)
-  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("active")
   const [kindFilter, setKindFilter] = React.useState<KindFilter>("all")
   const [sortMode, setSortMode] = React.useState<SortMode>("activity")
   const canSee = visible("sessions")
@@ -138,9 +135,6 @@ export function SidebarSessions({
   const sessions = React.useMemo(() => {
     void demoVersion
     const filtered = rawSessions.filter((s) => {
-      const archived = isSessionArchived(s.session_id)
-      if (statusFilter === "active" && archived) return false
-      if (statusFilter === "archived" && !archived) return false
       if (kindFilter !== "all" && s.kind !== kindFilter) return false
       return true
     })
@@ -150,22 +144,16 @@ export function SidebarSessions({
       if (sortMode === "messages") return b.message_count - a.message_count
       return 0
     })
-  }, [rawSessions, statusFilter, kindFilter, sortMode, demoVersion])
+  }, [rawSessions, kindFilter, sortMode, demoVersion])
 
   if (!canSee) return null
 
   const decodedActive = activeSessionId ? safeDecode(activeSessionId) : undefined
-  const hasFilter = statusFilter !== "active" || kindFilter !== "all" || sortMode !== "activity"
+  const hasFilter = kindFilter !== "all" || sortMode !== "activity"
   const isLoading = live && liveQuery.isLoading
   const isError = live && liveQuery.isError && !liveQuery.data
   const showFilterTrigger = rawSessions.length > 0 || hasFilter
 
-  const statusLabel =
-    statusFilter === "active"
-      ? tr("活跃")
-      : statusFilter === "archived"
-        ? tr("已归档")
-        : tr("全部")
   const kindLabel = kindFilter === "all" ? tr("全部") : sessionKindLabel(kindFilter)
   const sortLabel = sortMode === "activity" ? tr("最近活跃") : tr("消息数")
 
@@ -250,31 +238,6 @@ export function SidebarSessions({
               >
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className="py-1.5 [&>svg:last-child]:ml-0 [&>svg:last-child]:size-3.5 [&>svg:last-child]:text-muted-foreground">
-                    <span className="flex-1">{tr("状态")}</span>
-                    <span className="text-sm text-muted-foreground">{statusLabel}</span>
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-36">
-                    {(
-                      [
-                        { id: "active", label: tr("活跃") },
-                        { id: "archived", label: tr("已归档") },
-                        { id: "all", label: tr("全部") },
-                      ] as const
-                    ).map((opt) => (
-                      <DropdownMenuItem
-                        key={opt.id}
-                        onSelect={() => setStatusFilter(opt.id)}
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <span>{opt.label}</span>
-                        {statusFilter === opt.id && <Check className="size-3.5" />}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className="py-1.5 [&>svg:last-child]:ml-0 [&>svg:last-child]:size-3.5 [&>svg:last-child]:text-muted-foreground">
                     <span className="flex-1">{tr("类型|对话")}</span>
                     <span className="text-sm text-muted-foreground">{kindLabel}</span>
                   </DropdownMenuSubTrigger>
@@ -331,7 +294,6 @@ export function SidebarSessions({
                     <DropdownMenuItem
                       className="py-1.5"
                       onSelect={() => {
-                        setStatusFilter("active")
                         setKindFilter("all")
                         setSortMode("activity")
                       }}
@@ -443,16 +405,11 @@ export function SidebarSessions({
                   </p>
                 ) : sessions.length === 0 ? (
                   <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-muted-foreground">
-                    <span>
-                      {statusFilter === "archived"
-                        ? tr("暂无已归档对话")
-                        : tr("暂无匹配对话")}
-                    </span>
+                    <span>{tr("暂无匹配对话")}</span>
                     {hasFilter && (
                       <button
                         type="button"
                         onClick={() => {
-                          setStatusFilter("active")
                           setKindFilter("all")
                           setSortMode("activity")
                         }}
