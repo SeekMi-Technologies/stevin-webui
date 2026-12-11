@@ -250,7 +250,20 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [showAllAffected, setShowAllAffected] = useState(false)
   // The tab of the task dialog, kept per task: another task opens on 概况.
   const [part, setPart] = useState<{ of: string; tab: "overview" | "goal" | "steps" } | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [copiedDraft] = useState(() => {
+    const draft: { title?: unknown; goal?: unknown } | undefined = history.state?.taskDraft
+    return can("tasks:write") && typeof draft?.title === "string" && typeof draft?.goal === "string"
+      ? { title: draft.title, goal: draft.goal }
+      : null
+  })
+  useEffect(() => {
+    if (history.state?.taskDraft) {
+      const state = { ...history.state }
+      delete state.taskDraft
+      history.replaceState(state, "")
+    }
+  }, [])
+  const [creating, setCreating] = useState(!!copiedDraft)
   const [goalMissing, setGoalMissing] = useState(false)
   // Closing 新建任务 with something written asks first, as leaving an automation's editor does.
   const guard = useNavigationGuard()
@@ -260,8 +273,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
     guard.setDirty(written)
     guard.request(() => setCreating(false))
   }
-  const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [taskDraft, setTaskDraft] = useState(copiedDraft ?? { title: "", goal: "" })
+  const [moreOpen, setMoreOpen] = useState(!!copiedDraft?.title)
   const [model, setModel] = useState("default")
   const [runAs, setRunAs] = useState(currentUser.email)
   const [references, setReferences] = useState<string[]>([])

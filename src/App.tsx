@@ -441,7 +441,13 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
 // Keep the server-provided navigation gate in place before mounting a protected page.
 function PageGate({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   const { visible, can } = useSession()
-  return visible(id) ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
+  const allowed = visible(id)
+  const activityHome = id === "new" && !allowed && visible("activity")
+  useEffect(() => {
+    if (activityHome) navigate("activity", { replace: true })
+  }, [activityHome])
+  if (activityHome) return null
+  return allowed ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
 
 // /plugins with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar

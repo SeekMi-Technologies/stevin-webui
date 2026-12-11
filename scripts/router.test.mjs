@@ -59,6 +59,8 @@ test("routes map back to paths", () => {
 test("plugin URLs keep the existing route identity and canonicalize old links", () => {
   assert.equal(router.routeOf("/plugins"), "plugins")
   assert.equal(router.routeOf("/plugins/github"), "integrations/github")
+  assert.equal(router.routeOf("/plugins", "#/github"), "integrations/github")
+  assert.equal(router.canonicalUrl("/plugins", "?x=1", "#/github"), "/plugins?tab=plugins&details=github&x=1")
   assert.equal(router.pathOf("integrations"), "/plugins?tab=plugins")
   assert.equal(router.pathOf("integrations/github"), "/plugins?tab=plugins&details=github")
   assert.equal(router.urlOf("integrations"), "/plugins?tab=plugins")

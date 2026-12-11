@@ -43,7 +43,7 @@ import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
 import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
 import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
-import { navigate } from "@/lib/router"
+import { navigate, pathOf } from "@/lib/router"
 import { useSession } from "@/session"
 import type { SessionToolStep } from "@/lib/sessions"
 import { toast } from "@/lib/toast"
@@ -68,6 +68,8 @@ const ERROR_TEXT: Record<CallError, string> = {
 const DOT: Record<string, string> = { ready: "bg-muted-foreground/40", waiting: "bg-warning", muted: "bg-muted-foreground/40" }
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
 
+type DecideJob = (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void
+
 function ApprovalCard({
   job,
   onDecide,
@@ -75,10 +77,11 @@ function ApprovalCard({
   muted,
 }: {
   job: Job
-  onDecide: (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void
+  onDecide?: DecideJob
   voiceHint?: boolean
   muted?: boolean
 }) {
+  const { visible } = useSession()
   const isApproval = job.state === "approval"
   const title = job.title || job.request
   return (
@@ -96,7 +99,7 @@ function ApprovalCard({
           {title}
         </p>
         {job.error && <p className="text-xs text-destructive">{job.error}</p>}
-        <ItemFooter className="justify-end gap-2">
+        {onDecide ? <ItemFooter className="justify-end gap-2">
           <Button
             variant="ghost"
             disabled={!!job.deciding}
@@ -111,9 +114,15 @@ function ApprovalCard({
             {job.deciding === "yes" ? <Spinner /> : null}
             {isApproval ? tr("批准") : tr("确认")}
           </Button>
-        </ItemFooter>
+        </ItemFooter> : job.task_id && visible("activity") && (
+          <ItemFooter className="justify-end">
+            <Button asChild>
+              <a href={pathOf(`activity/${encodeURIComponent(job.task_id)}`)}>{tr("查看任务")}</a>
+            </Button>
+          </ItemFooter>
+        )}
       </Item>
-      {voiceHint && (
+      {voiceHint && onDecide && (
         <p className="mt-2 flex items-center justify-center gap-1.5 px-2 text-xs leading-5 text-muted-foreground">
           <Mic className="size-3.5 shrink-0" aria-hidden="true" />
           {muted ? tr("麦克风已静音，请用按钮确认。") : tr("也可以直接说「好」或「不」")}
@@ -189,7 +198,7 @@ function JobTrace({
   )
 }
 
-function WorkItem({ job, onDecide }: { job: Job; onDecide: (job: Job, choice: "send" | "drop" | "approved" | "rejected" | "cancel") => void }) {
+function WorkItem({ job, onDecide }: { job: Job; onDecide?: DecideJob }) {
   const waiting = job.state === "confirm" || (job.state === "approval" && !!job.approval_id)
   if (waiting) return <ApprovalCard job={job} onDecide={onDecide} />
   const running = job.state === "running"
@@ -200,9 +209,9 @@ function WorkItem({ job, onDecide }: { job: Job; onDecide: (job: Job, choice: "s
       steps={job.steps}
       result={job.result}
       error={running ? job.error : undefined}
-      canCancel={running && job.mode === "client"}
+      canCancel={!!onDecide && running && job.mode === "client"}
       cancelling={!!job.deciding}
-      onCancel={() => onDecide(job, "cancel")}
+      onCancel={() => onDecide?.(job, "cancel")}
     />
   )
 }
@@ -493,7 +502,12 @@ function LiveConfigDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
+        onOpenAutoFocus={(e) => {
+          const panel = e.currentTarget as HTMLElement
+          setSaved(savedMic())
+          e.preventDefault()
+          panel.focus()
+        }}
         className={cn(
           "flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-3xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none",
           SETTING_TOKENS,
@@ -800,7 +814,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
               {waiting.length > 0 && (
                 <div className="flex w-full max-w-[34rem] flex-col items-center gap-2.5">
                   {waiting.slice(0, 2).map((j, idx) => (
-                    <ApprovalCard key={j.id} job={j} onDecide={call.decide} voiceHint={idx === waiting.slice(0, 2).length - 1} muted={call.muted} />
+                    <ApprovalCard key={j.id} job={j} onDecide={live ? call.decide : undefined} voiceHint={idx === waiting.slice(0, 2).length - 1} muted={call.muted} />
                   ))}
                 </div>
               )}
@@ -833,7 +847,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
                           {r.job ? (
                             <Message align="start">
                               <MessageContent>
-                                <WorkItem job={r.job} onDecide={call.decide} />
+                                <WorkItem job={r.job} onDecide={live ? call.decide : undefined} />
                               </MessageContent>
                             </Message>
                           ) : r.line ? (

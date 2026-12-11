@@ -49,10 +49,11 @@ export function routeOf(pathname: string, hash = "", search = ""): string {
   const path = cleanRoute(pathname.replace(/^\/+|\/+$/g, ""))
   if (path === "plugins") {
     const params = searchParams(search)
-    const tab = params.get("tab")
+    const legacyDetails = /^#\/(.+)$/.exec(hash)?.[1]
+    const tab = params.get("tab") ?? (legacyDetails ? "plugins" : null)
     if (!tab || !Object.prototype.hasOwnProperty.call(CUSTOMIZE_PAGES, tab)) return "plugins"
     const page = CUSTOMIZE_PAGES[tab as keyof typeof CUSTOMIZE_PAGES]
-    const details = params.get("details")
+    const details = params.get("details") || legacyDetails
     return details ? `${page}/${details}` : page
   }
   const legacy = cleanRoute(hash.replace(/^#\/?/, ""))
@@ -131,7 +132,10 @@ export function canonicalUrl(pathname: string, search: string, hash: string): st
 
 function canonicalPage(pathname: string, search: string, hash: string): string | null {
   const path = pathname.replace(/^\/+|\/+$/g, "")
-  if (path === "plugins") return null
+  if (path === "plugins") {
+    const route = routeOf(pathname, hash, search)
+    return /^#\/.+/.test(hash) && route !== "plugins" ? urlOf(route, search) : null
+  }
   if (path === "explore" || path === "customize") return urlOf(routeOf(pathname, hash, search), search) + hash
 
   const legacyHash = !!hash.replace(/^#\/?/, "") &&

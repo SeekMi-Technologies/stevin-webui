@@ -40,7 +40,7 @@ const SOURCE_ICON: Record<string, typeof Zap> = {
   [tr("GitHub")]: GitBranch,
 }
 
-function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: string) => void }) {
+function RecentActivitiesPreview() {
   const { live } = useSession()
   const [demoItems, setDemoItems] = React.useState<Task[]>(() => seed.slice(0, RECENT_ACTIVITY_LIMIT))
   const [openKey, setOpenKey] = React.useState<string | null>(null)
@@ -68,7 +68,6 @@ function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: stri
   const openSummary = openIndex >= 0 ? items[openIndex] : null
 
   const loading = live && query.isPending
-  if (!loading && !items.length) return null
 
   return (
     <>
@@ -148,10 +147,7 @@ function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: stri
         onClose={() => setOpenKey(null)}
         previous={openIndex > 0 ? () => setOpenKey(String(items[openIndex - 1].id)) : undefined}
         next={openIndex >= 0 && openIndex < items.length - 1 ? () => setOpenKey(String(items[openIndex + 1].id)) : undefined}
-        onCopyAsNew={(task) => {
-          const prompt = task.goal || task.title
-          if (prompt) onCopyPrompt(prompt)
-        }}
+        onCopyAsNew={({ title, goal }) => navigate("activity", { state: { taskDraft: { title, goal } } })}
         onDecideLocal={(task, ok) => {
           setDemoItems((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
         }}
@@ -161,7 +157,7 @@ function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: stri
 }
 
 export function NewChatPage() {
-  const { live } = useSession()
+  const { live, visible } = useSession()
   const [text, setText] = React.useState("")
   const [attachments, setAttachments] = React.useState<ComposerAttachment[]>([])
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
@@ -294,12 +290,7 @@ export function NewChatPage() {
         </div>
       </div>
 
-      <RecentActivitiesPreview
-        onCopyPrompt={(prompt) => {
-          setText(prompt)
-          requestAnimationFrame(() => textareaRef.current?.focus())
-        }}
-      />
+      {visible("activity") && <RecentActivitiesPreview />}
     </div>
   )
 }
