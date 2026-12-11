@@ -51,6 +51,9 @@ const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.Libra
 const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
 const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
 const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage))
+const OnboardingDemoPage = isLiveAuth
+  ? null
+  : lazyPage(() => import("@/pages/onboarding-demo").then((m) => m.OnboardingDemoPage))
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
 const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage))
@@ -513,7 +516,11 @@ export default function App() {
   const found = ALL.find((p) => p.id === base)
   const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
-  const Page = cur.page as React.ComponentType<{ sub?: string }>
+  const isOnboardingDemo =
+    !!OnboardingDemoPage &&
+    (cur.id === "new" || cur.id === "activity") &&
+    new URLSearchParams(location.search).get("demo") === "onboarding"
+  const Page = (isOnboardingDemo ? OnboardingDemoPage : cur.page) as React.ComponentType<{ sub?: string }>
   // The demo knows its records' names; live, a page reads its own record (and says when it is
   // missing), so any id on a page that has records passes through under the page's name.
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
@@ -552,7 +559,7 @@ export default function App() {
               </header>
               <div className="flex min-h-full flex-col">
                 {!online && <div className="mx-auto w-full max-w-[640px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
+                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} sub={isOnboardingDemo ? cur.id : undefined} /></Suspense></ErrorBoundary></PageGate>
               </div>
             </ScrollArea>
           ) : isSessionDetail || isLiveFullHeight ? (
@@ -619,7 +626,7 @@ export default function App() {
                     {!detail && (teamTab || CUSTOMIZE_IDS.includes(cur.id)) && <GroupedListTabs value={cur.id} team={!!teamTab} />}
                     <ErrorBoundary at={route}>
                       <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
-                        <Page key={cur.id} sub={detail ? sub : undefined} />
+                        <Page key={cur.id} sub={isOnboardingDemo ? cur.id : detail ? sub : undefined} />
                       </Suspense>
                     </ErrorBoundary>
                   </PageGate>

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUp, ChevronDown, GitBranch, LoaderCircle, MessageCircle, Mic, Monitor, Zap } from "lucide-react"
 
 import { StevinLogo } from "@/components/brand"
+import { GetStartedSection, useGetStarted } from "@/components/get-started"
 import { TaskDetailDialog } from "@/components/task-detail-dialog"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -33,18 +34,36 @@ const SOURCE_ICON: Record<string, typeof Zap> = {
   [tr("GitHub")]: GitBranch,
 }
 
+const STARTER_PROMPTS = [
+  { zh: "整理本周项目进展并生成摘要", en: "Summarize this week's project updates", icon: Monitor },
+  { zh: "总结今天的重要消息和待办", en: "Recap today's key messages and action items", icon: MessageCircle },
+  { zh: "帮我建一个每周五早上 9 点的周报自动化", en: "Create a weekly Friday 9 AM summary automation", icon: Zap },
+]
+
 function RecentActivitiesPreview({
   demoItems,
   expanded,
   onToggleExpanded,
   onCopyPrompt,
   onDecideLocal,
+  emptyState = false,
+  hideWhenEmpty = false,
+  legacyEmpty = false,
+  compactTop = false,
+  emptyVariant = "list",
+  locale,
 }: {
   demoItems: Task[]
   expanded: boolean
   onToggleExpanded: (next: boolean) => void
   onCopyPrompt: (prompt: string) => void
   onDecideLocal: (task: Task, ok: boolean) => void
+  emptyState?: boolean
+  hideWhenEmpty?: boolean
+  legacyEmpty?: boolean
+  compactTop?: boolean
+  emptyVariant?: "chips" | "list"
+  locale?: "en" | "zh"
 }) {
   const { live } = useSession()
   const [openKey, setOpenKey] = React.useState<string | null>(null)
@@ -57,19 +76,80 @@ function RecentActivitiesPreview({
   })
 
   const items: Task[] = React.useMemo(() => {
+    if (emptyState) return []
     if (!live) return demoItems
     return (query.data?.tasks ?? []).slice(0, RECENT_ACTIVITY_LIMIT).map(toTask)
-  }, [demoItems, live, query.data?.tasks])
+  }, [demoItems, emptyState, live, query.data?.tasks])
 
   const openIndex = openKey ? items.findIndex((t) => String(t.id) === openKey) : -1
   const openSummary = openIndex >= 0 ? items[openIndex] : null
 
   const loading = live && query.isPending
-  if (!loading && !items.length) return null
+  if (!loading && !items.length) {
+    if (legacyEmpty || hideWhenEmpty) return null
+    if (emptyVariant === "chips") {
+      return (
+        <div className="mt-8 flex w-full max-w-[640px] flex-col gap-2.5 text-left">
+          <p className="px-1 text-xs text-muted-foreground">
+            {locale === "en" ? "Try asking Stevin" : locale === "zh" ? "试试让 Stevin 帮你" : tr("试试让 Stevin 帮你")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {STARTER_PROMPTS.map((item) => {
+              const label = locale === "en" ? item.en : locale === "zh" ? item.zh : tr(item.zh)
+              return (
+                <button
+                  key={item.en}
+                  type="button"
+                  onClick={() => onCopyPrompt(label)}
+                  className="rounded-lg border border-border/70 bg-transparent px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div className="mt-10 flex w-full max-w-[640px] flex-col gap-1 border-t border-border/60 pt-4 text-left">
+        <div className="flex items-center justify-between px-2.5 pb-0.5">
+          <span className="text-xs font-medium text-muted-foreground">
+            {locale === "en" ? "Get started with a prompt" : locale === "zh" ? "试试让 Stevin 帮你" : tr("试试让 Stevin 帮你")}
+          </span>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          {STARTER_PROMPTS.map((item) => {
+            const Icon = item.icon
+            const label = locale === "en" ? item.en : locale === "zh" ? item.zh : tr(item.zh)
+            return (
+              <button
+                key={item.en}
+                type="button"
+                onClick={() => onCopyPrompt(label)}
+                className="group flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+              >
+                <Icon className="size-3.5 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-foreground/80" />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                <ArrowUp className="size-3.5 shrink-0 rotate-45 text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100" />
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
-      <Collapsible open={expanded} onOpenChange={onToggleExpanded} className="mt-10 flex w-full max-w-[640px] flex-col gap-1 border-t border-border/60 pt-4 text-left">
+      <Collapsible
+        open={expanded}
+        onOpenChange={onToggleExpanded}
+        className={cn(
+          "flex w-full max-w-[640px] flex-col gap-1 border-t border-border/60 pt-4 text-left",
+          compactTop ? "mt-6" : "mt-10",
+        )}
+      >
         <div className="flex items-center justify-between px-2.5 pb-0.5">
           <CollapsibleTrigger asChild>
             <button
@@ -155,10 +235,23 @@ function RecentActivitiesPreview({
   )
 }
 
-export function NewChatPage() {
+export function NewChatPage({
+  onboardingPreview,
+  emptyState = false,
+  legacyEmpty = false,
+  emptyVariant = "list",
+  locale,
+}: {
+  onboardingPreview?: React.ReactNode
+  emptyState?: boolean
+  legacyEmpty?: boolean
+  emptyVariant?: "chips" | "list"
+  locale?: "en" | "zh"
+} = {}) {
   const { live, can } = useSession()
   const queries = useQueryClient()
   const mayCreate = can("tasks:write")
+  const onboarding = useGetStarted()
   const [text, setText] = React.useState("")
   const [demoItems, setDemoItems] = React.useState<Task[]>(() => seed.slice(0, RECENT_ACTIVITY_LIMIT))
   const [activitiesExpanded, setActivitiesExpanded] = React.useState(() => {
@@ -260,8 +353,21 @@ export function NewChatPage() {
     }
   }
 
+  const onboardingNode =
+    onboardingPreview !== undefined
+      ? onboardingPreview
+      : onboarding.visible
+        ? <GetStartedSection items={onboarding.items} onSkip={onboarding.skip} />
+        : null
+  const hasOnboarding = onboardingNode != null
+
   return (
-    <div className="flex flex-1 flex-col items-center px-6 pt-20 pb-12 sm:pt-[16vh]">
+    <div
+      className={cn(
+        "flex flex-1 flex-col items-center px-6 pb-12",
+        hasOnboarding ? "pt-10 sm:pt-14" : "pt-20 sm:pt-[16vh]",
+      )}
+    >
       <div className="w-full max-w-[640px]">
         <div className="mb-3.5 flex items-center pl-1">
           <StevinLogo className="h-5 w-auto text-foreground" />
@@ -313,12 +419,19 @@ export function NewChatPage() {
             </div>
           </div>
         </div>
+        {hasOnboarding && <div className="mt-6">{onboardingNode}</div>}
       </div>
 
       <RecentActivitiesPreview
         demoItems={demoItems}
         expanded={activitiesExpanded}
         onToggleExpanded={toggleActivitiesExpanded}
+        emptyState={emptyState}
+        hideWhenEmpty={hasOnboarding}
+        legacyEmpty={legacyEmpty}
+        compactTop={hasOnboarding}
+        emptyVariant={emptyVariant}
+        locale={locale}
         onCopyPrompt={(prompt) => {
           setText(prompt)
           requestAnimationFrame(() => textareaRef.current?.focus())

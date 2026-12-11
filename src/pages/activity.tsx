@@ -1,7 +1,4 @@
-import { openSettings } from "@/lib/settings-route"
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
-import { Progress } from "@/components/ui/progress"
-import { CardDescription } from "@/components/ui/card"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Mic, BookOpen, Check, CircleAlert, CircleX, Clock, Hand, RotateCw, ChevronDown, ChevronRight, Copy, Eye, GitBranch, MessageCircle, Monitor, Plus, X, Zap } from "lucide-react"
@@ -13,11 +10,9 @@ import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -25,7 +20,7 @@ import { ActiveFilters, byName, filterChips, OpenableTableRow, PagerBar, pageIte
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
-import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
+import { automations, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { Spinner } from "@/components/ui/spinner"
 import { lang, tr } from "@/i18n"
 import { Written } from "@/components/when"
@@ -37,7 +32,7 @@ import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { ScrollBox } from "@/components/scroll-box"
 import { Markdown } from "@/components/markdown"
-import { ORIGIN_LABEL, STEP_LABEL, toTask, type CoreTaskDetail, type Decision, type OnboardingStep, type TaskFilter, type TaskPage } from "@/lib/tasks"
+import { ORIGIN_LABEL, toTask, type CoreTaskDetail, type Decision, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession, warm } from "@/session"
 import { typingTarget } from "@/lib/shortcuts"
 import { ListSkeleton, LoadError } from "@/components/page-table"
@@ -242,10 +237,20 @@ function ErrorLogBlock({ error, hasNote }: { error: string; hasNote: boolean }) 
   )
 }
 
-export function ActivityPage({ sub }: { sub?: string }) {
+export function ActivityPage({
+  sub,
+  onboardingPreview,
+  previewReadOnly = false,
+  emptyPreview = false,
+}: {
+  sub?: string
+  onboardingPreview?: React.ReactNode
+  previewReadOnly?: boolean
+  emptyPreview?: boolean
+}) {
   const { live, can, visible } = useSession()
   const queries = useQueryClient()
-  const [items, setItems] = useState(live ? [] : seed)
+  const [items, setItems] = useState(live || emptyPreview ? [] : seed)
   const [legacyFilter, setLegacyFilter] = useUrlState<TaskFilter>("filter", "all", TASK_FILTERS)
   const [statusParam, setStatusParam] = useUrlState("status", "")
   const [automationsParam, setAutomationsParam] = useUrlState("automations", "0")
@@ -330,11 +335,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
     setReferences([])
     setCreating(true)
   }
-  const [setupOpen, setSetupOpen] = useState(true)
-  const setupKey = `stevin-setup-hidden:${live ? "live" : "demo"}`
-  const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(setupKey) === "1" } catch { return false } })
-  const [doneOpen, setDoneOpen] = useState(false)
   useEffect(() => {
+    if (previewReadOnly) return
     const on = (event: KeyboardEvent) => {
       if (
         (event.key !== "n" && event.key !== "N")
@@ -352,7 +354,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
-  }, [])
+  }, [previewReadOnly])
 
   // Live, the status and automation filters are applied to the full ledger before paging.
   const all = live ? feed.rows ?? [] : items.filter(matches)
@@ -417,19 +419,6 @@ export function ActivityPage({ sub }: { sub?: string }) {
     : live ? (detail.data ? toTask(detail.data) : all.find((t) => String(t.id) === openKey) ?? null)
     : items.find((t) => String(t.id) === openKey) ?? null
 
-  const onboarding = useQuery({
-    queryKey: ["onboarding"],
-    queryFn: () => api<{ steps: OnboardingStep[] }>("/api/onboarding"),
-    enabled: live,
-    staleTime: 30_000,
-  })
-  // A first login starts the checklist at 0/6.
-  const steps: { key: string; href?: string; settings?: "account" | "identities"; done: boolean }[] = live
-    ? (onboarding.data?.steps ?? []).map((s) => ({ key: STEP_LABEL[s.key] ?? s.key, href: s.href, settings: s.key === "password" ? "account" as const : undefined, done: s.done }))
-    : checklist
-  const done = steps.filter((s) => s.done)
-  const todo = steps.filter((s) => !s.done)
-
   const tab = part && part.of === openKey && (part.tab !== "steps" || taskOpen?.steps.length) && (part.tab !== "goal" || taskOpen?.goal) ? part.tab : "overview"
   const closeTask = () => {
     setTurned(null); setShowAllAffected(false)
@@ -460,69 +449,12 @@ export function ActivityPage({ sub }: { sub?: string }) {
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
   })
-  const mayCreate = can("tasks:write")
-  const canDecide = (task: Task) => !live || !!(task.canApprove || task.canReject)
+  const mayCreate = !previewReadOnly && can("tasks:write")
+  const canDecide = (task: Task) => !previewReadOnly && (!live || !!(task.canApprove || task.canReject))
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Getting started, compact: where you are (a line, a slim bar and n/m), the steps left as
-          links onward, the finished ones folded behind one line. Skip hides the card. */}
-      {!skipped && todo.length > 0 && (
-        <Collapsible open={setupOpen} onOpenChange={setSetupOpen}>
-          <Card className="gap-0 py-0">
-            <CardHeader className="py-4">
-              <CardTitle>{tr("开始使用")}</CardTitle>
-              <CardDescription>{todo.length ? tr("还有 {0} 项设置待完成，可随时继续。", [todo.length]) : tr("基础设置已完成，可以开始使用。")}</CardDescription>
-              <CardAction className="flex h-5.5 items-center gap-3">
-                <div className="hidden items-center gap-2 sm:flex">
-                  <Progress aria-label={tr("设置进度 {0}/{1}", [done.length, steps.length])} value={(done.length / steps.length) * 100} className="h-1.5 w-20" />
-                  <span className="text-xs text-muted-foreground tabular-nums">{done.length}/{steps.length}</span>
-                </div>
-                <Button variant="ghost" size="sm" className="text-text-secondary" onClick={() => { setSkipped(true); try { localStorage.setItem(setupKey, "1") } catch { /* private browser */ } }}>{tr("跳过")}</Button>
-                <CollapsibleTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label={setupOpen ? tr("折叠") : tr("展开")}>
-                    <ChevronDown className={`transition-transform ${setupOpen ? "" : "-rotate-90"}`} />
-                  </Button>
-                </CollapsibleTrigger>
-              </CardAction>
-            </CardHeader>
-            <CollapsibleContent>
-              <CardContent className="flex flex-col gap-1 pt-0 pb-3">
-                {todo.map((s, i) => (
-                  <Item key={s.key} variant="outline" size="sm" asChild className="hover:bg-foreground/[0.04]">
-                    <a href={s.href ?? "#account"} onClick={s.settings ? (e) => { e.preventDefault(); openSettings(s.settings) } : undefined}>
-                      <ItemMedia>
-                        <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground tabular-nums">{done.length + i + 1}</span>
-                      </ItemMedia>
-                      <ItemContent><ItemTitle>{s.key}</ItemTitle></ItemContent>
-                      <ItemActions><ChevronRight className="size-4 text-muted-foreground" /></ItemActions>
-                    </a>
-                  </Item>
-                ))}
-                {done.length > 0 && <Collapsible open={doneOpen} onOpenChange={setDoneOpen}>
-                  <CollapsibleTrigger asChild>
-                    <Button variant="ghost" size="sm" className="mt-1 -ml-2.5 w-fit font-normal text-muted-foreground underline-offset-4 hover:bg-transparent hover:underline focus-visible:ring-0 focus-visible:underline data-[state=open]:bg-transparent data-[state=open]:underline dark:hover:bg-transparent">
-                      <Check />{tr("已完成 {0} 项", [done.length])}
-                      <ChevronDown className={`transition-transform ${doneOpen ? "" : "-rotate-90"}`} />
-                    </Button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    {/* The finished steps are only a record: 28-tall lines, no gaps, flush with the card's text. */}
-                    <ul className="flex flex-col">
-                      {done.map((s) => (
-                        <li key={s.key} className="flex h-7 items-center gap-2 text-sm text-muted-foreground">
-                          <span className="flex w-4 justify-center"><Check className="size-3.5 text-success" /></span>
-                          <span className="truncate line-through">{s.key}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </CollapsibleContent>
-                </Collapsible>}
-              </CardContent>
-            </CollapsibleContent>
-          </Card>
-        </Collapsible>
-      )}
+      {onboardingPreview}
 
       <div className="flex flex-col gap-3">
         {((live && !feed.data) || total > 0) && (() => {
