@@ -261,7 +261,7 @@ export function NewChatPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center px-6 pt-16 pb-16 sm:pt-24">
+    <div className="flex flex-1 flex-col items-center px-6 pt-20 pb-12 sm:pt-[16vh]">
       <div className="w-full max-w-[640px]">
         <div className="mb-3.5 flex items-center pl-1">
           <StevinLogo className="h-5 w-auto text-foreground" />
