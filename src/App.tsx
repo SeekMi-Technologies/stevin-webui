@@ -28,7 +28,7 @@ import { LoginPage } from "@/pages/auth"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
 import { integrationsListQuery, mcpsCatalogQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
-import { automationsListQuery, libraryListQuery } from "@/lib/page-queries"
+import { automationsListQuery, libraryListQuery, liveCallsQuery, liveConfigQuery } from "@/lib/page-queries"
 import { demoSessionSummary } from "@/lib/sessions"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/data"
@@ -212,6 +212,7 @@ const MENU_ROW = "h-7 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
 // What a page's list reads from core, asked for as soon as the pointer or the focus reaches its
 // sidebar entry, so the list is usually there by the click.
 const LISTS: Record<string, Parameters<typeof warm>[0][]> = isLiveAuth ? {
+  live: [liveCallsQuery, liveConfigQuery],
   customize: [integrationsListQuery, skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
   automations: [automationsListQuery],
   library: [libraryListQuery],

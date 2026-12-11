@@ -75,18 +75,33 @@ import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
 import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
 import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
+import { liveCallsQuery, liveConfigQuery } from "@/lib/page-queries"
 import { navigate } from "@/lib/router"
 import { useSession } from "@/session"
 import { toast } from "@/lib/toast"
 
 // A past call as core serves it (console/routers/live.py): one row in the list, the
 // read-back timeline when one is opened. Both are the operator's own calls only.
-type CallRow = { call_sid: string; started_at: string; duration_s: number | null; end_reason: string; turns: number | null; first_words: string }
+export type CallRow = { call_sid: string; started_at: string; duration_s: number | null; end_reason: string; turns: number | null; first_words: string }
 type CallItem = { at: string; who: "you" | "stevin" | "job"; text?: string; job?: { id: string; title: string; state: string; result: string; request?: string } }
 type CallDetail = { call_sid: string; items: CallItem[]; duration_s: number | null; end_reason: string; turns: number | null }
 import { brand, cn } from "@/lib/utils"
 
-type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
+export type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
+
+const RECENT_CALLS_CACHE_KEY = "stevin-live-calls-cache"
+
+function readCachedCalls(): { calls: CallRow[] } | undefined {
+  try {
+    const raw = sessionStorage.getItem(RECENT_CALLS_CACHE_KEY)
+    if (!raw) return undefined
+    const parsed = JSON.parse(raw) as { calls?: CallRow[] }
+    if (!Array.isArray(parsed?.calls)) return undefined
+    return { calls: parsed.calls }
+  } catch {
+    return undefined
+  }
+}
 const HIFI_KEY = "stevin-live-hifi"
 const ERROR_TEXT: Record<CallError, string> = {
   unavailable: tr("实时对话暂时不可用，请稍后再试。"),
@@ -957,9 +972,19 @@ function LiveConfigDialog({
 
 export function LiveCallPage({ sub }: { sub?: string }) {
   const qc = useQueryClient()
-  const config = useQuery({ queryKey: ["live", "config"], queryFn: () => api<LiveConfig>("/api/live/config"), staleTime: 300_000 })
-  const callsQuery = useQuery({ queryKey: ["live", "calls"], queryFn: () => api<{ calls: CallRow[] }>("/api/live/calls"), staleTime: 30_000 })
+  const config = useQuery(liveConfigQuery)
+  const callsQuery = useQuery({
+    ...liveCallsQuery,
+    placeholderData: readCachedCalls,
+  })
+  React.useEffect(() => {
+    if (!callsQuery.data || callsQuery.isPlaceholderData) return
+    try {
+      sessionStorage.setItem(RECENT_CALLS_CACHE_KEY, JSON.stringify({ calls: callsQuery.data.calls.slice(0, 10) }))
+    } catch { /* ignore */ }
+  }, [callsQuery.data, callsQuery.isPlaceholderData])
   const recentCalls = callsQuery.data?.calls ?? []
+  const callsPending = callsQuery.isPending && !callsQuery.data
   const [hifi, setHifiState] = React.useState(() => { try { return localStorage.getItem(HIFI_KEY) === "1" } catch { return false } })
   const setHifi = (on: boolean) => { setHifiState(on); try { localStorage.setItem(HIFI_KEY, on ? "1" : "0") } catch { /* private window */ } }
   const call = useLiveCall({ hifi })
@@ -1126,7 +1151,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
           />
         </div>
       ) : activeView === "voice" ? (
-      <div className={cn("mx-auto flex min-h-0 w-full max-w-[688px] flex-1 flex-col justify-center gap-3 overflow-hidden px-6 pb-4", !inCall && !recentCalls.length && "pb-[min(12svh,6rem)]")}>
+      <div className={cn("mx-auto flex min-h-0 w-full max-w-[688px] flex-1 flex-col justify-center gap-3 overflow-hidden px-6 pb-4", !inCall && !callsPending && !recentCalls.length && "pb-[min(12svh,6rem)]")}>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-4 pb-2 text-center">
             {/* The stage: the voice, what it is doing, the latest words, and what it is working on. */}
             <div className={cn("flex min-h-0 w-full flex-1 flex-col items-center justify-center", inCall ? "gap-4" : "gap-4")}>
@@ -1205,13 +1230,13 @@ export function LiveCallPage({ sub }: { sub?: string }) {
               {!inCall && (
                 <div className="flex w-full max-w-[34rem] flex-col items-center gap-2.5 pt-1">
                   {controls}
-                  {errorNote ? <div className="w-full">{errorNote}</div> : !recentCalls.length && ended === null ? (
+                  {errorNote ? <div className="w-full">{errorNote}</div> : !callsPending && !recentCalls.length && ended === null ? (
                     <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>
                   ) : null}
                 </div>
               )}
             </div>
-            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsQuery.isPending} onOpen={openCall} onViewAll={() => setView("history")} />}
+            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsPending} onOpen={openCall} onViewAll={() => setView("history")} />}
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
             {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-2">{errorNote && <div className="w-full max-w-[34rem]">{errorNote}</div>}{controls}</div>}
           </div>
