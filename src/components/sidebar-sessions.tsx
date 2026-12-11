@@ -16,7 +16,6 @@ import {
 import { intent } from "@/components/page-table"
 import {
   isAppChannel,
-  RenameSessionDialog,
   SessionChannelIcon,
 } from "@/components/session-elements"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -41,9 +40,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import { tr } from "@/i18n"
-import { navigate, pathOf } from "@/lib/router"
+import { pathOf } from "@/lib/router"
 import {
-  deleteDemoSession,
   demoListSessions,
   fetchSessionMessages,
   fetchSessions,
@@ -52,11 +50,8 @@ import {
   isSessionArchived,
   isSessionPinned,
   parseSessionChannel,
-  renameDemoSession,
   sessionKindLabel,
   subscribeDemoSessions,
-  toggleArchiveSession,
-  togglePinSession,
   type SessionKind,
   type SessionSummary,
 } from "@/lib/sessions"
@@ -107,7 +102,6 @@ export function SidebarSessions({
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("active")
   const [kindFilter, setKindFilter] = React.useState<KindFilter>("all")
   const [sortMode, setSortMode] = React.useState<SortMode>("activity")
-  const [renaming, setRenaming] = React.useState<{ id: string; title: string } | null>(null)
   const canSee = visible("sessions")
 
   const liveQuery = useQuery({
@@ -358,7 +352,6 @@ export function SidebarSessions({
                 {sessions.map((s) => {
                   const isActive = route === "sessions" && decodedActive === s.session_id
                   const pinned = isSessionPinned(s.session_id)
-                  const archived = isSessionArchived(s.session_id)
                   const title = getSessionTitle(s.session_id, s.title || tr("无标题对话"))
                   const channel = parseSessionChannel(s.session_id)
                   const href = sessionHref(s.session_id)
@@ -407,30 +400,7 @@ export function SidebarSessions({
                             <Ellipsis className="size-4" />
                           </SidebarMenuAction>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent side="bottom" align="end" className="w-48">
-                          <DropdownMenuItem
-                            onSelect={() => {
-                              if (live) {
-                                toast.info(tr("线上历史会话暂为只读，暂不支持置顶"))
-                                return
-                              }
-                              const next = togglePinSession(s.session_id)
-                              toast.success(next ? tr("已置顶对话") : tr("已取消置顶"))
-                            }}
-                          >
-                            <span>{pinned ? tr("取消置顶") : tr("置顶")}</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onSelect={() => {
-                              if (live) {
-                                toast.info(tr("线上历史会话暂为只读，暂不支持重命名"))
-                                return
-                              }
-                              setRenaming({ id: s.session_id, title })
-                            }}
-                          >
-                            <span>{tr("重命名")}</span>
-                          </DropdownMenuItem>
+                        <DropdownMenuContent side="bottom" align="end" className="w-40">
                           <DropdownMenuItem
                             onSelect={() =>
                               copyText(`${window.location.origin}${href}`, tr("已复制链接"))
@@ -442,34 +412,6 @@ export function SidebarSessions({
                             onSelect={() => copyText(s.session_id, tr("已复制会话 ID"))}
                           >
                             <span>{tr("复制会话 ID")}</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onSelect={() => {
-                              if (live) {
-                                toast.info(tr("线上历史会话暂为只读，暂不支持归档"))
-                                return
-                              }
-                              const next = toggleArchiveSession(s.session_id)
-                              toast.success(next ? tr("已归档对话") : tr("已移回活跃列表"))
-                            }}
-                          >
-                            <span>{archived ? tr("取消归档") : tr("归档")}</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onSelect={() => {
-                              if (live) {
-                                toast.info(tr("线上历史会话暂为只读，暂不支持删除"))
-                                return
-                              }
-                              if (deleteDemoSession(s.session_id)) {
-                                toast.success(tr("已删除对话"))
-                                if (isActive) navigate("sessions")
-                              }
-                            }}
-                          >
-                            <span>{tr("删除")}</span>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -538,17 +480,6 @@ export function SidebarSessions({
           </CollapsibleContent>
         </SidebarGroup>
       </Collapsible>
-
-      <RenameSessionDialog
-        open={renaming !== null}
-        onOpenChange={(o) => !o && setRenaming(null)}
-        initialTitle={renaming?.title ?? ""}
-        onSave={(next) => {
-          if (renaming && renameDemoSession(renaming.id, next)) {
-            toast.success(tr("已更新对话标题"))
-          }
-        }}
-      />
     </>
   )
 }
