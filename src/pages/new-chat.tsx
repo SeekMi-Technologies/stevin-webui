@@ -6,11 +6,6 @@ import { useQuery } from "@tanstack/react-query"
 import { ArrowUp, AudioLines, ChevronDown, GitBranch, MessageCircle, Mic, Monitor, Zap } from "lucide-react"
 
 import { StevinLogo } from "@/components/brand"
-import {
-  ComposerAttachmentPills,
-  ComposerAttachMenu,
-  type ComposerAttachment,
-} from "@/components/session-elements"
 import { TaskDetailDialog } from "@/components/task-detail-dialog"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -162,7 +157,6 @@ function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: stri
 export function NewChatPage() {
   const { live } = useSession()
   const [text, setText] = React.useState("")
-  const [attachments, setAttachments] = React.useState<ComposerAttachment[]>([])
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
 
   React.useLayoutEffect(() => {
@@ -186,7 +180,6 @@ export function NewChatPage() {
       }
       const created = createDemoSession(prompt)
       setText("")
-      setAttachments([])
       navigate(`sessions/${encodeURIComponent(created.session_id)}`)
     },
     [live, text],
@@ -208,13 +201,6 @@ export function NewChatPage() {
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:shadow-sm">
-          <ComposerAttachmentPills
-            items={attachments}
-            onRemove={(id) =>
-              setAttachments((prev) => prev.filter((item) => item.id !== id))
-            }
-            className="px-3.5 pt-3"
-          />
           <ScrollArea className="max-h-[280px] w-full overflow-hidden [&>[data-slot=scroll-area-scrollbar]]:py-2 [&>[data-slot=scroll-area-viewport]]:max-h-[280px] [&>[data-slot=scroll-area-viewport]>div]:!block">
             <textarea
               ref={textareaRef}
@@ -227,19 +213,7 @@ export function NewChatPage() {
               className="block w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
           </ScrollArea>
-          <div className="flex items-center justify-between px-2.5 pb-2.5">
-            <div className="flex items-center gap-1">
-              <ComposerAttachMenu
-                live={live}
-                side="bottom"
-                onAttach={(item) =>
-                  setAttachments((prev) =>
-                    prev.some((x) => x.id === item.id) ? prev : [...prev, item],
-                  )
-                }
-              />
-            </div>
-
+          <div className="flex items-center justify-end px-2.5 pb-2.5">
             <div className="flex items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
