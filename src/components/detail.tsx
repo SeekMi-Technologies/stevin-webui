@@ -422,7 +422,7 @@ export function Prop({ label, children }: { label: string; children: React.React
 }
 
 // Plain top-level tabs include the spacing before page content.
-export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className, variant = "divided", activationMode }: {
+export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className, variant = "divided", activationMode, end }: {
   value: T
   onValueChange: (value: T) => void
   tabs: readonly { id: T; label: string }[]
@@ -430,10 +430,11 @@ export function DetailTabs<T extends string>({ value, onValueChange, tabs, label
   className?: string
   variant?: "divided" | "plain"
   activationMode?: React.ComponentProps<typeof Tabs>["activationMode"]
+  end?: React.ReactNode
 }) {
   const plain = variant === "plain"
   return (
-    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} activationMode={activationMode} className={cn("min-w-0 gap-0", plain ? "mb-3 shrink-0" : "border-b", className)}>
+    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} activationMode={activationMode} className={cn("min-w-0 gap-0", end && "data-horizontal:flex-row items-center justify-between gap-3", plain ? "mb-3 shrink-0" : "border-b", className)}>
       <TabsList
         variant="line"
         aria-label={label}
@@ -457,6 +458,7 @@ export function DetailTabs<T extends string>({ value, onValueChange, tabs, label
           </TabsTrigger>
         ))}
       </TabsList>
+      {end && <div className="flex shrink-0 items-center gap-1">{end}</div>}
     </Tabs>
   )
 }

@@ -1,6 +1,6 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { IconTip, InlineEmpty, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
+import { ActiveFilters, filterChips, IconTip, InlineEmpty, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, CircleHelp, History, ListFilter, Lock, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -433,33 +433,42 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
 
   return (
     <div className="flex flex-col gap-4">
-      <ListToolbar>
-        <ListIcons>
-          <ListSearch value={q} onChange={updateQuery} label={tr("搜索权限")} />
-          <ListFilterSort
-            menus={[{
-              label: tr("分组"),
-              values: selectedGroups,
-              options: GROUPS.map((g) => ({ value: g.id, label: g.title, count: perms[g.id].length })),
-              onValuesChange: chooseGroups,
-              isDefault: selectedGroups.length === 0,
-            }]}
-            toggles={[{ label: tr("已修改|筛选"), checked: onlyCustom, onCheckedChange: setOnlyCustom }]}
-            onClear={() => clearFilters()}
-          />
-          <HelpTip label={tr("使用说明")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start gap-1 px-3 py-2 text-left leading-5 whitespace-normal">
-            <div className="flex flex-col gap-1">
-              <p className="font-medium">{tr("使用说明")}</p>
-              <p className="text-background/80">{tr("展开权限分组，点击权限单元格即可修改，完成后点击底部「保存改动」。所有者的权限固定。「已修改」仅显示与默认配置不同的权限项。")}</p>
-            </div>
-          </HelpTip>
-          <IconTip label={tr("最近的改动")}>
-            <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="aria-expanded:bg-foreground/10">
-              <History />
-            </Button>
-          </IconTip>
-        </ListIcons>
-      </ListToolbar>
+      {(() => {
+        const permMenus = [{
+          label: tr("分组"),
+          values: selectedGroups,
+          options: GROUPS.map((g) => ({ value: g.id, label: g.title, count: perms[g.id].length })),
+          onValuesChange: chooseGroups,
+          isDefault: selectedGroups.length === 0,
+        }]
+        const permToggles = [{ label: tr("已修改|筛选"), checked: onlyCustom, onCheckedChange: setOnlyCustom }]
+        return (
+          <>
+            <ListToolbar>
+              <ListIcons>
+                <ListSearch value={q} onChange={updateQuery} label={tr("搜索权限")} />
+                <ListFilterSort
+                  menus={permMenus}
+                  toggles={permToggles}
+                  onClear={() => clearFilters()}
+                />
+                <HelpTip label={tr("使用说明")} side="bottom" align="end" collisionPadding={16} contentClassName="w-72 max-w-[calc(100vw-2rem)] flex-col items-start gap-1 px-3 py-2 text-left leading-5 whitespace-normal">
+                  <div className="flex flex-col gap-1">
+                    <p className="font-medium">{tr("使用说明")}</p>
+                    <p className="text-background/80">{tr("展开权限分组，点击权限单元格即可修改，完成后点击底部「保存改动」。所有者的权限固定。「已修改」仅显示与默认配置不同的权限项。")}</p>
+                  </div>
+                </HelpTip>
+                <IconTip label={tr("最近的改动")}>
+                  <Button variant="ghost" size="icon" aria-label={tr("最近的改动")} aria-expanded={auditOpen} onClick={() => setAuditOpen((v) => !v)} className="aria-expanded:bg-foreground/10">
+                    <History />
+                  </Button>
+                </IconTip>
+              </ListIcons>
+            </ListToolbar>
+            <ActiveFilters items={filterChips(permMenus, permToggles)} onClearAll={() => clearFilters()} />
+          </>
+        )
+      })()}
 
       <Collapsible open={auditOpen} className="data-[state=closed]:hidden">
         <CollapsibleContent>

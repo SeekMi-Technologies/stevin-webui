@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
+import { ActiveFilters, byName, filterChips, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -184,6 +184,63 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
 
 // A task's own address, the list's filters kept in it.
 const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
+
+function ErrorLogBlock({ error, hasNote }: { error: string; hasNote: boolean }) {
+  const [expanded, setExpanded] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const isLong = error.length > 420 || error.split("\n").length > 8
+
+  const handleCopy = () => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(error)
+        setCopied(true)
+        toast.success(tr("已复制"))
+        window.setTimeout(() => setCopied(false), 1800)
+      } catch {
+        toast.error(tr("复制失败，请重试"))
+      }
+    })()
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative overflow-hidden rounded-lg border border-destructive/20 bg-background/80">
+        <div className="flex items-center justify-end border-b border-destructive/15 px-2 py-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleCopy}
+            className="h-6 gap-1 rounded-md px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+          >
+            {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+            <span>{copied ? tr("已复制") : tr("复制")}</span>
+          </Button>
+        </div>
+        <div className={cn("relative px-3 py-2.5", isLong && !expanded && "max-h-48 overflow-hidden")}>
+          <pre className={cn("font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", hasNote && "text-muted-foreground")}>
+            {error}
+          </pre>
+          {isLong && !expanded && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background/95 to-transparent" />
+          )}
+        </div>
+      </div>
+      {isLong && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setExpanded((v) => !v)}
+          className="h-7 self-start px-2 text-xs text-muted-foreground hover:text-foreground"
+        >
+          {expanded ? tr("收起") : tr("展开全部")}
+        </Button>
+      )}
+    </div>
+  )
+}
 
 export function ActivityPage({ sub }: { sub?: string }) {
   const { live, can, visible } = useSession()
@@ -468,35 +525,42 @@ export function ActivityPage({ sub }: { sub?: string }) {
       )}
 
       <div className="flex flex-col gap-3">
-        {((live && !feed.data) || total > 0) && (
-          <ListToolbar loading={live && !feed.data}>
-            <ListIcons>
-              <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
-              <ListFilterSort
-                sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
-                menus={[{
-                  label: tr("状态|筛选"),
-                  values: statuses,
-                  options: filterOptions,
-                  onValuesChange: setStatuses,
-                  isDefault: statuses.length === 0,
-                }]}
-                toggles={[{
-                  label: tr("自动化|筛选"),
-                  checked: automationsOnly,
-                  onCheckedChange: setAutomationsOnly,
-                }]}
-                onClear={clearTaskFilters}
-              />
-            </ListIcons>
-            {mayCreate && <Tooltip>
-              <TooltipTrigger asChild>
-                <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
-              </TooltipTrigger>
-              <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
-            </Tooltip>}
-          </ListToolbar>
-        )}
+        {((live && !feed.data) || total > 0) && (() => {
+          const taskMenus = [{
+            label: tr("状态|筛选"),
+            values: statuses,
+            options: filterOptions,
+            onValuesChange: setStatuses,
+            isDefault: statuses.length === 0,
+          }]
+          const taskToggles = [{
+            label: tr("自动化|筛选"),
+            checked: automationsOnly,
+            onCheckedChange: setAutomationsOnly,
+          }]
+          return (
+            <>
+              <ListToolbar loading={live && !feed.data}>
+                <ListIcons>
+                  <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+                  <ListFilterSort
+                    sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
+                    menus={taskMenus}
+                    toggles={taskToggles}
+                    onClear={clearTaskFilters}
+                  />
+                </ListIcons>
+                {mayCreate && <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
+                </Tooltip>}
+              </ListToolbar>
+              <ActiveFilters items={filterChips(taskMenus, taskToggles)} onClearAll={clearTaskFilters} />
+            </>
+          )
+        })()}
 
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (
@@ -674,7 +738,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {taskOpen.error && (
                     <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("未完成")}</>}>
                       {taskOpen.errorNote && <p className="text-sm">{taskOpen.errorNote}</p>}
-                      <pre className={cn("text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote && "text-muted-foreground")}>{taskOpen.error}</pre>
+                      <ErrorLogBlock error={taskOpen.error} hasNote={!!taskOpen.errorNote} />
                     </Part>
                   )}
                   {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (

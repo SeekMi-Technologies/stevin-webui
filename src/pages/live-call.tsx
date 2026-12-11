@@ -1,15 +1,37 @@
-import { ItemList, ItemRow, ListSearch, ListSkeleton, LogoTile, NoMatch, PageEmpty } from "@/components/page-table"
+import { ItemList, ItemRow, ListIcons, ListSearch, ListSkeleton, LogoTile, NoMatch, PageEmpty } from "@/components/page-table"
 // Live (实时对话) on core: a real voice session (lib/live-call.ts) in the demo page's shape —
 // the voice in the middle with the latest line under it and the call pill below, or the whole
 // record; what Stevin started shows as work items, and one waiting on you can be answered here
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { AudioLines, ChevronDown, FileText, Mic, Phone, Share, SlidersHorizontal, TriangleAlert, X } from "lucide-react"
+import {
+  AudioLines,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  FileText,
+  LoaderCircle,
+  Mic,
+  Phone,
+  Search,
+  Share,
+  SlidersHorizontal,
+  TriangleAlert,
+  X,
+} from "lucide-react"
 
-import { ConversationSkeleton, DetailTabs } from "@/components/detail"
+import { ConversationSkeleton, DetailTabs, HeadIcon } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
-import { StepsTrace } from "@/components/session-elements"
+import {
+  AssistantActions,
+  SessionFindBar,
+  SessionMessageRail,
+  UserMessageActions,
+  UserMessageFold,
+  type SessionRailItem,
+} from "@/components/session-elements"
 import { MenuSelect } from "@/components/menu-select"
 import { SETTING_CONTROL, SETTING_ICON_BUTTON, SETTING_MENU, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
 import { VoiceLens } from "@/components/voice-lens"
@@ -24,7 +46,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { TopBar } from "@/components/top-bar"
 import { CALL_LEAVE } from "@/lib/live-text"
 import { Item, ItemFooter, ItemTitle } from "@/components/ui/item"
-import { Message, MessageContent } from "@/components/ui/message"
+import { Message, MessageContent, MessageFooter } from "@/components/ui/message"
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -39,23 +61,47 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace"
 import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
 import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
 import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
+import { liveCallsQuery, liveConfigQuery } from "@/lib/page-queries"
 import { navigate } from "@/lib/router"
 import { useSession } from "@/session"
-import type { SessionToolStep } from "@/lib/sessions"
 import { toast } from "@/lib/toast"
 
 // A past call as core serves it (console/routers/live.py): one row in the list, the
 // read-back timeline when one is opened. Both are the operator's own calls only.
-type CallRow = { call_sid: string; started_at: string; duration_s: number | null; end_reason: string; turns: number | null; first_words: string }
+export type CallRow = { call_sid: string; started_at: string; duration_s: number | null; end_reason: string; turns: number | null; first_words: string }
 type CallItem = { at: string; who: "you" | "stevin" | "job"; text?: string; job?: { id: string; title: string; state: string; result: string; request?: string } }
 type CallDetail = { call_sid: string; items: CallItem[]; duration_s: number | null; end_reason: string; turns: number | null }
 import { brand, cn } from "@/lib/utils"
 
-type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
+export type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
+
+const RECENT_CALLS_CACHE_KEY = "stevin-live-calls-cache"
+
+function readCachedCalls(): { calls: CallRow[] } | undefined {
+  try {
+    const raw = sessionStorage.getItem(RECENT_CALLS_CACHE_KEY)
+    if (!raw) return undefined
+    const parsed = JSON.parse(raw) as { calls?: CallRow[] }
+    if (!Array.isArray(parsed?.calls)) return undefined
+    return { calls: parsed.calls }
+  } catch {
+    return undefined
+  }
+}
 const HIFI_KEY = "stevin-live-hifi"
 const ERROR_TEXT: Record<CallError, string> = {
   unavailable: tr("实时对话暂时不可用，请稍后再试。"),
@@ -81,43 +127,234 @@ function ApprovalCard({
 }) {
   const isApproval = job.state === "approval"
   const title = job.title || job.request
+  const heading = isApproval ? tr("等待你批准") : tr("需要你确认")
   return (
     <div className="w-full shrink-0">
       <Item
         variant="outline"
         role="group"
-        aria-label={isApproval ? tr("等待你批准") : tr("需要你确认")}
+        aria-label={heading}
         className="flex-col items-stretch gap-3 rounded-xl bg-background p-4 text-left motion-safe:animate-in motion-safe:fade-in"
       >
-        <ItemTitle className="min-w-0 leading-6">
-          {isApproval ? tr("等待你批准") : tr("需要你确认")}
-        </ItemTitle>
-        <p className="rounded-xl bg-secondary px-3 py-2.5 text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground">
+        <div className="flex items-center justify-between gap-2">
+          <ItemTitle className="min-w-0 leading-6">{heading}</ItemTitle>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
+            {tr("待处理")}
+          </span>
+        </div>
+        <div className="max-h-56 overflow-y-auto rounded-xl bg-secondary px-3 py-2.5 text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground">
           {title}
-        </p>
+        </div>
         {job.error && <p className="text-xs text-destructive">{job.error}</p>}
-        <ItemFooter className="justify-end gap-2">
-          <Button
-            variant="ghost"
-            disabled={!!job.deciding}
-            onClick={() => onDecide(job, isApproval ? "rejected" : "drop")}
-          >
-            {isApproval ? tr("拒绝") : tr("放弃")}
-          </Button>
-          <Button
-            disabled={!!job.deciding}
-            onClick={() => onDecide(job, isApproval ? "approved" : "send")}
-          >
-            {job.deciding === "yes" ? <Spinner /> : null}
-            {isApproval ? tr("批准") : tr("确认")}
-          </Button>
+        <ItemFooter className="flex-wrap items-center justify-between gap-2">
+          {voiceHint ? (
+            <p className="flex min-w-0 items-center gap-1.5 text-xs leading-5 text-muted-foreground">
+              <Mic className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {muted ? tr("麦克风已静音，请用按钮确认。") : tr("也可以直接说「好」或「不」")}
+              </span>
+            </p>
+          ) : (
+            <span />
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant="ghost"
+              disabled={!!job.deciding}
+              onClick={() => onDecide(job, isApproval ? "rejected" : "drop")}
+            >
+              {isApproval ? tr("拒绝") : tr("放弃")}
+            </Button>
+            <Button
+              disabled={!!job.deciding}
+              onClick={() => onDecide(job, isApproval ? "approved" : "send")}
+            >
+              {job.deciding === "yes" ? <Spinner /> : null}
+              {isApproval ? tr("批准") : tr("确认")}
+            </Button>
+          </div>
         </ItemFooter>
       </Item>
-      {voiceHint && (
-        <p className="mt-2 flex items-center justify-center gap-1.5 px-2 text-xs leading-5 text-muted-foreground">
-          <Mic className="size-3.5 shrink-0" aria-hidden="true" />
-          {muted ? tr("麦克风已静音，请用按钮确认。") : tr("也可以直接说「好」或「不」")}
-        </p>
+    </div>
+  )
+}
+
+function ApprovalReceipt({
+  title,
+  state,
+  detail,
+}: {
+  title: string
+  state: "approved" | "rejected" | "cancelled"
+  detail?: string
+}) {
+  const [open, setOpen] = React.useState(false)
+  const label =
+    state === "approved"
+      ? tr("已批准")
+      : state === "rejected"
+        ? tr("已拒绝")
+        : tr("已取消")
+  const hasDetail = Boolean(detail?.trim())
+  const status = state === "rejected" ? "error" : undefined
+
+  if (!hasDetail) {
+    return (
+      <Trace>
+        <TraceLine status={status}>
+          <TraceTitle>{title ? `${label} · ${title}` : label}</TraceTitle>
+        </TraceLine>
+      </Trace>
+    )
+  }
+
+  return (
+    <Trace>
+      <TraceCollapsible open={open} onOpenChange={setOpen}>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={status}>
+            <TraceTitle>{title ? `${label} · ${title}` : label}</TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+          <Markdown breaks text={detail!} className="text-xs [&_table]:text-xs" />
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  )
+}
+
+function JobResultCard({
+  result,
+  failed,
+  forceExpanded = false,
+}: {
+  result: string
+  failed?: boolean
+  forceExpanded?: boolean
+}) {
+  const [collapsed, setCollapsed] = React.useState(false)
+  const [expanded, setExpanded] = React.useState(false)
+  const [overflows, setOverflows] = React.useState(false)
+  const [copied, setCopied] = React.useState(false)
+  const clipRef = React.useRef<HTMLDivElement>(null)
+  const isExpanded = expanded || forceExpanded
+
+  React.useLayoutEffect(() => {
+    const el = clipRef.current
+    if (!el || collapsed || isExpanded) return
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 2)
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [result, collapsed, isExpanded])
+
+  const handleCopy = () => {
+    void navigator.clipboard?.writeText(result).then(
+      () => {
+        setCopied(true)
+        toast.success(tr("已复制结果"))
+        window.setTimeout(() => setCopied(false), 1600)
+      },
+      () => toast.error(tr("复制失败")),
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-border/80 bg-background px-4 py-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={cn(
+            "text-xs",
+            failed ? "font-medium text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {tr("执行结果")}
+        </span>
+        <div className="-my-1 -mr-1 flex shrink-0 items-center gap-0.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={tr("复制结果")}
+                onClick={handleCopy}
+                className="size-6 rounded-md text-muted-foreground hover:text-foreground"
+              >
+                {copied ? (
+                  <Check className="size-3" strokeWidth={1.65} />
+                ) : (
+                  <Copy className="size-3" strokeWidth={1.65} />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{tr("复制结果")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={collapsed ? tr("展开结果") : tr("收起结果")}
+                aria-expanded={!collapsed}
+                onClick={() => setCollapsed((v) => !v)}
+                className="size-6 rounded-md text-muted-foreground hover:text-foreground"
+              >
+                {collapsed ? (
+                  <ChevronDown className="size-3" strokeWidth={1.65} />
+                ) : (
+                  <ChevronUp className="size-3" strokeWidth={1.65} />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{collapsed ? tr("展开结果") : tr("收起结果")}</TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
+      {!collapsed && (
+        <div>
+          <div
+            ref={clipRef}
+            className={cn(
+              !isExpanded && "max-h-64 overflow-hidden",
+              !isExpanded &&
+                overflows &&
+                "[mask-image:linear-gradient(to_bottom,black_calc(100%-36px),transparent)]",
+            )}
+          >
+            <Markdown
+              breaks
+              text={result}
+              className="[&_table]:text-[13px] [&_table]:leading-5"
+            />
+          </div>
+          {!forceExpanded && (overflows || expanded) && (
+            <div className="mt-1.5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                {expanded ? (
+                  <>
+                    <ChevronUp className="size-3" />
+                    <span>{tr("收起")}</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="size-3" />
+                    <span>{tr("展开全部")}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   )
@@ -132,6 +369,7 @@ function JobTrace({
   canCancel,
   cancelling,
   onCancel,
+  forceExpanded = false,
 }: {
   title: string
   state: string
@@ -141,49 +379,112 @@ function JobTrace({
   canCancel?: boolean
   cancelling?: boolean
   onCancel?: () => void
+  forceExpanded?: boolean
 }) {
   const running = state === "running"
   const failed = state === "failed"
   const cancelled = state === "cancelled"
+  const rejected = state === "rejected" || state === "dropped"
+  const [open, setOpen] = React.useState(running)
+
+  if (rejected || (cancelled && !result?.trim())) {
+    return (
+      <ApprovalReceipt
+        title={title}
+        state={rejected ? "rejected" : "cancelled"}
+        detail={result || error}
+      />
+    )
+  }
+
   const visibleSteps = steps.filter((s) => s.text && s.text !== "…")
-  const items: SessionToolStep[] = visibleSteps.length > 0
+  const items = visibleSteps.length > 0
     ? visibleSteps.map((s) => ({
         label: s.text,
-        icon: "tool",
         status: s.state === "failed" ? "error" : running ? "running" : "done",
       }))
     : [{
         label: title,
-        icon: "tool",
         status: failed ? "error" : running ? "running" : "done",
       }]
-  const summary = running
-    ? tr("正在执行…")
-    : failed
-      ? tr("执行失败")
-      : cancelled
-        ? tr("已取消")
-        : tr("已执行 {0} 个步骤", [items.length])
+  const singleStep = items.length === 1
+  const latestLabel = items[items.length - 1]?.label ?? title
+  const primaryLabel = singleStep
+    ? running
+      ? tr("正在执行 · {0}", [items[0].label])
+      : failed
+        ? tr("执行失败 · {0}", [items[0].label])
+        : cancelled
+          ? tr("已取消 · {0}", [items[0].label])
+          : items[0].label
+    : running
+      ? tr("正在执行…")
+      : failed
+        ? tr("执行失败")
+        : cancelled
+          ? tr("已取消")
+          : tr("已执行 {0} 个步骤", [items.length])
+  const secondaryLabel = !singleStep && latestLabel ? latestLabel : null
+  const traceStatus = running ? "running" : failed ? "error" : undefined
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-2.5">
       <div className="flex items-start gap-2">
-        <StepsTrace steps={{ summary, running, items }} />
+        <Trace className="min-w-0 flex-1">
+          {items.length > 1 ? (
+            <TraceCollapsible open={open} onOpenChange={setOpen}>
+              <TraceCollapsibleTrigger>
+                <TraceLine status={traceStatus}>
+                  <TraceTitle>{primaryLabel}</TraceTitle>
+                  {secondaryLabel && (
+                    <TraceDescription className="hidden max-w-60 truncate text-xs sm:inline">
+                      {secondaryLabel}
+                    </TraceDescription>
+                  )}
+                </TraceLine>
+              </TraceCollapsibleTrigger>
+              <TraceCollapsibleContent className="border-l-0 pt-2 pl-0">
+                <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/80 bg-background">
+                  {items.map((step, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/30"
+                    >
+                      {step.status === "running" && (
+                        <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+                      )}
+                      <span className="min-w-0 flex-1 break-words text-foreground/90">
+                        {step.label}
+                      </span>
+                      {step.status === "error" && (
+                        <span className="shrink-0 text-xs font-medium text-destructive">{tr("失败")}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </TraceCollapsibleContent>
+            </TraceCollapsible>
+          ) : (
+            <TraceLine status={traceStatus}>
+              <TraceTitle className="whitespace-normal break-words">{primaryLabel}</TraceTitle>
+            </TraceLine>
+          )}
+        </Trace>
         {canCancel && onCancel && (
-          <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-xs text-muted-foreground" disabled={cancelling} onClick={onCancel}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 shrink-0 px-2 text-xs text-muted-foreground"
+            disabled={cancelling}
+            onClick={onCancel}
+          >
             {tr("取消")}
           </Button>
         )}
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
       {result?.trim() && (
-        <div className="flex flex-col gap-1.5 rounded-xl border border-border/80 bg-muted/25 px-4 py-3 text-sm">
-          <span className="text-xs font-medium text-muted-foreground">{tr("执行结果")}</span>
-          <Markdown
-            breaks
-            text={result}
-            className="[&_table]:text-[13px] [&_table]:leading-5"
-          />
-        </div>
+        <JobResultCard result={result} failed={failed} forceExpanded={forceExpanded} />
       )}
     </div>
   )
@@ -214,65 +515,148 @@ function CallDetailView({ callSid, summary, onNewCall }: { callSid: string; summ
     queryKey: ["live", "calls", callSid],
     queryFn: () => api<CallDetail>(`/api/live/calls/${encodeURIComponent(callSid)}`),
   })
-  const duration = detail.data?.duration_s ?? summary?.duration_s
-  const turns = detail.data?.turns ?? summary?.turns
-  const firstUserLine = detail.data?.items.find((i) => i.who === "you" && i.text?.trim())?.text?.trim()
+  const [findOpen, setFindOpen] = React.useState(false)
+  const [findQuery, setFindQuery] = React.useState("")
+  const [findIndex, setFindIndex] = React.useState(0)
+  const [activeRailId, setActiveRailId] = React.useState<number | null>(null)
+  const items = React.useMemo(() => detail.data?.items ?? [], [detail.data?.items])
+  const firstUserLine = items.find((i) => i.who === "you" && i.text?.trim())?.text?.trim()
   const title = summary?.first_words || firstUserLine || tr("无对话内容")
-  const items = detail.data?.items ?? []
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault()
+        setFindOpen(true)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
+  const railItems = React.useMemo<SessionRailItem[]>(() => {
+    const out: SessionRailItem[] = []
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      if (item.who !== "you" || !item.text?.trim()) continue
+      let reply: string | undefined
+      for (let j = i + 1; j < items.length; j++) {
+        if (items[j].who === "you") break
+        if (items[j].who === "stevin" && items[j].text?.trim()) {
+          reply = items[j].text
+          break
+        }
+      }
+      out.push({ id: i, prompt: item.text, reply })
+    }
+    return out
+  }, [items])
+
+  const normalizedQuery = findOpen ? findQuery.trim().toLowerCase() : ""
+  const findMatches = React.useMemo(() => {
+    if (!normalizedQuery) return [] as number[]
+    const out: number[] = []
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      const hay = [item.text, item.job?.title, item.job?.request, item.job?.result]
+        .filter(Boolean)
+        .join("\n")
+        .toLowerCase()
+      if (hay.includes(normalizedQuery)) out.push(i)
+    }
+    return out
+  }, [items, normalizedQuery])
+
+  const clampedFindIndex = findMatches.length
+    ? ((findIndex % findMatches.length) + findMatches.length) % findMatches.length
+    : 0
+  const activeFindIdx = findMatches[clampedFindIndex] ?? null
+
+  const scrollToItem = React.useCallback((idx: number) => {
+    const el = document.querySelector<HTMLElement>(`[data-call-item-idx="${idx}"]`)
+    if (!el) return
+    el.scrollIntoView({ behavior: "smooth", block: "start" })
+    setActiveRailId(idx)
+  }, [])
+
+  React.useEffect(() => {
+    if (activeFindIdx == null) return
+    const el = document.querySelector<HTMLElement>(`[data-call-item-idx="${activeFindIdx}"]`)
+    el?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }, [activeFindIdx])
+
   return (
     <div className="flex h-full min-h-0 flex-row">
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar slot="title">
           <div className="flex max-w-[min(64vw,36rem)] items-center gap-1.5">
             <span className="truncate text-sm font-medium text-foreground">{title}</span>
-            <Mic className="size-3.5 shrink-0 text-muted-foreground" />
           </div>
         </TopBar>
 
         <TopBar slot="actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              void navigator.clipboard.writeText(window.location.href).then(
-                () => toast.success(tr("已复制链接")),
-                () => toast.error(tr("复制失败")),
-              )
-            }}
-            className="h-8 gap-1.5 text-text-secondary hover:text-foreground"
-          >
-            <Share className="size-4" />
-            <span className="hidden sm:inline">{tr("分享")}</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onNewCall}
-            className="h-8 gap-1.5 text-text-secondary hover:text-foreground"
-          >
-            <Mic className="size-4" />
-            <span className="hidden sm:inline">{tr("新通话")}</span>
+          <ListIcons>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={findOpen ? "secondary" : "ghost"}
+                  size="icon"
+                  aria-label={tr("在当前对话中查找")}
+                  aria-pressed={findOpen}
+                  onClick={() => setFindOpen((v) => !v)}
+                >
+                  <Search />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("在当前对话中查找")}</TooltipContent>
+            </Tooltip>
+            <HeadIcon
+              label={tr("分享对话")}
+              onClick={() => {
+                void navigator.clipboard.writeText(window.location.href).then(
+                  () => toast.success(tr("已复制链接")),
+                  () => toast.error(tr("复制失败")),
+                )
+              }}
+            >
+              <Share />
+            </HeadIcon>
+          </ListIcons>
+          <Button aria-label={tr("新通话")} onClick={onNewCall}>
+            <Mic data-icon="inline-start" className="max-sm:m-0" />
+            <span className="max-sm:hidden">{tr("新通话")}</span>
           </Button>
         </TopBar>
 
         <MessageScrollerProvider>
-          <MessageScroller className="flex-1">
+          <MessageScroller className="relative flex-1">
+            {findOpen && (
+              <SessionFindBar
+                query={findQuery}
+                onQueryChange={(q) => {
+                  setFindQuery(q)
+                  setFindIndex(0)
+                }}
+                matchCount={findMatches.length}
+                activeIndex={clampedFindIndex}
+                onStep={(dir) => {
+                  if (!findMatches.length) return
+                  setFindIndex((i) => (i + dir + findMatches.length) % findMatches.length)
+                }}
+                onClose={() => {
+                  setFindOpen(false)
+                  setFindQuery("")
+                  setFindIndex(0)
+                }}
+              />
+            )}
+            <SessionMessageRail
+              items={railItems}
+              activeId={activeRailId}
+              onSelect={scrollToItem}
+            />
             <MessageScrollerViewport>
-              <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-6 px-6 pt-4 pb-10">
-                {(summary?.started_at || duration != null || (turns != null && turns > 0)) && (
-                  <div className="flex items-center gap-3 py-1">
-                    <div className="h-px flex-1 bg-border" />
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {summary?.started_at && <When value={summary.started_at} exact className="" />}
-                      {summary?.started_at && duration != null && " · "}
-                      {duration != null && tr("时长 {0}", [mmss(Math.round(duration))])}
-                      {(summary?.started_at || duration != null) && turns != null && turns > 0 && " · "}
-                      {turns != null && turns > 0 && tr("{0} 轮对话", [turns])}
-                    </span>
-                    <div className="h-px flex-1 bg-border" />
-                  </div>
-                )}
-
+              <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-2 px-6 pt-4 pb-10">
                 {detail.isLoading ? (
                   <ConversationSkeleton />
                 ) : detail.isError ? (
@@ -287,43 +671,72 @@ function CallDetailView({ callSid, summary, onNewCall }: { callSid: string; summ
                     {tr("无对话内容")}
                   </p>
                 ) : (
-                  items.map((item, i) => (
-                    <MessageScrollerItem key={i}>
-                      {item.who === "job" && item.job ? (
-                        <Message align="start">
-                          <MessageContent>
-                            <JobTrace
-                              title={item.job.title || item.job.request || tr("已执行操作")}
-                              state={item.job.state}
-                              result={item.job.result}
-                            />
-                          </MessageContent>
-                        </Message>
-                      ) : item.who === "you" ? (
-                        <Message align="end">
-                          <MessageContent className="gap-1.5">
-                            <Bubble align="end" variant="muted">
-                              <BubbleContent className="rounded-2xl px-4 py-2.5 whitespace-pre-wrap break-words">
-                                {item.text}
-                              </BubbleContent>
-                            </Bubble>
-                          </MessageContent>
-                        </Message>
-                      ) : (
-                        <Message align="start">
-                          <MessageContent className="gap-3">
-                            {item.text && (
-                              <Markdown
-                                breaks
-                                text={item.text}
-                                className="[&_table]:text-[13px] [&_table]:leading-5"
+                  items.map((item, i) => {
+                    const isFindMatch = findMatches.includes(i)
+                    const isActiveFind = activeFindIdx === i
+                    const findHighlight = isActiveFind
+                      ? "rounded-xl bg-info-soft/40 p-3 ring-1 ring-info-border"
+                      : isFindMatch
+                        ? "rounded-xl bg-info-soft/20 p-2 ring-1 ring-info-border/60"
+                        : undefined
+                    return (
+                      <MessageScrollerItem
+                        key={i}
+                        data-call-item-idx={i}
+                        className="scroll-mt-4"
+                      >
+                        {item.who === "job" && item.job ? (
+                          <Message align="start" className={cn("transition-colors", findHighlight)}>
+                            <MessageContent>
+                              <JobTrace
+                                title={item.job.title || item.job.request || tr("已执行操作")}
+                                state={item.job.state}
+                                result={item.job.result}
+                                forceExpanded={isFindMatch}
                               />
-                            )}
-                          </MessageContent>
-                        </Message>
-                      )}
-                    </MessageScrollerItem>
-                  ))
+                            </MessageContent>
+                          </Message>
+                        ) : item.who === "you" ? (
+                          <Message align="end" className={cn("transition-colors", findHighlight)}>
+                            <MessageContent className="gap-1">
+                              <Bubble align="end" variant="muted">
+                                <BubbleContent className="rounded-2xl px-4 py-2.5 whitespace-pre-wrap break-words">
+                                  <UserMessageFold text={item.text ?? ""} forceExpanded={isFindMatch}>
+                                    {item.text}
+                                  </UserMessageFold>
+                                </BubbleContent>
+                              </Bubble>
+                              {item.text && (
+                                <MessageFooter className="gap-1 px-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
+                                  <UserMessageActions text={item.text} created={item.at || null} />
+                                </MessageFooter>
+                              )}
+                            </MessageContent>
+                          </Message>
+                        ) : (
+                          <Message align="start" className={cn("transition-colors", findHighlight)}>
+                            <MessageContent className="gap-1.5">
+                              {item.text && (
+                                <Markdown
+                                  breaks
+                                  text={item.text}
+                                  className="[&_table]:text-[13px] [&_table]:leading-5"
+                                />
+                              )}
+                              {item.text && (
+                                <MessageFooter className="-mt-0.5 gap-1 px-0 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
+                                  <AssistantActions
+                                    text={item.text}
+                                    created={item.at || null}
+                                  />
+                                </MessageFooter>
+                              )}
+                            </MessageContent>
+                          </Message>
+                        )}
+                      </MessageScrollerItem>
+                    )
+                  })
                 )}
               </MessageScrollerContent>
             </MessageScrollerViewport>
@@ -559,9 +972,19 @@ function LiveConfigDialog({
 
 export function LiveCallPage({ sub }: { sub?: string }) {
   const qc = useQueryClient()
-  const config = useQuery({ queryKey: ["live", "config"], queryFn: () => api<LiveConfig>("/api/live/config"), staleTime: 300_000 })
-  const callsQuery = useQuery({ queryKey: ["live", "calls"], queryFn: () => api<{ calls: CallRow[] }>("/api/live/calls"), staleTime: 30_000 })
+  const config = useQuery(liveConfigQuery)
+  const callsQuery = useQuery({
+    ...liveCallsQuery,
+    placeholderData: readCachedCalls,
+  })
+  React.useEffect(() => {
+    if (!callsQuery.data || callsQuery.isPlaceholderData) return
+    try {
+      sessionStorage.setItem(RECENT_CALLS_CACHE_KEY, JSON.stringify({ calls: callsQuery.data.calls.slice(0, 10) }))
+    } catch { /* ignore */ }
+  }, [callsQuery.data, callsQuery.isPlaceholderData])
   const recentCalls = callsQuery.data?.calls ?? []
+  const callsPending = callsQuery.isPending && !callsQuery.data
   const [hifi, setHifiState] = React.useState(() => { try { return localStorage.getItem(HIFI_KEY) === "1" } catch { return false } })
   const setHifi = (on: boolean) => { setHifiState(on); try { localStorage.setItem(HIFI_KEY, on ? "1" : "0") } catch { /* private window */ } }
   const call = useLiveCall({ hifi })
@@ -728,7 +1151,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
           />
         </div>
       ) : activeView === "voice" ? (
-      <div className={cn("mx-auto flex min-h-0 w-full max-w-[688px] flex-1 flex-col justify-center gap-3 overflow-hidden px-6 pb-4", !inCall && !recentCalls.length && "pb-[min(12svh,6rem)]")}>
+      <div className={cn("mx-auto flex min-h-0 w-full max-w-[688px] flex-1 flex-col justify-center gap-3 overflow-hidden px-6 pb-4", !inCall && !callsPending && !recentCalls.length && "pb-[min(12svh,6rem)]")}>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-4 pb-2 text-center">
             {/* The stage: the voice, what it is doing, the latest words, and what it is working on. */}
             <div className={cn("flex min-h-0 w-full flex-1 flex-col items-center justify-center", inCall ? "gap-4" : "gap-4")}>
@@ -807,13 +1230,13 @@ export function LiveCallPage({ sub }: { sub?: string }) {
               {!inCall && (
                 <div className="flex w-full max-w-[34rem] flex-col items-center gap-2.5 pt-1">
                   {controls}
-                  {errorNote ? <div className="w-full">{errorNote}</div> : !recentCalls.length && ended === null ? (
+                  {errorNote ? <div className="w-full">{errorNote}</div> : !callsPending && !recentCalls.length && ended === null ? (
                     <p className="text-xs text-muted-foreground">{tr("开始后会使用你的麦克风，你允许了才会开启。")}</p>
                   ) : null}
                 </div>
               )}
             </div>
-            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsQuery.isPending} onOpen={openCall} onViewAll={() => setView("history")} />}
+            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsPending} onOpen={openCall} onViewAll={() => setView("history")} />}
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
             {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-2">{errorNote && <div className="w-full max-w-[34rem]">{errorNote}</div>}{controls}</div>}
           </div>
