@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
-import { pathOf } from "@/lib/router"
+import { navigate, pathOf } from "@/lib/router"
 import { ORIGIN_LABEL, toTask, type CoreTaskRow, type TaskPage } from "@/lib/tasks"
 import { brief, dayTime } from "@/lib/time"
 import { toast } from "@/lib/toast"
@@ -37,13 +37,11 @@ function RecentActivitiesPreview({
   demoItems,
   expanded,
   onToggleExpanded,
-  onCopyPrompt,
   onDecideLocal,
 }: {
   demoItems: Task[]
   expanded: boolean
   onToggleExpanded: (next: boolean) => void
-  onCopyPrompt: (prompt: string) => void
   onDecideLocal: (task: Task, ok: boolean) => void
 }) {
   const { live } = useSession()
@@ -65,7 +63,6 @@ function RecentActivitiesPreview({
   const openSummary = openIndex >= 0 ? items[openIndex] : null
 
   const loading = live && query.isPending
-  if (!loading && !items.length) return null
 
   return (
     <>
@@ -145,10 +142,7 @@ function RecentActivitiesPreview({
         onClose={() => setOpenKey(null)}
         previous={openIndex > 0 ? () => setOpenKey(String(items[openIndex - 1].id)) : undefined}
         next={openIndex >= 0 && openIndex < items.length - 1 ? () => setOpenKey(String(items[openIndex + 1].id)) : undefined}
-        onCopyAsNew={(task) => {
-          const prompt = task.goal || task.title
-          if (prompt) onCopyPrompt(prompt)
-        }}
+        onCopyAsNew={({ title, goal }) => navigate("activity", { state: { taskDraft: { title, goal: goal.trim() ? goal : title } } })}
         onDecideLocal={onDecideLocal}
       />
     </>
@@ -156,7 +150,7 @@ function RecentActivitiesPreview({
 }
 
 export function NewChatPage() {
-  const { live, can } = useSession()
+  const { live, can, visible } = useSession()
   const queries = useQueryClient()
   const mayCreate = can("tasks:write")
   const [text, setText] = React.useState("")
@@ -315,18 +309,14 @@ export function NewChatPage() {
         </div>
       </div>
 
-      <RecentActivitiesPreview
+      {visible("activity") && <RecentActivitiesPreview
         demoItems={demoItems}
         expanded={activitiesExpanded}
         onToggleExpanded={toggleActivitiesExpanded}
-        onCopyPrompt={(prompt) => {
-          setText(prompt)
-          requestAnimationFrame(() => textareaRef.current?.focus())
-        }}
         onDecideLocal={(task, ok) => {
           setDemoItems((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
         }}
-      />
+      />}
     </div>
   )
 }

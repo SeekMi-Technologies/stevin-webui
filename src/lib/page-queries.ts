@@ -6,7 +6,7 @@ import type { CallRow, LiveConfig } from "@/pages/live-call"
 
 export const automationsListQuery = {
   queryKey: ["automations", "list"] as const,
-  queryFn: () => api<{ automations: CoreAutomation[] } & ModelAccess>("/api/automations"),
+  queryFn: () => api<{ automations: CoreAutomation[]; github_app_events?: string[] } & ModelAccess>("/api/automations"),
 }
 
 export const libraryListQuery = {
