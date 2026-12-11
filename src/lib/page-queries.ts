@@ -2,6 +2,7 @@
 import { api } from "@/lib/api"
 import type { CoreAutomation, ModelAccess } from "@/lib/automations"
 import type { Listed } from "@/pages/library-live"
+import type { CallRow, LiveConfig } from "@/pages/live-call"
 
 export const automationsListQuery = {
   queryKey: ["automations", "list"] as const,
@@ -11,4 +12,16 @@ export const automationsListQuery = {
 export const libraryListQuery = {
   queryKey: ["library"] as const,
   queryFn: () => api<{ artifacts: Listed[]; total: number }>("/api/artifacts"),
+}
+
+export const liveConfigQuery = {
+  queryKey: ["live", "config"] as const,
+  queryFn: () => api<LiveConfig>("/api/live/config"),
+  staleTime: 300_000,
+}
+
+export const liveCallsQuery = {
+  queryKey: ["live", "calls"] as const,
+  queryFn: () => api<{ calls: CallRow[] }>("/api/live/calls"),
+  staleTime: 30_000,
 }
