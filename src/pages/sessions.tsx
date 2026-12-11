@@ -1439,14 +1439,16 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 )}
               </MessageScrollerContent>
             </MessageScrollerViewport>
-            <SessionMessageRail
-              items={railItems}
-              activeId={activeRailId ?? railItems[railItems.length - 1]?.id ?? null}
-              onSelect={(id) => {
-                setActiveRailId(id)
-                scrollMessageToTop(id)
-              }}
-            />
+            {!inspectorOpen && (
+              <SessionMessageRail
+                items={railItems}
+                activeId={activeRailId ?? railItems[railItems.length - 1]?.id ?? null}
+                onSelect={(id) => {
+                  setActiveRailId(id)
+                  scrollMessageToTop(id)
+                }}
+              />
+            )}
             <MessageScrollerButton />
           </MessageScroller>
         </MessageScrollerProvider>
@@ -1457,12 +1459,22 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       {inspectorOpen && (
         <SessionInspectorPanel
           sessionId={sessionId}
+          title={title}
           kind={kind}
           channel={channel}
+          live={live}
           messageCount={messageCount}
           firstAt={firstAt}
           lastAt={lastAt}
           messages={messages}
+          activeMessageId={
+            activeRailId ?? railItems[railItems.length - 1]?.id ?? null
+          }
+          onJumpToMessage={(id) => {
+            setActiveRailId(id)
+            scrollMessageToTop(id)
+          }}
+          onClose={() => setInspectorOpen(false)}
         />
       )}
     </div>
