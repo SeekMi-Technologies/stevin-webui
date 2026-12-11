@@ -83,10 +83,11 @@ export type LoginOptions = {
 
 // What a failed request says on the page: core's own sentence where it wrote one for the reader
 // (a 4xx), ours where the answer is a server fault or never came.
-export function errorText(e: unknown): string {
+export function errorText(e: unknown, { preferDetail = false }: { preferDetail?: boolean } = {}): string {
   if (!(e instanceof ApiError)) return tr("无法连接服务器，请检查网络后重试。")
   if (e.status >= 500) return tr("服务暂时不可用（错误 {0}），请稍后重试。", [e.status])
+  if (preferDetail && [403, 404, 409].includes(e.status) && typeof e.detail === "string" && e.detail.trim()) return e.detail
   if (e.status === 404) return tr("未找到该内容，可能已被删除或链接有误。")
   if (e.status === 403) return tr("你没有权限访问此内容。")
-  return typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
+  return typeof e.detail === "string" && e.detail.trim() ? e.detail : tr("请求失败，请重试")
 }

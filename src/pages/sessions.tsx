@@ -12,7 +12,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import {
-  Archive,
   CheckSquare,
   ChevronDown,
   ChevronUp,
@@ -23,16 +22,14 @@ import {
   ListChecks,
   Lock,
   MessageSquare,
-  Pencil,
   Pin,
   Plus,
   Search,
   Share,
-  Trash2,
   Users,
 } from "lucide-react"
 
-import { DetailSkeleton, DetailTabs, useListed } from "@/components/detail"
+import { ConversationSkeleton, DetailTabs, useListed } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import {
@@ -56,11 +53,15 @@ import {
   LinkifiedText,
   ReasoningTrace,
   SessionChannelIcon,
+  SessionFindBar,
   SessionInspectorPanel,
+  SessionMessageRail,
   SessionReplyComposer,
   SourcesSection,
   StepsTrace,
   UserMessageActions,
+  UserMessageFold,
+  type SessionRailItem,
 } from "@/components/session-elements"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -69,7 +70,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -99,7 +99,6 @@ import { ApiError } from "@/lib/api"
 import { navigate, pathOf } from "@/lib/router"
 import {
   appendDemoMessage,
-  deleteDemoSession,
   demoListSessions,
   demoSearchSessions,
   demoSessionMessages,
@@ -108,7 +107,6 @@ import {
   fetchSessions,
   getDemoSessionsVersion,
   getSessionTitle,
-  isSessionArchived,
   isSessionPinned,
   parseSessionChannel,
   renameDemoSession,
@@ -116,15 +114,12 @@ import {
   sessionChannelLabel,
   sessionKindLabel,
   subscribeDemoSessions,
-  toggleArchiveSession,
-  togglePinSession,
   type SessionKind,
   type SessionListResponse,
   type SessionMessage,
   type SessionSearchHit,
   type SessionSummary,
 } from "@/lib/sessions"
-import { stamp } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { useUrlState } from "@/lib/url-state"
 import { cn } from "@/lib/utils"
@@ -214,33 +209,6 @@ function HighlightedSnippet({ text, query }: { text: string; query: string }) {
       )}
     </>
   )
-}
-
-function dayKey(iso: string | null): string {
-  const d = stamp(iso)
-  if (!d) return ""
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-}
-
-function dayDividerLabel(iso: string | null): string {
-  const d = stamp(iso)
-  if (!d) return ""
-  const now = new Date()
-  const today = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  ).getTime()
-  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  const diffDays = Math.round((today - target) / 86_400_000)
-  if (diffDays === 0) return tr("今天")
-  if (diffDays === 1) return tr("昨天")
-  const sameYear = d.getFullYear() === now.getFullYear()
-  return d.toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", {
-    ...(sameYear ? {} : { year: "numeric" }),
-    month: "short",
-    day: "numeric",
-  })
 }
 
 export function SessionsPage({ sub }: { sub?: string }) {
@@ -532,82 +500,82 @@ function SessionsList() {
         <ListSkeleton />
       ) : allSessions.length === 0 ? (
         <PageEmpty
-          title={tr("还没有历史对话")}
-          description={tr(
-            "你在 Slack、飞书、WhatsApp 或网页中与 Stevin 的对话记录会显示在这里。仅包含你本人参与过的对话。"
-          )}
+          title={tr("还没有对话")}
+          description={tr("你与 Stevin 的对话会显示在这里。")}
         />
-      ) : filteredSessions.length === 0 ? (
+      ) : filteredSessions.length === 0 && !hasMore ? (
         <NoMatch>{tr("该分类下暂无对话")}</NoMatch>
       ) : (
         <>
-          <ItemList>
-            {filteredSessions.map((s) => {
-              const channel = parseSessionChannel(s.session_id)
-              const href = sessionUrl(s.session_id)
-              return (
-                <ItemRow
-                  key={s.session_id}
-                  onOpen={() => openSession(s.session_id)}
-                  onIntent={
-                    live
-                      ? () =>
-                          warm({
-                            queryKey: ["sessions", "messages", s.session_id],
-                            queryFn: () =>
-                              fetchSessionMessages(
-                                s.session_id,
-                                null,
-                                MSG_LIMIT
-                              ),
-                          })
-                      : undefined
-                  }
-                  media={<LogoTile>{kindIcon(s.kind)}</LogoTile>}
-                  title={s.title || tr("无标题对话")}
-                  meta={
-                    <span className="tabular-nums">
-                      {sessionKindLabel(s.kind)}{" · "}
-                      <span className="inline-flex items-center gap-1">
-                        <SessionChannelIcon
-                          channel={channel}
-                          className="size-3"
+          {filteredSessions.length > 0 && (
+            <ItemList>
+              {filteredSessions.map((s) => {
+                const channel = parseSessionChannel(s.session_id)
+                const href = sessionUrl(s.session_id)
+                return (
+                  <ItemRow
+                    key={s.session_id}
+                    onOpen={() => openSession(s.session_id)}
+                    onIntent={
+                      live
+                        ? () =>
+                            warm({
+                              queryKey: ["sessions", "messages", s.session_id],
+                              queryFn: () =>
+                                fetchSessionMessages(
+                                  s.session_id,
+                                  null,
+                                  MSG_LIMIT
+                                ),
+                            })
+                        : undefined
+                    }
+                    media={<LogoTile>{kindIcon(s.kind)}</LogoTile>}
+                    title={s.title || tr("无标题对话")}
+                    meta={
+                      <span className="tabular-nums">
+                        {sessionKindLabel(s.kind)}{" · "}
+                        <span className="inline-flex items-center gap-1">
+                          <SessionChannelIcon
+                            channel={channel}
+                            className="size-3"
+                          />
+                          {sessionChannelLabel(channel)}
+                        </span>
+                        {" · "}{tr("{0} 条消息", [s.message_count])}
+                        {" · "}
+                        <When
+                          value={s.last_at}
+                          label={tr("最近活跃")}
+                          className=""
                         />
-                        {sessionChannelLabel(channel)}
                       </span>
-                      {" · "}{tr("{0} 条消息", [s.message_count])}
-                      {" · "}
-                      <When
-                        value={s.last_at}
-                        label={tr("最近活跃")}
-                        className=""
+                    }
+                    menu={
+                      <RowMenu
+                        items={[
+                          {
+                            label: tr("查看对话"),
+                            icon: Eye,
+                            onSelect: () => openSession(s.session_id),
+                          },
+                          {
+                            label: tr("复制链接"),
+                            icon: Link2,
+                            onSelect: () =>
+                              copyText(
+                                `${window.location.origin}${href}`,
+                                tr("已复制链接")
+                              ),
+                          },
+                        ]}
                       />
-                    </span>
-                  }
-                  menu={
-                    <RowMenu
-                      items={[
-                        {
-                          label: tr("查看对话"),
-                          icon: Eye,
-                          onSelect: () => openSession(s.session_id),
-                        },
-                        {
-                          label: tr("复制链接"),
-                          icon: Link2,
-                          onSelect: () =>
-                            copyText(
-                              `${window.location.origin}${href}`,
-                              tr("已复制链接")
-                            ),
-                        },
-                      ]}
-                    />
-                  }
-                />
-              )
-            })}
-          </ItemList>
+                    }
+                  />
+                )
+              })}
+            </ItemList>
+          )}
 
           {hasMore ? (
             <div
@@ -650,15 +618,11 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     return initial ? [initial] : []
   })
   const [liveDraft, setLiveDraft] = React.useState<SessionMessage | null>(null)
-  const liveDraftRef = React.useRef(liveDraft)
-  React.useLayoutEffect(() => {
-    liveDraftRef.current = liveDraft
-  }, [liveDraft])
-  const [composerDraft, setComposerDraft] = React.useState<{
-    text: string
-    seq: number
-  } | null>(null)
   const [inspectorOpen, setInspectorOpen] = React.useState(false)
+  const [findOpen, setFindOpen] = React.useState(false)
+  const [findQuery, setFindQuery] = React.useState("")
+  const [findIndex, setFindIndex] = React.useState(0)
+  const [activeRailId, setActiveRailId] = React.useState<number | null>(null)
   const [editingTitle, setEditingTitle] = React.useState(false)
   const [titleDraft, setTitleDraft] = React.useState("")
   const titleInputRef = React.useRef<HTMLInputElement>(null)
@@ -675,49 +639,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       timersRef.current = []
     }
   }, [])
-
-  const stopDemoTurn = React.useCallback(() => {
-    for (const id of timersRef.current) window.clearTimeout(id)
-    timersRef.current = []
-    const draft = liveDraftRef.current
-    if (draft?.text) {
-      const created = new Date().toISOString()
-      const saved = appendDemoMessage(sessionId, {
-        role: "assistant",
-        speaker: null,
-        text: draft.text,
-        truncated: false,
-        created,
-        reasoning: draft.reasoning
-          ? { ...draft.reasoning, streaming: false }
-          : undefined,
-        steps: draft.steps
-          ? {
-              ...draft.steps,
-              running: false,
-              items: draft.steps.items.map((item) =>
-                item.status === "running" ? { ...item, status: "done" } : item
-              ),
-            }
-          : undefined,
-      })
-      if (saved) {
-        setDemoPages((prev) => {
-          if (!prev.length) return prev
-          const copy = [...prev]
-          const last = copy[copy.length - 1]
-          copy[copy.length - 1] = {
-            ...last,
-            messages: [...last.messages, saved],
-          }
-          return copy
-        })
-      }
-    }
-    liveDraftRef.current = null
-    setLiveDraft(null)
-    toast.info(tr("已停止生成"))
-  }, [sessionId])
 
   const runDemoTurn = React.useCallback(
     (prompt: string, skipUserAppend = false) => {
@@ -957,6 +878,94 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     }
   }, [activeHighlight, messages])
 
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault()
+        setFindOpen(true)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
+  const railItems = React.useMemo<SessionRailItem[]>(() => {
+    const items: SessionRailItem[] = []
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i]
+      if (m.role !== "user") continue
+      let reply: string | undefined
+      for (let j = i + 1; j < messages.length; j++) {
+        if (messages[j].role === "user") break
+        if (messages[j].role === "assistant" && messages[j].text.trim()) {
+          reply = messages[j].text.replace(/[#>*`[\]()_~]/g, " ").trim()
+          break
+        }
+      }
+      items.push({ id: m.id, prompt: m.text.trim() || tr("用户消息"), reply })
+    }
+    return items
+  }, [messages])
+
+  const normalizedFind = findOpen ? findQuery.trim().toLowerCase() : ""
+  const findMatchIds = React.useMemo(() => {
+    if (!normalizedFind) return []
+    return messages
+      .filter((m) => m.text.toLowerCase().includes(normalizedFind))
+      .map((m) => m.id)
+  }, [messages, normalizedFind])
+
+  const safeFindIndex =
+    findMatchIds.length > 0 ? findIndex % findMatchIds.length : 0
+  const activeFindId =
+    findMatchIds.length > 0 ? findMatchIds[safeFindIndex] : null
+
+  React.useEffect(() => {
+    if (activeFindId == null) return
+    msgRefs.current[activeFindId]?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    })
+  }, [activeFindId])
+
+  const stepFind = React.useCallback(
+    (delta: -1 | 1) => {
+      if (findMatchIds.length === 0) return
+      setFindIndex(
+        (prev) => (prev + delta + findMatchIds.length) % findMatchIds.length
+      )
+    },
+    [findMatchIds.length]
+  )
+
+  const updateActiveRailFromScroll = React.useCallback(
+    (viewport: HTMLDivElement) => {
+      if (railItems.length < 2) return
+      const vpRect = viewport.getBoundingClientRect()
+      const anchorY = vpRect.top + Math.min(180, vpRect.height * 0.35)
+      let bestId = railItems[0].id
+      let bestDist = Infinity
+      for (const item of railItems) {
+        const el = msgRefs.current[item.id]
+        if (!el) continue
+        const top = el.getBoundingClientRect().top
+        const dist = Math.abs(top - anchorY)
+        if (top <= anchorY + 24 && dist < bestDist) {
+          bestDist = dist
+          bestId = item.id
+        } else if (bestDist === Infinity && dist < bestDist) {
+          bestId = item.id
+        }
+      }
+      setActiveRailId((prev) => (prev === bestId ? prev : bestId))
+    },
+    [railItems]
+  )
+
+  const scrollMessageToTop = React.useCallback((id: number) => {
+    msgRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [])
+
   const cachedSummary = React.useMemo(() => {
     if (!live) return demoSessionSummary(sessionId)
     const fromList = qc.getQueryData<{
@@ -993,7 +1002,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   if (live && !liveInitial.data) {
     return (
       <div className="mx-auto w-full max-w-[740px] px-6 py-8">
-        <DetailSkeleton tabs={false} />
+        <ConversationSkeleton />
       </div>
     )
   }
@@ -1022,7 +1031,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const firstUserMsg = messages.find((m) => m.role === "user")
   void metaVersion
   const pinned = isSessionPinned(sessionId)
-  const archived = isSessionArchived(sessionId)
   const rawTitle =
     cachedSummary?.title || firstUserMsg?.text.slice(0, 120) || tr("无标题对话")
   const title = getSessionTitle(sessionId, rawTitle)
@@ -1085,13 +1093,13 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 title={live ? title : tr("点击重命名")}
                 className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
               >
+                {isAppChannel(channel) && (
+                  <SessionChannelIcon channel={channel} className="size-4" />
+                )}
                 {pinned && (
                   <Pin className="size-3.5 shrink-0 text-muted-foreground" />
                 )}
                 <span className="truncate">{title}</span>
-                {isAppChannel(channel) && (
-                  <SessionChannelIcon channel={channel} className="size-4" />
-                )}
               </button>
             )}
             <DropdownMenu>
@@ -1105,24 +1113,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   <ChevronDown className="size-3.5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48">
-                <DropdownMenuItem
-                  onSelect={() => {
-                    if (live) {
-                      toast.info(tr("线上历史会话暂为只读，暂不支持置顶"))
-                      return
-                    }
-                    const next = togglePinSession(sessionId)
-                    toast.success(next ? tr("已置顶对话") : tr("已取消置顶"))
-                  }}
-                >
-                  <Pin />
-                  <span>{pinned ? tr("取消置顶") : tr("置顶")}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={startInlineRename}>
-                  <Pencil />
-                  <span>{tr("重命名")}</span>
-                </DropdownMenuItem>
+              <DropdownMenuContent align="start" className="w-44">
                 <DropdownMenuItem
                   onSelect={() =>
                     copyText(window.location.href, tr("已复制链接"))
@@ -1137,75 +1128,82 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   <Copy />
                   <span>{tr("复制会话 ID")}</span>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
-                    if (live) {
-                      toast.info(tr("线上历史会话暂为只读，暂不支持归档"))
-                      return
-                    }
-                    const next = toggleArchiveSession(sessionId)
-                    toast.success(
-                      next ? tr("已归档对话") : tr("已移回活跃列表")
-                    )
-                  }}
-                >
-                  <Archive />
-                  <span>{archived ? tr("取消归档") : tr("归档")}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => {
-                    if (live) {
-                      toast.info(tr("线上历史会话暂为只读，暂不支持删除"))
-                      return
-                    }
-                    if (deleteDemoSession(sessionId)) {
-                      toast.success(tr("已删除对话"))
-                      navigate("sessions")
-                    }
-                  }}
-                >
-                  <Trash2 />
-                  <span>{tr("删除")}</span>
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </TopBar>
 
         <TopBar slot="actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => copyText(window.location.href, tr("已复制链接"))}
-            className="h-8 gap-1.5 text-text-secondary hover:text-foreground"
-          >
-            <Share className="size-4" />
-            <span className="hidden sm:inline">{tr("分享")}</span>
-          </Button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={inspectorOpen ? "secondary" : "ghost"}
-                size="icon-sm"
-                aria-label={tr("会话详情面板")}
-                aria-pressed={inspectorOpen}
-                onClick={() => setInspectorOpen((v) => !v)}
-                className="hidden size-8 text-text-secondary hover:text-foreground lg:inline-flex"
-              >
-                <ListChecks className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{tr("会话详情面板")}</TooltipContent>
-          </Tooltip>
+          <ListIcons>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={findOpen ? "secondary" : "ghost"}
+                  size="icon"
+                  aria-label={tr("在当前对话中查找")}
+                  aria-pressed={findOpen}
+                  onClick={() => setFindOpen((v) => !v)}
+                >
+                  <Search />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("在当前对话中查找")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={tr("分享对话")}
+                  onClick={() => copyText(window.location.href, tr("已复制链接"))}
+                >
+                  <Share />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("分享对话")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={inspectorOpen ? "secondary" : "ghost"}
+                  size="icon"
+                  aria-label={tr("会话详情面板")}
+                  aria-pressed={inspectorOpen}
+                  onClick={() => setInspectorOpen((v) => !v)}
+                  className="hidden lg:inline-flex"
+                >
+                  <ListChecks />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tr("会话详情面板")}</TooltipContent>
+            </Tooltip>
+          </ListIcons>
         </TopBar>
 
         {/* Main conversation thread using shadcn AI Elements: MessageScroller + Message + Bubble */}
         <MessageScrollerProvider>
           <MessageScroller className="flex-1">
-            <MessageScrollerViewport>
-              <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-6 px-6 pt-4 pb-10">
+            {findOpen && (
+              <SessionFindBar
+                query={findQuery}
+                onQueryChange={(next) => {
+                  setFindQuery(next)
+                  setFindIndex(0)
+                }}
+                matchCount={findMatchIds.length}
+                activeIndex={safeFindIndex}
+                onStep={stepFind}
+                onClose={() => {
+                  setFindOpen(false)
+                  setFindQuery("")
+                  setFindIndex(0)
+                }}
+              />
+            )}
+            <MessageScrollerViewport
+              onScroll={(e) => updateActiveRailFromScroll(e.currentTarget)}
+            >
+              <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-2 px-6 pt-4 pb-10">
                 {earlierCursor != null && (
                   <div className="flex justify-center">
                     <Button
@@ -1230,9 +1228,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   </p>
                 ) : (
                   messages.map((m, index) => {
-                    const prev = index > 0 ? messages[index - 1] : null
-                    const showDate =
-                      dayKey(m.created) !== dayKey(prev?.created ?? null)
                     const isAssistant = m.role === "assistant"
                     const speakerName = m.speaker || myDisplayName
                     const isOtherMember =
@@ -1240,7 +1235,10 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                       kind === "group" &&
                       !!m.speaker &&
                       m.speaker !== myDisplayName
-                    const isHighlighted = activeHighlight === m.id
+                    const isHighlighted =
+                      activeHighlight === m.id || activeFindId === m.id
+                    const isFindMatch =
+                      normalizedFind.length > 0 && findMatchIds.includes(m.id)
 
                     return (
                       <MessageScrollerItem key={m.id}>
@@ -1250,16 +1248,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                           }}
                           className="flex flex-col gap-4"
                         >
-                          {showDate && m.created && (
-                            <div className="flex items-center gap-3 py-1">
-                              <div className="h-px flex-1 bg-border" />
-                              <span className="text-xs text-muted-foreground tabular-nums">
-                                {dayDividerLabel(m.created)}
-                              </span>
-                              <div className="h-px flex-1 bg-border" />
-                            </div>
-                          )}
-
                           {isAssistant ? (
                             <Message
                               align="start"
@@ -1269,7 +1257,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                   "bg-info-soft/40 p-3 ring-1 ring-info-border"
                               )}
                             >
-                              <MessageContent className="gap-3">
+                              <MessageContent className="gap-1.5">
                                 {(m.reasoning || m.steps) && (
                                   <div className="flex flex-col gap-1.5">
                                     {m.reasoning && (
@@ -1318,7 +1306,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                   </div>
                                 )}
                                 {!m.streaming && (
-                                  <MessageFooter className="gap-1 px-0">
+                                  <MessageFooter className="-mt-0.5 gap-1 px-0 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
                                     <AssistantActions
                                       text={m.text}
                                       created={m.created}
@@ -1340,7 +1328,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                             </Message>
                           ) : (
                             <Message align={isOtherMember ? "start" : "end"}>
-                              <MessageContent className="gap-1.5">
+                              <MessageContent className="gap-1">
                                 {kind === "group" && (
                                   <MessageHeader
                                     className={cn(
@@ -1362,7 +1350,14 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                         "bg-info-soft/50 ring-1 ring-info-border"
                                     )}
                                   >
-                                    <LinkifiedText text={m.text} />
+                                    <UserMessageFold
+                                      text={m.text}
+                                      forceExpanded={
+                                        isFindMatch || isHighlighted
+                                      }
+                                    >
+                                      <LinkifiedText text={m.text} />
+                                    </UserMessageFold>
                                   </BubbleContent>
                                 </Bubble>
                                 <MessageFooter className="gap-1 px-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
@@ -1372,15 +1367,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                     onRetry={
                                       !live && !isOtherMember
                                         ? () => runDemoTurn(m.text, true)
-                                        : undefined
-                                    }
-                                    onEdit={
-                                      !live && !isOtherMember
-                                        ? () =>
-                                            setComposerDraft((prev) => ({
-                                              text: m.text,
-                                              seq: (prev?.seq ?? 0) + 1,
-                                            }))
                                         : undefined
                                     }
                                   />
@@ -1395,18 +1381,21 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 )}
               </MessageScrollerContent>
             </MessageScrollerViewport>
+            {!inspectorOpen && (
+              <SessionMessageRail
+                items={railItems}
+                activeId={activeRailId ?? railItems[railItems.length - 1]?.id ?? null}
+                onSelect={(id) => {
+                  setActiveRailId(id)
+                  scrollMessageToTop(id)
+                }}
+              />
+            )}
             <MessageScrollerButton />
           </MessageScroller>
         </MessageScrollerProvider>
 
-        {/* Pinned bottom Reply composer matching Claude-style thread layout */}
-        <SessionReplyComposer
-          live={live}
-          busy={liveDraft !== null}
-          draft={composerDraft}
-          onSend={(prompt) => runDemoTurn(prompt)}
-          onStop={stopDemoTurn}
-        />
+        <SessionReplyComposer live={live} />
       </div>
 
       {inspectorOpen && (
@@ -1414,10 +1403,19 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           sessionId={sessionId}
           kind={kind}
           channel={channel}
+          live={live}
           messageCount={messageCount}
           firstAt={firstAt}
           lastAt={lastAt}
           messages={messages}
+          activeMessageId={
+            activeRailId ?? railItems[railItems.length - 1]?.id ?? null
+          }
+          onJumpToMessage={(id) => {
+            setActiveRailId(id)
+            scrollMessageToTop(id)
+          }}
+          onClose={() => setInspectorOpen(false)}
         />
       )}
     </div>

@@ -6,7 +6,7 @@
 // buttons on the page. Core has no pause: an automation runs until it is cancelled.
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCircle, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "@/lib/toast"
@@ -16,7 +16,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
-import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { ActiveFilters, byName, FillerRows, filterChips, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, OpenableTableRow, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -35,7 +35,7 @@ import { DAY_LABEL, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
-import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { buildRule, githubTriggerEvents, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type EventRow, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { triggerText, triggersSummary } from "@/lib/trigger-copy"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
@@ -63,7 +63,411 @@ export function LiveAutomationsPage({ sub }: { sub?: string }) {
   if (sub === "new") return <AutomationForm />
   if (sub?.endsWith("/edit")) return <EditAutomation id={sub.slice(0, -5)} />
   if (sub) return <LiveAutomation key={sub} id={sub} />
-  return <LiveAutomationList />
+  return <LiveAutomationsHome />
+}
+
+function LiveAutomationsHome() {
+  const [viewTab, setViewTab] = useUrlState<"list" | "runs">("tab", "list", ["list", "runs"])
+  return (
+    <div className="flex flex-col">
+      <DetailTabs
+        value={viewTab}
+        onValueChange={setViewTab}
+        label={tr("自动化")}
+        variant="plain"
+        tabs={[
+          { id: "list", label: tr("列表") },
+          { id: "runs", label: tr("运行记录") },
+        ]}
+      />
+      {viewTab === "runs" ? <LiveAutomationRuns /> : <LiveAutomationList />}
+    </div>
+  )
+}
+
+type AggregatedRun = {
+  key: string
+  automationId: string
+  automationTitle: string
+  row: EventRow
+  atMs: number
+}
+
+const OK_OUTCOMES = new Set(["delivered", "silent"])
+const OUTCOME_ORDER = ["delivered", "silent", "failed", "running", "skipped", "stopped", "rejected"] as const
+
+function AutomationRunsBoard({
+  runs,
+  automations,
+  showAutomation = false,
+  canWrite,
+  isInitialLoading,
+  isRefreshing,
+  onRefresh,
+  empty,
+  persistUrl = false,
+}: {
+  runs: AggregatedRun[]
+  automations?: CoreAutomation[]
+  showAutomation?: boolean
+  canWrite: boolean
+  isInitialLoading: boolean
+  isRefreshing: boolean
+  onRefresh: () => void
+  empty?: React.ReactNode
+  persistUrl?: boolean
+}) {
+  const queries = useQueryClient()
+  const [urlAutoParam, setUrlAutoParam] = useUrlState("automation", "")
+  const [urlOutcomeParam, setUrlOutcomeParam] = useUrlState("outcome", "")
+  const [localAutos, setLocalAutos] = React.useState<string[]>([])
+  const [localOutcomes, setLocalOutcomes] = React.useState<string[]>([])
+
+  const autoIds = React.useMemo(() => (automations ?? []).map((a) => a.id), [automations])
+  const selectedAutos = persistUrl ? parseUrlList(urlAutoParam, autoIds) : localAutos
+  const selectedOutcomes = persistUrl ? parseUrlList(urlOutcomeParam, [...OUTCOME_ORDER]) : localOutcomes
+  const setSelectedAutos = (values: string[]) =>
+    persistUrl ? setUrlAutoParam(serializeUrlList(values, autoIds)) : setLocalAutos(values)
+  const setSelectedOutcomes = (values: string[]) =>
+    persistUrl ? setUrlOutcomeParam(serializeUrlList(values, [...OUTCOME_ORDER])) : setLocalOutcomes(values)
+
+  const retryRun = useMutation({
+    mutationFn: ({ automationId, taskId }: { automationId: string; taskId: string }) =>
+      api(`${path(automationId)}/runs/${encodeURIComponent(taskId)}/retry`, { method: "POST" }),
+    onSuccess: () => toast.success(tr("已重新运行这次事件")),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
+  })
+
+  const [nowMs, setNowMs] = React.useState(() => Date.now())
+
+  const summary = React.useMemo(() => {
+    const dayAgo = nowMs - 24 * 60 * 60 * 1000
+    const weekAgo = nowMs - 7 * 24 * 60 * 60 * 1000
+    let ok24h = 0
+    let fail24h = 0
+    let ok7d = 0
+    let fail7d = 0
+    for (const item of runs) {
+      const countN = Math.max(1, item.row.n || 1)
+      const isOk = OK_OUTCOMES.has(item.row.outcome)
+      const isFail = item.row.outcome === "failed"
+      if (!isOk && !isFail) continue
+      if (item.atMs >= weekAgo) {
+        if (isOk) ok7d += countN
+        if (isFail) fail7d += countN
+      }
+      if (item.atMs >= dayAgo) {
+        if (isOk) ok24h += countN
+        if (isFail) fail24h += countN
+      }
+    }
+    return { ok24h, fail24h, ok7d, fail7d }
+  }, [runs, nowMs])
+
+  const filtered = React.useMemo(
+    () =>
+      runs.filter((item) => {
+        if (showAutomation && selectedAutos.length > 0 && !selectedAutos.includes(item.automationId)) return false
+        if (selectedOutcomes.length > 0 && !selectedOutcomes.includes(item.row.outcome)) return false
+        return true
+      }),
+    [runs, showAutomation, selectedAutos, selectedOutcomes],
+  )
+
+  const sortOptions = React.useMemo(
+    () => [
+      { value: "recent", label: tr("最近执行"), compare: (a: AggregatedRun, b: AggregatedRun) => b.atMs - a.atMs },
+      { value: "duration", label: tr("用时最长"), compare: (a: AggregatedRun, b: AggregatedRun) => (b.row.seconds ?? -1) - (a.row.seconds ?? -1) },
+    ],
+    [],
+  )
+
+  const tools = useListTools(
+    filtered,
+    (item) => `${showAutomation ? `${item.automationTitle} ` : ""}${plain(item.row.what)} ${OUTCOME[item.row.outcome]?.label ?? item.row.outcome}`,
+    sortOptions,
+  )
+  const paged = usePaged(tools.rows, `${selectedAutos.join(",")}|${selectedOutcomes.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
+
+  const handleRefresh = () => {
+    setNowMs(Date.now())
+    onRefresh()
+  }
+
+  const toggleOutcomePreset = (preset: string[]) => {
+    const same = preset.length === selectedOutcomes.length && preset.every((v) => selectedOutcomes.includes(v))
+    setSelectedOutcomes(same ? [] : preset)
+  }
+
+  const autoOptions = showAutomation
+    ? (automations ?? []).map((a) => ({
+        value: a.id,
+        label: a.title,
+        count: runs.filter((r) => r.automationId === a.id).length,
+      }))
+    : []
+  const outcomeOptions = OUTCOME_ORDER
+    .map((o) => ({
+      value: o,
+      label: OUTCOME[o]?.label ?? o,
+      count: runs.filter((r) => r.row.outcome === o).length,
+    }))
+    .filter((o) => o.count > 0 || selectedOutcomes.includes(o.value))
+
+  const okPresetActive = selectedOutcomes.length === 2 && selectedOutcomes.includes("delivered") && selectedOutcomes.includes("silent")
+  const failPresetActive = selectedOutcomes.length === 1 && selectedOutcomes[0] === "failed"
+  const colCount = showAutomation ? 5 : 4
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!isInitialLoading && runs.length > 0 && (
+        <div className="grid grid-cols-2 divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70 bg-muted/25 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          {[
+            { label: tr("成功 · 24 小时"), value: summary.ok24h, kind: "ok" as const },
+            { label: tr("失败 · 24 小时"), value: summary.fail24h, kind: "fail" as const },
+            { label: tr("成功 · 7 天"), value: summary.ok7d, kind: "ok" as const },
+            { label: tr("失败 · 7 天"), value: summary.fail7d, kind: "fail" as const },
+          ].map((stat) => {
+            const active = stat.kind === "fail" ? failPresetActive : okPresetActive
+            return (
+              <button
+                key={stat.label}
+                type="button"
+                onClick={() => toggleOutcomePreset(stat.kind === "fail" ? ["failed"] : ["delivered", "silent"])}
+                className={cn(
+                  "flex flex-col items-start px-4 py-3 text-left transition-colors hover:bg-muted/50",
+                  active && "bg-muted/70",
+                )}
+              >
+                <span className="text-xs text-muted-foreground">{stat.label}</span>
+                <span
+                  className={cn(
+                    "mt-1 text-xl font-medium tracking-tight tabular-nums",
+                    stat.kind === "fail" && stat.value > 0
+                      ? "text-destructive"
+                      : stat.value === 0
+                        ? "text-muted-foreground"
+                        : "text-foreground",
+                  )}
+                >
+                  {stat.value.toLocaleString()}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {(isInitialLoading || runs.length > 0) && (() => {
+        const runMenus = [
+          ...(showAutomation && autoOptions.length > 1
+            ? [{
+                label: tr("自动化"),
+                values: selectedAutos,
+                options: autoOptions,
+                onValuesChange: setSelectedAutos,
+                isDefault: selectedAutos.length === 0,
+              }]
+            : []),
+          ...(outcomeOptions.length > 0
+            ? [{
+                label: tr("结果"),
+                values: selectedOutcomes,
+                options: outcomeOptions,
+                onValuesChange: setSelectedOutcomes,
+                isDefault: selectedOutcomes.length === 0,
+              }]
+            : []),
+        ]
+        const clearRunFilters = () => {
+          setSelectedAutos([])
+          setSelectedOutcomes([])
+        }
+        return (
+          <>
+            <ListToolbar loading={isInitialLoading}>
+              <ListIcons>
+                <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索运行记录")} />
+                <ListFilterSort
+                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: sortOptions, onValueChange: tools.setSort }}
+                  menus={runMenus}
+                  onClear={clearRunFilters}
+                />
+              </ListIcons>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={tr("刷新运行记录")}
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <RotateCw className={cn("size-4", isRefreshing && "animate-spin")} />
+              </Button>
+            </ListToolbar>
+            <ActiveFilters items={filterChips(runMenus)} onClearAll={clearRunFilters} />
+          </>
+        )
+      })()}
+
+      {isInitialLoading ? (
+        <ListSkeleton meta="w-32" />
+      ) : runs.length === 0 ? (
+        empty ?? <PageEmpty title={tr("还没有运行记录")} description={tr("自动化按计划或事件触发后，每次执行结果都会显示在这里。")} />
+      ) : tools.rows.length > 0 ? (
+        <ListTable className={RUN_TABLE}>
+          <TableHeader>
+            <TableRow>
+              <TableHead className={RUN_FIT}>{tr("结果")}</TableHead>
+              {showAutomation && <TableHead className="w-[24%] max-w-[220px]">{tr("自动化")}</TableHead>}
+              <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
+              <TableHead className={RUN_REST}>{tr("摘要")}</TableHead>
+              <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {paged.rows.map((item) => {
+              const r = item.row
+              const o = OUTCOME[r.outcome] ?? { tone: "idle" as const, label: r.outcome }
+              const what = plain(r.what)
+              const openTarget = r.task_id
+                ? () => navigate(`activity/${r.task_id}`)
+                : showAutomation
+                  ? () => openDetail("automations", item.automationId)
+                  : undefined
+              const cells = (
+                <>
+                  <TableCell className={RUN_FIT}>
+                    <StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge>
+                  </TableCell>
+                  {showAutomation && (
+                    <TableCell className="max-w-[220px]">
+                      <a
+                        href={`/automations/${item.automationId}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                        }}
+                        className="block truncate font-medium text-foreground underline-offset-2 hover:underline"
+                        title={item.automationTitle}
+                      >
+                        {item.automationTitle}
+                      </a>
+                    </TableCell>
+                  )}
+                  <TableCell
+                    className={cn(RUN_FIT, "text-muted-foreground! tabular-nums max-sm:hidden")}
+                    title={[whenExact(r.at), r.seconds !== null && tr("用时 {0}", [`${r.seconds}s`])].filter(Boolean).join(" · ")}
+                  >
+                    {whenExact(r.at)}
+                  </TableCell>
+                  <TableCell className={cn(RUN_REST, "text-muted-foreground!")} title={what}>
+                    <span className="block truncate">{what || "—"}</span>
+                    <When value={r.at} exact className="block truncate text-xs tabular-nums sm:hidden" />
+                  </TableCell>
+                  <TableCell className="py-0!">
+                    <RowMenu
+                      items={[
+                        ...(r.retryable && canWrite
+                          ? [{
+                              label: tr("重试"),
+                              icon: RotateCw,
+                              disabled: retryRun.isPending,
+                              onSelect: () => retryRun.mutate({ automationId: item.automationId, taskId: r.task_id }),
+                            }]
+                          : []),
+                        ...(r.task_id
+                          ? [{ label: tr("查看任务"), icon: MessageCircle, href: `/activity/${r.task_id}` }]
+                          : []),
+                        ...(showAutomation
+                          ? [{ label: tr("查看自动化"), icon: Eye, onSelect: () => openDetail("automations", item.automationId) }]
+                          : []),
+                      ]}
+                    />
+                  </TableCell>
+                </>
+              )
+              return openTarget ? (
+                <OpenableTableRow key={item.key} onOpen={openTarget}>{cells}</OpenableTableRow>
+              ) : (
+                <TableRow key={item.key}>{cells}</TableRow>
+              )
+            })}
+            <FillerRows paged={paged} cols={colCount} />
+          </TableBody>
+        </ListTable>
+      ) : tools.searching ? (
+        <NoMatch>{tr("没有与「{0}」匹配的运行记录", [tools.q.trim()])}</NoMatch>
+      ) : (
+        <SegmentEmpty />
+      )}
+      {paged.pages > 1 && <TablePager paged={paged} />}
+    </div>
+  )
+}
+
+function LiveAutomationRuns() {
+  const { can } = useSession()
+  const write = can("tasks:write")
+  const list = useQuery({ ...automationsListQuery, refetchInterval: 15_000 })
+  const items = React.useMemo(() => list.data?.automations ?? [], [list.data?.automations])
+
+  const eventQueries = useQueries({
+    queries: items.map((a) => ({
+      ...eventsQuery(a.id),
+      staleTime: 15_000,
+      refetchInterval: 15_000,
+    })),
+  })
+
+  const allRuns = React.useMemo<AggregatedRun[]>(() => {
+    const out: AggregatedRun[] = []
+    items.forEach((a, idx) => {
+      const rows = eventQueries[idx]?.data?.rows ?? []
+      rows.forEach((row, rIdx) => {
+        const parsed = Date.parse(row.at)
+        out.push({
+          key: `${a.id}-${row.task_id || rIdx}-${row.at}`,
+          automationId: a.id,
+          automationTitle: a.title,
+          row,
+          atMs: Number.isNaN(parsed) ? 0 : parsed,
+        })
+      })
+    })
+    out.sort((a, b) => b.atMs - a.atMs)
+    return out
+  }, [items, eventQueries])
+
+  if (list.error && !list.data) {
+    return <LoadError title={tr("自动化加载失败")} error={list.error} retry={() => void list.refetch()} />
+  }
+
+  const isInitialLoading = !list.data || (items.length > 0 && eventQueries.every((q) => q.isPending && !q.data))
+  const isRefreshing = list.isFetching || eventQueries.some((q) => q.isFetching)
+
+  return (
+    <AutomationRunsBoard
+      runs={allRuns}
+      automations={items}
+      showAutomation
+      persistUrl
+      canWrite={write}
+      isInitialLoading={isInitialLoading}
+      isRefreshing={isRefreshing}
+      onRefresh={() => {
+        void list.refetch()
+        eventQueries.forEach((q) => void q.refetch())
+      }}
+      empty={
+        items.length === 0 ? (
+          <PageEmpty title={tr("还没有自动化")} description={tr("创建自动化后，所有执行记录都会汇总显示在这里。")}>
+            {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
+          </PageEmpty>
+        ) : undefined
+      }
+    />
+  )
 }
 
 // The tools an automation may narrow, in the person's words; a name this page does not know shows as itself.
@@ -97,26 +501,32 @@ function LiveAutomationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      {(!list.data || items.length > 0) && (
-        <ListToolbar loading={!list.data}>
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
-            <ListFilterSort
-              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
-              menus={[{
-                label: tr("触发方式"),
-                values: kinds,
-                options: filterOptions,
-                onValuesChange: setKinds,
-                isDefault: kinds.length === 0,
-              }]}
-              onClear={() => setKinds([])}
-            />
-            <RunStripHelp />
-          </ListIcons>
-          {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
-        </ListToolbar>
-      )}
+      {(!list.data || items.length > 0) && (() => {
+        const autoMenus = [{
+          label: tr("触发方式"),
+          values: kinds,
+          options: filterOptions,
+          onValuesChange: setKinds,
+          isDefault: kinds.length === 0,
+        }]
+        return (
+          <>
+            <ListToolbar loading={!list.data}>
+              <ListIcons>
+                <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
+                <ListFilterSort
+                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
+                  menus={autoMenus}
+                  onClear={() => setKinds([])}
+                />
+                <RunStripHelp />
+              </ListIcons>
+              {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
+            </ListToolbar>
+            <ActiveFilters items={filterChips(autoMenus)} onClearAll={() => setKinds([])} />
+          </>
+        )
+      })()}
       {!list.data ? <ListSkeleton meta="w-32" /> : items.length === 0 ? (
         <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按计划时间或外部事件自动执行任务。你可以在此创建，或在对话中直接让 Stevin 配置。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
@@ -245,7 +655,6 @@ function LiveAutomation({ id }: { id: string }) {
   const [showKey, setShowKey] = React.useState(false)
   const [showGoal, setShowGoal] = React.useState(false)
   const [tab, setTab] = React.useState<"overview" | "runs">("overview")
-  const paged = usePaged(events.data?.rows ?? [])
   const act = useMutation({
     mutationFn: ({ verb }: { verb: string; done?: string }) => api<{ secret?: string }>(`${path(id)}/${verb}`, { method: "POST" }),
     onSuccess: (r, { done }) => { if (done) toast.success(done); if (r?.secret) setShowKey(true) },
@@ -253,13 +662,27 @@ function LiveAutomation({ id }: { id: string }) {
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
   const a = detail.data
+  const detailRuns = React.useMemo<AggregatedRun[]>(() => {
+    if (!a) return []
+    return (events.data?.rows ?? [])
+      .map((row, rIdx) => {
+        const parsed = Date.parse(row.at)
+        return {
+          key: `${a.id}-${row.task_id || rIdx}-${row.at}`,
+          automationId: a.id,
+          automationTitle: a.title,
+          row,
+          atMs: Number.isNaN(parsed) ? 0 : parsed,
+        }
+      })
+      .sort((x, y) => y.atMs - x.atMs)
+  }, [a, events.data?.rows])
   if (detail.error && !a) return (
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该自动化") : tr("自动化加载失败")} error={detail.error} />
   )
   if (!a) return <DetailSkeleton />
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
   const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
-  const rows = paged.rows
   const limit = maxRuns(a.rate_limit)
   const stats = events.data?.stats
   const days = (events.data?.daily ?? []).map((d) => ({ date: String(d.day).slice(5).replace("-", "/"), ok: count(d, "succeeded"), failed: count(d, "failed"), skipped: count(d, "skipped") + count(d, "rejected") }))
@@ -285,45 +708,24 @@ function LiveAutomation({ id }: { id: string }) {
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
         tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]} />
       {tab === "runs" ? (
-        <div className="flex flex-col gap-3">
-          {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p>
-            : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
-            : paged.total === 0 ? <InlineEmpty>{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("尚未运行。")}</InlineEmpty> : (
-              // Pulled up by a row's own padding: the first run's words sit as far under the tabs as the overview's.
-              <div className="-mt-3"><ListTable bare className={RUN_TABLE}>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className={RUN_FIT}>{tr("结果")}</TableHead>
-                    <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
-                    <TableHead className={RUN_REST}>{tr("摘要")}</TableHead>
-                    <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((r, i) => {
-                    const o = OUTCOME[r.outcome] ?? { tone: "idle" as const, label: r.outcome }
-                    const what = plain(r.what)
-                    return (
-                      <TableRow key={`${r.at}-${paged.start + i}`}>
-                        <TableCell className={RUN_FIT}><StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge></TableCell>
-                        {/* When it ran follows how it went, to the minute on every day: a log is read by time. */}
-                        <TableCell className={cn(RUN_FIT, "text-muted-foreground! tabular-nums max-sm:hidden")} title={[whenExact(r.at), r.seconds !== null && tr("用时 {0}", [`${r.seconds}s`])].filter(Boolean).join(" · ")}>{whenExact(r.at)}</TableCell>
-                        {/* On a phone the time goes under the summary, which then has the row's width. */}
-                        <TableCell className={cn(RUN_REST, "text-muted-foreground!")} title={what}><span className="block truncate">{what || "—"}</span><When value={r.at} exact className="block truncate text-xs tabular-nums sm:hidden" /></TableCell>
-                        {/* An event that was skipped can be run again; any other run opens its conversation. */}
-                        <TableCell className="py-0!">
-                          <RowMenu items={r.retryable && a.can_write ? [{ label: tr("重试"), icon: RotateCw, disabled: act.isPending, onSelect: () => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") }) }]
-                            : r.task_id ? [{ label: tr("查看对话"), icon: MessageCircle, href: `/activity/${r.task_id}` }] : []} />
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                  <FillerRows paged={paged} cols={4} />
-                </TableBody>
-              </ListTable></div>
-            )}
-          {paged.pages > 1 && <TablePager paged={paged} />}
-        </div>
+        events.error && !events.data ? (
+          <p className="text-sm text-destructive">{errorText(events.error)}</p>
+        ) : (
+          <AutomationRunsBoard
+            runs={detailRuns}
+            canWrite={a.can_write}
+            isInitialLoading={!events.data}
+            isRefreshing={events.isFetching}
+            onRefresh={() => void events.refetch()}
+            empty={
+              <InlineEmpty>
+                {a.can_write
+                  ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")
+                  : tr("尚未运行。")}
+              </InlineEmpty>
+            }
+          />
+        )
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
           <Prop label={tr("上次触发")}><When value={a.last_run_at} none={tr("尚未运行")} /></Prop>
@@ -376,7 +778,7 @@ function LiveAutomation({ id }: { id: string }) {
           </Section>
         )}
         <Section title={tr("运行情况")} hint={!events.data ? tr("加载中") : [tr("近 {0} 天", [events.data.window_days]), stats?.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires.toLocaleString(), stats.success_rate]) : tr("{0} 次", [stats.fires.toLocaleString()]) : tr("尚未运行")].join(" · ")}
-          action={paged.total > 0 ? <Button variant="ghost" size="sm" className="-mr-2 text-muted-foreground" onClick={() => setTab("runs")}>{tr("运行记录")}<ChevronRight data-icon="inline-end" /></Button> : undefined}>
+          action={detailRuns.length > 0 ? <Button variant="ghost" size="sm" className="-mr-2 text-muted-foreground" onClick={() => setTab("runs")}>{tr("运行记录")}<ChevronRight data-icon="inline-end" /></Button> : undefined}>
           <Panel className="py-4">
             {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p> : !events.data ? <Skeleton className="h-36 w-full" /> : (
               <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
@@ -443,13 +845,13 @@ const toCore = (d: Draft): CoreTrigger =>
     : d.type === "github" ? { type: "github", repo: d.repo.trim(), event: d.event.trim(), ...(d.action.trim() ? { action: d.action.trim() } : {}) }
     : d.type === "feishu_base" ? { ...d.extra, type: "feishu_base", base: d.base.trim(), table: d.table.trim(), watched_field: d.watched_field.trim() }
     : { type: "custom" }
-const GITHUB_EVENTS = ["push", "pull_request", "issues", "issue_comment", "release", "workflow_run"]
 const DEFAULT_MODEL = "__default__"
 
 function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   const queries = useQueryClient()
   const zone = zoneFor(useSession().me)
-  const access = useQuery({ ...automationsListQuery, enabled: !initial })
+  const access = useQuery(automationsListQuery)
+  const githubEvents = githubTriggerEvents(access.data?.github_app_events)
   const models: ModelAccess | undefined = initial ?? access.data
   const mcps = useQuery({ queryKey: ["automations", "mcp-options"], queryFn: () => api<{ resources: McpOption[]; builtin_tools?: BuiltinOption[] }>("/api/automations/mcp-options") })
   const [title, setTitle] = React.useState(initial?.title ?? "")
@@ -540,13 +942,13 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Plus data-icon="inline-start" />{tr("添加触发")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, blankSchedule(zone)])}><CalendarClock />{tr("按时间")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "github", repo: "", event: "issues", action: "" }])}><GitBranch />GitHub</DropdownMenuItem>
+                <DropdownMenuItem disabled={access.isPending} onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "github", repo: "", event: githubEvents.includes("issues") ? "issues" : githubEvents[0] ?? "", action: "" }])}><GitBranch />GitHub</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "feishu_base", base: "", table: "", watched_field: "", extra: {} }])}><Table2 />{tr("多维表格")}</DropdownMenuItem>
                 {!hasCustom && <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "custom" }])}><Webhook />Webhook</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           }>
-          {triggers.map((t) => <TriggerEditor key={t.key} t={t} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
+          {triggers.map((t) => <TriggerEditor key={t.key} t={t} githubEvents={githubEvents} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
           {!triggers.length && <Panel className="py-6 text-center text-muted-foreground">{tr("还没有触发条件。")}</Panel>}
         </Section>
         {hasCustom && <Field>
@@ -559,7 +961,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
   )
 }
 
-function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: Partial<Draft>) => void; onRemove: () => void }) {
+function TriggerEditor({ t, githubEvents, onChange, onRemove }: { t: Draft; githubEvents: readonly string[]; onChange: (patch: Partial<Draft>) => void; onRemove: () => void }) {
   const Icon = KIND_ICON[t.type] ?? Zap
   const repos = useQuery({ queryKey: ["automations", "github-repos"], queryFn: () => api<{ repos: string[] | { full_name: string }[]; error?: string }>("/api/automations/github-repos"), enabled: t.type === "github", staleTime: 300_000 })
   const repoNames = (repos.data?.repos ?? []).map((r) => typeof r === "string" ? r : r.full_name)
@@ -589,7 +991,7 @@ function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: 
         </Field>
         <Field>
           <FieldLabel>{tr("事件")}</FieldLabel>
-          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} className="w-full" options={[...new Set([...GITHUB_EVENTS, t.event].filter(Boolean))].map((e) => ({ value: e, label: e }))} />
+          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} className="w-full" options={[...new Set([...githubEvents, t.event].filter(Boolean))].map((e) => ({ value: e, label: e }))} />
         </Field>
         <Field className="sm:col-span-3">
           <FieldLabel htmlFor={`g-act-${t.key}`}>{tr("动作")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>

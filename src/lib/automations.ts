@@ -45,6 +45,10 @@ export type ModelAccess = {
   automation_default_model_available: boolean
 }
 
+export function githubTriggerEvents(configured?: string[]): readonly string[] {
+  return configured ?? ["push", "pull_request", "issues", "issue_comment", "release", "workflow_run"]
+}
+
 export type AutomationDetail = CoreAutomation & ModelAccess & {
   mcp_scope_resources: { resource_id: string; title: string; status: string; logo: string }[]
   can_write: boolean

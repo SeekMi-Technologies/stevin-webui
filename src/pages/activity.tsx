@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
+import { ActiveFilters, byName, filterChips, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -29,7 +29,7 @@ import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, t
 import { Spinner } from "@/components/ui/spinner"
 import { lang, tr } from "@/i18n"
 import { Written } from "@/components/when"
-import { useNavigationGuard } from "@/components/draft-guard"
+import { useDraftGuard } from "@/components/draft-guard"
 import { brief, dayTime } from "@/lib/time"
 import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { navigate } from "@/lib/router"
@@ -185,6 +185,63 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
 // A task's own address, the list's filters kept in it.
 const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
 
+function ErrorLogBlock({ error, hasNote }: { error: string; hasNote: boolean }) {
+  const [expanded, setExpanded] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const isLong = error.length > 420 || error.split("\n").length > 8
+
+  const handleCopy = () => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(error)
+        setCopied(true)
+        toast.success(tr("已复制"))
+        window.setTimeout(() => setCopied(false), 1800)
+      } catch {
+        toast.error(tr("复制失败，请重试"))
+      }
+    })()
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative overflow-hidden rounded-lg border border-destructive/20 bg-background/80">
+        <div className="flex items-center justify-end border-b border-destructive/15 px-2 py-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleCopy}
+            className="h-6 gap-1 rounded-md px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+          >
+            {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+            <span>{copied ? tr("已复制") : tr("复制")}</span>
+          </Button>
+        </div>
+        <div className={cn("relative px-3 py-2.5", isLong && !expanded && "max-h-48 overflow-hidden")}>
+          <pre className={cn("font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", hasNote && "text-muted-foreground")}>
+            {error}
+          </pre>
+          {isLong && !expanded && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background/95 to-transparent" />
+          )}
+        </div>
+      </div>
+      {isLong && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setExpanded((v) => !v)}
+          className="h-7 self-start px-2 text-xs text-muted-foreground hover:text-foreground"
+        >
+          {expanded ? tr("收起") : tr("展开全部")}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function ActivityPage({ sub }: { sub?: string }) {
   const { live, can, visible } = useSession()
   const queries = useQueryClient()
@@ -250,21 +307,33 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [showAllAffected, setShowAllAffected] = useState(false)
   // The tab of the task dialog, kept per task: another task opens on 概况.
   const [part, setPart] = useState<{ of: string; tab: "overview" | "goal" | "steps" } | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [copiedDraft] = useState(() => {
+    const draft: { title?: unknown; goal?: unknown } | undefined = history.state?.taskDraft
+    return can("tasks:write") && typeof draft?.title === "string" && typeof draft?.goal === "string"
+      ? { title: draft.title, goal: draft.goal }
+      : null
+  })
+  useEffect(() => {
+    if (history.state?.taskDraft) {
+      const state = { ...history.state }
+      delete state.taskDraft
+      history.replaceState(state, "")
+    }
+  }, [])
+  const [creating, setCreating] = useState(!!copiedDraft)
   const [goalMissing, setGoalMissing] = useState(false)
-  // Closing 新建任务 with something written asks first, as leaving an automation's editor does.
-  const guard = useNavigationGuard()
-  const closeCreate = () => {
-    const form = document.getElementById("create") as HTMLFormElement | null
-    const written = !!form && ["title", "goal"].some((k) => String(new FormData(form).get(k) ?? "").trim())
-    guard.setDirty(written)
-    guard.request(() => setCreating(false))
-  }
-  const [taskDraft, setTaskDraft] = useState({ title: "", goal: "" })
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [taskDraft, setTaskDraft] = useState(copiedDraft ?? { title: "", goal: "" })
+  const [moreOpen, setMoreOpen] = useState(!!copiedDraft?.title)
   const [model, setModel] = useState("default")
   const [runAs, setRunAs] = useState(currentUser.email)
   const [references, setReferences] = useState<string[]>([])
+  const unsaved = !!(taskDraft.title.trim() || taskDraft.goal.trim()
+    || model !== "default" || runAs !== currentUser.email || references.length)
+  // A copy from task details is staged while Back returns to the list.
+  const showCreate = creating && !sub
+  const closeDraft = useCallback(() => setCreating(false), [setCreating])
+  const { discard, commit } = useDraftGuard(showCreate && unsaved, undefined, closeDraft)
+  const closeCreate = () => discard(closeDraft)
   const createTask = (source?: Task) => {
     setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
     setMoreOpen(!!source?.title)
@@ -399,7 +468,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
   }
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
-    onSuccess: (_, body) => { setCreating(false); clearTaskFilters(); toast.success(tr("任务已启动"), { description: body.title }) },
+    onSuccess: (_, body) => commit(() => {
+      setCreating(false)
+      clearTaskFilters()
+      toast.success(tr("任务已启动"), { description: body.title })
+    }),
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
   })
@@ -468,35 +541,42 @@ export function ActivityPage({ sub }: { sub?: string }) {
       )}
 
       <div className="flex flex-col gap-3">
-        {((live && !feed.data) || total > 0) && (
-          <ListToolbar loading={live && !feed.data}>
-            <ListIcons>
-              <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
-              <ListFilterSort
-                sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
-                menus={[{
-                  label: tr("状态|筛选"),
-                  values: statuses,
-                  options: filterOptions,
-                  onValuesChange: setStatuses,
-                  isDefault: statuses.length === 0,
-                }]}
-                toggles={[{
-                  label: tr("自动化|筛选"),
-                  checked: automationsOnly,
-                  onCheckedChange: setAutomationsOnly,
-                }]}
-                onClear={clearTaskFilters}
-              />
-            </ListIcons>
-            {mayCreate && <Tooltip>
-              <TooltipTrigger asChild>
-                <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
-              </TooltipTrigger>
-              <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
-            </Tooltip>}
-          </ListToolbar>
-        )}
+        {((live && !feed.data) || total > 0) && (() => {
+          const taskMenus = [{
+            label: tr("状态|筛选"),
+            values: statuses,
+            options: filterOptions,
+            onValuesChange: setStatuses,
+            isDefault: statuses.length === 0,
+          }]
+          const taskToggles = [{
+            label: tr("自动化|筛选"),
+            checked: automationsOnly,
+            onCheckedChange: setAutomationsOnly,
+          }]
+          return (
+            <>
+              <ListToolbar loading={live && !feed.data}>
+                <ListIcons>
+                  <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+                  <ListFilterSort
+                    sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
+                    menus={taskMenus}
+                    toggles={taskToggles}
+                    onClear={clearTaskFilters}
+                  />
+                </ListIcons>
+                {mayCreate && <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
+                </Tooltip>}
+              </ListToolbar>
+              <ActiveFilters items={filterChips(taskMenus, taskToggles)} onClearAll={clearTaskFilters} />
+            </>
+          )
+        })()}
 
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (
@@ -674,7 +754,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {taskOpen.error && (
                     <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("未完成")}</>}>
                       {taskOpen.errorNote && <p className="text-sm">{taskOpen.errorNote}</p>}
-                      <pre className={cn("text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote && "text-muted-foreground")}>{taskOpen.error}</pre>
+                      <ErrorLogBlock error={taskOpen.error} hasNote={!!taskOpen.errorNote} />
                     </Part>
                   )}
                   {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (
@@ -739,7 +819,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       </Dialog>
 
       {/* 新建任务 in the same dialog, narrower and without the column. */}
-      <Dialog open={creating} onOpenChange={(o) => o ? setCreating(true) : closeCreate()}>
+      <Dialog open={showCreate} onOpenChange={(o) => o ? setCreating(true) : closeCreate()}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
@@ -754,9 +834,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
             noValidate
             onSubmit={(e) => {
               e.preventDefault()
-              const form = new FormData(e.currentTarget)
-              const title = String(form.get("title") ?? "").trim()
-              const goal = String(form.get("goal") ?? "").trim()
+              const title = taskDraft.title.trim()
+              const goal = taskDraft.goal.trim()
               if (!goal) { setGoalMissing(true); return }
               const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
               if (live) { creation.mutate({ title: taskTitle, goal }); return }
@@ -765,14 +844,17 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: dayTime(new Date().toISOString())?.time ?? "", duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
               seed.unshift(task)
               setItems((all) => all.includes(task) ? [...all] : [task, ...all])
-              setCreating(false)
+              commit(() => setCreating(false))
               toast.success(tr("任务已启动"), { description: taskTitle })
             }}
           >
             <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="f-goal">{tr("想让 Stevin 做什么？")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 rounded-xl border-transparent bg-secondary text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0" placeholder={tr("具体说明目标、范围和结果输出位置。Stevin 将在后台执行，涉及敏感操作时会先暂停并请求你的审批。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
+                <Textarea id="f-goal" name="goal" value={taskDraft.goal} autoFocus className="min-h-32 rounded-xl border-transparent bg-secondary text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0" placeholder={tr("具体说明目标、范围和结果输出位置。Stevin 将在后台执行，涉及敏感操作时会先暂停并请求你的审批。")} aria-invalid={goalMissing || undefined} onChange={(e) => {
+                  setGoalMissing(false)
+                  setTaskDraft({ ...taskDraft, goal: e.target.value })
+                }} />
                 {goalMissing && <FieldError>{tr("请先描述要做什么。")}</FieldError>}
               </Field>
               {/* Core runs a console task on the org's task model as the signed-in person, with no
@@ -820,7 +902,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 <CollapsibleContent>
                   <Field className="pt-2">
                     <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
-                    <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("留空时由 Stevin 自动命名")} maxLength={120} />
+                    <Input id="f-title" name="title" value={taskDraft.title} onChange={(e) => setTaskDraft({ ...taskDraft, title: e.target.value })} placeholder={tr("留空时由 Stevin 自动命名")} maxLength={120} />
                   </Field>
                 </CollapsibleContent>
               </Collapsible>

@@ -5,11 +5,11 @@
 import { useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, Code, Copy, Eye, Globe, Package, RefreshCw, RotateCw, Search, Unplug, X, type LucideIcon } from "lucide-react"
+import { ArrowUpRight, Code, Copy, Eye, Globe, Package, RefreshCw, RotateCw, Search, Trash2, Unplug, X, type LucideIcon } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
-import { LiveCustomMcpDialog } from "@/pages/mcps-live"
+import { LiveCustomMcpDialog, ToolReview } from "@/pages/mcps-live"
 import { scrollToAvailableWhenReady } from "@/components/customize"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
@@ -28,7 +28,8 @@ import { lang, tr } from "@/i18n"
 import { navigate, urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { integrationQuery, integrationsListQuery } from "@/lib/customize-queries"
-import { authorizationOf, stateOf, type ConnectSession, type Provider } from "@/lib/integrations"
+import { authorizationOf, canManageConnection, connectRedirect, installedAppLabel, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
+import { mcpState } from "@/lib/mcps"
 import { useSession, warm } from "@/session"
 import slackLogo from "@/assets/providers/slack.png"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -141,19 +142,17 @@ function Logo({ p, size }: { p: Provider; size?: "default" | "lg" }) {
   return <LogoTile size={size}><LogoImg src={logoSrc(p)} size={size} fallback={logoFallback(p)} /></LogoTile>
 }
 
-function useConnect(id: string) {
+function useConnect() {
   const queries = useQueryClient()
   return useMutation({
-    mutationFn: ({ body, restart }: { body?: Record<string, string>; restart?: boolean }) =>
-      api<ConnectSession>(`/api/${id}/connect${restart ? "?restart=1" : ""}`, { method: "POST", body }),
-    onSuccess: (session) => {
-      if (id !== "slack" || session.state !== "pending" || !session.url) return
-      const url = new URL(session.url)
-      if (url.origin === "https://slack.com" && url.pathname === "/oauth/v2/authorize") {
-        window.location.assign(url.href)
-      }
+    mutationFn: ({ provider, body, restart }: { provider: Pick<Provider, "id" | "private_connect">; body?: Record<string, string>; restart?: boolean }) =>
+      api<ConnectSession>(`/api/${provider.id}/connect${restart ? "?restart=1" : ""}`, { method: "POST", body }),
+    onSuccess: (session, { provider }) => {
+      const url = connectRedirect(provider, session)
+      if (url) window.location.assign(url)
+      else if (session.state === "error" && session.detail) toast.error(session.detail)
     },
-    onError: (e) => toast.error(errorText(e)),
+    onError: (e) => toast.error(errorText(e, { preferDetail: true })),
     onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
   })
 }
@@ -185,13 +184,13 @@ function LiveIntegrationList() {
   const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
   const list = useQuery({ ...integrationsListQuery(lang), refetchInterval: POLL })
+  const connect = useConnect()
   const items = list.data?.integrations ?? []
   const tools = useListTools(items, (p) => `${p.title} ${p.description} ${p.info?.account ?? ""} ${p.info?.workspace ?? ""}`, byName((p: Provider) => p.title))
   const connected = tools.rows.filter(yours)
   const available = tools.rows.filter((p) => !yours(p))
   const [expanded, setExpanded] = React.useState({ connected: false, available: false })
   useListed("integrations", tools.rows.map((p) => urlOf(`integrations/${p.id}`)))
-  const write = can("integrations:write")
 
   if (list.error && !list.data) return (
     <LoadError title={tr("插件加载失败")} error={list.error} retry={() => void list.refetch()} />
@@ -227,8 +226,9 @@ function LiveIntegrationList() {
           {available.length > 0 && <ListSection id="available" title={tr("可接入")} count={available.length} action={available.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [available.length])}</Button> : undefined}>
             <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((p) => {
-              const canAdd = write && p.connectable && (p.id !== "slack" || me.user.role === "owner")
-              const actionLabel = tr("连接 {0}", [p.title])
+              const canAdd = p.connectable && canManageConnection(p, can, me.user.role)
+              const installApp = usesAppInstall(p)
+              const actionLabel = installApp ? tr("连接 {0} App", [p.title]) : tr("连接 {0}", [p.title])
               const disabledReason = p.blocked_by ? blockedReasonFor(p) : undefined
               const cardMeta = [
                 BUILTIN_SHORT[p.id] ? tr("内置") : (p.id !== "slack" && SHORT[p.id]) ? "" : metaOf(p),
@@ -240,7 +240,10 @@ function LiveIntegrationList() {
                 desc={BUILTIN_SHORT[p.id] ? tr(BUILTIN_SHORT[p.id]) : SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
                 meta={cardMeta}
                 onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id, lang))}
-                action={canAdd ? { label: actionLabel, onClick: p.blocked_by ? () => {} : () => openDetail("integrations", p.id), disabledReason } : undefined} />
+                action={canAdd ? { label: actionLabel, pending: installApp && connect.isPending && connect.variables.provider.id === p.id,
+                  onClick: p.blocked_by ? () => {} : installApp
+                    ? () => connect.mutate({ provider: p, restart: p.session?.state === "pending" })
+                    : () => openDetail("integrations", p.id), disabledReason } : undefined} />
             })}</ItemGrid>
           </ListSection>}
         </div>
@@ -253,20 +256,21 @@ function LiveIntegrationList() {
 function LiveIntegration({ id }: { id: string }) {
   const { can, me } = useSession()
   const queries = useQueryClient()
-  const write = can("integrations:write") && (id !== "slack" || me.user.role === "owner")
   const [slackResult, setSlackResult] = useUrlState("slack_install", "")
   const query = useQuery({ ...integrationQuery(id, lang), refetchInterval: POLL })
-  const connect = useConnect(id)
+  const write = canManageConnection({ id, private_connect: query.data?.private_connect }, can, me.user.role)
+  const connect = useConnect()
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
   const post = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown; done?: string }) => api(`/api/${id}/${path}`, { method: "POST", body }),
     onSuccess: (_, { done }) => { if (done) toast.success(done) },
-    onError: (e) => toast.error(errorText(e)),
+    onError: (e) => toast.error(errorText(e, { preferDetail: true })),
     onSettled: refresh,
   })
   const [disconnecting, setDisconnecting] = React.useState(false)
+  const [forgetting, setForgetting] = React.useState(false)
   const [tab, setTab] = React.useState<"overview" | "permissions">("overview")
-  const hasToolSurface = !!query.data?.has_tool_catalog || !!query.data?.tool_choice
+  const hasToolSurface = !query.data?.mcp && (!!query.data?.has_tool_catalog || !!query.data?.tool_choice)
   const canReadTools = hasToolSurface && can("tools:read")
   const tools = useQuery({ queryKey: ["integrations", "tools", id], queryFn: () => api<ToolSurface>(`/api/${id}/tools`), staleTime: 60_000, enabled: canReadTools, retry: query.data?.connected ? undefined : false })
   const hasTools = !!query.data?.connected && canReadTools
@@ -284,6 +288,9 @@ function LiveIntegration({ id }: { id: string }) {
   )
   if (!p) return <DetailSkeleton />
   const slack = id === "slack"
+  const installApp = usesAppInstall(p)
+  const appActionLabel = tr("连接 {0} App", [p.title])
+  const managedToolsTitle = tr("{0} 工具", [p.title])
   const s = slack && slackResult === "cancelled" && !p.connected
     ? { tone: "idle" as const, label: label("未连接") }
     : stateOf(p, label)
@@ -294,7 +301,9 @@ function LiveIntegration({ id }: { id: string }) {
   const canConnect = write && p.connectable && !p.blocked_by && !uninstallRequired
   const pending = p.session?.state === "pending" || p.session?.state === "starting" || p.session?.state === "committing"
   const blockedReason = blockedReasonFor(p)
-  const connectionPermissionReason = slack
+  const connectionPermissionReason = p.private_connect === true
+    ? tr("需要插件管理和安装权限。")
+    : slack
     ? tr("只有所有者可以把 Stevin 添加到 Slack。")
     : tr("只有有插件管理权限的人才能连接。")
   const headConnect = !p.connected && p.connectable && !p.blocked_by && !uninstallRequired
@@ -307,14 +316,14 @@ function LiveIntegration({ id }: { id: string }) {
   }
   const startConnect = () => {
     if (slack) setSlackResult("")
-    connect.mutate({})
+    connect.mutate({ provider: p, restart: installApp && pending })
   }
-  const connecting = connect.isPending || pending
+  const connecting = connect.isPending || (!installApp && pending)
   const runConnectAction = p.form?.length || p.link_mode === "copy" ? scrollToConnect : startConnect
   const renderConnectButton = (location: "head" | "connection") => {
     const inCard = location === "connection"
     const variant = inCard ? "secondary" : "default"
-    const buttonLabel = inCard ? tr("连接") : tr("添加")
+    const buttonLabel = installApp ? appActionLabel : inCard ? tr("连接") : tr("添加")
     if (headBlocked) return <IconTip label={blockedTip}>
       <Button type="button" size={inCard ? undefined : "default"} variant={variant} aria-label={buttonLabel} aria-disabled="true" data-disabled="">
         {buttonLabel}
@@ -326,13 +335,18 @@ function LiveIntegration({ id }: { id: string }) {
     </Button>
   }
   const slackInstalled = slack && !p.connected && p.status === "installed"
-  const managePermissionLabel = slack
+  const managePermissionLabel = p.private_connect === true ? connectionPermissionReason : slack
     ? tr("仅所有者可操作")
     : tr("需要插件管理权限")
-  const headMoreItems = p.connectable && (p.connected || slackInstalled) && p.disconnectable !== false ? <>
-    {!write && <DropdownMenuLabel className="font-normal">{managePermissionLabel}</DropdownMenuLabel>}
-    {p.connected && !p.form && <><DropdownMenuItem disabled={!write} onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
-    <DropdownMenuItem variant="destructive" disabled={!write} onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
+  const canShowDisconnect = p.connectable && (p.connected || slackInstalled) && p.disconnectable !== false
+  const canForget = p.can_forget_installation === true && write
+  const headMoreItems = canShowDisconnect || canForget ? <>
+    {canShowDisconnect && <>
+      {!write && <DropdownMenuLabel className="font-normal">{managePermissionLabel}</DropdownMenuLabel>}
+      {p.connected && !p.form && <><DropdownMenuItem disabled={!write} onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ provider: p, restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
+      <DropdownMenuItem variant="destructive" disabled={!write} onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
+    </>}
+    {canForget && <DropdownMenuItem variant="destructive" disabled={post.isPending} onSelect={() => setForgetting(true)}><Trash2 />{tr("忘记安装")}</DropdownMenuItem>}
   </> : null
   const formFields = p.id === "feishu" || p.id === "lark"
     ? ["App ID", "App Secret"]
@@ -348,7 +362,7 @@ function LiveIntegration({ id }: { id: string }) {
     LIST_SEPARATOR,
   )
   const hasCapabilities = p.connected && p.permissions !== null
-  const hasPermissions = hasCapabilities || hasTools
+  const hasPermissions = hasCapabilities || hasTools || !!p.mcp
   const pane = tab === "permissions" && hasPermissions ? "permissions" : "overview"
 
   return (
@@ -374,6 +388,11 @@ function LiveIntegration({ id }: { id: string }) {
       <TabPane active={pane === "permissions"}>
         {hasCapabilities && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
         {hasTools && <Section title={tr("工具")} hint={tools.data ? tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length]) : undefined}><Tools p={p} write={can("tools:write")} /></Section>}
+        {p.mcp && <Section title={managedToolsTitle}>
+          <ToolReview m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
+            managedReviewPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}/tools`}
+            onSaved={() => Promise.all([refresh(), queries.invalidateQueries({ queryKey: ["mcps"] })])} />
+        </Section>}
       </TabPane>
       <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
         <Facts>
@@ -381,11 +400,20 @@ function LiveIntegration({ id }: { id: string }) {
             ? <Meta className="flex-nowrap whitespace-nowrap text-sm text-foreground"><span>Stevin</span><span className="text-muted-foreground">{tr("内置集成")}</span></Meta>
             : "Stevin"}</Prop>
           {kindOf(p) && <Prop label={tr("类型")}><FactTag className="w-fit">{kindOf(p)}</FactTag></Prop>}
-          <Prop label={tr("授权")}>{authorization.label}</Prop>
+          {!installApp && <Prop label={tr("授权")}>{authorization.label}</Prop>}
           {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}</button></Prop>}
         </Facts>
       }>
         <PluginDescription id={p.id} description={p.description} />
+        {installApp && p.connected && <InfoPanel section={tr("连接信息")} tone="ok" title={installedAppLabel(p.info)}
+          body={p.id === "github" ? p.info.account_type === "User"
+            ? tr("由 GitHub 账号所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")
+            : tr("由 GitHub 组织所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")
+            : undefined} />}
+        {p.mcp?.installed && <InfoPanel section={managedToolsTitle} title={mcpState(p.mcp.status, p.mcp.connected).label}
+          body={<><span className="block">{tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count])}</span>
+            {p.mcp.detail && <span className="block">{p.mcp.detail}</span>}</>}
+          actions={<Button size="sm" variant="outline" onClick={() => setTab("permissions")}>{tr("工具")}</Button>} />}
         {slack && !p.connected && (slackNotice || pending || (!write && !p.blocked_by)) && (
           <Section title={tr("连接状态")}>
             <div className="flex flex-col gap-3">
@@ -393,24 +421,24 @@ function LiveIntegration({ id }: { id: string }) {
                 actions={slackNotice.uninstall && write ? <Button size="sm" variant="outline" onClick={() => setDisconnecting(true)}><Unplug data-icon="inline-start" />{tr("卸载 Slack 应用")}</Button> : undefined} />}
               {p.session?.state !== "error" && <SessionBanner p={p} section="" onNewLink={write ? () => {
                 setSlackResult("")
-                connect.mutate({ restart: true })
+                connect.mutate({ provider: p, restart: true })
               } : undefined} />}
               {!write && !p.blocked_by && <InfoPanel tone="info" title={connectionPermissionReason} />}
             </div>
           </Section>
         )}
-        {!slack && <SessionBanner p={p} onNewLink={write ? () => {
-          connect.mutate({ restart: true })
+        {!slack && <SessionBanner p={p} busy={connect.isPending} onNewLink={write && !installApp ? () => {
+          connect.mutate({ provider: p, restart: true })
         } : undefined} />}
-        {!p.connected && !slack && <ConnectBlock p={p} canConnect={canConnect} write={write} busy={connect.isPending} onConnect={(body) => {
-          connect.mutate({ body })
+        {!p.connected && !slack && <ConnectBlock p={p} canConnect={canConnect} write={write} permissionReason={connectionPermissionReason} busy={connect.isPending} onConnect={(body) => {
+          connect.mutate({ provider: p, body })
         }} />}
         {slack && p.connected && (p.reauthorize || p.running) && (
           <Section title={tr("连接状态")}>
             <div className="flex flex-col gap-3">
               {p.reauthorize && (
                 <InfoPanel tone="warn" title={tr("Slack 授权需要更新")} body={tr("Stevin 需要的 Slack 权限有变化。重新授权后新功能才会生效，不需要卸载。")}
-                  actions={write && <Button size="sm" variant="outline" disabled={connect.isPending} onClick={() => { setSlackResult(""); connect.mutate({ restart: true }) }}>
+                  actions={write && <Button size="sm" variant="outline" disabled={connect.isPending} onClick={() => { setSlackResult(""); connect.mutate({ provider: p, restart: true }) }}>
                     <RefreshCw data-icon="inline-start" />{tr("重新授权 Slack")}
                   </Button>} />
               )}
@@ -425,11 +453,11 @@ function LiveIntegration({ id }: { id: string }) {
         )}
         {p.connected && p.publish && <PublishBanner p={p} write={write} busy={post.isPending} onPublish={() => post.mutate({ path: "publish" })} />}
         {p.connected && p.sso && <SsoBanner p={p} write={write} busy={post.isPending} onSetup={(confirm) => post.mutate({ path: "sso", body: confirm ? { redirect_confirmed: true } : undefined })} />}
-        {p.connected && p.settings_form && <SettingsForm p={p} busy={connect.isPending} write={write} onSave={(body, onSuccess) => connect.mutate({ body }, { onSuccess: () => { toast.success(tr("已保存")); onSuccess() } })} />}
+        {p.connected && p.settings_form && <SettingsForm p={p} busy={connect.isPending} write={write} onSave={(body, onSuccess) => connect.mutate({ provider: p, body }, { onSuccess: () => { toast.success(tr("已保存")); onSuccess() } })} />}
         {p.connected && p.default_repo && <DefaultRepo p={p} write={write} />}
-        <PluginConnectionInfo p={p} status={s} connected={p.connected} tools={canReadTools ? tools.data : undefined} hasCapabilities={hasCapabilities}
+        {!installApp && <PluginConnectionInfo p={p} status={s} connected={p.connected} tools={canReadTools ? tools.data : undefined} hasCapabilities={hasCapabilities}
           signInRequired={authorization.signInRequired} connectAction={renderConnectButton("connection")} headMoreItems={headMoreItems}
-          onPermissions={() => setTab("permissions")} />
+          onPermissions={() => setTab("permissions")} />}
       </DetailGrid></TabPane>
       <AlertDialog open={disconnecting} onOpenChange={setDisconnecting}>
         <AlertDialogContent>
@@ -437,11 +465,26 @@ function LiveIntegration({ id }: { id: string }) {
             <AlertDialogTitle>{slack ? tr("从 Slack 卸载 Stevin？") : tr("断开 {0}？", [p.title])}</AlertDialogTitle>
             <AlertDialogDescription>{slack
               ? tr("会从 Slack 工作区卸载 Stevin 应用、撤销它的 token，并解除 Slack 工作区和当前 Stevin 工作区的绑定；之后可以重新添加任意工作区。已关联的 Slack 账号会保留。")
-              : tr("断开后 Stevin 不再能用它，依赖它的自动化会失败。凭据保留在服务器上，重新连接时可以直接用。")}</AlertDialogDescription>
+              : installApp
+                ? tr("断开后，Stevin 将停止使用此安装。要卸载应用，请前往应用提供方。")
+                : tr("断开后 Stevin 不再能用它，依赖它的自动化会失败。凭据保留在服务器上，重新连接时可以直接用。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => post.mutate({ path: "disconnect", done: slack ? tr("已卸载 Slack 应用") : tr("已断开 {0}", [p.title]) })}>{slack ? tr("卸载") : tr("断开连接")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={forgetting} onOpenChange={setForgetting}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("忘记 {0} 的安装？", [p.title])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("只清除当前工作区的安装关联，不会卸载外部应用。")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={!canForget || post.isPending}
+              onClick={() => post.mutate({ path: "forget-installation", done: tr("已忘记安装") })}>{tr("忘记安装")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -451,13 +494,17 @@ function LiveIntegration({ id }: { id: string }) {
 
 // What the in-flight connect has to say: waiting on you (with the link, or for Lark the link to
 // copy and its QR), fetching the link, or failed.
-function SessionBanner({ p, onNewLink, section = tr("连接状态") }: { p: Provider; onNewLink?: () => void; section?: string }) {
+function SessionBanner({ p, onNewLink, busy = false, section = tr("连接状态") }: { p: Provider; onNewLink?: () => void; busy?: boolean; section?: string }) {
   const s = p.session
   const heading = section || undefined
-  if (!s || p.connected) return null
+  if (!s || (p.connected && p.private_connect !== true)) return null
   if (s.state === "committing") return <InfoPanel section={heading} title={tr("正在验证 Slack 安装…")} />
   if (s.state === "starting") return <InfoPanel section={heading} title={tr("正在获取验证链接…")} />
   if (s.state === "error") return p.id === "slack" ? null : <InfoPanel section={heading} tone="bad" title={tr("连接失败")} body={s.detail} />
+  if (p.private_connect === true && p.id !== "slack" && s.state === "pending") {
+    return <InfoPanel section={heading} title={tr("等待你在应用中确认")} body={s.detail}
+      actions={onNewLink && <Button size="sm" variant="outline" disabled={busy} onClick={onNewLink}><RefreshCw data-icon="inline-start" />{tr("重新生成链接")}</Button>} />
+  }
   if (s.state !== "pending" || (!s.url && p.id !== "slack")) return null
   const copy = p.link_mode === "copy"
   const summary = p.id === "slack" ? slackPendingSummary(s.detail) : null
@@ -483,10 +530,11 @@ function SessionBanner({ p, onNewLink, section = tr("连接状态") }: { p: Prov
   )
 }
 
-function ConnectBlock({ p, canConnect, write, busy, onConnect }: {
+function ConnectBlock({ p, canConnect, write, permissionReason, busy, onConnect }: {
   p: Provider
   canConnect: boolean
   write: boolean
+  permissionReason: string
   busy: boolean
   onConnect: (body?: Record<string, string>) => void
 }) {
@@ -524,7 +572,7 @@ function ConnectBlock({ p, canConnect, write, busy, onConnect }: {
       <Section title={tr("连接 {0}", [p.title])}>
         <div className="flex flex-col gap-4">
           {showBlockedReason && <p className="text-sm text-muted-foreground">{blockedReason}</p>}
-          {!write && <p className="text-sm text-muted-foreground">{tr("只有有插件管理权限的人才能连接。")}</p>}
+          {!write && <p className="text-sm text-muted-foreground">{permissionReason}</p>}
           {canConnect && (p.link_mode === "copy" ? <>
             {/* Lark: one-step creation whose link is copied or scanned; the paste form folds
                 underneath for an app that already exists. */}

@@ -1,7 +1,15 @@
 import * as React from "react"
 import { ArrowDownIcon } from "lucide-react"
+import { ScrollArea as ScrollAreaPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { ScrollBar } from "@/components/ui/scroll-area"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { tr } from "@/i18n"
 import { cn } from "@/lib/utils"
 
 type MessageScrollerContextValue = {
@@ -104,28 +112,39 @@ export function MessageScroller({
 export function MessageScrollerViewport({
   className,
   onScroll,
+  children,
   ...props
 }: React.ComponentProps<"div">) {
   const { viewportRef, updateAtBottom } = useMessageScrollerContext()
 
   return (
-    <div
-      ref={viewportRef}
-      data-slot="message-scroller-viewport"
-      className={cn(
-        "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content [overflow-anchor:none] data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible",
-        className
-      )}
-      onScroll={(event) => {
-        onScroll?.(event)
-        const viewport = event.currentTarget
-        updateAtBottom(
-          viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <=
-            48
-        )
-      }}
-      {...props}
-    />
+    <ScrollAreaPrimitive.Root
+      data-slot="scroll-area"
+      type="scroll"
+      className="relative size-full min-h-0 min-w-0"
+    >
+      <ScrollAreaPrimitive.Viewport
+        ref={viewportRef}
+        data-slot="message-scroller-viewport"
+        className={cn(
+          "size-full min-h-0 min-w-0 overscroll-contain outline-none [overflow-anchor:none] [&>div]:!block",
+          className
+        )}
+        onScroll={(event) => {
+          onScroll?.(event)
+          const viewport = event.currentTarget
+          updateAtBottom(
+            viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <=
+              48
+          )
+        }}
+        {...props}
+      >
+        {children}
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar className="z-20" />
+      <ScrollAreaPrimitive.Corner />
+    </ScrollAreaPrimitive.Root>
   )
 }
 
@@ -171,48 +190,60 @@ export function MessageScrollerButton({
   variant = "secondary",
   size = "icon-sm",
   onClick,
+  onMouseDown,
   ...props
 }: React.ComponentProps<typeof Button> & {
   direction?: "start" | "end"
   behavior?: ScrollBehavior
 }) {
   const { atBottom, viewportRef } = useMessageScrollerContext()
+  const label = direction === "end" ? tr("跳到最新消息") : tr("回到顶部")
 
   return (
-    <Button
-      data-slot="message-scroller-button"
-      data-direction={direction}
-      data-variant={variant}
-      data-size={size}
-      data-active={!atBottom}
-      aria-hidden={atBottom}
-      tabIndex={atBottom ? -1 : props.tabIndex}
-      variant={variant}
-      size={size}
-      className={cn(
-        "absolute inset-s-1/2 -translate-x-1/2 border-border bg-background text-foreground transition-[translate,scale,opacity] duration-200 hover:bg-muted hover:text-foreground data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=false]:duration-400 data-[active=false]:ease-[cubic-bezier(0.7,0,0.84,0)] data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[active=true]:ease-[cubic-bezier(0.23,1,0.32,1)] data-[direction=end]:bottom-4 data-[direction=end]:data-[active=false]:translate-y-full data-[direction=start]:top-4 data-[direction=start]:data-[active=false]:-translate-y-full rtl:translate-x-1/2 data-[direction=start]:[&_svg]:rotate-180",
-        className
-      )}
-      onClick={(event) => {
-        onClick?.(event)
-        if (event.defaultPrevented) return
-        const viewport = viewportRef.current
-        if (!viewport) return
-        viewport.scrollTo({
-          top: direction === "end" ? viewport.scrollHeight : 0,
-          behavior,
-        })
-      }}
-      {...props}
-    >
-      {children ?? (
-        <>
-          <ArrowDownIcon />
-          <span className="sr-only">
-            {direction === "end" ? "Scroll to end" : "Scroll to start"}
-          </span>
-        </>
-      )}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          data-slot="message-scroller-button"
+          data-direction={direction}
+          data-variant={variant}
+          data-size={size}
+          data-active={!atBottom}
+          aria-hidden={atBottom}
+          aria-label={label}
+          tabIndex={atBottom ? -1 : props.tabIndex}
+          variant={variant}
+          size={size}
+          className={cn(
+            "absolute inset-s-1/2 z-10 size-8 -translate-x-1/2 rounded-full border border-border bg-popover/85 text-popover-foreground shadow-sm backdrop-blur-md transition-[translate,scale,opacity,background-color] duration-200 hover:bg-popover hover:text-popover-foreground data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=false]:duration-300 data-[active=false]:ease-[cubic-bezier(0.7,0,0.84,0)] data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[active=true]:ease-[cubic-bezier(0.23,1,0.32,1)] data-[direction=end]:bottom-4 data-[direction=end]:data-[active=false]:translate-y-2 data-[direction=start]:top-4 data-[direction=start]:data-[active=false]:-translate-y-2 rtl:translate-x-1/2 data-[direction=start]:[&_svg]:rotate-180",
+            className
+          )}
+          onMouseDown={(event) => {
+            event.preventDefault()
+            onMouseDown?.(event)
+          }}
+          onClick={(event) => {
+            onClick?.(event)
+            if (event.defaultPrevented) return
+            const viewport = viewportRef.current
+            if (!viewport) return
+            viewport.scrollTo({
+              top: direction === "end" ? viewport.scrollHeight : 0,
+              behavior,
+            })
+          }}
+          {...props}
+        >
+          {children ?? (
+            <>
+              <ArrowDownIcon className="size-4" />
+              <span className="sr-only">{label}</span>
+            </>
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
   )
 }

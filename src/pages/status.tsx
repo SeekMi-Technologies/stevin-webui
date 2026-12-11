@@ -9,8 +9,10 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Spinner } from "@/components/ui/spinner"
 import { tr } from "@/i18n"
 import { api } from "@/lib/api"
+import { pathOf } from "@/lib/router"
 import { cn } from "cn"
 import type { PeopleView } from "@/lib/people"
+import { useSession } from "@/session"
 
 const statusTile = "rounded-xl bg-muted"
 
@@ -36,22 +38,29 @@ function StatusPage({ icon, code, title, children, actions, details }: {
         <EmptyDescription>{children}</EmptyDescription>
         {details}
       </EmptyHeader>
-      <EmptyContent className="flex-row justify-center gap-2">{actions}</EmptyContent>
+      {actions && <EmptyContent className="flex-row justify-center gap-2">{actions}</EmptyContent>}
     </Empty>
   )
 }
 
+function useStatusRecovery() {
+  const { visible } = useSession()
+  if (visible("activity")) return <Button asChild><a href={pathOf("activity")}>{tr("回到活动")}</a></Button>
+  if (visible("new")) return <Button asChild><a href={pathOf("new")}>{tr("新建对话")}</a></Button>
+  return null
+}
+
 export function NotFoundPage() {
+  const recovery = useStatusRecovery()
   return (
-    <StatusPage icon={<FileQuestion />} code="404" title={tr("这个页面不存在")} actions={<>
-      <Button asChild><a href="/">{tr("回到活动")}</a></Button>
-    </>}>
-      {tr("请检查地址，或返回活动页。")}
+    <StatusPage icon={<FileQuestion />} code="404" title={tr("这个页面不存在")} actions={recovery}>
+      {tr("请检查页面地址。")}
     </StatusPage>
   )
 }
 
 export function AccessDeniedPage({ page, canReadPeople }: { page: string; canReadPeople: boolean }) {
+  const recovery = useStatusRecovery()
   const { data } = useQuery({
     queryKey: ["access-denied-owners"],
     queryFn: () => api<PeopleView>("/api/people", { redirectOn401: false }),
@@ -65,7 +74,7 @@ export function AccessDeniedPage({ page, canReadPeople }: { page: string; canRea
       icon={<Lock />}
       code="403"
       title={tr("你没有权限查看此页面")}
-      actions={<Button asChild><a href="/">{tr("回到活动")}</a></Button>}
+      actions={recovery}
       details={owners?.length ? (
         <div className={cn(statusTile, "mt-2 px-4 py-2 text-sm")}>
           <p className="font-medium">{tr("工作区所有者")}</p>

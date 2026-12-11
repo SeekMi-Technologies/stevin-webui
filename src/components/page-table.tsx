@@ -698,9 +698,75 @@ export function ListFilterSort({ label, sort, menus, toggles = [], onClear }: {
   )
 }
 // Visible, removable conditions supplement the compact filter menu.
-export function ActiveFilters({ items }: { items: { label: string; onClear: () => void }[] }) {
+export function filterChips(
+  menus: ListFilterSortMenu[],
+  toggles: { label: string; checked: boolean; onCheckedChange: (v: boolean) => void }[] = [],
+): { key: string; label: string; onClear: () => void }[] {
+  const items: { key: string; label: string; onClear: () => void }[] = []
+  for (const menu of menus) {
+    if (menu.isDefault) continue
+    for (const val of menu.values) {
+      const optLabel = menu.options.find((o) => o.value === val)?.label ?? val
+      items.push({
+        key: `${menu.label}:${val}`,
+        label: `${menu.label} · ${optLabel}`,
+        onClear: () => menu.onValuesChange(menu.values.filter((v) => v !== val)),
+      })
+    }
+  }
+  for (const toggle of toggles) {
+    if (!toggle.checked) continue
+    items.push({
+      key: `toggle:${toggle.label}`,
+      label: toggle.label,
+      onClear: () => toggle.onCheckedChange(false),
+    })
+  }
+  return items
+}
+
+export function ActiveFilters({
+  items,
+  onClearAll,
+  className,
+}: {
+  items: { key?: string; label: string; onClear: () => void }[]
+  onClearAll?: () => void
+  className?: string
+}) {
   if (!items.length) return null
-  return <div role="group" aria-label={tr("当前筛选")} className="flex flex-wrap gap-2">{items.map((item) => <Button key={item.label} variant="secondary" size="sm" className="h-7 max-w-full gap-1.5 rounded-full text-xs font-normal" aria-label={tr("清除筛选：{0}", [item.label])} onClick={item.onClear}><span className="truncate">{item.label}</span><X className="size-3" aria-hidden="true" /></Button>)}</div>
+  return (
+    <div role="group" aria-label={tr("当前筛选")} className={cn("flex flex-wrap items-center gap-1.5 text-xs", className)}>
+      <ListFilter className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {items.map((item) => (
+        <span
+          key={item.key ?? item.label}
+          className="inline-flex h-6 max-w-full items-center gap-1 rounded-full bg-secondary pl-2.5 pr-1 text-xs font-normal text-secondary-foreground"
+        >
+          <span className="truncate">{item.label}</span>
+          <button
+            type="button"
+            aria-label={tr("清除筛选：{0}", [item.label])}
+            onClick={item.onClear}
+            className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground"
+          >
+            <X className="size-3" aria-hidden="true" />
+          </button>
+        </span>
+      ))}
+      {onClearAll && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onClearAll}
+          className="h-6 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+        >
+          {tr("清除筛选")}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 export function ListSort({ value, onValueChange, options }: { value: string; onValueChange: (v: string) => void; options: { value: string; label: string }[] }) {
