@@ -2,7 +2,6 @@ import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowUpRight,
-  AudioLines,
   Blocks,
   BookOpen,
   Brain,
@@ -11,7 +10,6 @@ import {
   ChevronUp,
   Code2,
   Copy,
-  CornerDownLeft,
   FileCode2,
   FileSpreadsheet,
   FileText,
@@ -26,7 +24,6 @@ import {
   Plug,
   Plus,
   Search,
-  Square,
   X,
 } from "lucide-react"
 
@@ -50,7 +47,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -1018,72 +1014,6 @@ export function ChatModelSelector({ live }: { live: boolean }) {
   )
 }
 
-const DICTATION_LANGUAGES = [
-  { id: "auto", label: "Auto" },
-  { id: "zh", label: "中文" },
-  { id: "en", label: "English" },
-  { id: "ja", label: "日本語" },
-  { id: "ko", label: "한국어" },
-] as const
-
-function DictationSettingsMenu() {
-  const [dictLang, setDictLang] = React.useState<string>("auto")
-  const activeLabel =
-    DICTATION_LANGUAGES.find((l) => l.id === dictLang)?.label ?? "Auto"
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={tr("听写设置")}
-          className="size-6 text-muted-foreground hover:text-foreground"
-        >
-          <ChevronDown className="size-3" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="w-56">
-        <div className="flex items-center gap-2.5 px-2.5 py-2">
-          <Mic className="size-3.5 shrink-0 text-muted-foreground" />
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-            <div className="h-full w-1/3 rounded-full bg-foreground/25" />
-          </div>
-        </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-          {tr("听写设置")}
-        </DropdownMenuLabel>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="flex items-center justify-between gap-2">
-            <span>{tr("语言")}</span>
-            <span className="ml-auto text-xs text-muted-foreground">
-              {activeLabel}
-            </span>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-40">
-            {DICTATION_LANGUAGES.map((item) => (
-              <DropdownMenuItem
-                key={item.id}
-                onSelect={() => {
-                  setDictLang(item.id)
-                  toast.success(tr("听写语言已切换为 {0}", [item.label]))
-                }}
-                className="flex items-center justify-between gap-2"
-              >
-                <span>{item.label}</span>
-                {dictLang === item.id && (
-                  <Check className="size-3.5 shrink-0" />
-                )}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
 
 export function SessionInspectorPanel({
   sessionId,
@@ -1653,143 +1583,13 @@ export function ComposerAttachMenu({
   )
 }
 
-export function SessionReplyComposer({
-  live,
-  busy,
-  draft,
-  onSend,
-  onStop,
-}: {
-  live: boolean
-  busy: boolean
-  draft?: { text: string; seq: number } | null
-  onSend: (text: string) => void
-  onStop?: () => void
-}) {
-  const [text, setText] = React.useState("")
-  const [attachments, setAttachments] = React.useState<ComposerAttachment[]>([])
-  const [lastDraftSeq, setLastDraftSeq] = React.useState(0)
-  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
-
-  if (draft && draft.seq !== lastDraftSeq) {
-    setLastDraftSeq(draft.seq)
-    setText(draft.text)
-  }
-
-  React.useEffect(() => {
-    if (draft) textareaRef.current?.focus()
-  }, [draft])
-
-  React.useLayoutEffect(() => {
-    const el = textareaRef.current
-    if (!el) return
-    el.style.height = "auto"
-    el.style.height = `${el.scrollHeight}px`
-    if (el.selectionStart === el.value.length) {
-      const vp = el.closest<HTMLElement>("[data-slot=scroll-area-viewport]")
-      if (vp) vp.scrollTop = vp.scrollHeight
-    }
-  }, [text])
-
-  const submit = () => {
-    const prompt = text.trim()
-    if (!prompt || busy) return
-    if (live) {
-      toast.info(
-        tr("当前历史会话接口为只读，可前往「实时对话」发起语音或实时交流")
-      )
-      return
-    }
-    setText("")
-    setAttachments([])
-    onSend(prompt)
-  }
-
+export function SessionReplyComposer({ live }: { live: boolean }) {
   return (
-    <div className="shrink-0 bg-background px-6 pt-2 pb-3">
+    <div className="shrink-0 bg-background px-6 pt-1 pb-3">
       <div className="mx-auto w-full max-w-[740px]">
-        <div
-          className={cn(
-            "rounded-2xl border bg-background px-3.5 py-2.5 shadow-xs transition-colors",
-            "focus-within:border-ring/60"
-          )}
-        >
-          <ComposerAttachmentPills
-            items={attachments}
-            onRemove={(id) =>
-              setAttachments((prev) => prev.filter((item) => item.id !== id))
-            }
-            className="mb-2"
-          />
-          <div className="flex items-end gap-2">
-            <ScrollArea className="max-h-[280px] min-w-0 flex-1 overflow-hidden [&>[data-slot=scroll-area-viewport]]:max-h-[280px] [&>[data-slot=scroll-area-viewport]>div]:!block">
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault()
-                    submit()
-                  }
-                }}
-                placeholder={
-                  live
-                    ? tr("历史对话仅供查看 · 可前往「实时对话」继续交流")
-                    : tr("回复…")
-                }
-                aria-label={tr("回复…")}
-                className="block min-h-[28px] w-full resize-none overflow-hidden bg-transparent py-[2px] pr-2 text-sm leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none"
-              />
-            </ScrollArea>
-            {busy && onStop ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    onClick={onStop}
-                    aria-label={tr("停止生成")}
-                    className="size-7 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90"
-                  >
-                    <Square className="size-3 fill-current" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{tr("停止生成")}</TooltipContent>
-              </Tooltip>
-            ) : (
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={text.trim() ? "default" : "ghost"}
-                disabled={!text.trim()}
-                onClick={submit}
-                aria-label={tr("发送")}
-                className="size-7 shrink-0 rounded-lg"
-              >
-                <CornerDownLeft className="size-3.5" />
-              </Button>
-            )}
-          </div>
-        </div>
-
+        <div className="border-t border-border/70" />
         <div className="mt-2 flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
           <div className="flex items-center gap-0.5">
-            <ComposerAttachMenu
-              live={live}
-              side="top"
-              buttonClassName="size-7"
-              onAttach={(item) =>
-                setAttachments((prev) =>
-                  prev.some((x) => x.id === item.id) ? prev : [...prev, item]
-                )
-              }
-            />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -1803,24 +1603,8 @@ export function SessionReplyComposer({
                   <Mic className="size-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{tr("进入语音对话")}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={tr("实时对话")}
-                  onClick={() => navigate("live")}
-                  className="size-7 text-muted-foreground hover:text-foreground"
-                >
-                  <AudioLines className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
               <TooltipContent>{tr("实时对话")}</TooltipContent>
             </Tooltip>
-            <DictationSettingsMenu />
           </div>
 
           <span className="hidden truncate sm:inline">

@@ -59,6 +59,7 @@ import {
   SessionFindBar,
   SessionInspectorPanel,
   SessionMessageRail,
+  SessionReplyComposer,
   SourcesSection,
   StepsTrace,
   UserMessageActions,
@@ -1450,9 +1451,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           </MessageScroller>
         </MessageScrollerProvider>
 
-        <div className="shrink-0 bg-background px-6 pt-2 pb-5">
-          <div className="mx-auto w-full max-w-[740px] border-t border-border/70" />
-        </div>
+        <SessionReplyComposer live={live} />
       </div>
 
       {inspectorOpen && (
