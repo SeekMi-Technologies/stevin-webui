@@ -272,8 +272,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [references, setReferences] = useState<string[]>([])
   const unsaved = !!(taskDraft.title.trim() || taskDraft.goal.trim()
     || model !== "default" || runAs !== currentUser.email || references.length)
-  const { discard, commit } = useDraftGuard(creating && unsaved)
-  const closeCreate = () => discard(() => setCreating(false))
+  const closeDraft = useCallback(() => setCreating(false), [setCreating])
+  const { discard, commit } = useDraftGuard(creating && unsaved, undefined, closeDraft)
+  const closeCreate = () => discard(closeDraft)
   const createTask = (source?: Task) => {
     setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
     setMoreOpen(!!source?.title)
