@@ -29,7 +29,7 @@ import { automations, checklist, library, people, STATUS_LABEL, tasks as seed, t
 import { Spinner } from "@/components/ui/spinner"
 import { lang, tr } from "@/i18n"
 import { Written } from "@/components/when"
-import { useNavigationGuard } from "@/components/draft-guard"
+import { useDraftGuard } from "@/components/draft-guard"
 import { brief, dayTime } from "@/lib/time"
 import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { navigate } from "@/lib/router"
@@ -265,19 +265,15 @@ export function ActivityPage({ sub }: { sub?: string }) {
   }, [])
   const [creating, setCreating] = useState(!!copiedDraft)
   const [goalMissing, setGoalMissing] = useState(false)
-  // Closing 新建任务 with something written asks first, as leaving an automation's editor does.
-  const guard = useNavigationGuard()
-  const closeCreate = () => {
-    const form = document.getElementById("create") as HTMLFormElement | null
-    const written = !!form && ["title", "goal"].some((k) => String(new FormData(form).get(k) ?? "").trim())
-    guard.setDirty(written)
-    guard.request(() => setCreating(false))
-  }
   const [taskDraft, setTaskDraft] = useState(copiedDraft ?? { title: "", goal: "" })
   const [moreOpen, setMoreOpen] = useState(!!copiedDraft?.title)
   const [model, setModel] = useState("default")
   const [runAs, setRunAs] = useState(currentUser.email)
   const [references, setReferences] = useState<string[]>([])
+  const unsaved = !!(taskDraft.title.trim() || taskDraft.goal.trim()
+    || model !== "default" || runAs !== currentUser.email || references.length)
+  const { discard, commit } = useDraftGuard(creating && unsaved)
+  const closeCreate = () => discard(() => setCreating(false))
   const createTask = (source?: Task) => {
     setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
     setMoreOpen(!!source?.title)
@@ -412,7 +408,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
   }
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
-    onSuccess: (_, body) => { setCreating(false); clearTaskFilters(); toast.success(tr("任务已启动"), { description: body.title }) },
+    onSuccess: (_, body) => commit(() => {
+      setCreating(false)
+      clearTaskFilters()
+      toast.success(tr("任务已启动"), { description: body.title })
+    }),
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
   })
@@ -767,9 +767,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
             noValidate
             onSubmit={(e) => {
               e.preventDefault()
-              const form = new FormData(e.currentTarget)
-              const title = String(form.get("title") ?? "").trim()
-              const goal = String(form.get("goal") ?? "").trim()
+              const title = taskDraft.title.trim()
+              const goal = taskDraft.goal.trim()
               if (!goal) { setGoalMissing(true); return }
               const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
               if (live) { creation.mutate({ title: taskTitle, goal }); return }
@@ -778,14 +777,17 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: dayTime(new Date().toISOString())?.time ?? "", duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
               seed.unshift(task)
               setItems((all) => all.includes(task) ? [...all] : [task, ...all])
-              setCreating(false)
+              commit(() => setCreating(false))
               toast.success(tr("任务已启动"), { description: taskTitle })
             }}
           >
             <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="f-goal">{tr("想让 Stevin 做什么？")}</FieldLabel>
-                <Textarea id="f-goal" name="goal" defaultValue={taskDraft.goal} autoFocus className="min-h-32 rounded-xl border-transparent bg-secondary text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0" placeholder={tr("具体说明目标、范围和结果输出位置。Stevin 将在后台执行，涉及敏感操作时会先暂停并请求你的审批。")} aria-invalid={goalMissing || undefined} onChange={() => setGoalMissing(false)} />
+                <Textarea id="f-goal" name="goal" value={taskDraft.goal} autoFocus className="min-h-32 rounded-xl border-transparent bg-secondary text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0" placeholder={tr("具体说明目标、范围和结果输出位置。Stevin 将在后台执行，涉及敏感操作时会先暂停并请求你的审批。")} aria-invalid={goalMissing || undefined} onChange={(e) => {
+                  setGoalMissing(false)
+                  setTaskDraft({ ...taskDraft, goal: e.target.value })
+                }} />
                 {goalMissing && <FieldError>{tr("请先描述要做什么。")}</FieldError>}
               </Field>
               {/* Core runs a console task on the org's task model as the signed-in person, with no
@@ -833,7 +835,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 <CollapsibleContent>
                   <Field className="pt-2">
                     <FieldLabel htmlFor="f-title">{tr("标题")}</FieldLabel>
-                    <Input id="f-title" name="title" defaultValue={taskDraft.title} placeholder={tr("留空时由 Stevin 自动命名")} maxLength={120} />
+                    <Input id="f-title" name="title" value={taskDraft.title} onChange={(e) => setTaskDraft({ ...taskDraft, title: e.target.value })} placeholder={tr("留空时由 Stevin 自动命名")} maxLength={120} />
                   </Field>
                 </CollapsibleContent>
               </Collapsible>
