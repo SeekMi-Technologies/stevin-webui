@@ -56,6 +56,7 @@ import {
   type SessionSummary,
 } from "@/lib/sessions"
 import { toast } from "@/lib/toast"
+import { when } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { useSession, warm } from "@/session"
 
@@ -87,8 +88,22 @@ function copyText(value: string, done: string) {
   })()
 }
 
-function TruncatedSidebarLabel({ text, className }: { text: string; className?: string }) {
-  const nodeRef = React.useRef<HTMLSpanElement | null>(null)
+function SidebarSessionItem({
+  session,
+  isActive,
+  live,
+}: {
+  session: SessionSummary
+  isActive: boolean
+  live: boolean
+}) {
+  const pinned = isSessionPinned(session.session_id)
+  const title = getSessionTitle(session.session_id, session.title || tr("无标题对话"))
+  const channel = parseSessionChannel(session.session_id)
+  const href = sessionHref(session.session_id)
+  const dateLabel = when(session.last_at ?? session.first_at, "")
+
+  const labelRef = React.useRef<HTMLSpanElement | null>(null)
   const observerRef = React.useRef<ResizeObserver | null>(null)
   const [truncated, setTruncated] = React.useState(false)
 
@@ -97,11 +112,11 @@ function TruncatedSidebarLabel({ text, className }: { text: string; className?: 
     setTruncated((prev) => (prev === next ? prev : next))
   }, [])
 
-  const setRef = React.useCallback(
+  const setLabelRef = React.useCallback(
     (node: HTMLSpanElement | null) => {
       observerRef.current?.disconnect()
       observerRef.current = null
-      nodeRef.current = node
+      labelRef.current = node
       if (!node) {
         measure(null)
         return
@@ -117,24 +132,97 @@ function TruncatedSidebarLabel({ text, className }: { text: string; className?: 
   )
 
   React.useLayoutEffect(() => {
-    measure(nodeRef.current)
-  }, [measure, text])
+    measure(labelRef.current)
+  }, [measure, title])
 
-  const span = (
-    <span ref={setRef} className={cn("block min-w-0 flex-1 truncate", className)}>
-      {text}
-    </span>
+  const button = (
+    <SidebarMenuButton
+      asChild
+      isActive={isActive}
+      className="h-8 gap-1.5 rounded-lg px-2.5 group-has-data-[sidebar=menu-action]/menu-item:pr-2.5 text-sm font-normal text-text-secondary transition-none hover:bg-sidebar-accent hover:text-foreground group-hover/menu-item:pr-8! group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:pr-8! data-active:bg-sidebar-accent data-active:text-foreground data-active:hover:bg-sidebar-accent"
+    >
+      <a
+        href={href}
+        {...intent(
+          live
+            ? () =>
+                warm({
+                  queryKey: ["sessions", "messages", session.session_id],
+                  queryFn: () => fetchSessionMessages(session.session_id, null, 50),
+                })
+            : undefined,
+        )}
+      >
+        {isAppChannel(channel) && (
+          <SessionChannelIcon
+            channel={channel}
+            monochrome
+            className="size-3 text-muted-foreground/70"
+          />
+        )}
+        {pinned && <Pin className="size-3 shrink-0 text-muted-foreground" />}
+        <span
+          ref={setLabelRef}
+          className={cn(
+            "block min-w-0 flex-1 overflow-hidden whitespace-nowrap",
+            truncated && "[mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)]",
+            "group-hover/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]",
+          )}
+        >
+          {title}
+        </span>
+      </a>
+    </SidebarMenuButton>
   )
 
-  if (!truncated) return span
-
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{span}</TooltipTrigger>
-      <TooltipContent side="right" sideOffset={8} className="max-w-72 whitespace-normal break-words text-left">
-        {text}
-      </TooltipContent>
-    </Tooltip>
+    <SidebarMenuItem className="rounded-lg has-[[data-slot=dropdown-menu-trigger][data-state=open]]:bg-sidebar-accent">
+      {truncated ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipContent
+            side="right"
+            sideOffset={14}
+            className="flex max-w-[260px] flex-col items-start gap-1.5 rounded-xl border border-border/80 bg-popover px-3.5 py-2.5 text-left text-popover-foreground shadow-md"
+          >
+            <span className="whitespace-normal break-words text-[13px] leading-snug font-normal text-foreground">
+              {title}
+            </span>
+            {dateLabel && (
+              <span className="text-xs leading-none text-muted-foreground tabular-nums">
+                {dateLabel}
+              </span>
+            )}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        button
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <SidebarMenuAction
+            aria-label={tr("更多选项")}
+            className="top-1/2! right-1 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-none hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/menu-item:opacity-100 data-[state=open]:bg-foreground/15 data-[state=open]:text-foreground data-[state=open]:opacity-100 md:opacity-0"
+          >
+            <Ellipsis className="size-4" />
+          </SidebarMenuAction>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="bottom" align="end" className="w-40">
+          <DropdownMenuItem
+            onSelect={() =>
+              copyText(`${window.location.origin}${href}`, tr("已复制链接"))
+            }
+          >
+            <span>{tr("复制链接")}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => copyText(session.session_id, tr("已复制会话 ID"))}
+          >
+            <span>{tr("复制会话 ID")}</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </SidebarMenuItem>
   )
 }
 
@@ -363,75 +451,14 @@ export function SidebarSessions({
           <CollapsibleContent>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {sessions.map((s) => {
-                  const isActive = route === "sessions" && decodedActive === s.session_id
-                  const pinned = isSessionPinned(s.session_id)
-                  const title = getSessionTitle(s.session_id, s.title || tr("无标题对话"))
-                  const channel = parseSessionChannel(s.session_id)
-                  const href = sessionHref(s.session_id)
-                  return (
-                    <SidebarMenuItem
-                      key={s.session_id}
-                      className="rounded-lg has-[[data-slot=dropdown-menu-trigger][data-state=open]]:bg-sidebar-accent"
-                    >
-                      <SidebarMenuButton
-                        asChild
-                        isActive={isActive}
-                        className="h-8 gap-1.5 rounded-lg px-2.5 group-has-data-[sidebar=menu-action]/menu-item:pr-2.5 text-sm font-normal text-text-secondary transition-none hover:bg-sidebar-accent hover:text-foreground group-hover/menu-item:pr-8! group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:pr-8! data-active:bg-sidebar-accent data-active:text-foreground data-active:hover:bg-sidebar-accent group-hover/menu-item:[&>span:last-child]:text-clip group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:[&>span:last-child]:text-clip"
-                      >
-                        <a
-                          href={href}
-                          {...intent(
-                            live
-                              ? () =>
-                                  warm({
-                                    queryKey: ["sessions", "messages", s.session_id],
-                                    queryFn: () => fetchSessionMessages(s.session_id, null, 50),
-                                  })
-                              : undefined,
-                          )}
-                        >
-                          {isAppChannel(channel) && (
-                            <SessionChannelIcon
-                              channel={channel}
-                              monochrome
-                              className="size-3 text-muted-foreground/70"
-                            />
-                          )}
-                          {pinned && <Pin className="size-3 shrink-0 text-muted-foreground" />}
-                          <TruncatedSidebarLabel
-                            text={title}
-                            className="group-hover/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)] group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]"
-                          />
-                        </a>
-                      </SidebarMenuButton>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <SidebarMenuAction
-                            aria-label={tr("更多选项")}
-                            className="top-1/2! right-1 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-none hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/menu-item:opacity-100 data-[state=open]:bg-foreground/15 data-[state=open]:text-foreground data-[state=open]:opacity-100 md:opacity-0"
-                          >
-                            <Ellipsis className="size-4" />
-                          </SidebarMenuAction>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent side="bottom" align="end" className="w-40">
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              copyText(`${window.location.origin}${href}`, tr("已复制链接"))
-                            }
-                          >
-                            <span>{tr("复制链接")}</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onSelect={() => copyText(s.session_id, tr("已复制会话 ID"))}
-                          >
-                            <span>{tr("复制会话 ID")}</span>
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </SidebarMenuItem>
-                  )
-                })}
+                {sessions.map((s) => (
+                  <SidebarSessionItem
+                    key={s.session_id}
+                    session={s}
+                    isActive={route === "sessions" && decodedActive === s.session_id}
+                    live={live}
+                  />
+                ))}
                 {isLoading ? (
                   <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-0.5">
                     {Array.from({ length: 4 }, (_, i) => (
