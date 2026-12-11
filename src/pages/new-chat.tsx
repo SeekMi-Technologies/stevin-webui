@@ -3,7 +3,7 @@
 
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowUp, AudioLines, ChevronDown, GitBranch, MessageCircle, Mic, Monitor, Zap } from "lucide-react"
+import { ArrowUp, ChevronDown, GitBranch, MessageCircle, Mic, Monitor, Zap } from "lucide-react"
 
 import { StevinLogo } from "@/components/brand"
 import { TaskDetailDialog } from "@/components/task-detail-dialog"
@@ -231,33 +231,16 @@ export function NewChatPage() {
                 <TooltipContent>{tr("实时对话")}</TooltipContent>
               </Tooltip>
 
-              {text.trim() ? (
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  className="size-8 rounded-lg"
-                  onClick={() => submit()}
-                  aria-label={tr("发送")}
-                >
-                  <ArrowUp className="size-4" />
-                </Button>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      asChild
-                      variant="ghost"
-                      size="icon-sm"
-                      className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
-                    >
-                      <a href={pathOf("live")} aria-label={tr("进入语音对话")}>
-                        <AudioLines className="size-4" />
-                      </a>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{tr("进入语音对话")}</TooltipContent>
-                </Tooltip>
-              )}
+              <Button
+                type="button"
+                size="icon-sm"
+                className="size-8 rounded-lg"
+                disabled={!text.trim()}
+                onClick={() => submit()}
+                aria-label={tr("发送")}
+              >
+                <ArrowUp className="size-4" />
+              </Button>
             </div>
           </div>
         </div>
