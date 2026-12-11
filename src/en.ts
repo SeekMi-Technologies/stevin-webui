@@ -1097,6 +1097,7 @@ export const en: Record<string, string> = {
   "状态": "Status",
   "时间": "Time",
   "查看详情": "View details",
+  "查看任务": "View task",
   "查看来源自动化": "View source automation",
   "复制为新任务": "Copy as new task",
   "等待你批准": "Waiting for your approval",
