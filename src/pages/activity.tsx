@@ -272,8 +272,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [references, setReferences] = useState<string[]>([])
   const unsaved = !!(taskDraft.title.trim() || taskDraft.goal.trim()
     || model !== "default" || runAs !== currentUser.email || references.length)
+  // A copy from task details is staged while Back returns to the list.
+  const showCreate = creating && !sub
   const closeDraft = useCallback(() => setCreating(false), [setCreating])
-  const { discard, commit } = useDraftGuard(creating && unsaved, undefined, closeDraft)
+  const { discard, commit } = useDraftGuard(showCreate && unsaved, undefined, closeDraft)
   const closeCreate = () => discard(closeDraft)
   const createTask = (source?: Task) => {
     setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
@@ -753,7 +755,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       </Dialog>
 
       {/* 新建任务 in the same dialog, narrower and without the column. */}
-      <Dialog open={creating} onOpenChange={(o) => o ? setCreating(true) : closeCreate()}>
+      <Dialog open={showCreate} onOpenChange={(o) => o ? setCreating(true) : closeCreate()}>
         <DialogContent showCloseButton={false}
           className="flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
           <div className="flex h-14 shrink-0 items-center gap-3 pr-3 pl-6">
