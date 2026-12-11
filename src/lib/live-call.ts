@@ -10,6 +10,7 @@
 import * as React from "react"
 
 import { restoreSession } from "@/lib/auth-api"
+import { DEFAULT_MIC, micConstraints, pickMic, savedMic } from "@/lib/mic"
 
 export type CallState = "idle" | "connecting" | "live" | "ending"
 // at: when the line began (its place in the record); seen: when it last changed (the one being said now).
@@ -20,7 +21,7 @@ export type Line = {
 }
 export type Job = {
   id: string; title: string; request?: string; state: string; effect?: string; mode?: string
-  approval_id?: string; parent?: string; steps: { key: string; text: string; state?: string }[]
+  approval_id?: string; task_id?: string; parent?: string; result?: string; steps: { key: string; text: string; state?: string }[]
   // When it began here, so the record keeps it in order among the lines.
   at: number
   deciding?: "yes" | "no" | ""; error?: string
@@ -47,6 +48,8 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   const [jobs, setJobs] = React.useState<Job[]>([])
   const [muted, setMutedState] = React.useState(false)
   const [startedAt, setStartedAt] = React.useState<number | null>(null)
+  // The audio path lost its route and the browser is finding another: the call is still on.
+  const [unstable, setUnstable] = React.useState(false)
   // One record per call. Every async step and every socket handler checks it is still the
   // current call: a call cancelled mid-startup (the page left while the admission, the
   // microphone prompt or ICE was pending) releases what it got and goes no further, and an
@@ -76,6 +79,11 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     if (!alive.current) return
     setMutedState(false)
     setStartedAt(null)
+    setUnstable(false)
+    // Only this call's screen could decide these, and core drops them when the call ends.
+    // An approval behind a board task stays: the tasks board can still decide it.
+    setJobs((all) => all.map((j) => j.state === "confirm" || (j.state === "approval" && !j.task_id)
+      ? { ...j, state: "cancelled", approval_id: "", deciding: "", error: "" } : j))
   }, [release])
 
   const fail = React.useCallback((why: CallError, c: Call = r.current) => {
@@ -148,6 +156,8 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
         const step = { key: String(msg.step.key), text, state: msg.step.state ? String(msg.step.state) : undefined }
         return all.map((j) => j.id !== String(msg.job_id) ? j : { ...j, steps: [...j.steps.filter((s) => s.key !== step.key), step] })
       }
+      // A turn that only carried a spoken approve or decline: the job it decided shows the outcome.
+      if (msg.op === "drop" && msg.job_id) return all.filter((j) => j.id !== String(msg.job_id))
       if (msg.op === "decision" && msg.job_id) return all.map((j) => j.id === String(msg.job_id) ? { ...j, deciding: "", error: msg.error || "" } : j)
       return all
     })
@@ -161,11 +171,16 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     setError(null)
     setLines([])
     setJobs([])
+    setUnstable(false)
     setState("connecting")
     // The microphone first: a refused one never asks core for a call it cannot use.
     try {
       const plain = !hifi
-      c.mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: plain, autoGainControl: plain, echoCancellation: plain } })
+      // The microphone chosen in settings while it is still there; unplugged, or refused by
+      // name, the system default takes the call rather than failing it.
+      const want = pickMic(savedMic(), await navigator.mediaDevices.enumerateDevices().catch(() => []))
+      try { c.mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(want, plain) }) }
+      catch (e) { if (want === DEFAULT_MIC) throw e; c.mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(DEFAULT_MIC, plain) }) }
       if (gone()) return release(c)
       try { c.ctx = new AudioContext({ sampleRate: RATE, latencyHint: "playback" }) } catch { c.ctx = new AudioContext() }
       await c.ctx.resume()
@@ -206,6 +221,7 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       // said before that is not heard.
       pc.onconnectionstatechange = () => {
         if (gone()) return
+        setUnstable(pc.connectionState === "disconnected")
         if (pc.connectionState === "failed") fail("dropped", c)
         else if (pc.connectionState === "connected" && !c.ending) { setStartedAt((at) => at ?? Date.now()); setState((now) => now === "connecting" ? "live" : now) }
       }
@@ -274,5 +290,5 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     return () => { window.removeEventListener("pagehide", leave); alive.current = false; teardown(r.current) }
   }, [release, teardown])
 
-  return { state, error, lines, jobs, muted, setMuted, start, stop, decide, startedAt }
+  return { state, error, lines, jobs, muted, setMuted, start, stop, decide, startedAt, unstable }
 }
