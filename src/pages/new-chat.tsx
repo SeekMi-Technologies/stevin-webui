@@ -2,8 +2,8 @@
 // aligned with Stevin's shadcn/ui design system and the sidebar Recents flow.
 
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
-import { ArrowUp, ChevronDown, GitBranch, MessageCircle, Mic, Monitor, Zap } from "lucide-react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ArrowUp, ChevronDown, GitBranch, LoaderCircle, MessageCircle, Mic, Monitor, Zap } from "lucide-react"
 
 import { StevinLogo } from "@/components/brand"
 import { TaskDetailDialog } from "@/components/task-detail-dialog"
@@ -14,11 +14,10 @@ import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { tr } from "@/i18n"
-import { api } from "@/lib/api"
-import { navigate, pathOf } from "@/lib/router"
-import { createDemoSession } from "@/lib/sessions"
-import { ORIGIN_LABEL, toTask, type TaskPage } from "@/lib/tasks"
-import { brief } from "@/lib/time"
+import { api, errorText } from "@/lib/api"
+import { pathOf } from "@/lib/router"
+import { ORIGIN_LABEL, toTask, type CoreTaskRow, type TaskPage } from "@/lib/tasks"
+import { brief, dayTime } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
@@ -34,17 +33,21 @@ const SOURCE_ICON: Record<string, typeof Zap> = {
   [tr("GitHub")]: GitBranch,
 }
 
-function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: string) => void }) {
+function RecentActivitiesPreview({
+  demoItems,
+  expanded,
+  onToggleExpanded,
+  onCopyPrompt,
+  onDecideLocal,
+}: {
+  demoItems: Task[]
+  expanded: boolean
+  onToggleExpanded: (next: boolean) => void
+  onCopyPrompt: (prompt: string) => void
+  onDecideLocal: (task: Task, ok: boolean) => void
+}) {
   const { live } = useSession()
-  const [demoItems, setDemoItems] = React.useState<Task[]>(() => seed.slice(0, RECENT_ACTIVITY_LIMIT))
   const [openKey, setOpenKey] = React.useState<string | null>(null)
-  const [expanded, setExpanded] = React.useState(() => {
-    try { return localStorage.getItem(RECENT_ACTIVITY_OPEN_KEY) !== "0" } catch { return true }
-  })
-  const toggleExpanded = (next: boolean) => {
-    setExpanded(next)
-    try { localStorage.setItem(RECENT_ACTIVITY_OPEN_KEY, next ? "1" : "0") } catch { /* ignore */ }
-  }
   const query = useQuery({
     queryKey: ["tasks", "recent-preview"],
     queryFn: () => api<TaskPage>(`/api/tasks/page?limit=${RECENT_ACTIVITY_LIMIT}`),
@@ -66,7 +69,7 @@ function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: stri
 
   return (
     <>
-      <Collapsible open={expanded} onOpenChange={toggleExpanded} className="mt-10 flex w-full max-w-[640px] flex-col gap-1 border-t border-border/60 pt-4 text-left">
+      <Collapsible open={expanded} onOpenChange={onToggleExpanded} className="mt-10 flex w-full max-w-[640px] flex-col gap-1 border-t border-border/60 pt-4 text-left">
         <div className="flex items-center justify-between px-2.5 pb-0.5">
           <CollapsibleTrigger asChild>
             <button
@@ -146,18 +149,66 @@ function RecentActivitiesPreview({ onCopyPrompt }: { onCopyPrompt: (prompt: stri
           const prompt = task.goal || task.title
           if (prompt) onCopyPrompt(prompt)
         }}
-        onDecideLocal={(task, ok) => {
-          setDemoItems((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
-        }}
+        onDecideLocal={onDecideLocal}
       />
     </>
   )
 }
 
 export function NewChatPage() {
-  const { live } = useSession()
+  const { live, can } = useSession()
+  const queries = useQueryClient()
+  const mayCreate = can("tasks:write")
   const [text, setText] = React.useState("")
+  const [demoItems, setDemoItems] = React.useState<Task[]>(() => seed.slice(0, RECENT_ACTIVITY_LIMIT))
+  const [activitiesExpanded, setActivitiesExpanded] = React.useState(() => {
+    try { return localStorage.getItem(RECENT_ACTIVITY_OPEN_KEY) !== "0" } catch { return true }
+  })
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
+
+  const toggleActivitiesExpanded = React.useCallback((next: boolean) => {
+    setActivitiesExpanded(next)
+    try { localStorage.setItem(RECENT_ACTIVITY_OPEN_KEY, next ? "1" : "0") } catch { /* ignore */ }
+  }, [])
+
+  const creation = useMutation({
+    mutationFn: (body: { title: string; goal: string }) =>
+      api<{ id: string }>("/api/tasks", { method: "POST", body }),
+    onSuccess: (created, body) => {
+      setText("")
+      toggleActivitiesExpanded(true)
+      queries.setQueryData<TaskPage>(["tasks", "recent-preview"], (prev) => {
+        const optimistic: CoreTaskRow = {
+          id: created.id,
+          title: body.title,
+          status: "in_progress",
+          origin: "ui",
+          automation_id: null,
+          model: "",
+          model_display_name: "",
+          created: new Date().toISOString(),
+          finished: null,
+        }
+        if (!prev) {
+          return {
+            tasks: [optimistic],
+            counts: { all: 1, routine: 0, review: 0, failed: 0, done: 0 },
+            anchor: null,
+            next_cursor: null,
+            has_newer: false,
+          }
+        }
+        if (prev.tasks.some((t) => String(t.id) === String(created.id))) return prev
+        return {
+          ...prev,
+          tasks: [optimistic, ...prev.tasks].slice(0, RECENT_ACTIVITY_LIMIT),
+        }
+      })
+      toast.success(tr("任务已启动"), { description: body.title })
+    },
+    onError: (error) => toast.error(errorText(error)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
+  })
 
   React.useLayoutEffect(() => {
     const el = textareaRef.current
@@ -172,17 +223,34 @@ export function NewChatPage() {
 
   const submit = React.useCallback(
     (value?: string) => {
-      const prompt = (value ?? text).trim()
-      if (!prompt) return
+      const goal = (value ?? text).trim()
+      if (!goal || creation.isPending) return
+      const title = goal.split(/\r?\n/)[0].slice(0, 40)
       if (live) {
-        toast.info(tr("当前历史会话接口为只读，可前往「实时对话」发起语音或实时交流"))
+        if (!mayCreate) return
+        creation.mutate({ title, goal })
         return
       }
-      const created = createDemoSession(prompt)
+      const task: Task = {
+        id: Math.max(0, ...demoItems.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1,
+        title,
+        goal,
+        status: "running",
+        requester: tr("我"),
+        source: tr("控制台"),
+        day: tr("今天"),
+        time: dayTime(new Date().toISOString())?.time ?? "",
+        duration: "—",
+        model: "gpt-5.1",
+        steps: [tr("已开始")],
+      }
+      seed.unshift(task)
+      setDemoItems((prev) => [task, ...prev.filter((t) => t.id !== task.id)].slice(0, RECENT_ACTIVITY_LIMIT))
+      toggleActivitiesExpanded(true)
       setText("")
-      navigate(`sessions/${encodeURIComponent(created.session_id)}`)
+      toast.success(tr("任务已启动"), { description: title })
     },
-    [live, text],
+    [creation, demoItems, live, mayCreate, text, toggleActivitiesExpanded],
   )
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -207,10 +275,11 @@ export function NewChatPage() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
+              disabled={creation.isPending}
               rows={2}
               placeholder={tr("输入你想让 Stevin 帮忙处理的事…")}
               aria-label={tr("新建|对话")}
-              className="block w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+              className="block w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60"
             />
           </ScrollArea>
           <div className="flex items-center justify-end px-2.5 pb-2.5">
@@ -235,11 +304,11 @@ export function NewChatPage() {
                 type="button"
                 size="icon-sm"
                 className="size-8 rounded-lg"
-                disabled={!text.trim()}
+                disabled={!text.trim() || creation.isPending || (live && !mayCreate)}
                 onClick={() => submit()}
                 aria-label={tr("发送")}
               >
-                <ArrowUp className="size-4" />
+                {creation.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
               </Button>
             </div>
           </div>
@@ -247,9 +316,15 @@ export function NewChatPage() {
       </div>
 
       <RecentActivitiesPreview
+        demoItems={demoItems}
+        expanded={activitiesExpanded}
+        onToggleExpanded={toggleActivitiesExpanded}
         onCopyPrompt={(prompt) => {
           setText(prompt)
           requestAnimationFrame(() => textareaRef.current?.focus())
+        }}
+        onDecideLocal={(task, ok) => {
+          setDemoItems((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
         }}
       />
     </div>
