@@ -894,12 +894,7 @@ export function buildSessionInspector(
   }
 
   return {
-    progress: messages.length
-      ? [
-          { label: t("加载对话上下文", "Load conversation context"), status: "done" },
-          { label: t("整理回复与交付物", "Synthesize reply & deliverables"), status: "active" },
-        ]
-      : [],
+    progress: [],
     artifacts,
     tools: Array.from(tools),
     skills: tools.size > 0 ? ["workspace", "docs"] : [],

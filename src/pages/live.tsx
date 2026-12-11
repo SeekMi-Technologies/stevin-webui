@@ -95,9 +95,9 @@ const PHASE_LABEL: Record<Phase, string> = { listening: "", thinking: tr("处理
 // so, the call waits on you, and what it wants to do takes the transcript's place.
 const ASK_TURN = 1
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
-export function LivePage() {
+export function LivePage({ sub }: { sub?: string }) {
   const { live } = useSession()
-  return live ? <LiveCallPage /> : <DemoLivePage />
+  return live ? <LiveCallPage sub={sub} /> : <DemoLivePage />
 }
 
 function DemoLivePage() {

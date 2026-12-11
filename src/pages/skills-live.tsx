@@ -4,7 +4,7 @@
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, ArrowUpRight, Blocks, Calendar, ChevronRight, Code, Code2, CirclePause, CirclePlay, Eye, FileText, Globe, History, Lightbulb, Mail, MessageSquare, Plus, Power, Presentation, RefreshCw, RotateCw, Share2, ShieldCheck, Sparkles, Table2, Trash2, Upload, Users } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Blocks, Calendar, Check, ChevronRight, Code, Code2, Copy, CirclePause, CirclePlay, Eye, FileText, Globe, History, Lightbulb, Mail, MessageSquare, Plus, Power, Presentation, RefreshCw, RotateCw, Share2, ShieldCheck, Sparkles, Table2, Trash2, Upload, Users } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
@@ -378,6 +378,7 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
   const [frame, fill] = useFill(384, bottomOffset)
   const [at, setAt] = React.useState<number | null>(() => refs.find((r) => r.name === open)?.key ?? null)
   const [reading, setReading] = React.useState(startReading)
+  const [copiedFile, setCopiedFile] = React.useState(false)
   const next = () => Math.max(0, ...refs.map((r) => r.key)) + 1
   const file = refs.find((r) => r.key === at)
   const text = file ? file.text : main
@@ -417,6 +418,29 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
             : <span className="truncate font-mono text-xs text-muted-foreground">{file ? file.name : mainLabel}</span>}
           {file?.name.endsWith(".py") && <FactTag>{tr("沙箱脚本")}</FactTag>}
           <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums"><span className="max-sm:hidden">{tr("{0} 行", [text.split("\n").length])}</span></span>
+          <IconTip label={copiedFile ? tr("已复制") : tr("复制")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={tr("复制")}
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    await navigator.clipboard.writeText(text)
+                    setCopiedFile(true)
+                    toast.success(tr("已复制"))
+                    window.setTimeout(() => setCopiedFile(false), 1800)
+                  } catch {
+                    toast.error(tr("复制失败，请重试"))
+                  }
+                })()
+              }}
+            >
+              {copiedFile ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            </Button>
+          </IconTip>
           {markdown && (
             <ToggleGroup type="single" size="sm" spacing={0.5} value={reading ? "read" : "edit"} onValueChange={(v) => { if (v) setReading(v === "read") }} aria-label={tr("显示方式")} className="shrink-0 rounded-lg bg-muted p-0.5">
               {([{ value: "read", label: tr("预览"), icon: Eye }, { value: "edit", label: onMain ? tr("编辑") : tr("源文件"), icon: Code }] as const).map(({ value, label, icon: Icon }) => (

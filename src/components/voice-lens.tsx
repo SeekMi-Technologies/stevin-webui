@@ -9,7 +9,7 @@ export function VoiceLens({ state, label }: { state: LensState; label: string })
   useEffect(() => {
     const element = canvas.current
     if (!element?.getContext("2d")) return
-    const orb = new LensRenderer(element, 144)
+    const orb = new LensRenderer(element, 176)
     const reduced = matchMedia("(prefers-reduced-motion: reduce)")
     let frame = 0, last = performance.now(), elapsed = 0
     let settledAt = last
@@ -46,5 +46,5 @@ export function VoiceLens({ state, label }: { state: LensState; label: string })
     }
   }, [])
   return <canvas ref={canvas} role="img" aria-label={label} data-voice-lens={state}
-    className="aspect-square h-full max-h-36 max-w-full max-sm:max-h-32 object-contain" />
+    className="aspect-square h-full max-h-44 max-w-full max-sm:max-h-36 object-contain" />
 }
