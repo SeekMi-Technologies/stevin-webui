@@ -9,10 +9,11 @@ import { ArrowRight, Check, ChevronRight, Copy, Download, Eye, FileAudio, FileTe
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
-import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, byName, filterChips, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { SessionFindBar } from "@/components/session-elements"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { libraryListQuery } from "@/lib/page-queries"
@@ -96,21 +97,27 @@ function LiveLibraryList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      {(!list.data || all.length > 0) && (
-        <ListToolbar loading={!list.data}>
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-            <ListFilterSort
-              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: Listed) => nameOf(a)), onValueChange: tools.setSort }}
-              menus={[
-                ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
-                { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
-              ]}
-              onClear={clearLibraryFilters}
-            />
-          </ListIcons>
-        </ListToolbar>
-      )}
+      {(!list.data || all.length > 0) && (() => {
+        const libMenus = [
+          ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
+          { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
+        ]
+        return (
+          <>
+            <ListToolbar loading={!list.data}>
+              <ListIcons>
+                <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
+                <ListFilterSort
+                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: Listed) => nameOf(a)), onValueChange: tools.setSort }}
+                  menus={libMenus}
+                  onClear={clearLibraryFilters}
+                />
+              </ListIcons>
+            </ListToolbar>
+            <ActiveFilters items={filterChips(libMenus)} onClearAll={clearLibraryFilters} />
+          </>
+        )
+      })()}
       {!list.data ? <ListSkeleton meta={null} /> : all.length === 0 ? (
         <PageEmpty title={tr("还没有资料")} description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
       ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
@@ -149,7 +156,10 @@ const noteFiles = (ids: string[]) => {
   try { localStorage.setItem(FILES, JSON.stringify([...seen.filter((id) => !ids.includes(id)), ...ids].slice(-300))) } catch { /* private window */ }
 }
 
-const artifactQuery = (id: string) => ({ queryKey: ["library", id], queryFn: () => api<Artifact>(`/api/artifacts/${encodeURIComponent(id)}`) })
+const artifactQuery = (id: string) => ({
+  queryKey: ["library", id],
+  queryFn: () => api<Artifact>(`/api/artifacts/${encodeURIComponent(id)}`),
+})
 
 function LiveArtifact({ id }: { id: string }) {
   const one = useQuery(artifactQuery(id))
@@ -253,8 +263,53 @@ function LiveArtifact({ id }: { id: string }) {
         </>}
       />
       {/* 概况 is what it is; 逐字稿 / 内容 is the text itself, on the page as it reads. */}
-      {text && <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("资料")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: file ? tr("内容") : tr("逐字稿") }]} />}
+      {text && (
+        <DetailTabs
+          className="-mt-3 -mb-2"
+          value={tab}
+          onValueChange={setTab}
+          label={tr("资料")}
+          tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: file ? tr("内容") : tr("逐字稿") }]}
+          end={
+            !file && shown === "text" ? (
+              <>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={findOpen ? "secondary" : "ghost"}
+                      size="icon-sm"
+                      aria-label={tr("在当前对话中查找")}
+                      onClick={() => setFindOpen((v) => !v)}
+                      className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
+                    >
+                      <Search className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{tr("在当前对话中查找")}</TooltipContent>
+                </Tooltip>
+                {(a.sections.length > 0 || a.body) && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={copiedBody ? tr("已复制") : tr("复制全文")}
+                        onClick={() => void copyTextBody()}
+                        className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
+                      >
+                        {copiedBody ? <Check className="size-4" /> : <Copy className="size-4" />}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{copiedBody ? tr("已复制") : tr("复制全文")}</TooltipContent>
+                  </Tooltip>
+                )}
+              </>
+            ) : undefined
+          }
+        />
+      )}
       {shown === "text" ? (
         file
           ? (
@@ -293,32 +348,6 @@ function LiveArtifact({ id }: { id: string }) {
           )
           : (
             <div className="flex max-w-3xl flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant={findOpen ? "secondary" : "ghost"}
-                    size="sm"
-                    onClick={() => setFindOpen((v) => !v)}
-                    className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground"
-                  >
-                    <Search className="size-3.5" />
-                    <span>{tr("在当前对话中查找")}</span>
-                  </Button>
-                  {(a.sections.length > 0 || a.body) && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void copyTextBody()}
-                      className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground"
-                    >
-                      {copiedBody ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                      <span>{copiedBody ? tr("已复制") : tr("复制全文")}</span>
-                    </Button>
-                  )}
-                </div>
-              </div>
               {findOpen && (
                 <SessionFindBar
                   query={findQuery}

@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { byName, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
+import { ActiveFilters, byName, filterChips, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -525,35 +525,42 @@ export function ActivityPage({ sub }: { sub?: string }) {
       )}
 
       <div className="flex flex-col gap-3">
-        {((live && !feed.data) || total > 0) && (
-          <ListToolbar loading={live && !feed.data}>
-            <ListIcons>
-              <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
-              <ListFilterSort
-                sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
-                menus={[{
-                  label: tr("状态|筛选"),
-                  values: statuses,
-                  options: filterOptions,
-                  onValuesChange: setStatuses,
-                  isDefault: statuses.length === 0,
-                }]}
-                toggles={[{
-                  label: tr("自动化|筛选"),
-                  checked: automationsOnly,
-                  onCheckedChange: setAutomationsOnly,
-                }]}
-                onClear={clearTaskFilters}
-              />
-            </ListIcons>
-            {mayCreate && <Tooltip>
-              <TooltipTrigger asChild>
-                <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
-              </TooltipTrigger>
-              <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
-            </Tooltip>}
-          </ListToolbar>
-        )}
+        {((live && !feed.data) || total > 0) && (() => {
+          const taskMenus = [{
+            label: tr("状态|筛选"),
+            values: statuses,
+            options: filterOptions,
+            onValuesChange: setStatuses,
+            isDefault: statuses.length === 0,
+          }]
+          const taskToggles = [{
+            label: tr("自动化|筛选"),
+            checked: automationsOnly,
+            onCheckedChange: setAutomationsOnly,
+          }]
+          return (
+            <>
+              <ListToolbar loading={live && !feed.data}>
+                <ListIcons>
+                  <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+                  <ListFilterSort
+                    sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
+                    menus={taskMenus}
+                    toggles={taskToggles}
+                    onClear={clearTaskFilters}
+                  />
+                </ListIcons>
+                {mayCreate && <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button className="shrink-0" onClick={() => createTask()} aria-label={tr("新建任务")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|任务")}</span></Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="flex items-center gap-2">{tr("新建任务")}<Kbd>N</Kbd></TooltipContent>
+                </Tooltip>}
+              </ListToolbar>
+              <ActiveFilters items={filterChips(taskMenus, taskToggles)} onClearAll={clearTaskFilters} />
+            </>
+          )
+        })()}
 
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (

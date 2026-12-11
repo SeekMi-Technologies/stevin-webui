@@ -1234,7 +1234,7 @@ export function SessionInspectorPanel({
         </div>
       </div>
 
-      {/* 2. Conversation outline (Orca-inspired quick jump list) */}
+      {/* 2. Conversation outline quick jump list */}
       {outlineItems.length > 0 && (
         <div className="mt-5 flex flex-col gap-2 border-t pt-4">
           <div className="flex items-center justify-between gap-2">

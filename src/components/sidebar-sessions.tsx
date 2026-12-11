@@ -39,6 +39,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { pathOf } from "@/lib/router"
 import {
@@ -84,6 +85,57 @@ function copyText(value: string, done: string) {
       toast.error(tr("复制失败，请重试"))
     }
   })()
+}
+
+function TruncatedSidebarLabel({ text, className }: { text: string; className?: string }) {
+  const nodeRef = React.useRef<HTMLSpanElement | null>(null)
+  const observerRef = React.useRef<ResizeObserver | null>(null)
+  const [truncated, setTruncated] = React.useState(false)
+
+  const measure = React.useCallback((el: HTMLSpanElement | null) => {
+    const next = el ? el.scrollWidth > el.clientWidth : false
+    setTruncated((prev) => (prev === next ? prev : next))
+  }, [])
+
+  const setRef = React.useCallback(
+    (node: HTMLSpanElement | null) => {
+      observerRef.current?.disconnect()
+      observerRef.current = null
+      nodeRef.current = node
+      if (!node) {
+        measure(null)
+        return
+      }
+      measure(node)
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => measure(node))
+        ro.observe(node)
+        observerRef.current = ro
+      }
+    },
+    [measure],
+  )
+
+  React.useLayoutEffect(() => {
+    measure(nodeRef.current)
+  }, [measure, text])
+
+  const span = (
+    <span ref={setRef} className={cn("block min-w-0 flex-1 truncate", className)}>
+      {text}
+    </span>
+  )
+
+  if (!truncated) return span
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{span}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={8} className="max-w-72 whitespace-normal break-words text-left">
+        {text}
+      </TooltipContent>
+    </Tooltip>
+  )
 }
 
 export function SidebarSessions({
@@ -329,7 +381,6 @@ export function SidebarSessions({
                       >
                         <a
                           href={href}
-                          title={title}
                           {...intent(
                             live
                               ? () =>
@@ -348,9 +399,10 @@ export function SidebarSessions({
                             />
                           )}
                           {pinned && <Pin className="size-3 shrink-0 text-muted-foreground" />}
-                          <span className="block min-w-0 flex-1 truncate group-hover/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)] group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]">
-                            {title}
-                          </span>
+                          <TruncatedSidebarLabel
+                            text={title}
+                            className="group-hover/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)] group-has-[[data-slot=dropdown-menu-trigger][data-state=open]]/menu-item:[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]"
+                          />
                         </a>
                       </SidebarMenuButton>
                       <DropdownMenu>

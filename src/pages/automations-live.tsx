@@ -16,7 +16,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
-import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, OpenableTableRow, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { ActiveFilters, byName, FillerRows, filterChips, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, OpenableTableRow, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -259,50 +259,57 @@ function AutomationRunsBoard({
         </div>
       )}
 
-      {(isInitialLoading || runs.length > 0) && (
-        <ListToolbar loading={isInitialLoading}>
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索运行记录")} />
-            <ListFilterSort
-              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: sortOptions, onValueChange: tools.setSort }}
-              menus={[
-                ...(showAutomation && autoOptions.length > 1
-                  ? [{
-                      label: tr("自动化"),
-                      values: selectedAutos,
-                      options: autoOptions,
-                      onValuesChange: setSelectedAutos,
-                      isDefault: selectedAutos.length === 0,
-                    }]
-                  : []),
-                ...(outcomeOptions.length > 0
-                  ? [{
-                      label: tr("结果"),
-                      values: selectedOutcomes,
-                      options: outcomeOptions,
-                      onValuesChange: setSelectedOutcomes,
-                      isDefault: selectedOutcomes.length === 0,
-                    }]
-                  : []),
-              ]}
-              onClear={() => {
-                setSelectedAutos([])
-                setSelectedOutcomes([])
-              }}
-            />
-          </ListIcons>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={tr("刷新运行记录")}
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <RotateCw className={cn("size-4", isRefreshing && "animate-spin")} />
-          </Button>
-        </ListToolbar>
-      )}
+      {(isInitialLoading || runs.length > 0) && (() => {
+        const runMenus = [
+          ...(showAutomation && autoOptions.length > 1
+            ? [{
+                label: tr("自动化"),
+                values: selectedAutos,
+                options: autoOptions,
+                onValuesChange: setSelectedAutos,
+                isDefault: selectedAutos.length === 0,
+              }]
+            : []),
+          ...(outcomeOptions.length > 0
+            ? [{
+                label: tr("结果"),
+                values: selectedOutcomes,
+                options: outcomeOptions,
+                onValuesChange: setSelectedOutcomes,
+                isDefault: selectedOutcomes.length === 0,
+              }]
+            : []),
+        ]
+        const clearRunFilters = () => {
+          setSelectedAutos([])
+          setSelectedOutcomes([])
+        }
+        return (
+          <>
+            <ListToolbar loading={isInitialLoading}>
+              <ListIcons>
+                <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索运行记录")} />
+                <ListFilterSort
+                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: sortOptions, onValueChange: tools.setSort }}
+                  menus={runMenus}
+                  onClear={clearRunFilters}
+                />
+              </ListIcons>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={tr("刷新运行记录")}
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <RotateCw className={cn("size-4", isRefreshing && "animate-spin")} />
+              </Button>
+            </ListToolbar>
+            <ActiveFilters items={filterChips(runMenus)} onClearAll={clearRunFilters} />
+          </>
+        )
+      })()}
 
       {isInitialLoading ? (
         <ListSkeleton meta="w-32" />
@@ -494,26 +501,32 @@ function LiveAutomationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      {(!list.data || items.length > 0) && (
-        <ListToolbar loading={!list.data}>
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
-            <ListFilterSort
-              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
-              menus={[{
-                label: tr("触发方式"),
-                values: kinds,
-                options: filterOptions,
-                onValuesChange: setKinds,
-                isDefault: kinds.length === 0,
-              }]}
-              onClear={() => setKinds([])}
-            />
-            <RunStripHelp />
-          </ListIcons>
-          {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
-        </ListToolbar>
-      )}
+      {(!list.data || items.length > 0) && (() => {
+        const autoMenus = [{
+          label: tr("触发方式"),
+          values: kinds,
+          options: filterOptions,
+          onValuesChange: setKinds,
+          isDefault: kinds.length === 0,
+        }]
+        return (
+          <>
+            <ListToolbar loading={!list.data}>
+              <ListIcons>
+                <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
+                <ListFilterSort
+                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
+                  menus={autoMenus}
+                  onClear={() => setKinds([])}
+                />
+                <RunStripHelp />
+              </ListIcons>
+              {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
+            </ListToolbar>
+            <ActiveFilters items={filterChips(autoMenus)} onClearAll={() => setKinds([])} />
+          </>
+        )
+      })()}
       {!list.data ? <ListSkeleton meta="w-32" /> : items.length === 0 ? (
         <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按计划时间或外部事件自动执行任务。你可以在此创建，或在对话中直接让 Stevin 配置。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
