@@ -37,7 +37,7 @@ import { CUSTOMIZE, CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-import { useHasDetailHead, DetailSkeleton, DetailTabs } from "@/components/detail"
+import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
 import { ListSkeleton, intent } from "@/components/page-table"
@@ -76,8 +76,8 @@ const NAV = [
     ],
   },
   {
-    // 技能, 插件 and MCP are one sidebar entry, 探索: one address,
-    // /explore, with the list in ?tab= and an open record in &details=.
+    // 技能, 插件 and MCP are one sidebar entry, 插件 (Plugins): one address,
+    // /plugins, with the list in ?tab= and an open record in &details=.
     id: "configure", label: tr("配置"), icon: Settings,
     items: [
       { id: "integrations", label: tr("插件"), icon: Plug, page: IntegrationsPage },
@@ -87,7 +87,7 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
-// The sidebar groups 插件 / 技能 / MCP under 探索 and 成员 / 权限 under 团队.
+// The sidebar groups 插件 / 技能 / MCP under 插件 (Plugins) and 成员 / 权限 under 团队.
 // The sidebar's icons: plain outlines, a little larger and lighter than the 16px ones elsewhere.
 // Collapsed to icons, the 32px button keeps them centred.
 const NAV_ICON = "[&_svg]:size-[18px] group-data-[collapsible=icon]:p-[7px]!"
@@ -97,7 +97,7 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
   .flatMap((item): SidebarItem[] => {
     if (item.id === "integrations") return [{ id: "customize", label: EXPLORE_LABEL, icon: Plug }]
     if (item.id === "people") return [{ id: "team", label: TEAM_LABEL, icon: Users }]
-    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions" || item.id === "sessions") return []
+    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions" || item.id === "sessions" || item.id === "activity") return []
     return [item]
   })
 
@@ -111,6 +111,7 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
     try { decoded = decodeURIComponent(id) } catch { /* keep raw */ }
     return demoSessionSummary(decoded)?.title || (isLiveAuth ? tr("对话|页面") : undefined)
   },
+  live: () => (isLiveAuth ? tr("实时对话") : undefined),
   integrations: (id) => integrations.find((i) => i.id === id)?.name,
   mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
   skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
@@ -310,6 +311,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
                 {sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
+                    : i.id === "new" ? route === "new" || route === "activity"
                     : route === i.id
                   return (
                     <SidebarMenuItem key={i.id}>
@@ -439,10 +441,16 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
 // Keep the server-provided navigation gate in place before mounting a protected page.
 function PageGate({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   const { visible, can } = useSession()
-  return visible(id) ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
+  const allowed = visible(id)
+  const activityHome = id === "new" && !allowed && visible("activity")
+  useEffect(() => {
+    if (activityHome) navigate("activity", { replace: true })
+  }, [activityHome])
+  if (activityHome) return null
+  return allowed ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
 
-// /explore with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
+// /plugins with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
 // entry opens. With none, 插件's own no-access page answers.
 function CustomizeRedirect() {
   const { visible } = useSession()
@@ -493,6 +501,7 @@ export default function App() {
     else if (base === "login") label = tr("登录")
     else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
+    else if (base === "new") label = tr("新建对话")
     else {
       const page = ALL.find((item) => item.id === base)
       label = !page ? STATUS.notfound.label
@@ -503,7 +512,7 @@ export default function App() {
   }, [base, sub, online, section, teamTab])
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
-  if (base === "explore") return <SessionGate><CustomizeRedirect /></SessionGate>
+  if (base === "plugins") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
   const found = ALL.find((p) => p.id === base)
@@ -513,7 +522,8 @@ export default function App() {
   // The demo knows its records' names; live, a page reads its own record (and says when it is
   // missing), so any id on a page that has records passes through under the page's name.
   const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
-  const isSessionDetail = cur.id === "sessions" && !!detail
+  const isSessionDetail = (cur.id === "sessions" || cur.id === "live") && !!detail
+  const isLiveFullHeight = cur.id === "live" && isLiveAuth && !detail
   const isNewChat = cur.id === "new" && !status
   return (
     <SessionGate>
@@ -539,23 +549,27 @@ export default function App() {
             until the page scrolls under it; then it stays at the top with a hairline. */}
         <SidebarInset id="main" tabIndex={-1} className="h-svh overflow-hidden outline-none">
           {isNewChat ? (
-            <div className="flex h-full min-h-0 flex-col">
-              <header className="shrink-0 md:hidden">
+            <ScrollArea type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
+              <header className="sticky top-0 z-10 bg-background/95 backdrop-blur md:hidden">
                 <div className="flex h-14 w-full items-center gap-2 px-6">
                   <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
                 </div>
               </header>
-              <div className="flex min-h-0 flex-1 flex-col">
-                {!online && <div className="mx-auto w-full max-w-[600px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="flex-1" />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
+              <div className="flex min-h-full flex-col">
+                {!online && <div className="mx-auto w-full max-w-[640px] px-6 pt-3"><OfflineBanner /></div>}
+                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
               </div>
-            </div>
-          ) : isSessionDetail ? (
+            </ScrollArea>
+          ) : isSessionDetail || isLiveFullHeight ? (
             <div className="flex h-full min-h-0 flex-col">
-              <header className="shrink-0 border-b border-border bg-background/95 backdrop-blur">
-                <div className="flex h-14 w-full items-center gap-2 px-6">
+              <header className={cn("shrink-0 border-b bg-background/95 backdrop-blur", isSessionDetail ? "border-border" : "border-transparent")}>
+                <div className={cn("flex h-14 w-full items-center gap-2 px-6", !isSessionDetail && "mx-auto max-w-[970px]")}>
                   <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
-                  <h1 className="sr-only">{detail}</h1>
+                  {isSessionDetail ? (
+                    <h1 className="sr-only">{detail}</h1>
+                  ) : (
+                    <h1 className="shrink-0 text-xl font-semibold">{cur.label}</h1>
+                  )}
                   <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex min-w-0 items-center gap-2 empty:hidden" />
                   <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
                     <div ref={topBarSlot("actions")} id={TOP_BAR_SLOT.actions} className="contents" />
@@ -564,7 +578,9 @@ export default function App() {
               </header>
               <div className="flex min-h-0 flex-1 flex-col">
                 {!online && !status && <div className="mx-auto w-full max-w-[740px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><DetailSkeleton tabs={false} /></div>}><Page key={cur.id} sub={sub} /></Suspense></ErrorBoundary></PageGate>
+                {status ? <status.page /> : (
+                  <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={isSessionDetail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>
+                )}
               </div>
             </div>
           ) : (

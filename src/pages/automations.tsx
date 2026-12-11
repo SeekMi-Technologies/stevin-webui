@@ -637,7 +637,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                             <span className="truncate max-sm:sr-only">{t.trigger === "schedule" ? tr("按时间触发") : t.trigger === "webhook" ? tr("收到 Webhook 请求") : t.rule}</span>
                           </span>
                         </TableCell>
-                        <TableCell className="py-0!"><RowMenu items={r.result === "skipped" ? [] : [{ label: tr("查看对话"), icon: MessageCircle, href: "/" }]} /></TableCell>
+                        <TableCell className="py-0!"><RowMenu items={r.result === "skipped" ? [] : [{ label: tr("查看对话"), icon: MessageCircle, href: "/activity" }]} /></TableCell>
                       </TableRow>
                     )
                   })}

@@ -44,7 +44,7 @@ function StatusPage({ icon, code, title, children, actions, details }: {
 export function NotFoundPage() {
   return (
     <StatusPage icon={<FileQuestion />} code="404" title={tr("这个页面不存在")} actions={<>
-      <Button asChild><a href="/">{tr("回到活动")}</a></Button>
+      <Button asChild><a href="/activity">{tr("回到活动")}</a></Button>
     </>}>
       {tr("请检查地址，或返回活动页。")}
     </StatusPage>
@@ -65,7 +65,7 @@ export function AccessDeniedPage({ page, canReadPeople }: { page: string; canRea
       icon={<Lock />}
       code="403"
       title={tr("你没有权限查看此页面")}
-      actions={<Button asChild><a href="/">{tr("回到活动")}</a></Button>}
+      actions={<Button asChild><a href="/activity">{tr("回到活动")}</a></Button>}
       details={owners?.length ? (
         <div className={cn(statusTile, "mt-2 px-4 py-2 text-sm")}>
           <p className="font-medium">{tr("工作区所有者")}</p>

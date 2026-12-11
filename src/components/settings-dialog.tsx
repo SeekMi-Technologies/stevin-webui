@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Briefcase, Copy, CreditCard, Eye, EyeOff, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
+import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
@@ -45,7 +46,7 @@ import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/l
 import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
 import { ROLE_LABEL, type Role } from "@/data"
 import { useSession } from "@/session"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 
 // `find` is what a section holds, so the search reaches a setting by its own name.
 const GROUPS: {
@@ -192,7 +193,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                 ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限访问此内容。")}</p>
                 : live && LIVE_SECTIONS.includes(section)
                 ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
-                : <SectionBody key={section} id={section} data={data} setData={setData} />}
+                : <SectionBody key={section} id={section} data={data} setData={setData} phoneEnabled={live ? !!account.data?.phone_enabled : false} />}
               {live && section === "voice" && typeof account.data?.voice.live_url === "string" && <LiveQr url={account.data.voice.live_url} />}
             </div>
           </ScrollArea>
@@ -485,7 +486,7 @@ function ConfirmSetting<T extends string | boolean>({ label, description, hint, 
   </>
 }
 
-function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData; setData: React.Dispatch<React.SetStateAction<SettingsData>> }) {
+function SectionBody({ id, data, setData, phoneEnabled }: { id: SectionId; data: SettingsData; setData: React.Dispatch<React.SetStateAction<SettingsData>>; phoneEnabled: boolean }) {
   const { theme, setTheme } = useTheme()
   const session = React.useContext(EditContext)!
   if (id === "account") return <>
@@ -509,8 +510,8 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
     <ZoneSetting hint={tr("成员没选自己的时区时用这个。")} value={data.orgZone} tag={tr("部署默认|时区")} zone={"America/Los_Angeles"} onSave={(orgZone) => setData((d) => ({ ...d, orgZone }))} />
   </Block>
-  if (id === "plan") return <section className="flex flex-col gap-3"><BlockHead title={tr("套餐")} description={tr("对整个工作区生效。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><PlanPage /></React.Suspense></section>
-  if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense></section>
+  if (id === "plan") return <section className="flex flex-col gap-3"><BlockHead title={tr("套餐")} description={tr("对整个工作区生效。")} /><React.Suspense fallback={<SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></SkeletonGroup>}><PlanPage /></React.Suspense></section>
+  if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></SkeletonGroup>}><UsagePage /></React.Suspense></section>
   if (id === "appearance") return <Block title={tr("外观")} description={tr("只影响这台设备上的浏览器。")}>
     <ConfirmSetting immediate label={tr("主题")} value={theme} display={(v) => ({ light: tr("浅色"), dark: tr("深色"), system: tr("跟随系统") })[v]} onSave={setTheme}>
       {(value, select) => <MenuSelect value={value} onValueChange={(v) => select(v as typeof theme)} label={tr("主题")} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={[{ value: "light", label: tr("浅色") }, { value: "dark", label: tr("深色") }, { value: "system", label: tr("跟随系统") }]} />}
@@ -527,13 +528,11 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
   if (id === "identities") return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>{IDENTITIES.map((x) => <SettingRow key={x.ch} inline label={x.ch} description={<span className="font-mono">{x.id}</span>}>{x.linked ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <><StatusBadge tone="idle">{tr("未关联")}</StatusBadge><Button variant="secondary" className={SETTING_BUTTON} onClick={() => toast(tr("在 {0} 里打开 Stevin 发一句话，就会关联上", [x.ch]))}>{tr("关联")}</Button></>}</SettingRow>)}</Block>
   if (id === "voice") return <>
     <Block title={tr("通话设置")} description={tr("只保存在这台设备的浏览器里。")}>
-      <ConfirmSetting label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。")} value={data.mic} display={() => tr("系统默认")} onSave={(mic) => setData((d) => ({ ...d, mic }))}>
-        {(value, select) => <MenuSelect value={value} onValueChange={select} label={tr("麦克风")} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={[{ value: "default", label: tr("系统默认") }]} />}
-      </ConfirmSetting>
+      <MicChoice />
       <MicPermission />
     </Block>
   </>
-  if (id === "voice-prompts") return <VoicePrompts />
+  if (id === "voice-prompts") return <VoicePrompts phoneEnabled={phoneEnabled} />
   return null
 }
 
@@ -726,6 +725,30 @@ function PhoneRow() {
 // Live's own address as a QR code: scanned, it opens 实时对话 on the phone, which signs in like
 // any other device. Core gives the address (voice.live_url); the page draws the code.
 // The browser's own answer for the microphone, kept current; 允许 asks for it and lets it go.
+// The call's microphone: the browser's own list (named only once permission is given), the
+// choice kept in this browser. A saved one that is unplugged shows, and is used, as the default.
+function MicChoice() {
+  const [devices, setDevices] = React.useState<MediaDeviceInfo[]>([])
+  const [saved, setSaved] = React.useState(savedMic)
+  React.useEffect(() => {
+    const media = navigator.mediaDevices
+    if (!media?.enumerateDevices) return
+    const read = () => { void media.enumerateDevices().then(setDevices).catch(() => {}) }
+    read()
+    media.addEventListener("devicechange", read)
+    // Permission given in the row below names the devices: read them again.
+    let status: PermissionStatus | undefined
+    navigator.permissions?.query({ name: "microphone" as PermissionName }).then((s) => { status = s; s.addEventListener("change", read) }).catch(() => {})
+    return () => { media.removeEventListener("devicechange", read); status?.removeEventListener("change", read) }
+  }, [])
+  const options = [{ value: DEFAULT_MIC, label: tr("系统默认") }, ...micOptions(devices)]
+  return (
+    <SettingRow label={tr("麦克风")} description={tr("允许使用麦克风后才能看到设备名称。下次通话生效。")}>
+      <MenuSelect value={pickMic(saved, devices)} onValueChange={(id) => { saveMic(id); setSaved(id); toast.success(tr("已保存")) }} label={tr("麦克风")} className={SETTING_CONTROL} options={options} />
+    </SettingRow>
+  )
+}
+
 function MicPermission() {
   const [state, setState] = React.useState<PermissionState | "unknown">("unknown")
   React.useEffect(() => {

@@ -228,9 +228,9 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
   // Closing with something written asks first, as leaving an automation's editor does.
   const guard = useNavigationGuard()
   const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto"); setManagedConflict(null) } onOpenChange(v) }
-  const close = (toAvailable = false) => {
+  const close = (afterClose?: () => void) => {
     guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
-    guard.request(() => { reset(false); if (toAvailable) (onBrowseAvailable ?? scrollToAvailable)() })
+    guard.request(() => { reset(false); afterClose?.() })
   }
   const register = useMutation({
     mutationFn: (allowManagedUrl: boolean) => api<{ resource_id: string }>("/api/resources/custom", {
@@ -252,7 +252,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
           <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
             <DialogDescription>
               {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowRight /></button>
+            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(onBrowseAvailable ?? scrollToAvailable)}>{tr("可接入")}<ArrowRight /></button>
             {tr("里安装。")}
           </DialogDescription>
         </DialogHeader>
@@ -266,8 +266,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
                 <a className="underline" href={urlOf(managedConflict.route)} onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
                   e.preventDefault()
-                  reset(false)
-                  navigate(managedConflict.route)
+                  close(() => navigate(managedConflict.route))
                 }}>{tr("前往插件管理")}</a>
                 <span className="mt-1 block">{tr("如需使用不同的凭据，可以继续添加独立连接。")}</span>
               </FieldError>
@@ -586,7 +585,8 @@ export function ToolReview({ m, editable, onSaved, managedReviewPath }: { m: Mcp
           const rows = g.tools.filter((t) => shown.has(t.name))
           if (!rows.length) return null
           const n = g.tools.filter((t) => allowed.has(t.name)).length
-          const mode = n === g.tools.length ? "allow" : n === 0 ? "deny" : "custom"
+          const pendingReview = managedReviewPath && g.tools.some((t) => t.changed && t.selected && !allowed.has(t.name))
+          const mode = pendingReview ? "custom" : n === g.tools.length ? "allow" : n === 0 ? "deny" : "custom"
           const setMode = (v: string) => {
             if (v === "allow") apply(new Set([...allowed, ...g.tools.filter((t) => !(managedReviewPath && t.changed)).map((t) => t.name)]))
             else {
@@ -615,7 +615,10 @@ export function ToolReview({ m, editable, onSaved, managedReviewPath }: { m: Mcp
                     <span className="w-48 shrink-0 truncate max-sm:col-start-1 max-sm:row-start-1 max-sm:w-auto" title={t.name}>{t.label}</span>
                     <span className="min-w-0 truncate text-muted-foreground max-sm:col-start-1 max-sm:row-start-2 max-sm:w-full">{t.description}</span>
                     {managedReviewPath && t.changed && !allowed.has(t.name) && editable
-                      ? <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => apply(new Set([...allowed, t.name]), [t.name])}>{tr("重新审核")}</Button>
+                      ? <div className="flex items-center gap-2 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
+                          <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => apply(new Set([...allowed, t.name]), [t.name])}>{tr("重新审核")}</Button>
+                          {t.selected && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => apply(allowed, undefined, [t.name])}>{tr("移除")}</Button>}
+                        </div>
                       : <Switch className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" checked={allowed.has(t.name)} disabled={!editable || save.isPending} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
                       onCheckedChange={(v) => { const next = new Set(allowed); if (v) next.add(t.name); else next.delete(t.name); apply(next) }} />
                     }

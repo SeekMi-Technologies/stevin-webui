@@ -1,7 +1,9 @@
 import * as React from "react"
 import { ArrowDownIcon } from "lucide-react"
+import { ScrollArea as ScrollAreaPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { ScrollBar } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 
 type MessageScrollerContextValue = {
@@ -104,28 +106,39 @@ export function MessageScroller({
 export function MessageScrollerViewport({
   className,
   onScroll,
+  children,
   ...props
 }: React.ComponentProps<"div">) {
   const { viewportRef, updateAtBottom } = useMessageScrollerContext()
 
   return (
-    <div
-      ref={viewportRef}
-      data-slot="message-scroller-viewport"
-      className={cn(
-        "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content [overflow-anchor:none] data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible",
-        className
-      )}
-      onScroll={(event) => {
-        onScroll?.(event)
-        const viewport = event.currentTarget
-        updateAtBottom(
-          viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <=
-            48
-        )
-      }}
-      {...props}
-    />
+    <ScrollAreaPrimitive.Root
+      data-slot="scroll-area"
+      type="scroll"
+      className="relative size-full min-h-0 min-w-0"
+    >
+      <ScrollAreaPrimitive.Viewport
+        ref={viewportRef}
+        data-slot="message-scroller-viewport"
+        className={cn(
+          "size-full min-h-0 min-w-0 overscroll-contain outline-none [overflow-anchor:none] [&>div]:!block",
+          className
+        )}
+        onScroll={(event) => {
+          onScroll?.(event)
+          const viewport = event.currentTarget
+          updateAtBottom(
+            viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <=
+              48
+          )
+        }}
+        {...props}
+      >
+        {children}
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar className="z-20" />
+      <ScrollAreaPrimitive.Corner />
+    </ScrollAreaPrimitive.Root>
   )
 }
 

@@ -8,7 +8,6 @@ import {
   Brain,
   Check,
   ChevronDown,
-  ChevronRight,
   Code2,
   Copy,
   CornerDownLeft,
@@ -207,6 +206,16 @@ export function ReasoningTrace({
     ? tr("正在思考…")
     : tr("思考了 {0} 秒", [reasoning.durationSec])
 
+  if (!reasoning.text?.trim()) {
+    return (
+      <Trace>
+        <TraceLine status={reasoning.streaming ? "running" : undefined}>
+          <TraceTitle>{label}</TraceTitle>
+        </TraceLine>
+      </Trace>
+    )
+  }
+
   return (
     <Trace>
       <TraceCollapsible open={isOpen} onOpenChange={setOpen}>
@@ -233,6 +242,16 @@ export function StepsTrace({
   defaultOpen?: boolean
 }) {
   const [open, setOpen] = React.useState(defaultOpen || Boolean(steps.running))
+
+  if (!steps.items.length) {
+    return (
+      <Trace>
+        <TraceLine status={steps.running ? "running" : undefined}>
+          <TraceTitle>{steps.summary}</TraceTitle>
+        </TraceLine>
+      </Trace>
+    )
+  }
 
   return (
     <Trace>
@@ -288,7 +307,6 @@ export function StepsTrace({
                     {step.duration}
                   </span>
                 )}
-                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
               </div>
             ))}
           </div>
