@@ -142,7 +142,7 @@ function RecentActivitiesPreview({
         onClose={() => setOpenKey(null)}
         previous={openIndex > 0 ? () => setOpenKey(String(items[openIndex - 1].id)) : undefined}
         next={openIndex >= 0 && openIndex < items.length - 1 ? () => setOpenKey(String(items[openIndex + 1].id)) : undefined}
-        onCopyAsNew={({ title, goal }) => navigate("activity", { state: { taskDraft: { title, goal } } })}
+        onCopyAsNew={({ title, goal }) => navigate("activity", { state: { taskDraft: { title, goal: goal.trim() ? goal : title } } })}
         onDecideLocal={onDecideLocal}
       />
     </>

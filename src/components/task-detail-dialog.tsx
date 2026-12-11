@@ -131,6 +131,9 @@ export function TaskDetailDialog({
 
   const mayCreate = can("tasks:write")
   const canDecide = (task: Task) => !live || !!(task.canApprove || task.canReject)
+  const detailError = detail.error && !detail.data ? (
+    <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} />
+  ) : null
 
   return (
     <Dialog open={!!openKey} onOpenChange={(o) => { if (!o) onClose() }}>
@@ -147,8 +150,8 @@ export function TaskDetailDialog({
               <DialogDescription className="sr-only">{tr("任务")}</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label={tr("关闭")}><X /></Button></DialogClose>
             </div>
-            {detail.error
-              ? <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-5"><LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")} error={detail.error} retry={() => void detail.refetch()} /></div>
+            {detailError
+              ? <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-5">{detailError}</div>
               : <TaskSkeleton wholeBody />}
           </>
         )}
@@ -179,6 +182,7 @@ export function TaskDetailDialog({
             <ScrollBox className="min-h-0 flex-1">
               <div className="grid items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
                 <div className="flex min-w-0 flex-col gap-6">
+                  {detailError}
                   {tab === "overview" && (
                     <>
                       {taskOpen.approval && (
@@ -275,7 +279,11 @@ export function TaskDetailDialog({
               ) : (
                 <>
                   {taskOpen.result && <Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast.success(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  {mayCreate && onCopyAsNew && <Button variant="secondary" onClick={() => { onClose(); onCopyAsNew(taskOpen) }}>{tr("复制为新任务")}</Button>}
+                  {mayCreate && onCopyAsNew && (
+                    <Button variant="secondary" disabled={live && !detail.data} onClick={() => { onClose(); onCopyAsNew(taskOpen) }}>
+                      {tr("复制为新任务")}
+                    </Button>
+                  )}
                 </>
               )}
             </div>

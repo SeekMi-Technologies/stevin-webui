@@ -1501,7 +1501,7 @@ export const en: Record<string, string> = {
   "工作区所有者": "Workspace owners",
   "这个页面不存在": "This page doesn’t exist",
   "回到活动": "Back to Activity",
-  "请检查地址，或返回活动页。": "Check the address or return to Activity.",
+  "请检查页面地址。": "Check the page address.",
   "还是没有网络": "Still no network",
   "连上之后这一页会自动恢复。": "This page comes back by itself once you’re online.",
   "正在检查": "Checking",
