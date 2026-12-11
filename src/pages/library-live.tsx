@@ -5,11 +5,12 @@
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, ChevronRight, Download, Eye, FileAudio, FileText, History, Link2 } from "lucide-react"
+import { ArrowRight, Check, ChevronRight, Copy, Download, Eye, FileAudio, FileText, History, Link2, Search, WrapText } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { byName, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { SessionFindBar } from "@/components/session-elements"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { tr } from "@/i18n"
@@ -157,6 +158,11 @@ function LiveArtifact({ id }: { id: string }) {
   const listed = useQueryClient().getQueryData<{ artifacts: Listed[] }>(libraryListQuery.queryKey)?.artifacts.find((x) => x.id === id)
   const [active, setActive] = React.useState<string | null>(null)
   const [tab, setTab] = React.useState<"overview" | "text">("overview")
+  const [copiedBody, setCopiedBody] = React.useState(false)
+  const [wrapLines, setWrapLines] = React.useState(true)
+  const [findOpen, setFindOpen] = React.useState(false)
+  const [findQuery, setFindQuery] = React.useState("")
+  const [findIndex, setFindIndex] = React.useState(0)
   const refs = React.useRef<Record<string, HTMLDivElement | null>>({})
   React.useEffect(() => {
     if (tab !== "text" || !active) return
@@ -167,14 +173,69 @@ function LiveArtifact({ id }: { id: string }) {
   const a = one.data
   const isFileNow = !!a && isFile(a)
   React.useEffect(() => { if (isFileNow) noteFiles([id]) }, [isFileNow, id])
+  React.useEffect(() => {
+    if (tab !== "text" || isFileNow) return
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault()
+        setFindOpen(true)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [tab, isFileNow])
+
+  const turns = React.useMemo(
+    () => (!a || isFile(a) || a.sections.length ? null : turnsOf(a.body)),
+    [a],
+  )
+  const normalizedFind = findQuery.trim().toLowerCase()
+  const matchKeys = React.useMemo<string[]>(() => {
+    if (!a || isFile(a) || !normalizedFind) return []
+    if (a.sections.length) {
+      return a.sections.filter((s) => s.text.toLowerCase().includes(normalizedFind)).map((s) => s.id)
+    }
+    if (turns) {
+      return turns
+        .map((t, i) => ({ key: `turn-${i}`, hay: `${speakerName(t.who)} ${t.text}`.toLowerCase() }))
+        .filter((x) => x.hay.includes(normalizedFind))
+        .map((x) => x.key)
+    }
+    return a.body.toLowerCase().includes(normalizedFind) ? ["body"] : []
+  }, [a, turns, normalizedFind])
+  const safeFindIndex = matchKeys.length > 0 ? ((findIndex % matchKeys.length) + matchKeys.length) % matchKeys.length : 0
+  const activeMatchKey = matchKeys[safeFindIndex] ?? null
+
+  const stepFind = (delta: 1 | -1) => {
+    if (matchKeys.length === 0) return
+    const next = (safeFindIndex + delta + matchKeys.length) % matchKeys.length
+    setFindIndex(next)
+    const key = matchKeys[next]
+    if (key) refs.current[key]?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }
+
   if (one.error && !a) return (
     <LoadError title={one.error instanceof ApiError && one.error.status === 404 ? tr("未找到该资料") : tr("资料加载失败")} error={one.error} />
   )
   if (!a) return <DetailSkeleton tabs={!(listed ? isFile(listed) : seenFiles().includes(id))} />
   const file = isFile(a)
-  const turns = file || a.sections.length ? null : turnsOf(a.body)
   const name = nameOf(a)
   const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast.success(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
+  const copyTextBody = async () => {
+    const raw = file
+      ? a.body
+      : a.sections.length
+        ? a.sections.map((s) => `[${clock(s.start_s)}] ${s.text}`).join("\n")
+        : a.body
+    try {
+      await navigator.clipboard.writeText(raw)
+      setCopiedBody(true)
+      toast.success(tr("已复制"))
+      window.setTimeout(() => setCopiedBody(false), 1800)
+    } catch {
+      toast.error(tr("复制失败，请重试"))
+    }
+  }
   // A chapter is in 逐字稿: go there first, then to its lines.
   const jump = (sid: string) => { setTab("text"); setActive(sid) }
   const text = file ? Boolean(a.body) : true
@@ -196,24 +257,132 @@ function LiveArtifact({ id }: { id: string }) {
         tabs={[{ id: "overview", label: tr("概况") }, { id: "text", label: file ? tr("内容") : tr("逐字稿") }]} />}
       {shown === "text" ? (
         file
-          ? <div className="overflow-hidden rounded-xl border"><pre className="p-4 font-mono text-xs leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap">{a.body}</pre></div>
-          : <div className="max-w-3xl">
-            {a.sections.length ? <div className="flex flex-col gap-3">
-              {a.sections.map((s) => (
-                <div key={s.id} ref={(el) => { refs.current[s.id] = el }} className={cn("-mx-2 flex gap-3 rounded-md px-2 transition-colors duration-500", active === s.id && "bg-muted")}>
-                  <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{clock(s.start_s)}</span>
-                  <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{s.text}</p>
+          ? (
+            <div className="overflow-hidden rounded-xl border border-border/80 bg-background">
+              <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/30 px-3.5 py-2">
+                <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                  <span className="truncate font-mono">{a.filename || name}</span>
+                  <span className="shrink-0 tabular-nums">{tr("{0} 行", [a.body.split("\n").length])}</span>
                 </div>
-              ))}
-            </div> : turns ? <div className="flex flex-col gap-3">
-              {turns.map((t, i) => (
-                <div key={i} className="flex gap-3">
-                  <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{t.at}</span>
-                  <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{t.who && <span className="mr-2 text-xs text-muted-foreground">{speakerName(t.who)}</span>}{t.text}</p>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setWrapLines((v) => !v)}
+                    aria-pressed={wrapLines}
+                    className={cn("h-7 gap-1.5 rounded-md px-2 text-xs font-normal text-muted-foreground hover:text-foreground", wrapLines && "bg-muted/70 text-foreground")}
+                  >
+                    <WrapText className="size-3.5" />
+                    <span>{wrapLines ? tr("取消换行") : tr("自动换行")}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void copyTextBody()}
+                    className="h-7 gap-1.5 rounded-md px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+                  >
+                    {copiedBody ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                    <span>{copiedBody ? tr("已复制") : tr("复制")}</span>
+                  </Button>
                 </div>
-              ))}
-            </div> : <p className="text-sm leading-6 whitespace-pre-wrap">{a.body || tr("这份逐字稿没有内容。")}</p>}
-          </div>
+              </div>
+              <pre className={cn("p-4 font-mono text-xs leading-5", wrapLines ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "overflow-x-auto whitespace-pre")}>{a.body}</pre>
+            </div>
+          )
+          : (
+            <div className="flex max-w-3xl flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant={findOpen ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => setFindOpen((v) => !v)}
+                    className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground"
+                  >
+                    <Search className="size-3.5" />
+                    <span>{tr("在当前对话中查找")}</span>
+                  </Button>
+                  {(a.sections.length > 0 || a.body) && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void copyTextBody()}
+                      className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground"
+                    >
+                      {copiedBody ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                      <span>{copiedBody ? tr("已复制") : tr("复制全文")}</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {findOpen && (
+                <SessionFindBar
+                  query={findQuery}
+                  onQueryChange={(next) => {
+                    setFindQuery(next)
+                    setFindIndex(0)
+                    const q = next.trim().toLowerCase()
+                    if (!q) return
+                    const first = a.sections.length
+                      ? a.sections.find((s) => s.text.toLowerCase().includes(q))?.id
+                      : turns
+                        ? turns.findIndex((t) => `${speakerName(t.who)} ${t.text}`.toLowerCase().includes(q)) >= 0
+                          ? `turn-${turns.findIndex((t) => `${speakerName(t.who)} ${t.text}`.toLowerCase().includes(q))}`
+                          : undefined
+                        : undefined
+                    if (first) refs.current[first]?.scrollIntoView({ behavior: "smooth", block: "center" })
+                  }}
+                  matchCount={matchKeys.length}
+                  activeIndex={safeFindIndex}
+                  onStep={stepFind}
+                  onClose={() => {
+                    setFindOpen(false)
+                    setFindQuery("")
+                    setFindIndex(0)
+                  }}
+                />
+              )}
+              {a.sections.length ? <div className="flex flex-col gap-3">
+                {a.sections.map((s) => (
+                  <div
+                    key={s.id}
+                    ref={(el) => { refs.current[s.id] = el }}
+                    className={cn(
+                      "-mx-2 flex gap-3 rounded-md px-2 py-0.5 transition-colors duration-300",
+                      active === s.id && "bg-muted",
+                      activeMatchKey === s.id && "bg-info-soft/50 ring-1 ring-info-border",
+                      activeMatchKey !== s.id && matchKeys.includes(s.id) && "bg-muted/60",
+                    )}
+                  >
+                    <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{clock(s.start_s)}</span>
+                    <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{s.text}</p>
+                  </div>
+                ))}
+              </div> : turns ? <div className="flex flex-col gap-3">
+                {turns.map((t, i) => {
+                  const key = `turn-${i}`
+                  return (
+                    <div
+                      key={key}
+                      ref={(el) => { refs.current[key] = el }}
+                      className={cn(
+                        "-mx-2 flex gap-3 rounded-md px-2 py-0.5 transition-colors duration-300",
+                        activeMatchKey === key && "bg-info-soft/50 ring-1 ring-info-border",
+                        activeMatchKey !== key && matchKeys.includes(key) && "bg-muted/60",
+                      )}
+                    >
+                      <span className="w-12 shrink-0 font-mono text-xs leading-6 text-muted-foreground tabular-nums">{t.at}</span>
+                      <p className="min-w-0 text-sm leading-6 whitespace-pre-wrap">{t.who && <span className="mr-2 text-xs text-muted-foreground">{speakerName(t.who)}</span>}{t.text}</p>
+                    </div>
+                  )
+                })}
+              </div> : <p ref={(el) => { refs.current.body = el }} className={cn("rounded-md text-sm leading-6 whitespace-pre-wrap", activeMatchKey === "body" && "bg-info-soft/40 p-2 ring-1 ring-info-border")}>{a.body || tr("这份逐字稿没有内容。")}</p>}
+            </div>
+          )
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
           {file && a.filename && <Prop label={tr("文件名")}><span className="break-all">{a.filename}</span></Prop>}

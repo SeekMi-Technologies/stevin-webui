@@ -185,6 +185,63 @@ function ServerPager({ index, pages, unread, go, total, matched, previous, next 
 // A task's own address, the list's filters kept in it.
 const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
 
+function ErrorLogBlock({ error, hasNote }: { error: string; hasNote: boolean }) {
+  const [expanded, setExpanded] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const isLong = error.length > 420 || error.split("\n").length > 8
+
+  const handleCopy = () => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(error)
+        setCopied(true)
+        toast.success(tr("已复制"))
+        window.setTimeout(() => setCopied(false), 1800)
+      } catch {
+        toast.error(tr("复制失败，请重试"))
+      }
+    })()
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative overflow-hidden rounded-lg border border-destructive/20 bg-background/80">
+        <div className="flex items-center justify-end border-b border-destructive/15 px-2 py-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleCopy}
+            className="h-6 gap-1 rounded-md px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+          >
+            {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+            <span>{copied ? tr("已复制") : tr("复制")}</span>
+          </Button>
+        </div>
+        <div className={cn("relative px-3 py-2.5", isLong && !expanded && "max-h-48 overflow-hidden")}>
+          <pre className={cn("font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", hasNote && "text-muted-foreground")}>
+            {error}
+          </pre>
+          {isLong && !expanded && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background/95 to-transparent" />
+          )}
+        </div>
+      </div>
+      {isLong && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setExpanded((v) => !v)}
+          className="h-7 self-start px-2 text-xs text-muted-foreground hover:text-foreground"
+        >
+          {expanded ? tr("收起") : tr("展开全部")}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function ActivityPage({ sub }: { sub?: string }) {
   const { live, can, visible } = useSession()
   const queries = useQueryClient()
@@ -674,7 +731,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   {taskOpen.error && (
                     <Part tone="destructive" title={<><CircleX className={BESIDE_TEXT} aria-hidden="true" />{tr("未完成")}</>}>
                       {taskOpen.errorNote && <p className="text-sm">{taskOpen.errorNote}</p>}
-                      <pre className={cn("text-xs leading-relaxed whitespace-pre-wrap", taskOpen.errorNote && "text-muted-foreground")}>{taskOpen.error}</pre>
+                      <ErrorLogBlock error={taskOpen.error} hasNote={!!taskOpen.errorNote} />
                     </Part>
                   )}
                   {taskOpen.status === "review" && live && detail.data && !canDecide(taskOpen) && (
