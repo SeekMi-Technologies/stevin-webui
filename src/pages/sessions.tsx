@@ -12,7 +12,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import {
-  Archive,
   CheckSquare,
   ChevronDown,
   ChevronUp,
@@ -23,12 +22,10 @@ import {
   ListChecks,
   Lock,
   MessageSquare,
-  Pencil,
   Pin,
   Plus,
   Search,
   Share,
-  Trash2,
   Users,
 } from "lucide-react"
 
@@ -73,7 +70,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -103,7 +99,6 @@ import { ApiError } from "@/lib/api"
 import { navigate, pathOf } from "@/lib/router"
 import {
   appendDemoMessage,
-  deleteDemoSession,
   demoListSessions,
   demoSearchSessions,
   demoSessionMessages,
@@ -112,7 +107,6 @@ import {
   fetchSessions,
   getDemoSessionsVersion,
   getSessionTitle,
-  isSessionArchived,
   isSessionPinned,
   parseSessionChannel,
   renameDemoSession,
@@ -120,8 +114,6 @@ import {
   sessionChannelLabel,
   sessionKindLabel,
   subscribeDemoSessions,
-  toggleArchiveSession,
-  togglePinSession,
   type SessionKind,
   type SessionListResponse,
   type SessionMessage,
@@ -1039,7 +1031,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const firstUserMsg = messages.find((m) => m.role === "user")
   void metaVersion
   const pinned = isSessionPinned(sessionId)
-  const archived = isSessionArchived(sessionId)
   const rawTitle =
     cachedSummary?.title || firstUserMsg?.text.slice(0, 120) || tr("无标题对话")
   const title = getSessionTitle(sessionId, rawTitle)
@@ -1122,24 +1113,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   <ChevronDown className="size-3.5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48">
-                <DropdownMenuItem
-                  onSelect={() => {
-                    if (live) {
-                      toast.info(tr("线上历史会话暂为只读，暂不支持置顶"))
-                      return
-                    }
-                    const next = togglePinSession(sessionId)
-                    toast.success(next ? tr("已置顶对话") : tr("已取消置顶"))
-                  }}
-                >
-                  <Pin />
-                  <span>{pinned ? tr("取消置顶") : tr("置顶")}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={startInlineRename}>
-                  <Pencil />
-                  <span>{tr("重命名")}</span>
-                </DropdownMenuItem>
+              <DropdownMenuContent align="start" className="w-44">
                 <DropdownMenuItem
                   onSelect={() =>
                     copyText(window.location.href, tr("已复制链接"))
@@ -1153,38 +1127,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 >
                   <Copy />
                   <span>{tr("复制会话 ID")}</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
-                    if (live) {
-                      toast.info(tr("线上历史会话暂为只读，暂不支持归档"))
-                      return
-                    }
-                    const next = toggleArchiveSession(sessionId)
-                    toast.success(
-                      next ? tr("已归档对话") : tr("已移回活跃列表")
-                    )
-                  }}
-                >
-                  <Archive />
-                  <span>{archived ? tr("取消归档") : tr("归档")}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => {
-                    if (live) {
-                      toast.info(tr("线上历史会话暂为只读，暂不支持删除"))
-                      return
-                    }
-                    if (deleteDemoSession(sessionId)) {
-                      toast.success(tr("已删除对话"))
-                      navigate("sessions")
-                    }
-                  }}
-                >
-                  <Trash2 />
-                  <span>{tr("删除")}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1459,7 +1401,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       {inspectorOpen && (
         <SessionInspectorPanel
           sessionId={sessionId}
-          title={title}
           kind={kind}
           channel={channel}
           live={live}

@@ -10,7 +10,6 @@ import {
   ChevronUp,
   Code2,
   Copy,
-  Download,
   FileCode2,
   FileSpreadsheet,
   FileText,
@@ -1063,19 +1062,8 @@ function summarizeOutlinePrompt(text: string): string {
   return cleaned || text.replace(/\s+/g, " ").trim()
 }
 
-function formatTranscriptMarkdown(title: string, messages: SessionMessage[]): string {
-  const lines: string[] = [`# ${title}`, ""]
-  for (const m of messages) {
-    const who = m.role === "user" ? m.speaker || tr("你") : "Stevin"
-    const time = m.created ? ` (${when(m.created)})` : ""
-    lines.push(`### ${who}${time}`, "", m.text.trim(), "")
-  }
-  return lines.join("\n")
-}
-
 export function SessionInspectorPanel({
   sessionId,
-  title,
   kind,
   channel,
   live = true,
@@ -1088,7 +1076,6 @@ export function SessionInspectorPanel({
   onClose,
 }: {
   sessionId: string
-  title?: string
   kind: SessionKind
   channel: SessionChannel
   live?: boolean
@@ -1101,7 +1088,6 @@ export function SessionInspectorPanel({
   onClose?: () => void
 }) {
   const [outlineQuery, setOutlineQuery] = React.useState("")
-  const [copiedTranscript, setCopiedTranscript] = React.useState(false)
 
   const info = React.useMemo(
     () => buildSessionInspector(sessionId, messages),
@@ -1154,35 +1140,6 @@ export function SessionInspectorPanel({
 
   const hasUsageItems =
     info.artifacts.length > 0 || info.tools.length > 0 || info.skills.length > 0
-
-  const handleCopyTranscript = () => {
-    const md = formatTranscriptMarkdown(title || sessionId, messages)
-    void (async () => {
-      try {
-        await navigator.clipboard.writeText(md)
-        setCopiedTranscript(true)
-        toast.success(tr("已复制全文"))
-        window.setTimeout(() => setCopiedTranscript(false), 1800)
-      } catch {
-        toast.error(tr("复制失败，请重试"))
-      }
-    })()
-  }
-
-  const handleExportMarkdown = () => {
-    const md = formatTranscriptMarkdown(title || sessionId, messages)
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    const safeName = (title || sessionId).replace(/[\\/:*?"<>|]+/g, "-").slice(0, 60)
-    a.href = url
-    a.download = `${safeName || "session"}.md`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    URL.revokeObjectURL(url)
-    toast.success(tr("已导出 Markdown"))
-  }
 
   return (
     <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-l bg-background px-5 py-4 lg:flex">
@@ -1275,35 +1232,6 @@ export function SessionInspectorPanel({
             </>
           )}
         </div>
-
-        {messages.length > 0 && (
-          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleCopyTranscript}
-              className="h-7 gap-1.5 rounded-lg px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
-            >
-              {copiedTranscript ? (
-                <Check className="size-3.5 shrink-0" />
-              ) : (
-                <Copy className="size-3.5 shrink-0" />
-              )}
-              <span className="truncate">{tr("复制全文")}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExportMarkdown}
-              className="h-7 gap-1.5 rounded-lg px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
-            >
-              <Download className="size-3.5 shrink-0" />
-              <span className="truncate">{tr("导出 Markdown")}</span>
-            </Button>
-          </div>
-        )}
       </div>
 
       {/* 2. Conversation outline (Orca-inspired quick jump list) */}
