@@ -59,7 +59,6 @@ import {
   SessionFindBar,
   SessionInspectorPanel,
   SessionMessageRail,
-  SessionReplyComposer,
   SourcesSection,
   StepsTrace,
   UserMessageActions,
@@ -626,14 +625,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     return initial ? [initial] : []
   })
   const [liveDraft, setLiveDraft] = React.useState<SessionMessage | null>(null)
-  const liveDraftRef = React.useRef(liveDraft)
-  React.useLayoutEffect(() => {
-    liveDraftRef.current = liveDraft
-  }, [liveDraft])
-  const [composerDraft, setComposerDraft] = React.useState<{
-    text: string
-    seq: number
-  } | null>(null)
   const [inspectorOpen, setInspectorOpen] = React.useState(false)
   const [findOpen, setFindOpen] = React.useState(false)
   const [findQuery, setFindQuery] = React.useState("")
@@ -655,49 +646,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       timersRef.current = []
     }
   }, [])
-
-  const stopDemoTurn = React.useCallback(() => {
-    for (const id of timersRef.current) window.clearTimeout(id)
-    timersRef.current = []
-    const draft = liveDraftRef.current
-    if (draft?.text) {
-      const created = new Date().toISOString()
-      const saved = appendDemoMessage(sessionId, {
-        role: "assistant",
-        speaker: null,
-        text: draft.text,
-        truncated: false,
-        created,
-        reasoning: draft.reasoning
-          ? { ...draft.reasoning, streaming: false }
-          : undefined,
-        steps: draft.steps
-          ? {
-              ...draft.steps,
-              running: false,
-              items: draft.steps.items.map((item) =>
-                item.status === "running" ? { ...item, status: "done" } : item
-              ),
-            }
-          : undefined,
-      })
-      if (saved) {
-        setDemoPages((prev) => {
-          if (!prev.length) return prev
-          const copy = [...prev]
-          const last = copy[copy.length - 1]
-          copy[copy.length - 1] = {
-            ...last,
-            messages: [...last.messages, saved],
-          }
-          return copy
-        })
-      }
-    }
-    liveDraftRef.current = null
-    setLiveDraft(null)
-    toast.info(tr("已停止生成"))
-  }, [sessionId])
 
   const runDemoTurn = React.useCallback(
     (prompt: string, skipUserAppend = false) => {
@@ -1478,15 +1426,6 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                                         ? () => runDemoTurn(m.text, true)
                                         : undefined
                                     }
-                                    onEdit={
-                                      !live && !isOtherMember
-                                        ? () =>
-                                            setComposerDraft((prev) => ({
-                                              text: m.text,
-                                              seq: (prev?.seq ?? 0) + 1,
-                                            }))
-                                        : undefined
-                                    }
                                   />
                                 </MessageFooter>
                               </MessageContent>
@@ -1511,14 +1450,9 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           </MessageScroller>
         </MessageScrollerProvider>
 
-        {/* Pinned bottom Reply composer matching Claude-style thread layout */}
-        <SessionReplyComposer
-          live={live}
-          busy={liveDraft !== null}
-          draft={composerDraft}
-          onSend={(prompt) => runDemoTurn(prompt)}
-          onStop={stopDemoTurn}
-        />
+        <div className="shrink-0 bg-background px-6 pt-2 pb-5">
+          <div className="mx-auto w-full max-w-[740px] border-t border-border/70" />
+        </div>
       </div>
 
       {inspectorOpen && (
