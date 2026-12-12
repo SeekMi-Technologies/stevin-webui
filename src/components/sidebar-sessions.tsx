@@ -42,6 +42,9 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { pathOf } from "@/lib/router"
+import { logoutGeneration } from "@/lib/auth-api"
+import { sessionsListPollInterval } from "@/lib/polling"
+import { readCachedSidebarSessions, writeCachedSidebarSessions } from "@/lib/sessions-cache"
 import {
   demoListSessions,
   fetchSessionMessages,
@@ -235,17 +238,29 @@ export function SidebarSessions({
   activeSessionId?: string
   navIconClass: string
 }) {
-  const { live, visible } = useSession()
+  const { me, live, visible } = useSession()
   const [open, setOpen] = React.useState(true)
   const [kindFilter, setKindFilter] = React.useState<KindFilter>("all")
   const [sortMode, setSortMode] = React.useState<SortMode>("activity")
   const canSee = visible("sessions")
+  const cached = React.useMemo(
+    () => (live && canSee ? readCachedSidebarSessions(me.user.id, logoutGeneration()) : undefined),
+    [live, canSee, me.user.id],
+  )
 
   const liveQuery = useQuery({
     queryKey: ["sessions", "sidebar"],
-    queryFn: () => fetchSessions(null, SIDEBAR_LIMIT),
+    queryFn: async () => {
+      const data = await fetchSessions(null, SIDEBAR_LIMIT)
+      writeCachedSidebarSessions(me.user.id, logoutGeneration(), data)
+      return data
+    },
     enabled: live && canSee,
+    initialData: cached,
+    initialDataUpdatedAt: cached ? 0 : undefined,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => !open || (q.state.error && !q.state.data) ? false : sessionsListPollInterval(q.state.data?.sessions),
   })
 
   const demoVersion = React.useSyncExternalStore(

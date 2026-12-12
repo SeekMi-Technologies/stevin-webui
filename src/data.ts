@@ -1,16 +1,8 @@
 import { tr } from "@/i18n"
 import type { Plans } from "@/lib/billing"
 import feishuLogo from "@/assets/providers/feishu.png"
-export type TaskStatus = "running" | "review" | "done" | "failed" | "queued" | "cancelled"
-
-export const STATUS_LABEL: Record<TaskStatus, string> = {
-  running: tr("进行中"),
-  review: tr("待审批"),
-  done: tr("已完成"),
-  failed: tr("失败"),
-  queued: tr("排队中"),
-  cancelled: tr("已取消"),
-}
+import { ROLE_LABEL, ROLES, STATUS_LABEL, type Role, type TaskStatus } from "@/lib/domain-labels"
+export { ROLE_LABEL, ROLES, STATUS_LABEL, type Role, type TaskStatus }
 
 export type Task = {
   // A demo row's number, or core's task id.
@@ -389,10 +381,6 @@ export const skills: DemoSkill[] = [
   { id: "budget-variance", name: "budget-variance", title: tr("预算差异检查"), on: false, perms: 1, refs: 2, what: tr("检查部门预算与实际支出的差异并标记异常。"), access: [tr("读取云文档")], section: "others", owner: "jiaqi.wang@seekmi.ai" },
   { id: "customer-voice", name: "customer-voice", title: tr("客户声音"), on: true, perms: 1, refs: 3, what: tr("汇总客服对话中的重复问题与客户建议。"), access: [tr("回顾未读消息")], section: "others", owner: "tom.lee@seekmi.ai" },
 ]
-
-export type Role = "owner" | "admin" | "member" | "viewer"
-export const ROLES: Role[] = ["owner", "admin", "member", "viewer"]
-export const ROLE_LABEL: Record<Role, string> = { owner: tr("所有者"), admin: tr("管理员"), member: tr("成员|角色"), viewer: tr("访客") }
 
 export const people: { name: string; email: string; dept: string; role: Role; account: "active" | "disabled" | "none" | "invited"; ids: number; channels?: { id: string; account: string }[] }[] = [
   { name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", dept: tr("管理层"), role: "owner", account: "active", ids: 2 },

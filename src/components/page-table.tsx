@@ -825,9 +825,9 @@ export function PageEmpty({ title, description, children, className }: {
 
 // A list or a detail page that could not be read: the empty state's shape, saying what went wrong
 // in plain words, with the way to try again.
-export function LoadError({ title, error, retry }: { title: string; error: unknown; retry?: () => void }) {
+export function LoadError({ title, description, error, retry }: { title: string; description?: string; error: unknown; retry?: () => void }) {
   return (
-    <PageEmpty title={title} description={errorText(error)}>
+    <PageEmpty title={title} description={description ?? errorText(error)}>
       {retry && <Button variant="secondary" onClick={retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>}
     </PageEmpty>
   )
@@ -925,11 +925,19 @@ export function pageItems(page: number, pages: number, go: (n: number) => void) 
   return shown.flatMap((n, i) => [...(i && n - shown[i - 1] > 1 ? ["gap" as const] : []), { n, active: n === page, go: () => go(n) }])
 }
 
-export function TablePager({ paged }: { paged: Paged }) {
-  if (paged.pages < 2) return null
+export function TablePager({ paged, searching = false }: { paged: Paged; searching?: boolean }) {
   const { page, pages } = paged
+  const label = searching
+    ? tr("这一页有 {0} 条匹配", [paged.rows.length])
+    : tr("第 {0} 页，共 {1} 条", [page, paged.total])
+  if (pages < 2) {
+    if (searching && paged.rows.length > 0) {
+      return <p className="text-xs text-muted-foreground tabular-nums">{label}</p>
+    }
+    return null
+  }
   const items = pageItems(page, pages, paged.setPage)
-  return <PagerBar label={tr("第 {0} 页，共 {1} 条", [page, paged.total])} pages={items}
+  return <PagerBar label={label} pages={items}
     previous={page > 1 ? () => paged.setPage(page - 1) : undefined} next={page < pages ? () => paged.setPage(page + 1) : undefined} />
 }
 
