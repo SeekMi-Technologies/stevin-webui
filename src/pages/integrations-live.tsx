@@ -11,7 +11,7 @@ import { toast } from "@/lib/toast"
 import { CustomizeAdd } from "@/components/customize-add"
 import { LiveCustomMcpDialog, ToolReview } from "@/pages/mcps-live"
 import { scrollToAvailableWhenReady } from "@/components/customize"
-import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -29,7 +29,7 @@ import { navigate, urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
 import { integrationPollInterval } from "@/lib/polling"
-import { authorizationOf, canManageConnection, connectRedirect, installedAppLabel, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
+import { authorizationOf, canManageConnection, connectRedirect, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
 import { mcpState } from "@/lib/mcps"
 import { useSession, warm } from "@/session"
 import slackLogo from "@/assets/providers/slack.png"
@@ -155,7 +155,7 @@ const FIELD: Record<string, { label: string; placeholder?: string; secret?: bool
   pkg_allow_names: { label: tr("无需审批即可安装的包"), placeholder: tr("pandas、openpyxl、tabulate —— 只写包名；留空则每次安装都需要审批") },
 }
 const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.includes("secret") }
-const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
+const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码"), installation_id: tr("安装 ID"), repo_count: tr("仓库数") }
 const BUILTIN_ICON: Record<string, LucideIcon> = { code_exec: Code, code_packages: Package, stevin_tools: Globe }
 const logoFallback = (p: Provider) => {
   const Icon = BUILTIN_ICON[p.id]
@@ -383,7 +383,10 @@ function LiveIntegration({ id }: { id: string }) {
       {p.connected && !p.form && <><DropdownMenuItem disabled={!write} onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ provider: p, restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
       <DropdownMenuItem variant="destructive" disabled={!write} onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
     </>}
-    {canForget && <DropdownMenuItem variant="destructive" disabled={post.isPending} onSelect={() => setForgetting(true)}><Trash2 />{tr("忘记安装")}</DropdownMenuItem>}
+    {canForget && <>
+      {canShowDisconnect && <DropdownMenuSeparator />}
+      <DropdownMenuItem variant="destructive" disabled={post.isPending} onSelect={() => setForgetting(true)}><Trash2 />{tr("忘记安装")}</DropdownMenuItem>
+    </>}
   </> : null
   const formFields = p.id === "feishu" || p.id === "lark"
     ? ["App ID", "App Secret"]
@@ -401,6 +404,8 @@ function LiveIntegration({ id }: { id: string }) {
   const hasCapabilities = p.connected && p.permissions !== null
   const hasPermissions = hasCapabilities || hasTools || !!p.mcp
   const pane = tab === "permissions" && hasPermissions ? "permissions" : "overview"
+
+  const standaloneManagedTools = !!p.mcp && !hasCapabilities && !hasTools
 
   return (
     <div className="flex flex-col gap-8">
@@ -425,32 +430,86 @@ function LiveIntegration({ id }: { id: string }) {
       <TabPane active={pane === "permissions"}>
         {hasCapabilities && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
         {hasTools && <Section title={tr("工具")} hint={tools.data ? tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length]) : undefined}><Tools p={p} write={can("tools:write")} /></Section>}
-        {p.mcp && <Section title={managedToolsTitle}>
+        {p.mcp && (standaloneManagedTools ? (
           <ToolReview m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
             managedReviewPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}/tools`}
             onSaved={() => Promise.all([refresh(), queries.invalidateQueries({ queryKey: ["mcps"] })])} />
-        </Section>}
+        ) : (
+          <Section title={managedToolsTitle} hint={p.mcp.installed ? tr("已启用 {0} / {1}", [p.mcp.enabled_count, p.mcp.tools.length]) : undefined}>
+            <ToolReview m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
+              managedReviewPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}/tools`}
+              onSaved={() => Promise.all([refresh(), queries.invalidateQueries({ queryKey: ["mcps"] })])} />
+          </Section>
+        ))}
       </TabPane>
       <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
         <Facts>
           <Prop label={tr("开发者")}>{["slack", "feishu", "lark", "whatsapp"].includes(p.id)
             ? <Meta className="flex-nowrap whitespace-nowrap text-sm text-foreground"><span>Stevin</span><span className="text-muted-foreground">{tr("内置集成")}</span></Meta>
             : "Stevin"}</Prop>
-          {kindOf(p) && <Prop label={tr("类型")}><FactTag className="w-fit">{kindOf(p)}</FactTag></Prop>}
-          {!installApp && <Prop label={tr("授权")}>{authorization.label}</Prop>}
+          {kindOf(p) && <Prop label={tr("类型")}>{kindOf(p)}</Prop>}
+          <Prop label={tr("授权")}>{installApp ? tr("工作区应用安装") : authorization.label}</Prop>
           {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}</button></Prop>}
+          {!hasTools && p.mcp?.installed && <Prop label={tr("工具")}><button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("已启用 {0} / {1}", [p.mcp.enabled_count, p.mcp.tools.length])}</button></Prop>}
         </Facts>
       }>
         <PluginDescription id={p.id} description={p.description} />
-        {installApp && p.connected && <InfoPanel section={tr("连接信息")} tone="ok" title={installedAppLabel(p.info)}
-          body={p.id === "github" ? p.info.account_type === "User"
-            ? tr("由 GitHub 账号所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")
-            : tr("由 GitHub 组织所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")
-            : undefined} />}
-        {p.mcp?.installed && <InfoPanel section={managedToolsTitle} title={mcpState(p.mcp.status, p.mcp.connected).label}
-          body={<><span className="block">{tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count])}</span>
-            {p.mcp.detail && <span className="block">{p.mcp.detail}</span>}</>}
-          actions={<Button size="sm" variant="outline" onClick={() => setTab("permissions")}>{tr("工具")}</Button>} />}
+        {p.mcp?.installed && (() => {
+          const ms = mcpState(p.mcp.status, p.mcp.connected)
+          const pendingReviewCount = Math.max(0, p.mcp.tools.length - p.mcp.reviewed_count)
+          if (ms.tone === "ok" && pendingReviewCount === 0) return null
+          const panelTone = ms.tone === "bad" ? "bad" : ms.tone === "warn" || pendingReviewCount > 0 ? "warn" : "info"
+          const panelTitle = ms.tone === "bad"
+            ? ms.label
+            : pendingReviewCount > 0
+              ? tr("有 {0} 个工具待审核", [pendingReviewCount])
+              : ms.label
+          const panelBody = ms.tone === "bad"
+            ? (p.mcp.detail || tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count]))
+            : pendingReviewCount > 0
+              ? tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count])
+              : (p.mcp.detail || tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count]))
+          return (
+            <InfoPanel tone={panelTone} title={panelTitle}
+              body={panelBody}
+              actions={<Button size="sm" variant="outline" onClick={() => setTab("permissions")}>
+                {pendingReviewCount > 0 ? tr("去审核工具") : tr("管理工具")}
+              </Button>} />
+          )
+        })()}
+        {installApp && p.connected && <ConnectionInfo name={p.info.account || p.title} status={s} actions={headMoreItems ? <HeadMore>{headMoreItems}</HeadMore> : undefined} hasRows>
+          {p.id === "github" && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
+            <span className="text-muted-foreground">{tr("安装主体")}</span>
+            <span className="min-w-0">{p.info.account_type === "User" ? tr("GitHub 账号") : tr("GitHub 组织")}</span>
+          </PanelRow>}
+          {p.id === "github" && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
+            <span className="text-muted-foreground">{tr("授权方式")}</span>
+            <span className="min-w-0">{p.info.account_type === "User"
+              ? tr("由 GitHub 账号所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")
+              : tr("由 GitHub 组织所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")}</span>
+          </PanelRow>}
+          {p.mcp?.installed && p.mcp.tools.length > 0 && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
+            <span className="text-muted-foreground">{tr("工具")}</span>
+            <div className="flex min-w-0 flex-col items-start gap-1">
+              <MeasuredClamp clampClassName="line-clamp-2" after={(truncated) => truncated && <button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("显示全部 {0} 个", [p.mcp!.tools.length])}</button>}>
+                {p.mcp.tools.map((tool) => tool.label).join(LIST_SEPARATOR)}
+              </MeasuredClamp>
+            </div>
+          </PanelRow>}
+          {Object.entries(p.info).filter(([key, value]) => !!value && key !== "account" && key !== "account_type").map(([key, value]) => (
+            <PanelRow key={key} className={cn(CONNECTION_ROW, "items-start")}>
+              <span className="text-muted-foreground">{INFO_LABEL[key] ?? key}</span>
+              {key === "installation_id"
+                ? <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 break-all tabular-nums">{value}</span>
+                    <Button variant="ghost" size="icon-xs" className="shrink-0 -my-[2px]" aria-label={tr("复制")} onClick={async () => {
+                      try { await navigator.clipboard.writeText(value); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
+                    }}><Copy /></Button>
+                  </div>
+                : <span className="min-w-0 break-all">{value}</span>}
+            </PanelRow>
+          ))}
+        </ConnectionInfo>}
         {slack && !p.connected && (slackNotice || pending || (!write && !p.blocked_by)) && (
           <Section title={tr("连接状态")}>
             <div className="flex flex-col gap-3">
@@ -464,7 +523,7 @@ function LiveIntegration({ id }: { id: string }) {
             </div>
           </Section>
         )}
-        {!slack && <SessionBanner p={p} busy={connect.isPending} onNewLink={write && !installApp ? () => {
+        {!slack && <SessionBanner p={p} busy={connect.isPending} onNewLink={write ? () => {
           connect.mutate({ provider: p, restart: true })
         } : undefined} />}
         {!p.connected && !slack && <ConnectBlock p={p} blockedProviders={blockerList.data?.integrations} canConnect={canConnect} write={write} permissionReason={connectionPermissionReason} busy={connect.isPending} onConnect={(body) => {

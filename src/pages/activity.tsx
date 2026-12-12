@@ -497,7 +497,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             <>
               <ListToolbar loading={live && !feed.data}>
                 <ListIcons>
-                  <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索任务")} />
+                  <ListSearch value={tools.q} onChange={tools.setQ} label={live ? tr("搜索本页任务") : tr("搜索任务")} />
                   <ListFilterSort
                     sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
                     menus={taskMenus}

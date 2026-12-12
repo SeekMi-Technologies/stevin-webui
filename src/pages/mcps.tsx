@@ -366,7 +366,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       ) : (
       <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
-          <Prop label={tr("来源")}><FactTag className="w-fit">{installed ? m.source : tr("托管")}</FactTag></Prop>
+          <Prop label={tr("来源")}>{installed ? m.source : tr("托管")}</Prop>
           <Prop label={tr("授权")}>{authorization}</Prop>
           {moreInfo}
         </Facts>

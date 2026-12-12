@@ -68,6 +68,15 @@ function RecentActivitiesPreview({
 
   const loading = live && query.isPending
 
+  if (live && query.isError && !query.data) {
+    return (
+      <div role="status" className="mt-10 flex w-full max-w-[640px] flex-wrap items-center gap-2 border-t border-border/60 pt-4 text-sm text-muted-foreground">
+        {tr("无法加载最近活动")}
+        <Button size="sm" variant="outline" onClick={() => void query.refetch()}>{tr("重试")}</Button>
+      </div>
+    )
+  }
+
   return (
     <>
       <Collapsible open={expanded} onOpenChange={onToggleExpanded} className="mt-10 flex w-full max-w-[640px] flex-col gap-1 border-t border-border/60 pt-4 text-left">
@@ -273,9 +282,9 @@ export function NewChatPage() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
-              disabled={creation.isPending}
+              disabled={creation.isPending || (live && !mayCreate)}
               rows={2}
-              placeholder={tr("输入你想让 Stevin 帮忙处理的事…")}
+              placeholder={!live || mayCreate ? tr("输入你想让 Stevin 帮忙处理的事…") : tr("当前账号没有创建任务的权限。")}
               aria-label={tr("新建|对话")}
               className="block w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60"
             />

@@ -121,6 +121,10 @@ function AutomationRunsBoard({
   const queries = useQueryClient()
   const [urlAutoParam, setUrlAutoParam] = useUrlState("automation", "")
   const [urlOutcomeParam, setUrlOutcomeParam] = useUrlState("outcome", "")
+  const [urlWindow, setUrlWindow] = useUrlState("window", "all", ["all", "24h", "7d"] as const)
+  const [localWindow, setLocalWindow] = React.useState<"all" | "24h" | "7d">("all")
+  const runWindow = persistUrl ? urlWindow : localWindow
+  const setRunWindow = persistUrl ? setUrlWindow : setLocalWindow
   const [localAutos, setLocalAutos] = React.useState<string[]>([])
   const [localOutcomes, setLocalOutcomes] = React.useState<string[]>([])
 
@@ -142,6 +146,16 @@ function AutomationRunsBoard({
 
   const [nowMs, setNowMs] = React.useState(() => Date.now())
 
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const scopedRuns = React.useMemo(
+    () => showAutomation && selectedAutos.length > 0 ? runs.filter((item) => selectedAutos.includes(item.automationId)) : runs,
+    [runs, selectedAutos, showAutomation],
+  )
+  const cutoff = runWindow === "all" ? -Infinity : nowMs - (runWindow === "24h" ? 1 : 7) * 86_400_000
+
   const summary = React.useMemo(() => {
     const dayAgo = nowMs - 24 * 60 * 60 * 1000
     const weekAgo = nowMs - 7 * 24 * 60 * 60 * 1000
@@ -149,7 +163,7 @@ function AutomationRunsBoard({
     let fail24h = 0
     let ok7d = 0
     let fail7d = 0
-    for (const item of runs) {
+    for (const item of scopedRuns) {
       const countN = Math.max(1, item.row.n || 1)
       const isOk = OK_OUTCOMES.has(item.row.outcome)
       const isFail = item.row.outcome === "failed"
@@ -164,16 +178,16 @@ function AutomationRunsBoard({
       }
     }
     return { ok24h, fail24h, ok7d, fail7d }
-  }, [runs, nowMs])
+  }, [scopedRuns, nowMs])
 
   const filtered = React.useMemo(
     () =>
-      runs.filter((item) => {
-        if (showAutomation && selectedAutos.length > 0 && !selectedAutos.includes(item.automationId)) return false
+      scopedRuns.filter((item) => {
+        if (item.atMs < cutoff) return false
         if (selectedOutcomes.length > 0 && !selectedOutcomes.includes(item.row.outcome)) return false
         return true
       }),
-    [runs, showAutomation, selectedAutos, selectedOutcomes],
+    [scopedRuns, cutoff, selectedOutcomes],
   )
 
   const sortOptions = React.useMemo(
@@ -189,16 +203,17 @@ function AutomationRunsBoard({
     (item) => `${showAutomation ? `${item.automationTitle} ` : ""}${plain(item.row.what)} ${OUTCOME[item.row.outcome]?.label ?? item.row.outcome}`,
     sortOptions,
   )
-  const paged = usePaged(tools.rows, `${selectedAutos.join(",")}|${selectedOutcomes.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
+  const paged = usePaged(tools.rows, `${runWindow}|${selectedAutos.join(",")}|${selectedOutcomes.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
 
   const handleRefresh = () => {
     setNowMs(Date.now())
     onRefresh()
   }
 
-  const toggleOutcomePreset = (preset: string[]) => {
-    const same = preset.length === selectedOutcomes.length && preset.every((v) => selectedOutcomes.includes(v))
+  const toggleOutcomePreset = (preset: string[], period: "24h" | "7d") => {
+    const same = runWindow === period && preset.length === selectedOutcomes.length && preset.every((v) => selectedOutcomes.includes(v))
     setSelectedOutcomes(same ? [] : preset)
+    setRunWindow(same ? "all" : period)
   }
 
   const autoOptions = showAutomation
@@ -212,7 +227,7 @@ function AutomationRunsBoard({
     .map((o) => ({
       value: o,
       label: OUTCOME[o]?.label ?? o,
-      count: runs.filter((r) => r.row.outcome === o).length,
+      count: scopedRuns.filter((r) => r.atMs >= cutoff && r.row.outcome === o).length,
     }))
     .filter((o) => o.count > 0 || selectedOutcomes.includes(o.value))
 
@@ -225,17 +240,18 @@ function AutomationRunsBoard({
       {!isInitialLoading && runs.length > 0 && (
         <div className="grid grid-cols-2 divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70 bg-muted/25 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           {[
-            { label: tr("成功 · 24 小时"), value: summary.ok24h, kind: "ok" as const },
-            { label: tr("失败 · 24 小时"), value: summary.fail24h, kind: "fail" as const },
-            { label: tr("成功 · 7 天"), value: summary.ok7d, kind: "ok" as const },
-            { label: tr("失败 · 7 天"), value: summary.fail7d, kind: "fail" as const },
+            { label: tr("成功 · 24 小时"), value: summary.ok24h, period: "24h" as const, kind: "ok" as const },
+            { label: tr("失败 · 24 小时"), value: summary.fail24h, period: "24h" as const, kind: "fail" as const },
+            { label: tr("成功 · 7 天"), value: summary.ok7d, period: "7d" as const, kind: "ok" as const },
+            { label: tr("失败 · 7 天"), value: summary.fail7d, period: "7d" as const, kind: "fail" as const },
           ].map((stat) => {
-            const active = stat.kind === "fail" ? failPresetActive : okPresetActive
+            const active = stat.period === runWindow && (stat.kind === "fail" ? failPresetActive : okPresetActive)
             return (
               <button
                 key={stat.label}
                 type="button"
-                onClick={() => toggleOutcomePreset(stat.kind === "fail" ? ["failed"] : ["delivered", "silent"])}
+                aria-pressed={active}
+                onClick={() => toggleOutcomePreset(stat.kind === "fail" ? ["failed"] : ["delivered", "silent"], stat.period)}
                 className={cn(
                   "flex flex-col items-start px-4 py-3 text-left transition-colors hover:bg-muted/50",
                   active && "bg-muted/70",
@@ -281,7 +297,16 @@ function AutomationRunsBoard({
               }]
             : []),
         ]
+        const chips = filterChips(runMenus)
+        if (runWindow !== "all") {
+          chips.push({
+            key: "window",
+            label: runWindow === "24h" ? tr("过去 24 小时") : tr("过去 7 天"),
+            onClear: () => setRunWindow("all"),
+          })
+        }
         const clearRunFilters = () => {
+          setRunWindow("all")
           setSelectedAutos([])
           setSelectedOutcomes([])
         }
@@ -307,7 +332,7 @@ function AutomationRunsBoard({
                 <RotateCw className={cn("size-4", isRefreshing && "animate-spin")} />
               </Button>
             </ListToolbar>
-            <ActiveFilters items={filterChips(runMenus)} onClearAll={clearRunFilters} />
+            <ActiveFilters items={chips} onClearAll={clearRunFilters} />
           </>
         )
       })()}
@@ -321,7 +346,7 @@ function AutomationRunsBoard({
           <TableHeader>
             <TableRow>
               <TableHead className={RUN_FIT}>{tr("结果")}</TableHead>
-              {showAutomation && <TableHead className="w-[24%] max-w-[220px]">{tr("自动化")}</TableHead>}
+              {showAutomation && <TableHead className="w-[24%] max-w-[220px] max-sm:hidden">{tr("自动化")}</TableHead>}
               <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
               <TableHead className={RUN_REST}>{tr("摘要")}</TableHead>
               <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
@@ -337,23 +362,26 @@ function AutomationRunsBoard({
                 : showAutomation
                   ? () => openDetail("automations", item.automationId)
                   : undefined
+              const automationLink = showAutomation && (
+                <a
+                  href={`/automations/${item.automationId}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                  }}
+                  className="block truncate font-medium text-foreground underline-offset-2 hover:underline"
+                  title={item.automationTitle}
+                >
+                  {item.automationTitle}
+                </a>
+              )
               const cells = (
                 <>
                   <TableCell className={RUN_FIT}>
                     <StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge>
                   </TableCell>
                   {showAutomation && (
-                    <TableCell className="max-w-[220px]">
-                      <a
-                        href={`/automations/${item.automationId}`}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                        }}
-                        className="block truncate font-medium text-foreground underline-offset-2 hover:underline"
-                        title={item.automationTitle}
-                      >
-                        {item.automationTitle}
-                      </a>
+                    <TableCell className="max-w-[220px] max-sm:hidden">
+                      {automationLink}
                     </TableCell>
                   )}
                   <TableCell
@@ -363,7 +391,8 @@ function AutomationRunsBoard({
                     {whenExact(r.at)}
                   </TableCell>
                   <TableCell className={cn(RUN_REST, "text-muted-foreground!")} title={what}>
-                    <span className="block truncate">{what || "—"}</span>
+                    {showAutomation && <div className="sm:hidden">{automationLink}</div>}
+                    <span className="block truncate max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:break-words max-sm:text-xs">{what || "—"}</span>
                     <When value={r.at} exact className="block truncate text-xs tabular-nums sm:hidden" />
                   </TableCell>
                   <TableCell className="py-0!">
@@ -450,28 +479,52 @@ function LiveAutomationRuns() {
 
   const isInitialLoading = !list.data || (items.length > 0 && eventQueries.every((q) => q.isPending && !q.data))
   const isRefreshing = list.isFetching || eventQueries.some((q) => q.isFetching)
+  const failedQueries = eventQueries.filter((q) => q.isError)
+  const missing = eventQueries.filter((q) => q.isError && !q.data)
+
+  if (items.length > 0 && missing.length === items.length) {
+    return (
+      <LoadError
+        title={tr("运行记录加载失败")}
+        error={missing[0].error}
+        retry={() => failedQueries.forEach((q) => void q.refetch())}
+      />
+    )
+  }
 
   return (
-    <AutomationRunsBoard
-      runs={allRuns}
-      automations={items}
-      showAutomation
-      persistUrl
-      canWrite={write}
-      isInitialLoading={isInitialLoading}
-      isRefreshing={isRefreshing}
-      onRefresh={() => {
-        void list.refetch()
-        eventQueries.forEach((q) => void q.refetch())
-      }}
-      empty={
-        items.length === 0 ? (
-          <PageEmpty title={tr("还没有自动化")} description={tr("创建自动化后，所有执行记录都会汇总显示在这里。")}>
-            {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
-          </PageEmpty>
-        ) : undefined
-      }
-    />
+    <div className="flex flex-col gap-3">
+      {failedQueries.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm text-muted-foreground">
+          {failedQueries.length === 1
+            ? tr("未能加载此自动化的运行记录，统计可能不完整。")
+            : tr("未能加载 {0} 个自动化的运行记录，统计可能不完整。", [failedQueries.length])}
+          <Button size="sm" variant="outline" onClick={() => failedQueries.forEach((q) => void q.refetch())}>
+            {tr("重试")}
+          </Button>
+        </div>
+      )}
+      <AutomationRunsBoard
+        runs={allRuns}
+        automations={items}
+        showAutomation
+        persistUrl
+        canWrite={write}
+        isInitialLoading={isInitialLoading}
+        isRefreshing={isRefreshing}
+        onRefresh={() => {
+          void list.refetch()
+          eventQueries.forEach((q) => void q.refetch())
+        }}
+        empty={
+          items.length === 0 ? (
+            <PageEmpty title={tr("还没有自动化")} description={tr("创建自动化后，所有执行记录都会汇总显示在这里。")}>
+              {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
+            </PageEmpty>
+          ) : undefined
+        }
+      />
+    </div>
   )
 }
 

@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/status"
-import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, Meta, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, Meta, openDetail, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { integrations as seed, mcpCatalog, mcpInstalled, type Integration } from "@/data"
 import { lang, tr } from "@/i18n"
@@ -264,7 +264,7 @@ function IntegrationDetail({ i, onConnect, onConnected, onDisconnect }: { i: Int
           <Prop label={tr("开发者")}>{["slack", "feishu", "lark", "whatsapp"].includes(i.id)
             ? <Meta className="flex-nowrap whitespace-nowrap text-sm text-foreground"><span>Stevin</span><span className="text-muted-foreground">{tr("内置集成")}</span></Meta>
             : "Stevin"}</Prop>
-          <Prop label={tr("类型")}><FactTag className="w-fit">{type}</FactTag></Prop>
+          <Prop label={tr("类型")}>{type}</Prop>
           <Prop label={tr("授权")}>{authorization.label}</Prop>
         </Facts>
       }>

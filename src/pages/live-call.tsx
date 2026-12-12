@@ -1111,6 +1111,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
             variant={activeView === "transcript" ? "secondary" : "ghost"}
             size="sm"
             aria-pressed={activeView === "transcript"}
+            aria-label={tr("逐字稿")}
             onClick={() => setView(activeView === "transcript" ? "voice" : "transcript")}
             className={cn(
               "h-8 gap-1.5",
