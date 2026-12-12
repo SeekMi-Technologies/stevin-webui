@@ -105,7 +105,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const section = routeSection ?? "account"
   const [q, setQ] = React.useState("")
   const searchInput = React.useRef<HTMLInputElement>(null)
-  const tabsStrip = React.useRef<HTMLDivElement>(null)
+  const [tabsNode, setTabsNode] = React.useState<HTMLDivElement | null>(null)
   const [canScrollTabsRight, setCanScrollTabsRight] = React.useState(false)
   const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
@@ -148,27 +148,31 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const canShowSection = shown(current)
   const loadingSection = live && section === "models" && account.isPending
 
-  const updateTabsOverflow = React.useCallback(() => {
-    const el = tabsStrip.current
+  const updateTabsOverflow = React.useCallback((el: HTMLDivElement | null = tabsNode) => {
     if (!el) return
     setCanScrollTabsRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 4)
-  }, [])
+  }, [tabsNode])
 
   React.useEffect(() => {
-    if (!open) return
-    const el = tabsStrip.current
-    if (!el) return
-    updateTabsOverflow()
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateTabsOverflow)
-    observer?.observe(el)
-    return () => observer?.disconnect()
-  }, [open, q, groups.length, updateTabsOverflow])
+    if (!open || !tabsNode) return
+    const check = () => updateTabsOverflow(tabsNode)
+    check()
+    const raf = window.requestAnimationFrame(check)
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check)
+    observer?.observe(tabsNode)
+    window.addEventListener("resize", check)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      observer?.disconnect()
+      window.removeEventListener("resize", check)
+    }
+  }, [open, tabsNode, q, groups.length, updateTabsOverflow])
 
   React.useEffect(() => {
-    if (!open) return
-    const activeTab = tabsStrip.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!open || !tabsNode) return
+    const activeTab = tabsNode.querySelector<HTMLElement>('[aria-current="page"]')
     activeTab?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })
-  }, [open, section])
+  }, [open, tabsNode, section])
 
   return (
     <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => { setDirty(false); closeSettings() } }}>
@@ -180,23 +184,23 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         onOpenAutoFocus={(e) => { opener.current = document.activeElement as HTMLElement | null; e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
         className={cn("flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
-        <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5 max-lg:h-auto max-lg:border-b-0 max-lg:px-4 max-lg:pt-3.5 max-lg:pb-1">
+        <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5 max-lg:h-auto max-lg:border-b-0 max-lg:px-4 max-lg:pt-3 max-lg:pb-1">
           <DialogTitle className="text-base font-semibold max-lg:text-lg">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon-sm" className={SETTING_ICON_BUTTON} aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
         <div className="flex min-h-0 flex-1 max-lg:flex-col">
           {/* Desktop: left sidebar; tablet & phone: full-width search + horizontal pill tabs. */}
-          <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2.5 border-r p-2.5 lg:w-52 max-lg:gap-2.5 max-lg:border-r-0 max-lg:border-b max-lg:px-4 max-lg:pt-2 max-lg:pb-3">
-            <InputGroup className="h-7 rounded-lg border-transparent bg-secondary has-[[data-slot=input-group-control]:focus-visible]:border-info-border has-[[data-slot=input-group-control]:focus-visible]:bg-background has-[[data-slot=input-group-control]:focus-visible]:ring-0 max-lg:h-9 max-lg:rounded-xl">
+          <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2.5 border-r p-2.5 lg:w-52 max-lg:gap-2 max-lg:border-r-0 max-lg:border-b max-lg:px-4 max-lg:pt-1.5 max-lg:pb-2.5">
+            <InputGroup className="h-7 rounded-lg border-transparent bg-secondary has-[[data-slot=input-group-control]:focus-visible]:border-info-border has-[[data-slot=input-group-control]:focus-visible]:bg-background has-[[data-slot=input-group-control]:focus-visible]:ring-0 max-lg:h-8">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} className="text-sm leading-5" />
               {q && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("清除搜索")} onClick={() => { setQ(""); searchInput.current?.focus() }}><X /></InputGroupButton></InputGroupAddon>}
             </InputGroup>
             <div className="relative min-w-0">
               <div
-                ref={tabsStrip}
-                onScroll={updateTabsOverflow}
+                ref={setTabsNode}
+                onScroll={(e) => updateTabsOverflow(e.currentTarget)}
                 className="flex flex-col gap-1.5 max-lg:flex-row max-lg:flex-nowrap max-lg:items-center max-lg:gap-1 max-lg:overflow-x-auto max-lg:pr-8 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden"
               >
                 {groups.map((g, i) => (
@@ -218,14 +222,14 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                 {!groups.length && <NoMatch className="pt-8 max-lg:py-1 max-lg:text-xs">{tr("没有与「{0}」匹配的设置", [q.trim()])}</NoMatch>}
               </div>
               {canScrollTabsRight && (
-                <div className="pointer-events-none absolute inset-y-0 right-0 hidden items-center bg-gradient-to-l from-background via-background/90 to-transparent pl-5 max-lg:flex">
+                <div className="pointer-events-none absolute inset-y-0 right-0 hidden items-center bg-gradient-to-l from-popover via-popover/95 to-transparent pl-5 max-lg:flex">
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
                     aria-label={tr("向右滚动标签")}
-                    className={cn(SETTING_ICON_BUTTON, "pointer-events-auto size-7 rounded-full")}
-                    onClick={() => tabsStrip.current?.scrollBy({ left: 180, behavior: "smooth" })}
+                    className={cn(SETTING_ICON_BUTTON, "pointer-events-auto size-7 rounded-lg")}
+                    onClick={() => tabsNode?.scrollBy({ left: 180, behavior: "smooth" })}
                   >
                     <ChevronRight className="size-4" />
                   </Button>
