@@ -2215,6 +2215,7 @@ export const en: Record<string, string> = {
   "你没有权限访问此内容。": "You don’t have permission to view this.",
   "网络仍未连接": "Still offline",
   "页面加载失败": "Failed to load page",
+  "检测到新版本，请刷新页面后重试。": "A newer version is available. Refresh the page to continue.",
   "网络恢复后页面将自动刷新。": "This page will reconnect automatically once you’re back online.",
   "当前显示的是断网前的缓存内容，可能并非最新，暂无法保存修改。联网后自动恢复，后台任务不受影响。": "Showing cached data from before you went offline. Changes cannot be saved until you reconnect. Background tasks keep running.",
   "切换工作区": "Switch workspace",

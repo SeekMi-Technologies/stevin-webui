@@ -825,9 +825,9 @@ export function PageEmpty({ title, description, children, className }: {
 
 // A list or a detail page that could not be read: the empty state's shape, saying what went wrong
 // in plain words, with the way to try again.
-export function LoadError({ title, error, retry }: { title: string; error: unknown; retry?: () => void }) {
+export function LoadError({ title, description, error, retry }: { title: string; description?: string; error: unknown; retry?: () => void }) {
   return (
-    <PageEmpty title={title} description={errorText(error)}>
+    <PageEmpty title={title} description={description ?? errorText(error)}>
       {retry && <Button variant="secondary" onClick={retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>}
     </PageEmpty>
   )
