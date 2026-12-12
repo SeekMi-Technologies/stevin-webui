@@ -590,18 +590,23 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       <>
       {/* The same parts as the live page: 概况 is what it does, when, and how it has gone;
           运行记录 is every run. */}
-      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]} />
+      <DetailTabs
+        className="-mt-3 -mb-2"
+        value={tab}
+        onValueChange={setTab}
+        label={tr("自动化")}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]}
+        end={tab === "runs" ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className="text-xs text-muted-foreground tabular-nums max-sm:hidden">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length.toLocaleString()]) : tr("尚无运行记录")}</span>
+            {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
+              options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
+            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" />
+          </div>
+        ) : undefined}
+      />
       {tab === "runs" ? (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground tabular-nums">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length.toLocaleString()]) : tr("尚无运行记录")}</span>
-            <span className="ml-auto flex items-center gap-2">
-              {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
-                options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
-              <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" />
-            </span>
-          </div>
           {runs.length === 0 ? <InlineEmpty>{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</InlineEmpty>
             : listed.length === 0 ? <InlineEmpty>{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</InlineEmpty> : <>
               <ListTable bare className={RUN_TABLE}>
