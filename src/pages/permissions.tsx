@@ -122,6 +122,8 @@ function liveModel(view: PermissionsView): Model {
 // beside a name it folded to three). The rows are grids and the role names stay under the top bar.
 const PHONE_TABLE = "max-sm:block max-sm:[&_thead]:block max-sm:[&_thead]:bg-background max-sm:[&_tbody:not([hidden])]:block max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:grid-cols-4 max-sm:[&_tr]:items-center max-sm:[&_td:first-child]:col-span-4 max-sm:[&_td]:whitespace-nowrap"
 
+const UNSAVED_DOT = "size-1.5 shrink-0 rounded-full bg-info-border"
+
 function GroupRows({ g, rows, open, onToggle, unsaved, linked, dirtyRoles, hover, onHover, onChange, last, model, requiresOf, dependentsOf }: {
   g: Group
   last: boolean
@@ -146,7 +148,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, linked, dirtyRoles, hover
     <span
       aria-hidden="true"
       title={isLinked ? tr("依赖联动修改（未保存）") : tr("未保存的改动")}
-      className="absolute top-1/2 -right-3.5 size-2 -translate-y-1/2 rounded-full bg-info-border ring-2 ring-background"
+      className={cn("absolute top-1/2 -right-3 -translate-y-1/2", UNSAVED_DOT)}
     />
   )
   return (
@@ -216,7 +218,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, linked, dirtyRoles, hover
                         <span
                           aria-hidden="true"
                           title={linked(row, r) ? tr("依赖联动修改（未保存）") : tr("未保存的改动")}
-                          className="absolute top-1/2 -right-4.5 size-2 -translate-y-1/2 rounded-full bg-info-border ring-2 ring-background max-sm:top-0 max-sm:-right-1 max-sm:translate-y-0"
+                          className={cn("absolute top-1/2 -right-4.5 -translate-y-1/2 max-sm:top-0 max-sm:-right-0.5 max-sm:translate-y-0", UNSAVED_DOT)}
                         />
                       )}
                     </span>
@@ -577,7 +579,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
                   <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground max-sm:hidden" />}{ROLE_LABEL[r]}</span>
                   {/* Who holds the role (on a phone, how many); a blue dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
-                    {dirtyRoles.includes(r) && <span aria-hidden="true" className="size-2 rounded-full bg-info-border" />}<span className="max-sm:hidden">{tr("{0} 人", [headcount.byRole[r] ?? 0])}</span><span className="sm:hidden">{headcount.byRole[r] ?? 0}</span>
+                    {dirtyRoles.includes(r) && <span aria-hidden="true" className={UNSAVED_DOT} />}<span className="max-sm:hidden">{tr("{0} 人", [headcount.byRole[r] ?? 0])}</span><span className="sm:hidden">{headcount.byRole[r] ?? 0}</span>
                   </span>
                 </TableHead>
               ))}
@@ -611,7 +613,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       {(!onlyCustom || dirty) && (
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
           {!onlyCustom && <span className="inline-flex items-center gap-2"><Lock aria-hidden="true" className="size-4" />{tr("所有者始终拥有全部权限")}</span>}
-          {dirty && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full bg-info-border" />{tr("未保存的改动")}</span>}
+          {dirty && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className={UNSAVED_DOT} />{tr("未保存的改动")}</span>}
         </p>
       )}
 
@@ -622,7 +624,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
           <div className="min-w-0 flex-1">
             {dirty ? (
               <>
-                <div className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-2 rounded-full bg-info-border" />{tr("{0} 处未保存", [unsavedCells.length])}</div>
+                <div className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className={UNSAVED_DOT} />{tr("{0} 处未保存", [unsavedCells.length])}</div>
                 <div className="truncate text-xs text-muted-foreground">{dirtyRoles.map((r) => ROLE_LABEL[r]).join("、")} · {tr("影响 {0} 人", [affected])}</div>
               </>
             ) : (
