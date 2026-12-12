@@ -576,7 +576,13 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               <TableHead className="h-auto w-[40%] py-2 max-sm:hidden"><span className="sr-only">{tr("权限")}</span></TableHead>
               {ROLES.map((r) => (
                 <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle max-sm:text-[11px]", (dirtyRoles.includes(r) || hover === r) && "bg-[image:linear-gradient(var(--muted),var(--muted))]")}>
-                  <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground max-sm:hidden" />}{ROLE_LABEL[r]}</span>
+                  {r === "owner" ? (
+                    <IconTip label={tr("所有者始终拥有全部权限")}>
+                      <span className="inline-flex cursor-default items-center gap-1"><Lock aria-hidden="true" className="size-3.5 text-muted-foreground max-sm:hidden" />{ROLE_LABEL[r]}</span>
+                    </IconTip>
+                  ) : (
+                    <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}</span>
+                  )}
                   {/* Who holds the role (on a phone, how many); a blue dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
                     {dirtyRoles.includes(r) && <span aria-hidden="true" className={UNSAVED_DOT} />}<span className="max-sm:hidden">{tr("{0} 人", [headcount.byRole[r] ?? 0])}</span><span className="sm:hidden">{headcount.byRole[r] ?? 0}</span>
@@ -606,15 +612,6 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
           </NoMatch>
         )}
       </div>
-      )}
-
-      {/* The legend: the locked column, and the unsaved dot while there is one. 已修改 lists only
-          what differs from the defaults, so the owner's line is not said there. */}
-      {(!onlyCustom || dirty) && (
-        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
-          {!onlyCustom && <span className="inline-flex items-center gap-2"><Lock aria-hidden="true" className="size-4" />{tr("所有者始终拥有全部权限")}</span>}
-          {dirty && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className={UNSAVED_DOT} />{tr("未保存的改动")}</span>}
-        </p>
       )}
 
       {/* The save bar: floats at the foot while there are unsaved cells, as the sheet's footer.
