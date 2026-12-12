@@ -177,7 +177,7 @@ function TaskSkeleton({ wholeBody = false }: { wholeBody?: boolean }) {
 function ServerPager({ index, pages, unread, go, visibleRows, pageRuns, total, searching, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; visibleRows: number; pageRuns: number; total?: number; searching: boolean; previous?: () => void; next?: () => void }) {
   const label = activityPagerLabel({ page: index + 1, visibleRows, pageRuns, totalRuns: total, searching }, tr)
   if (!previous && !next) {
-    if ((searching && visibleRows > 0) || pageRuns > visibleRows) {
+    if (searching && visibleRows > 0) {
       return <p className="text-xs text-muted-foreground tabular-nums">{label}</p>
     }
     return null
