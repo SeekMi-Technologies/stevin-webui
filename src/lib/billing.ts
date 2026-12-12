@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { api } from "@/lib/api"
 import { checkoutSessionId } from "@/lib/billing-return"
+import type { PlanTier } from "@/lib/plan-details"
 import { useSession } from "@/session"
 import { tr } from "@/i18n"
 
@@ -31,7 +32,7 @@ export type Plans = {
   manageable: boolean
   scheduled_plan?: string | null
   scheduled_effective_at?: string | null
-  plans: { name: string; credits_h: string; state: "current" | "upgrade" | "downgrade" | "other"; action: "" | "checkout" | "portal" }[]
+  plans: PlanTier[]
 }
 
 // The current period's usage, shared by the settings dialog and the user menu's bar.
