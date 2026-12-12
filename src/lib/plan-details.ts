@@ -1,5 +1,5 @@
 // Lightweight presentation metadata for workspace subscription tiers.
-// Tiers currently differ mainly by monthly credit quota; backend `price_h`
+// Official list prices match https://stevinhq.com/pricing; backend `price_h`
 // and `tagline` fields are honored automatically when core provides them.
 
 export type PlanTier = {
@@ -15,7 +15,15 @@ export type PlanPresentation = {
   key: string
   isFree: boolean
   tagline: string
+  priceAmount: string | null
+  pricePeriod: string | null
   priceLabel: string | null
+}
+
+const TIER_PRICE: Record<string, string> = {
+  free: "$0",
+  pro: "$20",
+  max: "$100",
 }
 
 const TIER_TAGLINE: Record<string, string> = {
@@ -35,7 +43,10 @@ export function describePlan(
   const key = plan.name.trim().toLowerCase()
   const isFree = key === "free"
   const rawPrice = plan.price_h?.trim()
-  const priceLabel = rawPrice ? rawPrice : isFree ? translate("免费") : null
+  const defaultAmount = TIER_PRICE[key] ?? null
+  const priceAmount = rawPrice ? null : defaultAmount
+  const pricePeriod = rawPrice ? null : defaultAmount ? translate("/ 月") : null
+  const priceLabel = rawPrice || (defaultAmount ? `${defaultAmount} ${translate("/ 月")}` : null)
   const rawTagline = plan.tagline?.trim()
   const fallback = TIER_TAGLINE[key]
   const tagline = rawTagline || (fallback ? translate(fallback) : "")
@@ -44,6 +55,8 @@ export function describePlan(
     key,
     isFree,
     tagline,
+    priceAmount,
+    pricePeriod,
     priceLabel,
   }
 }

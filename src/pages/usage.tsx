@@ -382,11 +382,15 @@ function PlanCards({ plans, onPick, disabled }: { plans: PlanTier[]; onPick?: (p
         return (
           <Panel key={p.name} className={cn(USAGE_CARD, "flex h-full flex-col gap-1.5", isCurrent && "border-info-border/60")}>
             <PanelHead>{planLabel(p.name)}{isCurrent && <Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge>}</PanelHead>
-            <div className="flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-base font-semibold text-foreground">{p.credits_h}</span>
-              <span className="text-xs text-muted-foreground">{tr("额度 / 月")}</span>
-              {meta.priceLabel && <span className="ml-auto text-xs text-muted-foreground">{meta.priceLabel}</span>}
-            </div>
+            {meta.priceAmount ? (
+              <div className="flex items-baseline gap-1 tabular-nums">
+                <span className="text-lg font-semibold text-foreground">{meta.priceAmount}</span>
+                {meta.pricePeriod && <span className="text-xs text-muted-foreground">{meta.pricePeriod}</span>}
+              </div>
+            ) : meta.priceLabel ? (
+              <div className="text-base font-semibold text-foreground tabular-nums">{meta.priceLabel}</div>
+            ) : null}
+            <p className="text-xs font-medium text-foreground/85 tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</p>
             {meta.tagline && <p className="text-xs text-muted-foreground">{meta.tagline}</p>}
             {onPick && p.action && (
               <div className="mt-auto pt-2">
@@ -428,28 +432,35 @@ function DowngradeConfirmDialog({
   const currentLabel = planLabel(currentName)
   return (
     <AlertDialog open={!!target} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>{tr("确认降级到 {0}？", [targetLabel])}</AlertDialogTitle>
+          <AlertDialogTitle>{tr("降级到 {0}？", [targetLabel])}</AlertDialogTitle>
           <AlertDialogDescription>
-            {periodEnd
-              ? tr("降级将在当前计费周期结束时（{0}）生效，在此之前你仍可继续使用当前套餐额度。", [day(periodEnd)])
-              : tr("降级将在当前计费周期结束时生效，在此之前你仍可继续使用当前套餐额度。")}
+            {tr("当前计费周期结束前仍可继续使用现有额度，最终变更需在订阅管理页确认后生效。")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {target && (
-          <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-            <div className="flex items-center justify-between gap-2 text-foreground">
-              <span>{tr("月度额度变化")}</span>
-              <span className="font-medium tabular-nums">{currentLabel} ({currentCredits}) → {targetLabel} ({target.credits_h})</span>
+          <dl className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/80 bg-muted/30 px-3.5 text-sm">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-muted-foreground">{tr("套餐变更")}</dt>
+              <dd className="font-medium">{currentLabel} → {targetLabel}</dd>
             </div>
-            <p>{tr("生效后月度可用额度将调整为 {0}。最终变更需在接下来的订阅管理页确认后生效。", [target.credits_h])}</p>
-          </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-muted-foreground">{tr("月度额度")}</dt>
+              <dd className="font-medium tabular-nums">{currentCredits} → {target.credits_h}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-muted-foreground">{tr("生效时间")}</dt>
+              <dd className="font-medium tabular-nums">
+                {periodEnd ? tr("{0}（周期结束）", [day(periodEnd)]) : tr("当前计费周期结束后")}
+              </dd>
+            </div>
+          </dl>
         )}
         <AlertDialogFooter>
           <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
           <AlertDialogAction disabled={busy || !target} onClick={() => target && onConfirm(target)}>
-            {tr("前往订阅管理")}
+            {tr("前往订阅管理")}<ArrowUpRight data-icon="inline-end" />
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
