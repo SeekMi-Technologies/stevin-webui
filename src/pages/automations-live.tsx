@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
-import { zoneLabel } from "@/lib/timezones"
+import { zoneLabel, zoneName } from "@/lib/timezones"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
@@ -476,7 +476,8 @@ function builtinLabel(name: string) {
 }
 
 function LiveAutomationList() {
-  const { can } = useSession()
+  const { me, can } = useSession()
+  const viewerZone = zoneFor(me)
   const list = useQuery({ ...automationsListQuery, refetchInterval: 15_000 })
   const items = list.data?.automations ?? []
   const [kindParam, setKindParam] = useUrlState("kind", "")
@@ -540,10 +541,15 @@ function LiveAutomationList() {
             // When it last ran is in the automation itself. The list only says so when it has stopped
             // firing or missed a run.
             const warning = a.stalled ? tr("已停止触发") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
+            const first = a.triggers[0]
+            const scheduleZone = first?.type === "schedule" ? zoneOf(String((first as { rrule?: string }).rrule ?? "")) : null
+            const otherZone = scheduleZone && scheduleZone !== viewerZone ? scheduleZone : null
+            const summary = a.triggers.length ? triggersSummary(a.triggers) : undefined
+            const meta = summary && otherZone ? <span title={zoneLabel(otherZone)}>{summary} · {zoneName(otherZone)}</span> : summary
             return (
               <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)} onIntent={() => { warm(automationQuery(a.id)); warm(eventsQuery(a.id)) }}
                 media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning}
-                meta={a.triggers.length ? triggersSummary(a.triggers) : undefined}
+                meta={meta}
                 // No column heads: the strip says what it is on hover.
                 status={<ItemFacts>
                   <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
