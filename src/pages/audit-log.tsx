@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { CircleAlert, Download, Lock, Package, RotateCw, Settings, Sparkles, Users } from "lucide-react"
+import { CircleAlert, Lock, Package, RotateCw, Settings, Sparkles, Users } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -36,14 +36,12 @@ import {
   type AuditCategory,
   type AuditItem,
   classifyAuditAction,
-  exportAuditCsv,
   getDemoAuditEntries,
   humanizeModelId,
 } from "@/lib/audit-log"
 import type { PeopleView } from "@/lib/people"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
 import { whenExact } from "@/lib/time"
-import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { permissionGroups, PERMISSION_VALUE_LABEL as VALUE_LABEL, type PermissionValue as Value } from "@/permissions-data"
 import { useSession } from "@/session"
@@ -233,25 +231,6 @@ export function AuditLogPage() {
     }
   }
 
-  const handleExport = () => {
-    if (tools.rows.length === 0) return
-    const csv = exportAuditCsv(
-      tools.rows,
-      (c) => CATEGORY_META[c].label,
-      [tr("类型"), tr("操作人"), tr("时间"), tr("操作"), tr("变更详情")]
-    )
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `stevin-audit-log-${new Date().toISOString().slice(0, 10)}.csv`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    URL.revokeObjectURL(url)
-    toast.success(tr("已导出 {0} 条审计日志", [tools.rows.length]))
-  }
-
   if (live && auditQuery.error) {
     return (
       <Alert variant="destructive">
@@ -307,32 +286,18 @@ export function AuditLogPage() {
                 onClear={clearFilters}
               />
             </ListIcons>
-            <div className="flex items-center gap-1">
-              <IconTip label={tr("导出 CSV")}>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={tr("导出 CSV")}
-                  onClick={handleExport}
-                  disabled={tools.rows.length === 0}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <Download className="size-4" />
-                </Button>
-              </IconTip>
-              <IconTip label={tr("刷新审计日志")}>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={tr("刷新审计日志")}
-                  onClick={handleRefresh}
-                  disabled={isRefreshing}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <RotateCw className={cn("size-4", isRefreshing && "animate-spin")} />
-                </Button>
-              </IconTip>
-            </div>
+            <IconTip label={tr("刷新审计日志")}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={tr("刷新审计日志")}
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <RotateCw className={cn("size-4", isRefreshing && "animate-spin")} />
+              </Button>
+            </IconTip>
           </ListToolbar>
           <ActiveFilters items={filterChips(auditMenus)} onClearAll={clearFilters} />
         </>
