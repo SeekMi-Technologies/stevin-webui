@@ -2,7 +2,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
-import { byName, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { useState } from "react"
 import { ArrowRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -22,8 +22,7 @@ import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from "@/componen
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel, PanelRow, Prop, Section, DetailHead, EditActions, HeadMore, openDetail } from "@/components/detail"
-import { FilterSelect, MAIN_LIST_PAGE_SIZE, PAGE_SIZE } from "@/components/page-table"
-import { pageSpan } from "@/lib/paging"
+import { FilterSelect, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { automations as seed, DAY_LABEL, integrations, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
@@ -540,8 +539,6 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const [chart, setChart] = useState("runs")
   const [range, setRange] = useState("30")
   const [result, setResult] = useState("all")
-  // 运行记录 grows a page at a time, by the lists' own rule: 10 rows, a tail of 5 or fewer with them.
-  const [shownPages, setShownPages] = useState(1)
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
   const st = settingsOf(a)
@@ -552,7 +549,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const credits = days.reduce((x, d) => x + d.credits, 0)
   const failureCount = runs.filter((r) => r.result === "failed").length
   const listed = runs.filter((r) => result === "all" || r.result === result)
-  const shown = pageSpan(shownPages, listed.length, PAGE_SIZE)[1]
+  const runsPaged = usePaged(listed, `${range}|${result}`, MAIN_LIST_PAGE_SIZE)
   const rangeLabel = label(RANGES, range)
   return (
     <div className="flex flex-col gap-8">
@@ -597,11 +594,10 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
         label={tr("自动化")}
         tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]}
         end={tab === "runs" ? (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="text-xs text-muted-foreground tabular-nums max-sm:hidden">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length.toLocaleString()]) : tr("尚无运行记录")}</span>
-            {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
+          <div className="flex shrink-0 items-center gap-1.5 pb-1.5">
+            {runs.length > 0 && <FilterSelect value={result} onValueChange={setResult} all={tr("全部结果")} label={tr("结果")}
               options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
-            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" />
+            <MenuSelect value={range} onValueChange={setRange} options={RANGES} label={tr("时间范围")} align="end" />
           </div>
         ) : undefined}
       />
@@ -619,7 +615,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {listed.slice(0, shown).map((r) => {
+                  {runsPaged.rows.map((r) => {
                     const t = ts[r.t]
                     const I = TRIGGER_ICON[t.trigger]
                     const badge = <StatusBadge tone={RESULT_TONE[r.result]}>{RESULT_LABEL[r.result]}</StatusBadge>
@@ -646,13 +642,10 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                       </TableRow>
                     )
                   })}
+                  <FillerRows paged={runsPaged} cols={4} />
                 </TableBody>
               </ListTable>
-              {listed.length > shown && (
-                <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
-                  {tr("再显示 {0} 条", [pageSpan(shownPages + 1, listed.length, PAGE_SIZE)[1] - shown])}
-                </Button>
-              )}
+              <TablePager paged={runsPaged} />
             </>}
         </div>
       ) : (
@@ -701,7 +694,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                 <TabsTrigger value="usage" aria-controls={undefined} className="px-3">{tr("用量")}</TabsTrigger>
               </TabsList>
             </Tabs>
-            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" />
+            <MenuSelect value={range} onValueChange={setRange} options={RANGES} label={tr("时间范围")} align="end" />
           </span>}>
           <Panel className="py-4">
               {chart === "runs" ? (
@@ -729,7 +722,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                 </ChartContainer>
               )}
           </Panel>
-          {chart === "runs" && failureCount > 0 && <Button variant="ghost" size="sm" className="-ml-2 self-start text-muted-foreground" onClick={() => { setResult("failed"); setShownPages(1); setTab("runs") }}>{tr("查看失败记录 {0}", [failureCount])}<ChevronRight data-icon="inline-end" /></Button>}
+          {chart === "runs" && failureCount > 0 && <Button variant="ghost" size="sm" className="-ml-2 self-start text-muted-foreground" onClick={() => { setResult("failed"); setTab("runs") }}>{tr("查看失败记录 {0}", [failureCount])}<ChevronRight data-icon="inline-end" /></Button>}
         </Section>
       </DetailGrid>
       )}
