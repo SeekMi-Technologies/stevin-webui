@@ -33,6 +33,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { brief, dayTime } from "@/lib/time"
 import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { navigate } from "@/lib/router"
+import { tasksPollInterval } from "@/lib/polling"
 import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { ScrollBox } from "@/components/scroll-box"
@@ -96,7 +97,11 @@ function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => 
     getNextPageParam: (last, all) => last.next_cursor && all[0].anchor ? { anchor: all[0].anchor, cursor: last.next_cursor } : undefined,
     enabled: live,
     // A first read that failed waits for 重试: polling on would wipe the error every 3 s.
-    refetchInterval: (q) => q.state.error && !q.state.data ? false : 3000,
+    refetchInterval: (q) => {
+      if (q.state.error && !q.state.data) return false
+      const tasks = q.state.data?.pages.flatMap((page) => page.tasks)
+      return tasksPollInterval(tasks, { activeMs: 3_000, idleMs: 30_000 })
+    },
     placeholderData: keepPreviousData,
   })
   const chunks = query.data?.pages

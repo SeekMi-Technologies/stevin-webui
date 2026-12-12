@@ -42,6 +42,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { pathOf } from "@/lib/router"
+import { sessionsListPollInterval } from "@/lib/polling"
 import {
   demoListSessions,
   fetchSessionMessages,
@@ -246,6 +247,8 @@ export function SidebarSessions({
     queryFn: () => fetchSessions(null, SIDEBAR_LIMIT),
     enabled: live && canSee,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : sessionsListPollInterval(q.state.data?.sessions),
   })
 
   const demoVersion = React.useSyncExternalStore(

@@ -124,6 +124,7 @@ import { toast } from "@/lib/toast"
 import { useUrlState } from "@/lib/url-state"
 import { cn } from "@/lib/utils"
 import { useSession, warm } from "@/session"
+import { sessionMessagesPollInterval, sessionsListPollInterval } from "@/lib/polling"
 
 const PAGE_LIMIT = 20
 const MSG_LIMIT = 50
@@ -262,6 +263,12 @@ function SessionsList() {
     initialPageParam: null as number | null,
     getNextPageParam: (lastPage) => lastPage.next_before_id ?? undefined,
     enabled: live,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => {
+      if (q.state.error && !q.state.data) return false
+      return sessionsListPollInterval(q.state.data?.pages[0]?.sessions)
+    },
   })
 
   const allSessions: SessionSummary[] = React.useMemo(
@@ -820,6 +827,8 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     queryKey: ["sessions", "messages", sessionId],
     queryFn: () => fetchSessionMessages(sessionId, null, MSG_LIMIT),
     enabled: live,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : sessionMessagesPollInterval(q.state.data?.messages),
   })
   const [earlierLivePages, setEarlierLivePages] = React.useState<
     SessionMessage[][]
