@@ -28,6 +28,7 @@ import { lang, tr } from "@/i18n"
 import { navigate, urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
+import { integrationPollInterval } from "@/lib/polling"
 import { authorizationOf, canManageConnection, connectRedirect, installedAppLabel, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
 import { mcpState } from "@/lib/mcps"
 import { useSession, warm } from "@/session"
@@ -37,7 +38,7 @@ import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 import { PluginDescription } from "@/components/plugin-description"
 
-const POLL = 2500
+// LiveIntegrationList / LiveIntegration only poll while a connect, publish, or SSO flow is pending.
 const LIST_SEPARATOR = lang === "zh" ? "、" : ", "
 // Core's catalog describes its integrations in English only; the ones it ships are said here in
 // the page's language, anything else as core wrote it.
@@ -209,7 +210,11 @@ const integrationQuery = (id: string) => ({ queryKey: ["integrations", "one", id
 function LiveIntegrationList() {
   const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
-  const list = useQuery({ ...integrationsListQuery, refetchInterval: POLL })
+  const list = useQuery({
+    ...integrationsListQuery,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : integrationPollInterval(q.state.data?.integrations ?? []),
+  })
   const connect = useConnect()
   const items = (list.data?.integrations ?? []).map(localized)
   const tools = useListTools(items, (p) => `${p.title} ${p.description} ${p.info?.account ?? ""} ${p.info?.workspace ?? ""}`, byName((p: Provider) => p.title))
@@ -284,7 +289,11 @@ function LiveIntegration({ id }: { id: string }) {
   const { can, me } = useSession()
   const queries = useQueryClient()
   const [slackResult, setSlackResult] = useUrlState("slack_install", "")
-  const query = useQuery({ ...integrationQuery(id), refetchInterval: POLL })
+  const query = useQuery({
+    ...integrationQuery(id),
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : integrationPollInterval([q.state.data]),
+  })
   const blockerList = useQuery({ ...integrationsListQuery, enabled: !!query.data?.blocked_by, staleTime: 60_000 })
   const write = canManageConnection({ id, private_connect: query.data?.private_connect }, can, me.user.role)
   const connect = useConnect()

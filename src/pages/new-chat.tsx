@@ -17,6 +17,7 @@ import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
 import { navigate, pathOf } from "@/lib/router"
 import { ORIGIN_LABEL, toTask, type CoreTaskRow, type TaskPage } from "@/lib/tasks"
+import { tasksPollInterval } from "@/lib/polling"
 import { brief, dayTime } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -50,7 +51,10 @@ function RecentActivitiesPreview({
     queryKey: ["tasks", "recent-preview"],
     queryFn: () => api<TaskPage>(`/api/tasks/page?limit=${RECENT_ACTIVITY_LIMIT}`),
     enabled: live,
-    refetchInterval: 10_000,
+    refetchInterval: (q) => {
+      if (!expanded || (q.state.error && !q.state.data)) return false
+      return tasksPollInterval(q.state.data?.tasks, { activeMs: 5_000, idleMs: 60_000 })
+    },
     staleTime: 10_000,
   })
 

@@ -35,6 +35,7 @@ import { DAY_LABEL, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
+import { automationEventsPollInterval } from "@/lib/polling"
 import { buildRule, githubTriggerEvents, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type EventRow, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { triggerText, triggersSummary } from "@/lib/trigger-copy"
 import { navigate } from "@/lib/router"
@@ -42,7 +43,7 @@ import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
-import { zoneLabel } from "@/lib/timezones"
+import { zoneLabel, zoneName } from "@/lib/timezones"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
@@ -401,7 +402,7 @@ function AutomationRunsBoard({
       ) : (
         <SegmentEmpty />
       )}
-      {paged.pages > 1 && <TablePager paged={paged} />}
+      <TablePager paged={paged} searching={tools.searching} />
     </div>
   )
 }
@@ -409,14 +410,18 @@ function AutomationRunsBoard({
 function LiveAutomationRuns() {
   const { can } = useSession()
   const write = can("tasks:write")
-  const list = useQuery({ ...automationsListQuery, refetchInterval: 15_000 })
+  const list = useQuery({
+    ...automationsListQuery,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : 60_000,
+  })
   const items = React.useMemo(() => list.data?.automations ?? [], [list.data?.automations])
 
   const eventQueries = useQueries({
     queries: items.map((a) => ({
       ...eventsQuery(a.id),
       staleTime: 15_000,
-      refetchInterval: 15_000,
+      refetchInterval: (q: { state: { error: unknown; data?: Events } }) =>
+        q.state.error && !q.state.data ? false : automationEventsPollInterval(q.state.data?.rows),
     })),
   })
 
@@ -476,8 +481,12 @@ function builtinLabel(name: string) {
 }
 
 function LiveAutomationList() {
-  const { can } = useSession()
-  const list = useQuery({ ...automationsListQuery, refetchInterval: 15_000 })
+  const { me, can } = useSession()
+  const viewerZone = zoneFor(me)
+  const list = useQuery({
+    ...automationsListQuery,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : 60_000,
+  })
   const items = list.data?.automations ?? []
   const [kindParam, setKindParam] = useUrlState("kind", "")
   const kinds = parseUrlList(kindParam, ["schedule", "event"])
@@ -540,10 +549,15 @@ function LiveAutomationList() {
             // When it last ran is in the automation itself. The list only says so when it has stopped
             // firing or missed a run.
             const warning = a.stalled ? tr("已停止触发") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
+            const first = a.triggers[0]
+            const scheduleZone = first?.type === "schedule" ? zoneOf(String((first as { rrule?: string }).rrule ?? "")) : null
+            const otherZone = scheduleZone && scheduleZone !== viewerZone ? scheduleZone : null
+            const summary = a.triggers.length ? triggersSummary(a.triggers) : undefined
+            const meta = summary && otherZone ? <span title={zoneLabel(otherZone)}>{summary} · {zoneName(otherZone)}</span> : summary
             return (
               <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)} onIntent={() => { warm(automationQuery(a.id)); warm(eventsQuery(a.id)) }}
                 media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning}
-                meta={a.triggers.length ? triggersSummary(a.triggers) : undefined}
+                meta={meta}
                 // No column heads: the strip says what it is on hover.
                 status={<ItemFacts>
                   <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
@@ -648,7 +662,10 @@ const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").repla
 function LiveAutomation({ id }: { id: string }) {
   const queries = useQueryClient()
   const detail = useQuery(automationQuery(id))
-  const events = useQuery({ ...eventsQuery(id), refetchInterval: 10_000 })
+  const events = useQuery({
+    ...eventsQuery(id),
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : automationEventsPollInterval(q.state.data?.rows),
+  })
   const [running, setRunning] = React.useState(false)
   const [cancelling, setCancelling] = React.useState(false)
   const [rotating, setRotating] = React.useState(false)
