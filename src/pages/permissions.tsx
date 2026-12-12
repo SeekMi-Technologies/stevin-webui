@@ -26,6 +26,7 @@ import { api, ApiError } from "@/lib/api"
 import { whenExact } from "@/lib/time"
 import { When, Written } from "@/components/when"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
+import { buildRequiresMap, resolvePermissionChange } from "@/lib/permission-deps"
 import { useSession } from "@/session"
 import { ScrollBox } from "@/components/scroll-box"
 
@@ -95,6 +96,7 @@ function liveModel(view: PermissionsView): Model {
       choices: row.choices as Value[],
       v: Object.fromEntries(ROLES.map((r) => [r, (values[r]?.[row.id] ?? row.choices[0]) as Value])) as Record<Role, Value>,
       prefix: row.prefix,
+      requires: row.requires,
     }
   }
   const group = (values: Record<Role, Record<string, string>>) => order.map((id) => {
@@ -120,7 +122,7 @@ function liveModel(view: PermissionsView): Model {
 // beside a name it folded to three). The rows are grids and the role names stay under the top bar.
 const PHONE_TABLE = "max-sm:block max-sm:[&_thead]:block max-sm:[&_thead]:bg-background max-sm:[&_tbody:not([hidden])]:block max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:grid-cols-4 max-sm:[&_tr]:items-center max-sm:[&_td:first-child]:col-span-4 max-sm:[&_td]:whitespace-nowrap"
 
-function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHover, onChange, last, model }: {
+function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHover, onChange, last, model, requiresOf }: {
   g: Group
   last: boolean
   rows: Row[]
@@ -133,6 +135,7 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
   onHover: (r: Role | null) => void
   onChange: (rowId: string, r: Role, v: Value) => void
   model: Model
+  requiresOf: (rowId: string) => string[]
 }) {
   const [portalContainer] = useState<HTMLElement | null>(() => typeof document === "undefined" ? null : document.querySelector("main"))
   const VALUE_LABEL = { label: (row: Row, v: Value) => model.valueLabel(row, v) }
@@ -155,18 +158,21 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       </TableRow>
       </TableBody>
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
-      {rows.map((row) => (
+      {rows.map((row) => {
+        const prereqs = requiresOf(row.id)
+        return (
         <TableRow key={row.id} className="h-11">
           <TableCell className="pl-0! sm:pl-6! max-sm:pb-0!">
             {/* One line: the name, then ? with what it does (and what its scopes mean). */}
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="min-w-0 leading-5 text-foreground max-sm:whitespace-normal sm:truncate">{row.label}</span>
-              {(row.description || row.scopeHint) && (
+              {(row.description || row.scopeHint || prereqs.length > 0) && (
                 <HelpTip size="icon-xs" label={tr("关于「{0}」", [row.label])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">
                   <div className="flex flex-col gap-1">
                     <p className="font-medium">{row.label}</p>
                     {row.description && <p className="text-background/80">{row.description}</p>}
                     {row.scopeHint && <p className="text-background/80">{row.scopeHint}</p>}
+                    {prereqs.length > 0 && <p className="text-background/70">{tr("前置权限：{0}", [prereqs.join("、")])}</p>}
                   </div>
                 </HelpTip>
               )}
@@ -209,7 +215,8 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
             )
           })}
         </TableRow>
-      ))}
+        )
+      })}
       </TableBody>
     </>
   )
@@ -428,8 +435,34 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
     setAudit((a) => { const next = [...changes.reverse(), ...a]; savedAudits["demo"] = next; return next })
     setSaved(true)
   }
-  const change = (g: GroupId) => (rowId: string, r: Role, v: Value) =>
-    setPerms((p) => ({ ...p, [g]: p[g].map((row) => (row.id === rowId ? { ...row, v: { ...row.v, [r]: v } } : row)) }))
+  const allRows = useMemo(() => GROUPS.flatMap((g) => perms[g.id] ?? []), [GROUPS, perms])
+  const requiresMap = useMemo(() => buildRequiresMap(allRows), [allRows])
+  const labelById = useMemo(() => new Map(allRows.map((row) => [row.id, row.label])), [allRows])
+  const requiresOf = (rowId: string) => (requiresMap[rowId] ?? []).map((id) => labelById.get(id) ?? id)
+
+  const change = (rowId: string, r: Role, v: Value) => {
+    const { updates, autoEnabled, autoAdjusted } = resolvePermissionChange(allRows, r, rowId, v, requiresMap)
+    if (Object.keys(updates).length === 0) return
+    setPerms((p) => {
+      const next: Record<GroupId, Row[]> = { ...p }
+      for (const g of GROUPS) {
+        const list = p[g.id]
+        if (list.some((row) => updates[row.id] !== undefined)) {
+          next[g.id] = list.map((row) =>
+            updates[row.id] !== undefined ? { ...row, v: { ...row.v, [r]: updates[row.id] as Value } } : row
+          )
+        }
+      }
+      return next
+    })
+    if (autoEnabled.length) {
+      const names = autoEnabled.map((id) => labelById.get(id) ?? id).join("、")
+      toast.info(tr("已自动开启前置权限：{0}", [names]))
+    } else if (autoAdjusted.length) {
+      const names = autoAdjusted.map((id) => labelById.get(id) ?? id).join("、")
+      toast.info(tr("已联动调整依赖权限：{0}", [names]))
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -529,7 +562,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
                 else if (selectedGroups.length > 0) setClosedByGroupFilter((closed) => closed.includes(g.id) ? closed.filter((id) => id !== g.id) : [...closed, g.id])
                 else setOpenGroups((groups) => groups.includes(g.id) ? groups.filter((id) => id !== g.id) : [...groups, g.id])
               }
-              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={open} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change(g.id)} onToggle={toggle} />
+              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={open} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change} onToggle={toggle} requiresOf={requiresOf} />
             })}
         </table>
         {noMatch && (
