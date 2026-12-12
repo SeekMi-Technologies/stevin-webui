@@ -2,6 +2,17 @@
 // as in English. Generated once from the source, then kept by hand; a string missing here shows
 // in Chinese and is logged to the console ([i18n] no English for …).
 export const en: Record<string, string> = {
+  "显示前 30 条相关消息": "Showing the first 30 matching messages",
+  "暂时无法获取成员人数": "Member counts are unavailable.",
+  "影响人数未知": "Number of people affected is unknown",
+  "未能加载 {0} 个自动化的运行记录，统计可能不完整。": "Run history is unavailable for {0} automations. Totals may be incomplete.",
+  "未能加载此自动化的运行记录，统计可能不完整。": "One automation’s run history is unavailable. Totals may be incomplete.",
+  "运行记录加载失败": "Couldn’t load run history",
+  "过去 24 小时": "Last 24 hours",
+  "过去 7 天": "Last 7 days",
+  "搜索本页任务": "Search tasks on this page",
+  "无法加载最近活动": "Couldn’t load recent activity.",
+  "当前账号没有创建任务的权限。": "You need permission to create tasks.",
   "新建|对话": "New",
   "新建对话": "New session",
   "对话分类": "Session filters",

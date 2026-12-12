@@ -89,7 +89,7 @@ function LiveLibraryList() {
   const clearLibraryFilters = () => { setKindParam(""); setOwnerParam("") }
   const rows = all.filter((a) => (types.length === 0 || types.includes(isFile(a) ? "file" : "transcript"))
     && (selectedOwners.length === 0 || selectedOwners.includes(a.person_id ?? "")))
-  const tools = useListTools(rows, (a) => `${nameOf(a)} ${a.summary}`, byName((a: Listed) => nameOf(a)))
+  const tools = useListTools(rows, (a) => `${nameOf(a)} ${a.summary} ${a.person_name ?? ""}`, byName((a: Listed) => nameOf(a)))
   const paged = usePaged(tools.rows, `${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
   useListed("library", tools.rows.map((a) => `/library/${a.id}`))
   if (list.error && !list.data) return (

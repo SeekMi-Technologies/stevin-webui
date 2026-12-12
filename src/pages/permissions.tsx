@@ -56,7 +56,7 @@ const savedPermissions: Partial<Record<"demo", Record<GroupId, Row[]>>> = {}
 
 // What the table draws, from the demo's snapshot or from core: the groups and their rows (each
 // row's v the values in effect), each cell's default, and the words for roles and values.
-type Headcount = { byRole: Partial<Record<Role, number>>; total: number }
+type Headcount = Partial<Record<Role, number>> | null
 type Model = {
   groups: Group[]
   defaults: Record<GroupId, Row[]>
@@ -290,8 +290,8 @@ export function PermissionsPage() {
   // Who holds each role, for the column heads and the save bar.
   const count = (rows: { role: string }[]) => rows.reduce<Partial<Record<Role, number>>>((n, p) => ({ ...n, [p.role]: (n[p.role as Role] ?? 0) + 1 }), {})
   const headcount: Headcount = live
-    ? { byRole: count(people.data?.people ?? []), total: people.data?.counts.all ?? 0 }
-    : { byRole: count(demoPeople), total: demoPeople.length }
+    ? people.data && !people.isError ? count(people.data.people) : null
+    : count(demoPeople)
   if (!live) return <PermissionsTable model={demoModel} headcount={headcount} />
   if (view.error) return (
     <Alert variant="destructive">
@@ -314,7 +314,17 @@ export function PermissionsPage() {
     void queries.invalidateQueries({ queryKey: ["me"] })
     return failed
   }
-  return <PermissionsTable model={model} onSave={save} headcount={headcount} />
+  return (
+    <>
+      {people.isError && (
+        <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {tr("暂时无法获取成员人数")}
+          <Button size="sm" variant="outline" onClick={() => void people.refetch()} disabled={people.isFetching}>{tr("重试")}</Button>
+        </div>
+      )}
+      <PermissionsTable model={model} onSave={save} headcount={headcount} />
+    </>
+  )
 }
 
 function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?: (role: Role, cells: { id: string; value: Value }[]) => Promise<string[]>; headcount: Headcount }) {
@@ -391,7 +401,7 @@ function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?:
     .filter(({ rows }) => rows.length > 0)
   const emptyCustom = onlyCustom && !custom && !dirty && !searching && selectedGroups.length === 0
   const noMatch = visibleGroups.length === 0 && (searching || selectedGroups.length > 0)
-  const affected = dirtyRoles.reduce((n, r) => n + (headcount.byRole[r] ?? 0), 0)
+  const affected = headcount ? dirtyRoles.reduce((n, r) => n + (headcount[r] ?? 0), 0) : null
   const save = () => {
     if (live) {
       setSaving(true)
@@ -523,7 +533,8 @@ function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?:
                   )}
                   {/* Who holds the role (on a phone, how many); a blue dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
-                    {dirtyRoles.includes(r) && <span aria-hidden="true" className={UNSAVED_DOT} />}<span className="max-sm:hidden">{tr("{0} 人", [headcount.byRole[r] ?? 0])}</span><span className="sm:hidden">{headcount.byRole[r] ?? 0}</span>
+                    {dirtyRoles.includes(r) && <span aria-hidden="true" className={UNSAVED_DOT} />}
+                    {headcount ? <><span className="max-sm:hidden">{tr("{0} 人", [headcount[r] ?? 0])}</span><span className="sm:hidden">{headcount[r] ?? 0}</span></> : "—"}
                   </span>
                 </TableHead>
               ))}
@@ -560,7 +571,7 @@ function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?:
             {dirty ? (
               <>
                 <div className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className={UNSAVED_DOT} />{tr("{0} 处未保存", [unsavedCells.length])}</div>
-                <div className="truncate text-xs text-muted-foreground">{dirtyRoles.map((r) => ROLE_LABEL[r]).join("、")} · {tr("影响 {0} 人", [affected])}</div>
+                <div className="truncate text-xs text-muted-foreground">{dirtyRoles.map((r) => ROLE_LABEL[r]).join("、")} · {affected === null ? tr("影响人数未知") : tr("影响 {0} 人", [affected])}</div>
               </>
             ) : (
               <>

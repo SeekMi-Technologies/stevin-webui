@@ -390,7 +390,9 @@ function SessionsList() {
             <span>
               {live && liveSearch.isFetching
                 ? tr("正在搜索…")
-                : tr("找到 {0} 条相关消息", [searchHits.length])}
+                : searchHits.length === 30
+                  ? tr("显示前 30 条相关消息")
+                  : tr("找到 {0} 条相关消息", [searchHits.length])}
             </span>
           </span>
           <MenuSelect
