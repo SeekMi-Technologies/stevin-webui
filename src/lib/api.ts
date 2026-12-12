@@ -43,7 +43,10 @@ export async function api<T>(path: string, { method = "GET", body, redirectOn401
     }
     if (restored) response = await send()
     if (response.status === 401) {
-      try { localStorage.removeItem("hl-me-cache-v1") } catch { /* ignore */ }
+      try {
+        localStorage.removeItem("hl-me-cache-v1")
+        localStorage.removeItem("hl-sidebar-sessions-v1")
+      } catch { /* ignore */ }
       window.location.assign(loginUrl())
     }
   }

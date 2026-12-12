@@ -143,7 +143,10 @@ export function restoreSession(): Promise<boolean> {
 }
 
 export async function logout(): Promise<{ status: string }> {
-  try { localStorage.removeItem("hl-me-cache-v1") } catch { /* ignore */ }
+  try {
+    localStorage.removeItem("hl-me-cache-v1")
+    localStorage.removeItem("hl-sidebar-sessions-v1")
+  } catch { /* ignore */ }
   if (!isLiveAuth) return { status: "logged out" }
   signingOut = true
   try { localStorage.setItem(LOGOUT_GENERATION, crypto.randomUUID()) } catch { /* server-side revocation still applies */ }
