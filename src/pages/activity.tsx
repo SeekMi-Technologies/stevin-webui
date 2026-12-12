@@ -21,7 +21,7 @@ import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/componen
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ActiveFilters, byName, filterChips, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
+import { ActiveFilters, byName, filterChips, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
@@ -34,6 +34,7 @@ import { brief, dayTime } from "@/lib/time"
 import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { navigate } from "@/lib/router"
 import { tasksPollInterval } from "@/lib/polling"
+import { activityPagerLabel } from "@/lib/activity-pager"
 import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { ScrollBox } from "@/components/scroll-box"
@@ -173,16 +174,18 @@ function TaskSkeleton({ wholeBody = false }: { wholeBody?: boolean }) {
   )
 }
 
-function ServerPager({ index, pages, unread, go, total, matched, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; before: number; shown: number; total?: number; matched?: number; previous?: () => void; next?: () => void }) {
-  if (!previous && !next) return null
+function ServerPager({ index, pages, unread, go, visibleRows, pageRuns, total, searching, previous, next }: { index: number; pages: number; unread: boolean; go: (n: number) => void; visibleRows: number; pageRuns: number; total?: number; searching: boolean; previous?: () => void; next?: () => void }) {
+  const label = activityPagerLabel({ page: index + 1, visibleRows, pageRuns, totalRuns: total, searching }, tr)
+  if (!previous && !next) {
+    if ((searching && visibleRows > 0) || pageRuns > visibleRows) {
+      return <p className="text-xs text-muted-foreground tabular-nums">{label}</p>
+    }
+    return null
+  }
   // The same numbers as any list; pages core has not been asked for yet stand as one ellipsis
   // (the last page read is not the list's last, so it does not stand after a gap of its own).
   const items = pageItems(index + 1, pages, go)
   const gap = unread ? items.findIndex((p, i) => p === "gap" && i > items.findIndex((x) => x !== "gap" && x.active)) : -1
-  // A page's rows fold runs and a search reaches this page only, so neither is a range of the total.
-  const label = matched !== undefined
-    ? tr("这一页有 {0} 条匹配", [matched])
-    : total === undefined ? tr("第 {0} 页", [index + 1]) : tr("第 {0} 页，共 {1} 条", [index + 1, total])
   return <PagerBar label={label} previous={previous} next={next}
     pages={[...(gap < 0 ? items : items.slice(0, gap)), ...(unread ? ["gap" as const] : [])]} />
 }
@@ -393,6 +396,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   // Live pages come from the task feed, not from the address: `page` is left alone there.
   const clientPaged = usePaged(live ? [] : tools.rows, `${filterKey}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
   const paged = live ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 } : clientPaged
+  const visibleGroups = useMemo(() => runsOf(paged.rows), [paged.rows])
 
   const ids = tools.rows.map((t) => String(t.id))
   const landed = turned && sub === turned.from && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
@@ -642,7 +646,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                   </OpenableTableRow>
                 )
               }
-              return runsOf(paged.rows).map((g) => {
+              return visibleGroups.map((g) => {
                 if (g.length < 2) return row(g[0])
                 const [head] = g
                 const key = `${head.automation}:${g[g.length - 1].id}`
@@ -675,7 +679,33 @@ export function ActivityPage({ sub }: { sub?: string }) {
         </ListTable>
         )}
 
-        {live ? <ServerPager index={feed.index} pages={feed.pages} unread={feed.unread} go={feed.go} before={feed.before} shown={all.length} total={pageTotal} matched={tools.searching ? tools.rows.length : undefined} previous={feed.previous} next={feed.next} /> : <TablePager paged={paged} />}
+        {live ? (
+          <ServerPager
+            index={feed.index}
+            pages={feed.pages}
+            unread={feed.unread}
+            go={feed.go}
+            visibleRows={visibleGroups.length}
+            pageRuns={paged.rows.length}
+            total={pageTotal}
+            searching={tools.searching}
+            previous={feed.previous}
+            next={feed.next}
+          />
+        ) : (
+          <ServerPager
+            index={paged.page - 1}
+            pages={paged.pages}
+            unread={false}
+            go={paged.setPage}
+            visibleRows={visibleGroups.length}
+            pageRuns={paged.rows.length}
+            total={tools.rows.length}
+            searching={tools.searching}
+            previous={paged.page > 1 ? () => paged.setPage(paged.page - 1) : undefined}
+            next={paged.page < paged.pages ? () => paged.setPage(paged.page + 1) : undefined}
+          />
+        )}
       </div>
 
       {/* A task opens as every tall dialog does: a 56 px title bar (title, number, ✕), the body
