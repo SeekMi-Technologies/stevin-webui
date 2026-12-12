@@ -2428,6 +2428,7 @@ export const en: Record<string, string> = {
   "没有与「{0}」匹配的运行记录": "No runs match \"{0}\"",
   "刷新运行记录": "Refresh runs",
   "/ 月": "/ month",
+  "向左滚动标签": "Scroll tabs left",
   "向右滚动标签": "Scroll tabs right",
   "适合小团队日常协作": "For small teams getting started",
   "适合规模化协作的团队": "For scaling teams",

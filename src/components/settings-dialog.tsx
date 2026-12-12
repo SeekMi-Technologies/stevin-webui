@@ -8,7 +8,7 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Briefcase, ChevronRight, Copy, CreditCard, Eye, EyeOff, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
+import { Briefcase, ChevronLeft, ChevronRight, Copy, CreditCard, Eye, EyeOff, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
 import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
@@ -106,6 +106,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const [q, setQ] = React.useState("")
   const searchInput = React.useRef<HTMLInputElement>(null)
   const [tabsNode, setTabsNode] = React.useState<HTMLDivElement | null>(null)
+  const [canScrollTabsLeft, setCanScrollTabsLeft] = React.useState(false)
   const [canScrollTabsRight, setCanScrollTabsRight] = React.useState(false)
   const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
@@ -150,6 +151,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
 
   const updateTabsOverflow = React.useCallback((el: HTMLDivElement | null = tabsNode) => {
     if (!el) return
+    setCanScrollTabsLeft(el.scrollLeft > 4)
     setCanScrollTabsRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 4)
   }, [tabsNode])
 
@@ -201,7 +203,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
               <div
                 ref={setTabsNode}
                 onScroll={(e) => updateTabsOverflow(e.currentTarget)}
-                className="flex flex-col gap-1.5 max-lg:flex-row max-lg:flex-nowrap max-lg:items-center max-lg:gap-1 max-lg:overflow-x-auto max-lg:pr-8 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden"
+                className="flex flex-col gap-1.5 max-lg:flex-row max-lg:flex-nowrap max-lg:items-center max-lg:gap-1 max-lg:overflow-x-auto max-lg:scroll-px-9 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden"
               >
                 {groups.map((g, i) => (
                   <React.Fragment key={g.id}>
@@ -221,6 +223,20 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                 ))}
                 {!groups.length && <NoMatch className="pt-8 max-lg:py-1 max-lg:text-xs">{tr("没有与「{0}」匹配的设置", [q.trim()])}</NoMatch>}
               </div>
+              {canScrollTabsLeft && (
+                <div className="pointer-events-none absolute inset-y-0 left-0 hidden items-center bg-gradient-to-r from-popover via-popover/95 to-transparent pr-5 max-lg:flex">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={tr("向左滚动标签")}
+                    className={cn(SETTING_ICON_BUTTON, "pointer-events-auto size-7 rounded-lg")}
+                    onClick={() => tabsNode?.scrollBy({ left: -180, behavior: "smooth" })}
+                  >
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                </div>
+              )}
               {canScrollTabsRight && (
                 <div className="pointer-events-none absolute inset-y-0 right-0 hidden items-center bg-gradient-to-l from-popover via-popover/95 to-transparent pl-5 max-lg:flex">
                   <Button
