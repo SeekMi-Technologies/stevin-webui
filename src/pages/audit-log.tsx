@@ -354,7 +354,7 @@ export function AuditLogPage() {
           <Button variant="secondary" size="sm" onClick={() => { clearFilters(); tools.setQ("") }}>{tr("清除筛选")}</Button>
         </NoMatch>
       )}
-      {!isInitialLoading && <TablePager paged={paged} />}
+      {!isInitialLoading && <TablePager paged={paged} searching={tools.searching} />}
     </div>
   )
 }

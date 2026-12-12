@@ -402,7 +402,7 @@ function AutomationRunsBoard({
       ) : (
         <SegmentEmpty />
       )}
-      {paged.pages > 1 && <TablePager paged={paged} />}
+      <TablePager paged={paged} searching={tools.searching} />
     </div>
   )
 }
