@@ -103,7 +103,7 @@ const LOGOUT_GENERATION = "hl-logout-generation"
 let restoring: Promise<boolean> | null = null
 let signingOut = false
 
-function logoutGeneration(): string {
+export function logoutGeneration(): string {
   try { return localStorage.getItem(LOGOUT_GENERATION) ?? "" } catch { return "" }
 }
 
@@ -143,6 +143,7 @@ export function restoreSession(): Promise<boolean> {
 }
 
 export async function logout(): Promise<{ status: string }> {
+  try { localStorage.removeItem("hl-me-cache-v1") } catch { /* ignore */ }
   if (!isLiveAuth) return { status: "logged out" }
   signingOut = true
   try { localStorage.setItem(LOGOUT_GENERATION, crypto.randomUUID()) } catch { /* server-side revocation still applies */ }

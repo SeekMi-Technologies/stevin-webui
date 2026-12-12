@@ -42,7 +42,10 @@ export async function api<T>(path: string, { method = "GET", body, redirectOn401
       throw e instanceof AuthApiError ? new ApiError(e.status, e.message) : e
     }
     if (restored) response = await send()
-    if (response.status === 401) window.location.assign(loginUrl())
+    if (response.status === 401) {
+      try { localStorage.removeItem("hl-me-cache-v1") } catch { /* ignore */ }
+      window.location.assign(loginUrl())
+    }
   }
   const text = await response.text()
   let data: unknown = null

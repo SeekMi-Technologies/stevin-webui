@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHe
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { toast } from "@/lib/toast"
@@ -251,7 +252,7 @@ export async function signOut() {
 function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId?: string }) {
   const { theme, setTheme } = useTheme()
   const sidebar = useSidebar_()
-  const { me } = useSession()
+  const { me, live, ready } = useSession()
   const displayName = me.user.name || me.user.email || tr("账号")
   // The organisation is core's (/api/me); without a name, the workspace's own address.
   const orgName = me.org_name || window.location.hostname.split(".")[0]
@@ -261,7 +262,6 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   const toggleLabel = isMobile || open ? tr("收起侧栏") : tr("展开侧栏")
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
-  const { live } = useSession()
   const used = byModel.reduce((n, model) => n + model.credits, 0)
   const quotaPercent = live ? Math.round(usage.data?.percent ?? 0) : Math.round((used / 10000) * 10) * 10
   const [now] = useState(() => Date.now())
@@ -309,7 +309,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           <SidebarGroup className="px-2 pt-1">
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {sidebar.map((i) => {
+                {ready ? sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
                     : i.id === "new" ? route === "new" || route === "activity"
@@ -321,14 +321,38 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   )
-                })}
+                }) : Array.from({ length: 6 }, (_, i) => (
+                  <SidebarMenuItem key={i}>
+                    <div className="flex h-8 items-center gap-2.5 px-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+                      <Skeleton className="size-4 shrink-0 rounded-md" />
+                      <Skeleton className={cn("h-3.5 group-data-[collapsible=icon]:hidden", i % 2 === 0 ? "w-20" : "w-24")} />
+                    </div>
+                  </SidebarMenuItem>
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-          <SidebarSessions route={route} activeSessionId={activeSessionId} navIconClass={NAV_ICON} />
+          {ready ? (
+            <SidebarSessions route={route} activeSessionId={activeSessionId} navIconClass={NAV_ICON} />
+          ) : (
+            <div className="mt-2 flex flex-col gap-1 px-2 group-data-[collapsible=icon]:hidden">
+              <Skeleton className="mx-2.5 mb-1 h-3 w-16" />
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="flex h-8 items-center px-2.5">
+                  <Skeleton className={i === 0 ? "h-3.5 w-36" : i === 1 ? "h-3.5 w-28" : i === 2 ? "h-3.5 w-40" : "h-3.5 w-32"} />
+                </div>
+              ))}
+            </div>
+          )}
         </ScrollArea>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-2 group-data-[collapsible=icon]:border-t-0">
+        {!ready ? (
+          <div className="flex h-9 items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+            <Skeleton className="size-6 shrink-0 rounded-full group-data-[collapsible=icon]:size-7" />
+            <Skeleton className="h-3.5 w-24 group-data-[collapsible=icon]:hidden" />
+          </div>
+        ) : (
         <SidebarMenu>
           {/* Single-line Claude-style footer: compact avatar, name · plan ⌄ on the left, settings
               gear pinned to the right. Collapsed, settings sits above the avatar. */}
@@ -432,6 +456,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
             <SidebarMenuButton tooltip={tr("设置")} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        )}
       </SidebarFooter>
       <SidebarRail />
       </nav>
@@ -440,13 +465,14 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
 }
 
 // Keep the server-provided navigation gate in place before mounting a protected page.
-function PageGate({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  const { visible, can } = useSession()
+function PageGate({ id, label, fallback, children }: { id: string; label: string; fallback?: React.ReactNode; children: React.ReactNode }) {
+  const { ready, visible, can } = useSession()
   const allowed = visible(id)
-  const activityHome = id === "new" && !allowed && visible("activity")
+  const activityHome = ready && id === "new" && !allowed && visible("activity")
   useEffect(() => {
     if (activityHome) navigate("activity", { replace: true })
   }, [activityHome])
+  if (!ready) return <>{fallback ?? null}</>
   if (activityHome) return null
   return allowed ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
@@ -454,9 +480,11 @@ function PageGate({ id, label, children }: { id: string; label: string; children
 // /plugins with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
 // entry opens. With none, 插件's own no-access page answers.
 function CustomizeRedirect() {
-  const { visible } = useSession()
+  const { ready, visible } = useSession()
   const first = CUSTOMIZE_IDS.find(visible) ?? CUSTOMIZE_IDS[0]
-  useEffect(() => { navigate(first, { replace: true, search: location.search }) }, [first])
+  useEffect(() => {
+    if (ready) navigate(first, { replace: true, search: location.search })
+  }, [ready, first])
   return null
 }
 
@@ -558,7 +586,7 @@ export default function App() {
               </header>
               <div className="flex min-h-full flex-col">
                 {!online && <div className="mx-auto w-full max-w-[640px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
+                <PageGate id={cur.id} label={cur.label} fallback={<NewChatSkeleton />}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
               </div>
             </ScrollArea>
           ) : isSessionDetail || isLiveFullHeight ? (
@@ -580,7 +608,7 @@ export default function App() {
               <div className="flex min-h-0 flex-1 flex-col">
                 {!online && !status && <div className="mx-auto w-full max-w-[740px] px-6 pt-3"><OfflineBanner /></div>}
                 {status ? <status.page /> : (
-                  <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={isSessionDetail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>
+                  <PageGate id={cur.id} label={cur.label} fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={isSessionDetail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>
                 )}
               </div>
             </div>
@@ -621,7 +649,7 @@ export default function App() {
               <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
                 {!online && !status && <OfflineBanner />}
                 {status ? <status.page /> : (
-                  <PageGate id={cur.id} label={cur.label}>
+                  <PageGate id={cur.id} label={cur.label} fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
                     {!detail && (teamTab || CUSTOMIZE_IDS.includes(cur.id)) && <GroupedListTabs value={cur.id} team={!!teamTab} />}
                     <ErrorBoundary at={route}>
                       <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>

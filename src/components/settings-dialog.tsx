@@ -133,9 +133,9 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
     setActive(null)
     action()
   }
-  const { live, can } = useSession()
+  const { live, ready, can } = useSession()
   // Live, the dialog reads the signed-in account from core while it is open.
-  const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
+  const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && ready && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
   const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? live && can("models:write") : !live || s.id !== "models" || !!account.data?.models.choices.length
   const groups = GROUPS.map((g) => ({
