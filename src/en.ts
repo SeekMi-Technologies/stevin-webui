@@ -2432,6 +2432,8 @@ export const en: Record<string, string> = {
   "向右滚动标签": "Scroll tabs right",
   "这一页有 {0} 行匹配（含 {1} 次运行）": "{0} matching rows on this page ({1} runs)",
   "前置权限：{0}": "Requires: {0}",
+  "依赖此项：{0}": "Required by: {0}",
+  "依赖联动修改（未保存）": "Auto-updated by dependency (unsaved)",
   "已自动开启前置权限：{0}": "Automatically enabled prerequisite: {0}",
   "已联动调整依赖权限：{0}": "Also updated dependent permissions: {0}",
   "适合小团队日常协作": "For small teams getting started",

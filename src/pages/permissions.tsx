@@ -122,13 +122,14 @@ function liveModel(view: PermissionsView): Model {
 // beside a name it folded to three). The rows are grids and the role names stay under the top bar.
 const PHONE_TABLE = "max-sm:block max-sm:[&_thead]:block max-sm:[&_thead]:bg-background max-sm:[&_tbody:not([hidden])]:block max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:grid-cols-4 max-sm:[&_tr]:items-center max-sm:[&_td:first-child]:col-span-4 max-sm:[&_td]:whitespace-nowrap"
 
-function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHover, onChange, last, model, requiresOf }: {
+function GroupRows({ g, rows, open, onToggle, unsaved, linked, dirtyRoles, hover, onHover, onChange, last, model, requiresOf, dependentsOf }: {
   g: Group
   last: boolean
   rows: Row[]
   open: boolean
   onToggle: () => void
   unsaved: (row: Row, r: Role) => boolean
+  linked: (row: Row, r: Role) => boolean
   dirtyRoles: Role[]
   // The column under the pointer: a band from the head to the foot, crossing the hovered row.
   hover: Role | null
@@ -136,11 +137,18 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
   onChange: (rowId: string, r: Role, v: Value) => void
   model: Model
   requiresOf: (rowId: string) => string[]
+  dependentsOf: (rowId: string) => string[]
 }) {
   const [portalContainer] = useState<HTMLElement | null>(() => typeof document === "undefined" ? null : document.querySelector("main"))
   const VALUE_LABEL = { label: (row: Row, v: Value) => model.valueLabel(row, v) }
   const ROLE_LABEL = model.roleLabel
-  const dot = (on: boolean) => on && <span aria-hidden="true" className="absolute top-1/2 -right-3 size-1.5 -translate-y-1/2 rounded-full bg-warning" />
+  const dot = (on: boolean, isLinked: boolean) => on && (
+    <span
+      aria-hidden="true"
+      title={isLinked ? tr("依赖联动修改（未保存）") : tr("未保存的改动")}
+      className="absolute top-1/2 -right-3.5 size-2 -translate-y-1/2 rounded-full bg-info-border ring-2 ring-background"
+    />
+  )
   return (
     <>
       <TableBody className={last && !open ? "[&_tr:last-child]:border-b-0" : "[&_tr:last-child]:border-b"}>
@@ -160,19 +168,21 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
       <TableBody className={last ? undefined : "[&_tr:last-child]:border-b"} id={`permission-group-${g.id}`} aria-labelledby={`permission-trigger-${g.id}`} hidden={!open}>
       {rows.map((row) => {
         const prereqs = requiresOf(row.id)
+        const deps = dependentsOf(row.id)
         return (
         <TableRow key={row.id} className="h-11">
           <TableCell className="pl-0! sm:pl-6! max-sm:pb-0!">
             {/* One line: the name, then ? with what it does (and what its scopes mean). */}
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="min-w-0 leading-5 text-foreground max-sm:whitespace-normal sm:truncate">{row.label}</span>
-              {(row.description || row.scopeHint || prereqs.length > 0) && (
+              {(row.description || row.scopeHint || prereqs.length > 0 || deps.length > 0) && (
                 <HelpTip size="icon-xs" label={tr("关于「{0}」", [row.label])} side="right" contentClassName="max-w-72 px-3 py-2 text-left leading-5 whitespace-normal">
                   <div className="flex flex-col gap-1">
                     <p className="font-medium">{row.label}</p>
                     {row.description && <p className="text-background/80">{row.description}</p>}
                     {row.scopeHint && <p className="text-background/80">{row.scopeHint}</p>}
                     {prereqs.length > 0 && <p className="text-background/70">{tr("前置权限：{0}", [prereqs.join("、")])}</p>}
+                    {deps.length > 0 && <p className="text-background/70">{tr("依赖此项：{0}", [deps.join("、")])}</p>}
                   </div>
                 </HelpTip>
               )}
@@ -202,13 +212,19 @@ function GroupRows({ g, rows, open, onToggle, unsaved, dirtyRoles, hover, onHove
                           </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      {unsaved(row, r) && <span aria-hidden="true" className="absolute top-1/2 -right-5.5 size-1.5 -translate-y-1/2 rounded-full bg-warning max-sm:top-0 max-sm:-right-0.5 max-sm:translate-y-0" />}
+                      {unsaved(row, r) && (
+                        <span
+                          aria-hidden="true"
+                          title={linked(row, r) ? tr("依赖联动修改（未保存）") : tr("未保存的改动")}
+                          className="absolute top-1/2 -right-4.5 size-2 -translate-y-1/2 rounded-full bg-info-border ring-2 ring-background max-sm:top-0 max-sm:-right-1 max-sm:translate-y-0"
+                        />
+                      )}
                     </span>
                   )
                 ) : (
                   <span className="relative inline-flex">
                     <Checkbox checked={row.v[r] === "allow"} disabled={locked} onCheckedChange={(v) => onChange(row.id, r, v === true ? "allow" : "deny")} aria-label={name} className={cn("flex", locked && "disabled:cursor-default disabled:opacity-100 data-checked:border-muted-foreground/60 data-checked:bg-muted-foreground/60 dark:data-checked:bg-muted-foreground/60")} />
-                    {dot(unsaved(row, r))}
+                    {dot(unsaved(row, r), linked(row, r))}
                   </span>
                 )}
               </TableCell>
@@ -363,17 +379,19 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   const audit = liveAudit ?? demoAudit
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [linkedCells, setLinkedCells] = useState<Set<string>>(() => new Set())
   const [hover, setHover] = useState<Role | null>(null)
   const unsavedCells = GROUPS.flatMap((g) => perms[g.id].flatMap((row, i) => ROLES.filter((r) => before[g.id]?.[i]?.v[r] !== row.v[r]).map((r) => ({ g: g.id, row, r }))))
   const dirty = unsavedCells.length > 0
   const dirtyRoles = ROLES.filter((r) => unsavedCells.some((c) => c.r === r))
   const unsaved = (row: Row, r: Role) => unsavedCells.some((c) => c.row.id === row.id && c.r === r)
+  const linked = (row: Row, r: Role) => linkedCells.has(`${r}:${row.id}`)
   // Live, core's grid is the truth: when it changes (after a save, or someone else's), the table
   // shows it, unless cells are being edited.
   const [seen, setSeen] = useState<Model | null>(model)
   if (seen !== model && live) { setSeen(model); if (!dirty) { const next = copy(); setPerms(next); setBefore(next) } }
   const guard = useDraftGuard(dirty)
-  const discard = () => guard.commit(() => setPerms(before))
+  const discard = () => guard.commit(() => { setPerms(before); setLinkedCells(new Set()) })
   // 权限已保存 stays a moment, then the bar goes.
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(false), 2200); return () => clearTimeout(t) }, [saved])
   // As every list page: segments over the table, 全部 and 已修改 (only what differs from the default).
@@ -424,21 +442,29 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
         for (const r of dirtyRoles) failed.push(...await onSave!(r, unsavedCells.filter((c) => c.r === r).map((c) => ({ id: c.row.id, value: c.row.v[r] }))))
         setSaving(false)
         // Show what core now holds: a refused cell goes back to its saved value.
-        guard.commit(() => { setBefore(perms); setSeen(null) })
+        guard.commit(() => { setBefore(perms); setLinkedCells(new Set()); setSeen(null) })
         if (failed.length) toast.error(tr("有 {0} 处没有保存", [failed.length]), { description: failed.join("、") })
         else setSaved(true)
       })()
       return
     }
     const changes = unsavedCells.map((c) => ({ who: tr("陈思远"), what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.r], c.row.label]), to: model.valueLabel(c.row, c.row.v[c.r]), at: whenExact(new Date().toISOString()) }))
-    guard.commit(() => { savedPermissions["demo"] = perms; setBefore(perms) })
+    guard.commit(() => { savedPermissions["demo"] = perms; setBefore(perms); setLinkedCells(new Set()) })
     setAudit((a) => { const next = [...changes.reverse(), ...a]; savedAudits["demo"] = next; return next })
     setSaved(true)
   }
   const allRows = useMemo(() => GROUPS.flatMap((g) => perms[g.id] ?? []), [GROUPS, perms])
   const requiresMap = useMemo(() => buildRequiresMap(allRows), [allRows])
+  const dependentsMap = useMemo(() => {
+    const out: Record<string, string[]> = {}
+    for (const [dep, reqs] of Object.entries(requiresMap)) {
+      for (const req of reqs) (out[req] ??= []).push(dep)
+    }
+    return out
+  }, [requiresMap])
   const labelById = useMemo(() => new Map(allRows.map((row) => [row.id, row.label])), [allRows])
   const requiresOf = (rowId: string) => (requiresMap[rowId] ?? []).map((id) => labelById.get(id) ?? id)
+  const dependentsOf = (rowId: string) => (dependentsMap[rowId] ?? []).map((id) => labelById.get(id) ?? id)
 
   const change = (rowId: string, r: Role, v: Value) => {
     const { updates, autoEnabled, autoAdjusted } = resolvePermissionChange(allRows, r, rowId, v, requiresMap)
@@ -453,6 +479,12 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
           )
         }
       }
+      return next
+    })
+    setLinkedCells((prev) => {
+      const next = new Set(prev)
+      next.delete(`${r}:${rowId}`)
+      for (const id of [...autoEnabled, ...autoAdjusted]) next.add(`${r}:${id}`)
       return next
     })
     if (autoEnabled.length) {
@@ -543,9 +575,9 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               {ROLES.map((r) => (
                 <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle max-sm:text-[11px]", (dirtyRoles.includes(r) || hover === r) && "bg-[image:linear-gradient(var(--muted),var(--muted))]")}>
                   <span className="inline-flex items-center gap-1">{r === "owner" && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground max-sm:hidden" />}{ROLE_LABEL[r]}</span>
-                  {/* Who holds the role (on a phone, how many); an amber dot while the column has unsaved cells. */}
+                  {/* Who holds the role (on a phone, how many); a blue dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
-                    {dirtyRoles.includes(r) && <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />}<span className="max-sm:hidden">{tr("{0} 人", [headcount.byRole[r] ?? 0])}</span><span className="sm:hidden">{headcount.byRole[r] ?? 0}</span>
+                    {dirtyRoles.includes(r) && <span aria-hidden="true" className="size-2 rounded-full bg-info-border" />}<span className="max-sm:hidden">{tr("{0} 人", [headcount.byRole[r] ?? 0])}</span><span className="sm:hidden">{headcount.byRole[r] ?? 0}</span>
                   </span>
                 </TableHead>
               ))}
@@ -562,7 +594,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
                 else if (selectedGroups.length > 0) setClosedByGroupFilter((closed) => closed.includes(g.id) ? closed.filter((id) => id !== g.id) : [...closed, g.id])
                 else setOpenGroups((groups) => groups.includes(g.id) ? groups.filter((id) => id !== g.id) : [...groups, g.id])
               }
-              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={open} unsaved={unsaved} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change} onToggle={toggle} requiresOf={requiresOf} />
+              return <GroupRows key={g.id} g={g} model={model} rows={rows} last={index === visibleGroups.length - 1} open={open} unsaved={unsaved} linked={linked} dirtyRoles={dirtyRoles} hover={hover} onHover={setHover} onChange={change} onToggle={toggle} requiresOf={requiresOf} dependentsOf={dependentsOf} />
             })}
         </table>
         {noMatch && (
@@ -579,7 +611,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
       {(!onlyCustom || dirty) && (
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
           {!onlyCustom && <span className="inline-flex items-center gap-2"><Lock aria-hidden="true" className="size-4" />{tr("所有者始终拥有全部权限")}</span>}
-          {dirty && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("未保存的改动")}</span>}
+          {dirty && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full bg-info-border" />{tr("未保存的改动")}</span>}
         </p>
       )}
 
@@ -590,7 +622,7 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
           <div className="min-w-0 flex-1">
             {dirty ? (
               <>
-                <div className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />{tr("{0} 处未保存", [unsavedCells.length])}</div>
+                <div className="flex items-center gap-2 text-sm font-medium"><span aria-hidden="true" className="size-2 rounded-full bg-info-border" />{tr("{0} 处未保存", [unsavedCells.length])}</div>
                 <div className="truncate text-xs text-muted-foreground">{dirtyRoles.map((r) => ROLE_LABEL[r]).join("、")} · {tr("影响 {0} 人", [affected])}</div>
               </>
             ) : (
