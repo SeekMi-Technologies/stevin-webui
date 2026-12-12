@@ -213,7 +213,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                         <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
                           className={cn(
                             "h-8 justify-start gap-2 rounded-lg px-2.5! font-normal text-text-secondary max-lg:h-8 max-lg:shrink-0 max-lg:whitespace-nowrap max-lg:px-3!",
-                            section === s.id && "bg-foreground/10 font-medium text-foreground hover:bg-foreground/10"
+                            section === s.id && "bg-foreground/10 text-foreground hover:bg-foreground/10"
                           )}>
                           <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-4 max-lg:hidden" />{s.label}
                         </Button>
