@@ -64,7 +64,7 @@ function sessionFor(me: Me, live: boolean, ready: boolean): Session {
     ready,
     // An unscoped permission answers all or none; a scoped one is usable at own or wider.
     can: (permission) => !live || (ready && (me.scopes[permission] ?? "none") !== "none"),
-    visible: (page) => !live || (ready && (pages.has(page) || ((page === "sessions" || page === "new") && (me.scopes["sessions:read"] ?? "none") !== "none"))),
+    visible: (page) => !live || (ready && (pages.has(page) || (page === "audit" && pages.has("permissions")) || ((page === "sessions" || page === "new") && (me.scopes["sessions:read"] ?? "none") !== "none"))),
   }
 }
 

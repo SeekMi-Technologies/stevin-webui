@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -46,6 +46,7 @@ import { ListSkeleton, intent } from "@/components/page-table"
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
 const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
+const AuditLogPage = lazyPage(() => import("@/pages/audit-log").then((m) => m.AuditLogPage))
 const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
 const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) => m.IntegrationsPage))
 const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
@@ -61,6 +62,7 @@ const TEAM_LABEL = tr("团队")
 const TEAM_TABS = [
   { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
   { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
+  { id: "audit", label: tr("审计日志"), icon: History, page: AuditLogPage },
 ] as const
 
 const NAV = [
@@ -98,7 +100,7 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
   .flatMap((item): SidebarItem[] => {
     if (item.id === "integrations") return [{ id: "customize", label: EXPLORE_LABEL, icon: Plug }]
     if (item.id === "people") return [{ id: "team", label: TEAM_LABEL, icon: Users }]
-    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions" || item.id === "sessions" || item.id === "activity") return []
+    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions" || item.id === "audit" || item.id === "sessions" || item.id === "activity") return []
     return [item]
   })
 
