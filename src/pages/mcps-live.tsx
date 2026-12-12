@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
+import { createToolReviewQueue, type ToolReviewQueue } from "@/lib/tool-review-queue"
 import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
 import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, managedToolSelection, mcpNameFromUrl, mcpNote, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
@@ -546,22 +547,53 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
   )
 }
 
-// The review approves an EXACT set of tools: every change saves the whole set, optimistic, and
-// is put back if core refuses it.
+// The review approves an EXACT set of tools: toggles apply optimistically without disabling
+// sibling switches, serialize/coalesce in-flight saves, and roll back if core refuses.
 export function ToolReview({ m, editable, onSaved, managedReviewPath }: { m: McpDetail; editable: boolean; onSaved: () => void; managedReviewPath?: string }) {
   const [filter, setFilter] = React.useState("all")
   const [allowed, setAllowed] = React.useState(() => new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name)))
   const [seen, setSeen] = React.useState(m)
-  const save = useMutation({
-    mutationFn: ({ next, acknowledge, dropped }: { next: Set<string>; acknowledge?: string[]; dropped?: string[] }) => api<{ status: string; detail: string }>(managedReviewPath ?? `${path(m.resource_id)}/tools`, {
-      method: "PUT", body: { tools: managedReviewPath ? managedToolSelection(m.tools, next, dropped) : [...next], acknowledge },
-    }),
-    onError: (e, _next, before) => { setAllowed(before as Set<string>); toast.error(errorText(e)) },
-    onMutate: () => allowed,
-    onSettled: onSaved,
-  })
-  if (seen !== m && !save.isPending) { setSeen(m); setAllowed(new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name))) }
-  const apply = (next: Set<string>, acknowledge?: string[], dropped?: string[]) => { setAllowed(next); save.mutate({ next, acknowledge, dropped }) }
+  const latestRef = React.useRef({ m, managedReviewPath, onSaved })
+  React.useEffect(() => {
+    latestRef.current = { m, managedReviewPath, onSaved }
+  }, [m, managedReviewPath, onSaved])
+
+  const queueRef = React.useRef<ToolReviewQueue | null>(null)
+  const getQueue = () => {
+    if (!queueRef.current) {
+      queueRef.current = createToolReviewQueue({
+        initialConfirmed: new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name)),
+        send: ({ next, acknowledge, dropped }) => {
+          const cur = latestRef.current
+          return api<{ status: string; detail: string }>(cur.managedReviewPath ?? `${path(cur.m.resource_id)}/tools`, {
+            method: "PUT",
+            body: { tools: cur.managedReviewPath ? managedToolSelection(cur.m.tools, next, dropped) : [...next], acknowledge },
+          })
+        },
+        onRollback: (confirmed, e) => {
+          setAllowed(confirmed)
+          toast.error(errorText(e))
+        },
+        onIdle: () => latestRef.current.onSaved(),
+      })
+    }
+    return queueRef.current
+  }
+
+  React.useEffect(() => {
+    if (seen === m) return
+    const queue = queueRef.current
+    if (queue?.isBusy()) return
+    const reviewed = new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name))
+    setSeen(m)
+    setAllowed(reviewed)
+    queue?.syncConfirmed(reviewed)
+  }, [m, seen])
+
+  const apply = (next: Set<string>, acknowledge?: string[], dropped?: string[]) => {
+    setAllowed(next)
+    getQueue().enqueue({ next, acknowledge, dropped })
+  }
   if (!m.tools.length) return <InlineEmpty>{m.connected ? tr("这个服务器还没有报告任何工具。测试一下连接再看。") : tr("连接账号后，审核并启用需要的工具。")}</InlineEmpty>
   // tools and tool_groups are separate copies in core's answer: match them by name.
   const shown = new Set(m.tools.filter((t) => filter === "all" || (filter === "on") === allowed.has(t.name)).map((t) => t.name))
@@ -603,7 +635,7 @@ export function ToolReview({ m, editable, onSaved, managedReviewPath }: { m: Mcp
                   <span className="text-xs text-muted-foreground tabular-nums">{n}/{g.tools.length}</span>
                 </CollapsibleTrigger>
                 {editable && g.access !== "data:delete" && (
-                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [meta.label])} className="w-28 bg-background dark:bg-background" disabled={save.isPending}
+                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [meta.label])} className="w-28 bg-background dark:bg-background"
                     options={[{ value: "allow", label: tr("全部允许") }, { value: "deny", label: tr("全部拒绝") }, { value: "custom", label: tr("自定义"), disabled: true }]} />
                 )}
               </div>
@@ -616,10 +648,10 @@ export function ToolReview({ m, editable, onSaved, managedReviewPath }: { m: Mcp
                     <span className="min-w-0 truncate text-muted-foreground max-sm:col-start-1 max-sm:row-start-2 max-sm:w-full">{t.description}</span>
                     {managedReviewPath && t.changed && !allowed.has(t.name) && editable
                       ? <div className="flex items-center gap-2 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
-                          <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => apply(new Set([...allowed, t.name]), [t.name])}>{tr("重新审核")}</Button>
-                          {t.selected && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => apply(allowed, undefined, [t.name])}>{tr("移除")}</Button>}
+                          <Button size="sm" variant="outline" onClick={() => apply(new Set([...allowed, t.name]), [t.name])}>{tr("重新审核")}</Button>
+                          {t.selected && <Button size="sm" variant="ghost" onClick={() => apply(allowed, undefined, [t.name])}>{tr("移除")}</Button>}
                         </div>
-                      : <Switch className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" checked={allowed.has(t.name)} disabled={!editable || save.isPending} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
+                      : <Switch className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" checked={allowed.has(t.name)} disabled={!editable} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
                       onCheckedChange={(v) => { const next = new Set(allowed); if (v) next.add(t.name); else next.delete(t.name); apply(next) }} />
                     }
                   </div>

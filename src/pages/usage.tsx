@@ -3,6 +3,7 @@ import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw, X } from "
 import { cn } from "@/lib/utils"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/detail"
@@ -15,6 +16,7 @@ import { toast } from "@/lib/toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, ApiError, errorText } from "@/lib/api"
 import { BILLING_PLANS_KEY, planLabel, useUsage, type Plans } from "@/lib/billing"
+import { describePlan, type PlanTier } from "@/lib/plan-details"
 import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS, initialBillingReturnState, normalizePlan, parseBillingReturn, readPendingBilling, savePendingBilling, settleBillingReturn, SILENT_CHECK_MS, SILENT_POLL_MS, stripBillingReturnParams, type BillingReturnState } from "@/lib/billing-return"
 import { openSettings } from "@/lib/settings-route"
 import { dayOf } from "@/lib/time"
@@ -308,19 +310,35 @@ function LivePlan() {
         : errorText(e))
     },
   })
+  const [downgradeTarget, setDowngradeTarget] = React.useState<PlanTier | null>(null)
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
   const u = usage.data
   if (!u) return <div className="flex flex-col gap-6">{banner}{usage.error ? <p className="text-sm text-destructive">{errorText(usage.error)}</p> : <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>}</div>
   const billing = !!currentPlans?.billing_enabled && can("billing:write")
   const busy = pay.isPending || billingReturn.confirming
+  const startPlanChange = (p: PlanTier) => {
+    pay.mutate({
+      action: p.action as "checkout" | "portal",
+      tier: p.name,
+      waitForPlan: p.state === "upgrade",
+      returnToPlans: p.state === "downgrade",
+    })
+  }
   return (
     <div className="flex flex-col gap-6">
       {banner}
       <Panel className={cn(USAGE_CARD, "flex flex-col gap-1")}>
         <PanelHead action={<>
-            {billing && currentPlans?.manageable && <Button variant="secondary" className={SETTING_BUTTON} disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>}
+          {billing && currentPlans?.manageable && (
+            <Button variant="secondary" className={SETTING_BUTTON} disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>
+              {tr("管理订阅")}<ArrowUpRight data-icon="inline-end" />
+            </Button>
+          )}
         </>}>{planLabel(u.plan_name)}<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
-        <p className="text-xs text-muted-foreground">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</p>
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}
+          {u.period_end && <> · {tr("当前周期至 {0}", [day(u.period_end)])}</>}
+        </p>
         {currentPlans?.scheduled_plan && currentPlans.scheduled_effective_at && (
           <p className="text-xs text-muted-foreground">{tr("将于 {0} 切换为 {1}", [day(currentPlans.scheduled_effective_at), planLabel(currentPlans.scheduled_plan)])}</p>
         )}
@@ -333,26 +351,120 @@ function LivePlan() {
         <h4 className="flex min-h-6 items-center text-base font-semibold">{tr("全部套餐")}</h4>
         <PlanCards
           plans={currentPlans.plans}
-          onPick={billing ? (p) => pay.mutate({ action: p.action as "checkout" | "portal", tier: p.name, waitForPlan: p.state === "upgrade", returnToPlans: p.state === "downgrade" }) : undefined}
+          onPick={billing ? (p) => {
+            if (p.state === "downgrade") setDowngradeTarget(p)
+            else startPlanChange(p)
+          } : undefined}
           disabled={busy}
         />
       </div>}
       {currentPlans && !currentPlans.billing_enabled && <p className="text-xs text-muted-foreground">{tr("这个工作区没有接入在线支付；更换套餐请联系我们。")}</p>}
+      <DowngradeConfirmDialog
+        target={downgradeTarget}
+        currentName={u.plan_name}
+        currentCredits={u.included_credits.toLocaleString()}
+        periodEnd={u.period_end}
+        busy={busy}
+        onOpenChange={(open) => { if (!open) setDowngradeTarget(null) }}
+        onConfirm={(p) => { setDowngradeTarget(null); startPlanChange(p) }}
+      />
     </div>
   )
 }
 
-function PlanCards({ plans, onPick, disabled }: { plans: Plans["plans"]; onPick?: (p: Plans["plans"][number]) => void; disabled?: boolean }) {
+function PlanCards({ plans, onPick, disabled }: { plans: PlanTier[]; onPick?: (p: PlanTier) => void; disabled?: boolean }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {plans.map((p) => (
-        <Panel key={p.name} className={cn(USAGE_CARD, "flex flex-col gap-1", p.state === "current" && "border-info-border/60")}>
-          <PanelHead>{planLabel(p.name)}{p.state === "current" && <Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge>}</PanelHead>
-          <span className="text-xs text-muted-foreground tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</span>
-          {onPick && p.action && <Button className={cn("mt-2 self-start", p.state === "upgrade" ? SETTING_PRIMARY_BUTTON : SETTING_BUTTON)} variant={p.state === "upgrade" ? "default" : "secondary"} disabled={disabled} onClick={() => onPick(p)}>{p.state === "upgrade" ? tr("升级") : tr("降级")}</Button>}
-        </Panel>
-      ))}
+      {plans.map((p) => {
+        const meta = describePlan(p, tr)
+        const isCurrent = p.state === "current"
+        const isUpgrade = p.state === "upgrade"
+        return (
+          <Panel key={p.name} className={cn(USAGE_CARD, "flex h-full flex-col gap-1.5", isCurrent && "border-info-border/60")}>
+            <PanelHead>{planLabel(p.name)}{isCurrent && <Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge>}</PanelHead>
+            {meta.priceAmount ? (
+              <div className="flex items-baseline gap-1 tabular-nums">
+                <span className="text-lg font-semibold text-foreground">{meta.priceAmount}</span>
+                {meta.pricePeriod && <span className="text-xs text-muted-foreground">{meta.pricePeriod}</span>}
+              </div>
+            ) : meta.priceLabel ? (
+              <div className="text-base font-semibold text-foreground tabular-nums">{meta.priceLabel}</div>
+            ) : null}
+            <p className="text-xs font-medium text-foreground/85 tabular-nums">{tr("每月 {0} 额度", [p.credits_h])}</p>
+            {meta.tagline && <p className="text-xs text-muted-foreground">{meta.tagline}</p>}
+            {onPick && p.action && (
+              <div className="mt-auto pt-2">
+                <Button
+                  className={cn(isUpgrade ? SETTING_PRIMARY_BUTTON : SETTING_BUTTON)}
+                  variant={isUpgrade ? "default" : "secondary"}
+                  disabled={disabled}
+                  onClick={() => onPick(p)}
+                >
+                  {isUpgrade ? tr("升级") : tr("降级")}
+                </Button>
+              </div>
+            )}
+          </Panel>
+        )
+      })}
     </div>
+  )
+}
+
+function DowngradeConfirmDialog({
+  target,
+  currentName,
+  currentCredits,
+  periodEnd,
+  busy,
+  onOpenChange,
+  onConfirm,
+}: {
+  target: PlanTier | null
+  currentName: string
+  currentCredits: string
+  periodEnd?: string | null
+  busy?: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: (target: PlanTier) => void
+}) {
+  const targetLabel = target ? planLabel(target.name) : ""
+  const currentLabel = planLabel(currentName)
+  return (
+    <AlertDialog open={!!target} onOpenChange={onOpenChange}>
+      <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tr("降级到 {0}？", [targetLabel])}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {tr("当前计费周期结束前仍可继续使用现有额度，最终变更需在订阅管理页确认后生效。")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {target && (
+          <dl className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/80 bg-muted/30 px-3.5 text-sm">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-muted-foreground">{tr("套餐变更")}</dt>
+              <dd className="font-medium">{currentLabel} → {targetLabel}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-muted-foreground">{tr("月度额度")}</dt>
+              <dd className="font-medium tabular-nums">{currentCredits} → {target.credits_h}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-muted-foreground">{tr("生效时间")}</dt>
+              <dd className="font-medium tabular-nums">
+                {periodEnd ? tr("{0}（周期结束）", [day(periodEnd)]) : tr("当前计费周期结束后")}
+              </dd>
+            </div>
+          </dl>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+          <AlertDialogAction disabled={busy || !target} onClick={() => target && onConfirm(target)}>
+            {tr("前往订阅管理")}<ArrowUpRight data-icon="inline-end" />
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
@@ -394,21 +506,35 @@ function DemoUsage() {
 }
 
 function DemoPlan() {
+  const [downgradeTarget, setDowngradeTarget] = React.useState<PlanTier | null>(null)
   return (
     <div className="flex flex-col gap-6">
       <Panel className={cn(USAGE_CARD, "flex flex-col gap-1")}>
         <PanelHead action={
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="secondary" className={SETTING_BUTTON}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
-              <Button className={SETTING_PRIMARY_BUTTON} onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
-            </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button variant="secondary" className={SETTING_BUTTON}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
+            <Button className={SETTING_PRIMARY_BUTTON} onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
+          </div>
         }>Pro<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
         <p className="text-xs text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
       </Panel>
       <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-base font-semibold">{tr("全部套餐")}</h4>
-        <PlanCards plans={demoPlans} onPick={() => toast(tr("升级在支付页完成"))} />
+        <PlanCards
+          plans={demoPlans}
+          onPick={(p) => {
+            if (p.state === "downgrade") setDowngradeTarget(p)
+            else toast(tr("升级在支付页完成"))
+          }}
+        />
       </div>
+      <DowngradeConfirmDialog
+        target={downgradeTarget}
+        currentName="pro"
+        currentCredits={included.toLocaleString()}
+        onOpenChange={(open) => { if (!open) setDowngradeTarget(null) }}
+        onConfirm={() => { setDowngradeTarget(null); toast(tr("降级在订阅管理页完成")) }}
+      />
     </div>
   )
 }

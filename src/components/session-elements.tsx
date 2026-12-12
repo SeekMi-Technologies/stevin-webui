@@ -71,7 +71,7 @@ import {
 import { When } from "@/components/when"
 import feishuLogo from "@/assets/providers/feishu.png"
 import slackLogo from "@/assets/providers/slack.png"
-import { STATUS_LABEL } from "@/data"
+import { STATUS_LABEL } from "@/lib/domain-labels"
 import { lang, tr } from "@/i18n"
 import { MODEL_ENDPOINT, type Account, type ModelCard } from "@/lib/account"
 import { api, errorText } from "@/lib/api"

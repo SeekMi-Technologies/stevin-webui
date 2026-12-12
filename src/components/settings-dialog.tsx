@@ -8,7 +8,7 @@ import { NoMatch } from "@/components/page-table"
 // Opened by the user menu, ⌘K, or `openSettings(section)`; an old #account link opens it too.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Briefcase, Copy, CreditCard, Eye, EyeOff, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
+import { Briefcase, ChevronLeft, ChevronRight, Copy, CreditCard, Eye, EyeOff, Gauge, Check, FileText, LogOut, Mic, MessageCircle, Search, Sparkle, Sun, User, X } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "@/lib/toast"
 import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
@@ -44,7 +44,7 @@ import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
-import { ROLE_LABEL, type Role } from "@/data"
+import { ROLE_LABEL, type Role } from "@/lib/domain-labels"
 import { useSession } from "@/session"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 
@@ -105,6 +105,9 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const section = routeSection ?? "account"
   const [q, setQ] = React.useState("")
   const searchInput = React.useRef<HTMLInputElement>(null)
+  const [tabsNode, setTabsNode] = React.useState<HTMLDivElement | null>(null)
+  const [canScrollTabsLeft, setCanScrollTabsLeft] = React.useState(false)
+  const [canScrollTabsRight, setCanScrollTabsRight] = React.useState(false)
   const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
@@ -133,9 +136,9 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
     setActive(null)
     action()
   }
-  const { live, can } = useSession()
+  const { live, ready, can } = useSession()
   // Live, the dialog reads the signed-in account from core while it is open.
-  const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && open })
+  const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account"), enabled: live && ready && open })
   // Default models are org-wide and need models:write; core sends no choices without it.
   const shown = (s: { id: SectionId }) => s.id === "voice-prompts" ? live && can("models:write") : !live || s.id !== "models" || !!account.data?.models.choices.length
   const groups = GROUPS.map((g) => ({
@@ -145,6 +148,33 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const current = GROUPS.flatMap((g) => g.items).find((s) => s.id === section)!
   const canShowSection = shown(current)
   const loadingSection = live && section === "models" && account.isPending
+
+  const updateTabsOverflow = React.useCallback((el: HTMLDivElement | null = tabsNode) => {
+    if (!el) return
+    setCanScrollTabsLeft(el.scrollLeft > 4)
+    setCanScrollTabsRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 4)
+  }, [tabsNode])
+
+  React.useEffect(() => {
+    if (!open || !tabsNode) return
+    const check = () => updateTabsOverflow(tabsNode)
+    check()
+    const raf = window.requestAnimationFrame(check)
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check)
+    observer?.observe(tabsNode)
+    window.addEventListener("resize", check)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      observer?.disconnect()
+      window.removeEventListener("resize", check)
+    }
+  }, [open, tabsNode, q, groups.length, updateTabsOverflow])
+
+  React.useEffect(() => {
+    if (!open || !tabsNode) return
+    const activeTab = tabsNode.querySelector<HTMLElement>('[aria-current="page"]')
+    activeTab?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })
+  }, [open, tabsNode, section])
 
   return (
     <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => { setDirty(false); closeSettings() } }}>
@@ -156,34 +186,71 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         onOpenAutoFocus={(e) => { opener.current = document.activeElement as HTMLElement | null; e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
         className={cn("flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
-        <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5">
-          <DialogTitle className="text-base font-semibold">{tr("设置")}</DialogTitle>
+        <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5 max-lg:h-auto max-lg:border-b-0 max-lg:px-4 max-lg:pt-3 max-lg:pb-1">
+          <DialogTitle className="text-base font-semibold max-lg:text-lg">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
           <DialogClose asChild><Button variant="ghost" size="icon-sm" className={SETTING_ICON_BUTTON} aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
-        <div className="flex min-h-0 flex-1 max-md:flex-col">
-          {/* The sections: a column at the left; on a phone all of them laid out, wrapping. */}
-          <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2.5 border-r p-2.5 md:w-52 max-md:border-r-0 max-md:border-b">
-            <InputGroup className="h-7 rounded-lg border-transparent bg-secondary has-[[data-slot=input-group-control]:focus-visible]:border-info-border has-[[data-slot=input-group-control]:focus-visible]:bg-background has-[[data-slot=input-group-control]:focus-visible]:ring-0 max-md:hidden">
+        <div className="flex min-h-0 flex-1 max-lg:flex-col">
+          {/* Desktop: left sidebar; tablet & phone: full-width search + horizontal pill tabs. */}
+          <nav aria-label={tr("设置")} className="flex shrink-0 flex-col gap-2.5 border-r p-2.5 lg:w-52 max-lg:gap-2 max-lg:border-r-0 max-lg:border-b max-lg:px-4 max-lg:pt-1.5 max-lg:pb-2.5">
+            <InputGroup className="h-7 rounded-lg border-transparent bg-secondary has-[[data-slot=input-group-control]:focus-visible]:border-info-border has-[[data-slot=input-group-control]:focus-visible]:bg-background has-[[data-slot=input-group-control]:focus-visible]:ring-0 max-lg:h-8">
               <InputGroupAddon><Search /></InputGroupAddon>
               <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} className="text-sm leading-5" />
               {q && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("清除搜索")} onClick={() => { setQ(""); searchInput.current?.focus() }}><X /></InputGroupButton></InputGroupAddon>}
             </InputGroup>
-            <div className="flex flex-col gap-1.5 max-md:flex-row max-md:flex-wrap max-md:gap-0.5">
-              {groups.map((g, i) => (
-                <React.Fragment key={g.id}>
-                  {i > 0 && <Separator className="mx-2 my-1 w-auto! max-md:hidden" />}
-                  <div className="flex flex-col gap-0.5 max-md:contents">
-                    {g.items.map((s) => (
-                      <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
-                        className={cn("h-8 justify-start gap-2 rounded-lg px-2.5! font-normal text-text-secondary max-md:gap-1.5", section === s.id && "bg-foreground/10 text-foreground hover:bg-foreground/10")}>
-                        <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-4" />{s.label}
-                      </Button>
-                    ))}
-                  </div>
-                </React.Fragment>
-              ))}
-              {!groups.length && <NoMatch className="pt-8">{tr("没有与「{0}」匹配的设置", [q.trim()])}</NoMatch>}
+            <div className="relative min-w-0">
+              <div
+                ref={setTabsNode}
+                onScroll={(e) => updateTabsOverflow(e.currentTarget)}
+                className="flex flex-col gap-1.5 max-lg:flex-row max-lg:flex-nowrap max-lg:items-center max-lg:gap-1 max-lg:overflow-x-auto max-lg:scroll-px-9 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden"
+              >
+                {groups.map((g, i) => (
+                  <React.Fragment key={g.id}>
+                    {i > 0 && <Separator className="mx-2 my-1 w-auto! max-lg:hidden" />}
+                    <div className="flex flex-col gap-0.5 max-lg:contents">
+                      {g.items.map((s) => (
+                        <Button key={s.id} variant="ghost" aria-current={section === s.id ? "page" : undefined} onClick={() => section !== s.id && request(() => openSettings(s.id))}
+                          className={cn(
+                            "h-8 justify-start gap-2 rounded-lg px-2.5! font-normal text-text-secondary max-lg:h-8 max-lg:shrink-0 max-lg:whitespace-nowrap max-lg:px-3!",
+                            section === s.id && "bg-foreground/10 text-foreground hover:bg-foreground/10"
+                          )}>
+                          <s.icon data-icon="inline-start" strokeWidth={1.75} className="size-4 max-lg:hidden" />{s.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </React.Fragment>
+                ))}
+                {!groups.length && <NoMatch className="pt-8 max-lg:py-1 max-lg:text-xs">{tr("没有与「{0}」匹配的设置", [q.trim()])}</NoMatch>}
+              </div>
+              {canScrollTabsLeft && (
+                <div className="pointer-events-none absolute inset-y-0 left-0 hidden items-center bg-gradient-to-r from-popover via-popover/95 to-transparent pr-5 max-lg:flex">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={tr("向左滚动标签")}
+                    className={cn(SETTING_ICON_BUTTON, "pointer-events-auto size-7 rounded-lg")}
+                    onClick={() => tabsNode?.scrollBy({ left: -180, behavior: "smooth" })}
+                  >
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                </div>
+              )}
+              {canScrollTabsRight && (
+                <div className="pointer-events-none absolute inset-y-0 right-0 hidden items-center bg-gradient-to-l from-popover via-popover/95 to-transparent pl-5 max-lg:flex">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={tr("向右滚动标签")}
+                    className={cn(SETTING_ICON_BUTTON, "pointer-events-auto size-7 rounded-lg")}
+                    onClick={() => tabsNode?.scrollBy({ left: 180, behavior: "smooth" })}
+                  >
+                    <ChevronRight className="size-4" />
+                  </Button>
+                </div>
+              )}
             </div>
           </nav>
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>

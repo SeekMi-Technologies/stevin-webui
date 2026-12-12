@@ -11,6 +11,7 @@ export type PermissionRow = {
   choices: PermissionValue[]; v: Record<Role, PermissionValue>
   // Live: where this row's option labels live in core's catalog (scope. or autonomy.).
   prefix?: string
+  requires?: string[]
 }
 export const PERMISSION_ROLE_LABEL = Object.fromEntries(Object.entries(schema.roles).map(([key, text]) => [key, text[lang]])) as Record<Role, string>
 export const PERMISSION_VALUE_LABEL = Object.fromEntries(Object.entries(schema.values).map(([key, text]) => [key, text[lang]])) as Record<PermissionValue, string>
