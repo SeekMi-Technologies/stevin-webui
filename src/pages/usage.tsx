@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpRight, Check, CheckCircle2, Clock, Info, Loader2, RefreshCw, X } from "lucide-react"
+import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
@@ -7,7 +7,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/detail"
-import { SETTING_BADGE, SETTING_BUTTON } from "@/components/settings"
+import { SETTING_BADGE, SETTING_BUTTON, SETTING_PRIMARY_BUTTON } from "@/components/settings"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { byModel, daily, demoPlans } from "@/data"
@@ -327,34 +327,27 @@ function LivePlan() {
   return (
     <div className="flex flex-col gap-6">
       {banner}
-      <Panel className={cn(USAGE_CARD, "flex flex-col gap-3 p-5")}>
-        <Badge variant="secondary" className="w-fit rounded-md text-[11px] font-medium text-muted-foreground">{tr("当前套餐")}</Badge>
-        <div className="flex flex-col gap-1">
-          <div className="text-xl font-semibold tracking-tight">{planLabel(u.plan_name)}</div>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            <span className="font-medium text-foreground/85">{tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}</span>
-            {u.period_end && <> · {tr("当前周期至 {0}", [day(u.period_end)])}</>}
-          </p>
-          {currentPlans?.scheduled_plan && currentPlans.scheduled_effective_at && (
-            <p className="text-xs text-info-foreground">{tr("将于 {0} 切换为 {1}", [day(currentPlans.scheduled_effective_at), planLabel(currentPlans.scheduled_plan)])}</p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+      <Panel className={cn(USAGE_CARD, "flex flex-col gap-1")}>
+        <PanelHead action={<>
           {billing && currentPlans?.manageable && (
-            <Button variant="outline" className={SETTING_BUTTON} disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>
+            <Button variant="secondary" className={SETTING_BUTTON} disabled={busy} onClick={() => pay.mutate({ action: "portal" })}>
               {tr("管理订阅")}<ArrowUpRight data-icon="inline-end" />
             </Button>
           )}
-          <Button variant="secondary" className={SETTING_BUTTON} onClick={() => openSettings("billing")}>
-            {tr("查看用量")}
-          </Button>
-        </div>
+        </>}>{planLabel(u.plan_name)}<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {tr("每月 {0} 额度", [u.included_credits.toLocaleString()])}
+          {u.period_end && <> · {tr("当前周期至 {0}", [day(u.period_end)])}</>}
+        </p>
+        {currentPlans?.scheduled_plan && currentPlans.scheduled_effective_at && (
+          <p className="text-xs text-muted-foreground">{tr("将于 {0} 切换为 {1}", [day(currentPlans.scheduled_effective_at), planLabel(currentPlans.scheduled_plan)])}</p>
+        )}
       </Panel>
       {!currentPlans && (plans.error
         ? <p className="text-sm text-destructive">{errorText(plans.error)}</p>
         : plans.isFetching ? <div aria-busy="true"><Skeleton className="h-24 w-full" /></div>
         : <Button variant="secondary" className={cn("self-start", SETTING_BUTTON)} onClick={() => void refetchPlans()}>{tr("立即重试")}</Button>)}
-      {currentPlans && currentPlans.plans.length > 0 && <div className="flex flex-col gap-3">
+      {currentPlans && currentPlans.plans.length > 0 && <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-base font-semibold">{tr("全部套餐")}</h4>
         <PlanCards
           plans={currentPlans.plans}
@@ -387,60 +380,27 @@ function PlanCards({ plans, onPick, disabled }: { plans: PlanTier[]; onPick?: (p
         const isCurrent = p.state === "current"
         const isUpgrade = p.state === "upgrade"
         return (
-          <div
-            key={p.name}
-            className={cn(
-              "flex h-full flex-col rounded-xl border bg-background p-4 transition-colors",
-              isCurrent ? "border-info-border ring-1 ring-info-border/20" : "border-border"
-            )}
-          >
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-base font-semibold tracking-tight">{planLabel(p.name)}</span>
-                {isCurrent && <Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge>}
-              </div>
-              {meta.tagline && <p className="text-xs text-muted-foreground">{meta.tagline}</p>}
-              <div className="mt-2 flex flex-col gap-0.5 tabular-nums">
-                {meta.priceLabel ? (
-                  <>
-                    <span className="text-sm font-semibold text-info-foreground">{meta.priceLabel}</span>
-                    <span className="text-xs text-muted-foreground">{tr("每月 {0} 额度", [p.credits_h])}</span>
-                  </>
-                ) : (
-                  <span className="text-sm font-semibold text-info-foreground">{tr("每月 {0} 额度", [p.credits_h])}</span>
-                )}
-              </div>
+          <Panel key={p.name} className={cn(USAGE_CARD, "flex h-full flex-col gap-1.5", isCurrent && "border-info-border/60")}>
+            <PanelHead>{planLabel(p.name)}{isCurrent && <Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge>}</PanelHead>
+            <div className="flex items-baseline gap-1.5 tabular-nums">
+              <span className="text-base font-semibold text-foreground">{p.credits_h}</span>
+              <span className="text-xs text-muted-foreground">{tr("额度 / 月")}</span>
+              {meta.priceLabel && <span className="ml-auto text-xs text-muted-foreground">{meta.priceLabel}</span>}
             </div>
-            {meta.features.length > 0 && (
-              <div className="mt-3 flex flex-col gap-2 border-t border-border/70 pt-3">
-                {meta.leadIn && <p className="text-xs text-muted-foreground">{meta.leadIn}</p>}
-                <ul className="flex flex-col gap-1.5 text-xs leading-relaxed text-foreground/90">
-                  {meta.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2">
-                      <Check className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="mt-auto pt-4">
-              {isCurrent ? (
-                <Button variant="secondary" disabled className="w-full justify-center text-muted-foreground opacity-100">
-                  {tr("当前套餐")}
-                </Button>
-              ) : onPick && p.action ? (
+            {meta.tagline && <p className="text-xs text-muted-foreground">{meta.tagline}</p>}
+            {onPick && p.action && (
+              <div className="mt-auto pt-2">
                 <Button
-                  className="w-full justify-center"
-                  variant={isUpgrade ? "default" : "outline"}
+                  className={cn(isUpgrade ? SETTING_PRIMARY_BUTTON : SETTING_BUTTON)}
+                  variant={isUpgrade ? "default" : "secondary"}
                   disabled={disabled}
                   onClick={() => onPick(p)}
                 >
-                  {isUpgrade ? tr("升级到 {0}", [planLabel(p.name)]) : tr("降级到 {0}", [planLabel(p.name)])}
+                  {isUpgrade ? tr("升级") : tr("降级")}
                 </Button>
-              ) : null}
-            </div>
-          </div>
+              </div>
+            )}
+          </Panel>
         )
       })}
     </div>
@@ -538,20 +498,16 @@ function DemoPlan() {
   const [downgradeTarget, setDowngradeTarget] = React.useState<PlanTier | null>(null)
   return (
     <div className="flex flex-col gap-6">
-      <Panel className={cn(USAGE_CARD, "flex flex-col gap-3 p-5")}>
-        <Badge variant="secondary" className="w-fit rounded-md text-[11px] font-medium text-muted-foreground">{tr("当前套餐")}</Badge>
-        <div className="flex flex-col gap-1">
-          <div className="text-xl font-semibold tracking-tight">Pro</div>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            <span className="font-medium text-foreground/85">{tr("每月 {0} 额度", [included.toLocaleString()])}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button variant="outline" className={SETTING_BUTTON}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
-          <Button variant="secondary" className={SETTING_BUTTON} onClick={() => openSettings("billing")}>{tr("查看用量")}</Button>
-        </div>
+      <Panel className={cn(USAGE_CARD, "flex flex-col gap-1")}>
+        <PanelHead action={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button variant="secondary" className={SETTING_BUTTON}>{tr("管理订阅")}<ArrowUpRight data-icon="inline-end" /></Button>
+            <Button className={SETTING_PRIMARY_BUTTON} onClick={() => toast(tr("升级在支付页完成"))}>{tr("升级")}</Button>
+          </div>
+        }>Pro<Badge variant="info" className={PLAN_BADGE}>{tr("当前套餐")}</Badge></PanelHead>
+        <p className="text-xs text-muted-foreground">{tr("每月 {0} 额度", [included.toLocaleString()])}</p>
       </Panel>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <h4 className="flex min-h-6 items-center text-base font-semibold">{tr("全部套餐")}</h4>
         <PlanCards
           plans={demoPlans}
