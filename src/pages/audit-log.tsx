@@ -29,7 +29,7 @@ import {
 } from "@/components/page-table"
 import { StatusBadge, type Tone } from "@/components/status"
 import { When, Written } from "@/components/when"
-import { ROLE_LABEL, type Role } from "@/data"
+import { ROLE_LABEL, type Role } from "@/lib/domain-labels"
 import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import {

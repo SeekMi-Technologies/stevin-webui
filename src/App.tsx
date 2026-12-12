@@ -21,18 +21,15 @@ import { canonicalUrl, interceptLinks, navigate, pathOf, returnPath, routeOf, ur
 import { isLiveAuth } from "@/lib/auth-api"
 import { planLabel, useUsage } from "@/lib/billing"
 import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
-import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
-import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
 import { typingTarget } from "@/lib/shortcuts"
-import { LoginPage } from "@/pages/auth"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
 import { integrationsListQuery, mcpsCatalogQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
 import { automationsListQuery, libraryListQuery, liveCallsQuery, liveConfigQuery } from "@/lib/page-queries"
 import { demoSessionSummary } from "@/lib/sessions"
 import { logout } from "@/lib/auth-api"
-import { ROLE_LABEL } from "@/data"
+import { ROLE_LABEL } from "@/lib/domain-labels"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE, CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
@@ -45,6 +42,8 @@ import { ListSkeleton, intent } from "@/components/page-table"
 
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
+const LoginPage = lazyPage(() => import("@/pages/auth").then((m) => m.LoginPage))
+const SettingsDialog = lazyPage(() => import("@/components/settings-dialog").then((m) => m.SettingsDialog))
 const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
 const AuditLogPage = lazyPage(() => import("@/pages/audit-log").then((m) => m.AuditLogPage))
 const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
@@ -104,20 +103,35 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
     return [item]
   })
 
+type DemoData = typeof import("@/data")
+let demoDataCache: DemoData | null = null
+let demoDataPromise: Promise<DemoData> | null = null
+function useDemoData(): DemoData | null {
+  const [data, setData] = useState<DemoData | null>(() => demoDataCache)
+  useEffect(() => {
+    if (isLiveAuth || data) return
+    demoDataPromise ??= import("@/data").then((m) => { demoDataCache = m; return m })
+    let alive = true
+    void demoDataPromise.then((m) => { if (alive) setData(m) })
+    return () => { alive = false }
+  }, [data])
+  return isLiveAuth ? null : data
+}
+
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
-const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
-  activity: (id) => tasks.find((task) => String(task.id) === id)?.title,
-  automations: (id) => (id === "new" ? tr("新建自动化") : automations.find((a) => String(a.id) === id)?.name),
-  library: (id) => library.find((l) => String(l.id) === id)?.name,
+const DETAIL_TITLE: Record<string, (id: string, demo: DemoData | null) => string | undefined> = {
+  activity: (id, demo) => demo?.tasks.find((task) => String(task.id) === id)?.title,
+  automations: (id, demo) => (id === "new" ? tr("新建自动化") : demo?.automations.find((a) => String(a.id) === id)?.name),
+  library: (id, demo) => demo?.library.find((l) => String(l.id) === id)?.name,
   sessions: (id) => {
     let decoded = id
     try { decoded = decodeURIComponent(id) } catch { /* keep raw */ }
-    return demoSessionSummary(decoded)?.title || (isLiveAuth ? tr("对话|页面") : undefined)
+    return (!isLiveAuth ? demoSessionSummary(decoded)?.title : undefined) || (isLiveAuth ? tr("对话|页面") : undefined)
   },
   live: () => (isLiveAuth ? tr("实时对话") : undefined),
-  integrations: (id) => integrations.find((i) => i.id === id)?.name,
-  mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
-  skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
+  integrations: (id, demo) => demo?.integrations.find((i) => i.id === id)?.name,
+  mcps: (id, demo) => demo ? [...demo.mcpInstalled, ...demo.mcpCatalog].find((m) => m.id === id)?.name : undefined,
+  skills: (id, demo) => (id === "new" ? tr("新建技能") : demo?.skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
 }
 
 // The status pages (404, no network, failed).
@@ -264,12 +278,13 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   const toggleLabel = isMobile || open ? tr("收起侧栏") : tr("展开侧栏")
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
-  const used = byModel.reduce((n, model) => n + model.credits, 0)
+  const demo = useDemoData()
+  const used = demo ? demo.byModel.reduce((n, model) => n + model.credits, 0) : 0
   const quotaPercent = live ? Math.round(usage.data?.percent ?? 0) : Math.round((used / 10000) * 10) * 10
   const [now] = useState(() => Date.now())
   const daysRemaining = live
     ? Math.max(0, Math.ceil(((usage.data ? new Date(`${usage.data.period_end.slice(0, 10)}T00:00:00`).getTime() : now) - now) / 86_400_000))
-    : Math.max(0, 31 - daily.length)
+    : Math.max(0, 31 - (demo?.daily.length ?? 0))
   const showQuota = !live || !!usage.data
   const planName = usage.data?.plan_name ?? me.plan_name
   const planKey = (planName ?? "").trim().toLowerCase()
@@ -541,8 +556,9 @@ export default function App() {
     }
     document.title = `${label} - Stevin`
   }, [base, sub, online, section, teamTab])
+  const demo = useDemoData()
   // Sign in stands alone, outside the shell.
-  if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
+  if (base === "login") return <><Suspense fallback={null}><LoginPage /></Suspense><Toaster position="bottom-right" /></>
   if (base === "plugins") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
@@ -552,7 +568,7 @@ export default function App() {
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   // The demo knows its records' names; live, a page reads its own record (and says when it is
   // missing), so any id on a page that has records passes through under the page's name.
-  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
+  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub, demo) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
   const isSessionDetail = (cur.id === "sessions" || cur.id === "live") && !!detail
   const isLiveFullHeight = cur.id === "live" && isLiveAuth && !detail
   const isNewChat = cur.id === "new" && !status
@@ -665,7 +681,7 @@ export default function App() {
           )}
         </SidebarInset>
       </SidebarProvider>
-      <SettingsDialog section={section} />
+      {section && <Suspense fallback={null}><SettingsDialog section={section} /></Suspense>}
       <Toaster position="bottom-right" />
     </TooltipProvider>
     </SessionGate>

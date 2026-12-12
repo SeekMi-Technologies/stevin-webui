@@ -44,7 +44,7 @@ import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
-import { ROLE_LABEL, type Role } from "@/data"
+import { ROLE_LABEL, type Role } from "@/lib/domain-labels"
 import { useSession } from "@/session"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 
