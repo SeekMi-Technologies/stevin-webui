@@ -1013,7 +1013,11 @@ export function LiveCallPage({ sub }: { sub?: string }) {
     }
   }, [live, call.state, qc])
   React.useEffect(() => {
-    const on = () => call.setMuted(!call.muted)
+    const on = () => {
+      if (call.state === "connecting" || call.state === "live") {
+        call.setMuted(!call.muted)
+      }
+    }
     window.addEventListener("hl:mute", on)
     return () => window.removeEventListener("hl:mute", on)
   }, [call])

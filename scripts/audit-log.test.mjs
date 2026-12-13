@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { classifyAuditAction, exportAuditCsv, humanizeModelId } from "../src/lib/audit-log.ts"
+import { classifyAuditAction, exportAuditCsv, humanizeModelId, resolveAuditPerson } from "../src/lib/audit-log.ts"
 
 test("classifyAuditAction maps permission, member, model, package, and generic actions", () => {
   assert.equal(classifyAuditAction({ action: "permission.set", permission: "integrations:write" }), "permission")
@@ -36,4 +36,26 @@ test("exportAuditCsv outputs UTF-8 BOM and escapes commas and quotes", () => {
   )
   assert.ok(csv.startsWith("\uFEFF类型,操作人,时间,操作,变更详情\r\n"))
   assert.ok(csv.includes('权限,陈思远,2026-12-12 14:30,"修改了 成员 · ""连接, 配置""",不允许 → 允许'))
+})
+
+test("resolveAuditPerson distinguishes loading, error, forbidden, resolved, and genuinely removed members", () => {
+  const labels = {
+    member: "成员",
+    loading: "成员（加载中）",
+    unavailable: "未知成员",
+    removed: "已移除的成员",
+  }
+  const folk = [{ id: "u-1", open_id: "ou_1", email: "alice@example.com", name: "Alice" }]
+
+  // Resolved member from directory.
+  assert.equal(resolveAuditPerson("u-1", folk, "ready", labels), "Alice")
+  // Email ref always keeps email even if directory failed.
+  assert.equal(resolveAuditPerson("bob@example.com", [], "error", labels), "bob@example.com")
+  // Loading directory: neutral loading placeholder, never "removed".
+  assert.equal(resolveAuditPerson("u-999", [], "loading", labels), "成员（加载中）")
+  // Directory 503 error or 403 forbidden: neutral unavailable placeholder, never "removed" or raw ID.
+  assert.equal(resolveAuditPerson("u-999", [], "error", labels), "未知成员")
+  assert.equal(resolveAuditPerson("u-999", [], "forbidden", labels), "未知成员")
+  // Directory loaded cleanly and member is absent: removed label is accurate.
+  assert.equal(resolveAuditPerson("u-999", folk, "ready", labels), "已移除的成员")
 })

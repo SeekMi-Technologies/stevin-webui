@@ -41,6 +41,11 @@ const SKILL_ACRONYMS: Record<string, string> = {
   ui: "UI", url: "URL", ux: "UX", xlsx: "XLSX",
 }
 
+export function skillReadableMain(skill: Pick<SkillDetail, "writable" | "content" | "body">): string {
+  if (!skill.writable) return skill.body
+  return skill.content || skill.body
+}
+
 export function skillDisplayTitle(title: string | undefined, name: string): string {
   if (title?.trim()) return title.trim()
   if (!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(name)) return name

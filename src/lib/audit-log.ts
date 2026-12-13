@@ -12,6 +12,42 @@ export type AuditItem = {
   ts: string
 }
 
+export type AuditDirectoryState = "loading" | "error" | "forbidden" | "ready"
+
+export type AuditPersonLike = {
+  id: string
+  open_id?: string | null
+  email?: string | null
+  name?: string | null
+}
+
+export type AuditPersonLabels = {
+  member: string
+  loading: string
+  unavailable: string
+  removed: string
+}
+
+/**
+ * Resolve an actor/target reference against the member directory.
+ * Only labels an unresolved ID as "removed" when the directory actually loaded (`ready`);
+ * while loading or when the directory request failed/was forbidden, returns a neutral
+ * placeholder without exposing raw internal IDs or fabricating removal.
+ */
+export function resolveAuditPerson(
+  ref: string,
+  folk: readonly AuditPersonLike[],
+  directoryState: AuditDirectoryState,
+  labels: AuditPersonLabels,
+): string {
+  const match = folk.find((x) => x.id === ref || x.open_id === ref || x.email === ref)
+  if (match) return match.name || match.email || labels.member
+  if (ref.includes("@")) return ref
+  if (directoryState === "ready") return labels.removed
+  if (directoryState === "loading") return labels.loading
+  return labels.unavailable
+}
+
 export function classifyAuditAction(entry: { action?: string; permission?: string }): AuditCategory {
   const action = entry.action ?? ""
   if (entry.permission || action.startsWith("permission")) return "permission"

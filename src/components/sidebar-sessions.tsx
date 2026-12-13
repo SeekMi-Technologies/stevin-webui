@@ -42,9 +42,9 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { pathOf } from "@/lib/router"
-import { logoutGeneration } from "@/lib/auth-api"
+import { isSigningOut, logoutGeneration } from "@/lib/auth-api"
 import { sessionsListPollInterval } from "@/lib/polling"
-import { readCachedSidebarSessions, writeCachedSidebarSessions } from "@/lib/sessions-cache"
+import { readCachedSidebarSessions, writeCachedSidebarSessionsIfFresh } from "@/lib/sessions-cache"
 import {
   demoListSessions,
   fetchSessionMessages,
@@ -243,19 +243,38 @@ export function SidebarSessions({
   const [kindFilter, setKindFilter] = React.useState<KindFilter>("all")
   const [sortMode, setSortMode] = React.useState<SortMode>("activity")
   const canSee = visible("sessions")
+  const userId = me.user.id
+  const activeUserIdRef = React.useRef(userId)
+  React.useEffect(() => { activeUserIdRef.current = userId }, [userId])
+
   const cached = React.useMemo(
-    () => (live && canSee ? readCachedSidebarSessions(me.user.id, logoutGeneration()) : undefined),
-    [live, canSee, me.user.id],
+    () => (live && canSee ? readCachedSidebarSessions(userId, logoutGeneration()) : undefined),
+    [live, canSee, userId],
   )
 
   const liveQuery = useQuery({
-    queryKey: ["sessions", "sidebar"],
+    queryKey: ["sessions", "sidebar", userId],
     queryFn: async () => {
+      const startedUserId = userId
+      const startedGeneration = logoutGeneration()
       const data = await fetchSessions(null, SIDEBAR_LIMIT)
-      writeCachedSidebarSessions(me.user.id, logoutGeneration(), data)
+      if (
+        !writeCachedSidebarSessionsIfFresh(
+          startedUserId,
+          startedGeneration,
+          logoutGeneration,
+          () => activeUserIdRef.current,
+          isSigningOut,
+          data,
+        )
+      ) {
+        const stale = new Error("Stale sidebar sessions response")
+        stale.name = "StaleSessionError"
+        throw stale
+      }
       return data
     },
-    enabled: live && canSee,
+    enabled: live && canSee && Boolean(userId),
     initialData: cached,
     initialDataUpdatedAt: cached ? 0 : undefined,
     staleTime: 30_000,

@@ -34,10 +34,12 @@ import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import {
   type AuditCategory,
+  type AuditDirectoryState,
   type AuditItem,
   classifyAuditAction,
   getDemoAuditEntries,
   humanizeModelId,
+  resolveAuditPerson,
 } from "@/lib/audit-log"
 import type { PeopleView } from "@/lib/people"
 import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
@@ -89,7 +91,8 @@ export function buildDemoAuditSeed(): AuditItem[] {
 function formatCoreEntries(
   raw: CoreAudit[],
   view: PermissionsView | undefined,
-  folk: PeopleView["people"]
+  folk: PeopleView["people"],
+  directoryState: AuditDirectoryState,
 ): AuditItem[] {
   const snapshot = new Map(permissionGroups.flatMap((g) => g.rows).map((row) => [row.id, row]))
   const corePerms = new Map((view?.permissions ?? []).map((p) => [p.id, p]))
@@ -109,11 +112,13 @@ function formatCoreEntries(
     return labels?.choices[`${prefix}${value}`] ?? VALUE_LABEL[value as Value] ?? value
   }
 
-  const person = (ref: string) => {
-    const p = folk.find((x) => x.id === ref || x.open_id === ref || x.email === ref)
-    return p ? p.name || p.email || tr("成员") : ""
+  const personLabels = {
+    member: tr("成员"),
+    loading: tr("成员（加载中）"),
+    unavailable: tr("未知成员"),
+    removed: tr("已移除的成员"),
   }
-  const short = (ref: string) => (ref.includes("@") ? ref : tr("已移除的成员"))
+  const person = (ref: string) => resolveAuditPerson(ref, folk, directoryState, personLabels)
   const roleName = (v: string) => ROLE_LABEL[v as Role] ?? v
   const STATUS: Record<string, string> = { active: tr("启用"), disabled: tr("停用"), invited: tr("已邀请") }
   const MODEL_USE: Record<string, string> = { "model.task": tr("任务"), "model.chat": tr("对话"), "model.automation": tr("自动化") }
@@ -128,7 +133,7 @@ function formatCoreEntries(
   return raw.map((e, index) => {
     const pLabel = e.permission ? permLabelOf(e.permission) : ""
     const role = ROLE_LABEL[e.target as Role]
-    const whom = person(e.target) || short(e.target)
+    const whom = person(e.target)
     const [what, to] =
       pLabel && role ? [tr("修改了 {0} · {1}", [role, pLabel]), change(e.before, e.after, (v) => permValueOf(e.permission, v))]
       : e.action === "user.role" ? [tr("修改了 {0} 的角色", [whom]), change(e.before, e.after, roleName)]
@@ -141,7 +146,7 @@ function formatCoreEntries(
     return {
       id: `${e.ts}-${e.actor}-${e.action}-${index}`,
       category: classifyAuditAction(e),
-      who: person(e.actor) || short(e.actor),
+      who: person(e.actor),
       what,
       to,
       at: whenExact(e.ts, e.ts),
@@ -168,14 +173,23 @@ export function AuditLogPage() {
     enabled: live,
   })
 
+  const directoryState: AuditDirectoryState =
+    peopleQuery.isSuccess
+      ? "ready"
+      : peopleQuery.isError
+        ? peopleQuery.error instanceof ApiError && peopleQuery.error.status === 403
+          ? "forbidden"
+          : "error"
+        : "loading"
+
   const [demoTick, setDemoTick] = useState(0)
   const items = useMemo<AuditItem[]>(() => {
     if (!live) {
       void demoTick
       return getDemoAuditEntries(buildDemoAuditSeed)
     }
-    return formatCoreEntries(auditQuery.data?.entries ?? [], viewQuery.data, peopleQuery.data?.people ?? [])
-  }, [live, demoTick, auditQuery.data?.entries, viewQuery.data, peopleQuery.data?.people])
+    return formatCoreEntries(auditQuery.data?.entries ?? [], viewQuery.data, peopleQuery.data?.people ?? [], directoryState)
+  }, [live, demoTick, auditQuery.data?.entries, viewQuery.data, peopleQuery.data?.people, directoryState])
 
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [selectedActors, setSelectedActors] = useState<string[]>([])
@@ -226,6 +240,7 @@ export function AuditLogPage() {
   const handleRefresh = () => {
     if (live) {
       void auditQuery.refetch()
+      if (peopleQuery.isError) void peopleQuery.refetch()
     } else {
       setDemoTick((n) => n + 1)
     }
@@ -275,6 +290,15 @@ export function AuditLogPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      {live && directoryState === "error" && (
+        <div role="status" className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-1.5 text-sm text-warning">
+          <CircleAlert className="size-4 shrink-0" />
+          {tr("成员目录暂时加载失败，部分成员姓名暂无法显示。")}
+          <Button variant="ghost" size="sm" className="ml-auto" disabled={peopleQuery.isFetching} onClick={() => void peopleQuery.refetch()}>
+            <RotateCw data-icon="inline-start" />{tr("重试")}
+          </Button>
+        </div>
+      )}
       {(isInitialLoading || items.length > 0) && (
         <>
           <ListToolbar loading={isInitialLoading}>

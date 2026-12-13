@@ -92,9 +92,9 @@ function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => 
     initialPageParam: null as { anchor: string; cursor: string } | null,
     getNextPageParam: (last, all) => last.next_cursor && all[0].anchor ? { anchor: all[0].anchor, cursor: last.next_cursor } : undefined,
     enabled: live,
-    // A first read that failed waits for 重试: polling on would wipe the error every 3 s.
+    // Pause background polling on any load or pagination error so manual retry does not race it.
     refetchInterval: (q) => {
-      if (q.state.error && !q.state.data) return false
+      if (q.state.error) return false
       const tasks = q.state.data?.pages.flatMap((page) => page.tasks)
       return tasksPollInterval(tasks, { activeMs: 3_000, idleMs: 30_000 })
     },
@@ -104,10 +104,10 @@ function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => 
   const groups = useMemo(() => chunks && runsOf(chunks.flatMap((c) => c.tasks).map(toTask).filter(matches)), [chunks, matches])
   // The last group read may go on in the next chunk, so a page is whole only with a group after it.
   const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE
-  const { hasNextPage, isFetching, fetchNextPage } = query
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query
   useEffect(() => {
-    if (short && hasNextPage && !isFetching) void fetchNextPage()
-  }, [short, hasNextPage, isFetching, fetchNextPage])
+    if (short && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
+  }, [short, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
   const mine = groups?.slice(index * LIVE_PAGE, (index + 1) * LIVE_PAGE)
   const before = groups?.slice(0, index * LIVE_PAGE).reduce((n, g) => n + g.length, 0) ?? 0
   const more = !!groups && (groups.length > (index + 1) * LIVE_PAGE || hasNextPage)
@@ -115,10 +115,16 @@ function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => 
     data: chunks?.[0],
     rows: useMemo(() => mine?.flat(), [mine]),
     error: query.error,
-    retry: () => void query.refetch(),
+    isFetchNextPageError,
+    retrying: query.isFetching,
+    retry: () => {
+      if (query.isFetching) return
+      if (query.isFetchNextPageError) void query.fetchNextPage()
+      else void query.refetch()
+    },
     index,
     before,
-    loading: short && hasNextPage,
+    loading: short && hasNextPage && !isFetchNextPageError,
     // The pages read so far; with more of the ledger unread the last of them may still grow.
     pages: Math.max(index + 1, Math.ceil((groups?.length ?? 0) / LIVE_PAGE)),
     unread: !!hasNextPage,
@@ -520,8 +526,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (
           <div role="status" className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-1.5 text-sm text-warning">
-            <CircleAlert className="size-4 shrink-0" />{tr("刷新失败，当前显示的是上次加载的数据，恢复连接后将自动更新。")}
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+            <CircleAlert className="size-4 shrink-0" />
+            {feed.isFetchNextPageError
+              ? tr("加载更多任务失败，当前显示已加载的数据。")
+              : tr("刷新失败，当前显示的是上次加载的数据，恢复连接后将自动更新。")}
+            <Button variant="ghost" size="sm" className="ml-auto" disabled={feed.retrying} onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
           </div>
         )}
         {live && feed.error && !feed.data ? (

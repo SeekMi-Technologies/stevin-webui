@@ -2512,4 +2512,8 @@ export const en: Record<string, string> = {
   "已更新": "Updated",
   "已审核 {0} / {1}": "{0} / {1} reviewed",
   "工具名称": "Tool name",
+  "加载更多任务失败，当前显示已加载的数据。": "Failed to load more tasks. Showing loaded tasks.",
+  "成员（加载中）": "Member (loading)",
+  "未知成员": "Unknown member",
+  "成员目录暂时加载失败，部分成员姓名暂无法显示。": "Member directory failed to load. Some member names are temporarily unavailable.",
 }

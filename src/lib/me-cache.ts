@@ -63,6 +63,18 @@ export function writeCachedMe(me: Me, generation: string, storage: StorageLike |
   }
 }
 
+export function writeCachedMeIfFresh(
+  me: Me,
+  capturedGeneration: string,
+  currentGeneration: () => string,
+  isSigningOutNow: () => boolean,
+  storage: StorageLike | null = defaultStorage(),
+): boolean {
+  if (isSigningOutNow() || capturedGeneration !== currentGeneration()) return false
+  writeCachedMe(me, capturedGeneration, storage)
+  return true
+}
+
 export function clearCachedMe(storage: StorageLike | null = defaultStorage()): void {
   if (!storage) return
   try {
