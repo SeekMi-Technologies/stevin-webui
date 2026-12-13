@@ -41,6 +41,123 @@ const SKILL_ACRONYMS: Record<string, string> = {
   ui: "UI", url: "URL", ux: "UX", xlsx: "XLSX",
 }
 
+export type SkillRefDraft = {
+  key: number
+  name: string
+  text: string
+}
+
+export type SkillRefIssue = {
+  key: number
+  kind: "empty" | "duplicate"
+  path: string
+}
+
+export type SkillRefValidation =
+  | { ok: true; files: Record<string, string>; issues: []; issuesByKey: Record<number, SkillRefIssue> }
+  | { ok: false; files: null; issues: SkillRefIssue[]; issuesByKey: Record<number, SkillRefIssue> }
+
+export function normalizeSkillRefPath(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^(?:\.\/|\/)+/, "")
+    .replace(/\/{2,}/g, "/")
+}
+
+/**
+ * Validates reference file drafts before saving or creating a skill.
+ * Rejects blank paths and paths that collide after normalization so nothing is silently
+ * dropped or overwritten by Object.fromEntries.
+ */
+export function validateSkillRefs(refs: readonly SkillRefDraft[]): SkillRefValidation {
+  const issues: SkillRefIssue[] = []
+  const issuesByKey: Record<number, SkillRefIssue> = {}
+  const byPath = new Map<string, SkillRefDraft[]>()
+
+  for (const ref of refs) {
+    const path = normalizeSkillRefPath(ref.name)
+    if (!path) {
+      const issue: SkillRefIssue = { key: ref.key, kind: "empty", path: "" }
+      issues.push(issue)
+      issuesByKey[ref.key] = issue
+      continue
+    }
+    const group = byPath.get(path)
+    if (group) group.push(ref)
+    else byPath.set(path, [ref])
+  }
+
+  for (const [path, group] of byPath) {
+    if (group.length > 1) {
+      for (const ref of group) {
+        const issue: SkillRefIssue = { key: ref.key, kind: "duplicate", path }
+        issues.push(issue)
+        issuesByKey[ref.key] = issue
+      }
+    }
+  }
+
+  if (issues.length > 0) {
+    return { ok: false, files: null, issues, issuesByKey }
+  }
+
+  const files: Record<string, string> = {}
+  for (const ref of refs) {
+    files[normalizeSkillRefPath(ref.name)] = ref.text
+  }
+  return { ok: true, files, issues: [], issuesByKey }
+}
+
+export function suggestUniqueRefPath(path: string, usedPaths: ReadonlySet<string>): string {
+  const normalized = normalizeSkillRefPath(path) || "references/file.txt"
+  if (!usedPaths.has(normalized)) return normalized
+  const slash = normalized.lastIndexOf("/")
+  const dir = slash >= 0 ? normalized.slice(0, slash + 1) : ""
+  const base = slash >= 0 ? normalized.slice(slash + 1) : normalized
+  const dot = base.lastIndexOf(".")
+  const stem = dot > 0 ? base.slice(0, dot) : base
+  const ext = dot > 0 ? base.slice(dot) : ""
+  let n = 2
+  while (usedPaths.has(`${dir}${stem}-${n}${ext}`)) n += 1
+  return `${dir}${stem}-${n}${ext}`
+}
+
+export function mergeUploadedRefs(
+  existing: readonly SkillRefDraft[],
+  incoming: readonly { name: string; text: string }[],
+  mode: "rename" | "replace",
+  nextKey: () => number,
+): { refs: SkillRefDraft[]; focusKey: number | null } {
+  const result = existing.map((r) => ({ ...r }))
+  const used = new Set(result.map((r) => normalizeSkillRefPath(r.name)).filter(Boolean))
+  let focusKey: number | null = null
+
+  for (const item of incoming) {
+    const normalized = normalizeSkillRefPath(item.name)
+    if (mode === "replace") {
+      const idx = result.findIndex((r) => normalizeSkillRefPath(r.name) === normalized)
+      if (idx >= 0) {
+        result[idx] = { ...result[idx], name: normalized, text: item.text }
+        if (focusKey === null) focusKey = result[idx].key
+        continue
+      }
+      const key = nextKey()
+      result.push({ key, name: normalized, text: item.text })
+      used.add(normalized)
+      if (focusKey === null) focusKey = key
+    } else {
+      const uniqueName = suggestUniqueRefPath(normalized, used)
+      const key = nextKey()
+      result.push({ key, name: uniqueName, text: item.text })
+      used.add(uniqueName)
+      if (focusKey === null) focusKey = key
+    }
+  }
+
+  return { refs: result, focusKey }
+}
+
 export function skillReadableMain(skill: Pick<SkillDetail, "writable" | "content" | "body">): string {
   if (!skill.writable) return skill.body
   return skill.content || skill.body

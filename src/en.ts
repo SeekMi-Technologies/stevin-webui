@@ -2516,4 +2516,12 @@ export const en: Record<string, string> = {
   "成员（加载中）": "Member (loading)",
   "未知成员": "Unknown member",
   "成员目录暂时加载失败，部分成员姓名暂无法显示。": "Member directory failed to load. Some member names are temporarily unavailable.",
+  "请填写所有参考文件的路径": "Enter a file path for every reference file",
+  "存在重复的参考文件路径：{0}": "Duplicate reference file path: {0}",
+  "请填写文件路径，或移除此未命名文件。": "Enter a file path or remove this unnamed file.",
+  "路径「{0}」与另一个参考文件重复，请修改路径或移除重复文件。": "Path “{0}” duplicates another reference file. Rename or remove one to continue.",
+  "已有同名参考文件": "Reference file already exists",
+  "以下路径已存在：{0}。请选择改名保留两份，或替换现有文件内容。": "These paths already exist: {0}. Rename to keep both copies, or replace the existing file.",
+  "改名保留两份": "Rename and keep both",
+  "替换现有文件": "Replace existing",
 }
