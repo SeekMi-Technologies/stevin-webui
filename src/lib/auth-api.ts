@@ -19,9 +19,9 @@ export const AUTH_ENDPOINTS = {
   logout: "/auth/logout",
 } as const
 
-// A production build signs in for real; the dev server keeps the click-through demo. Either
-// can be forced with VITE_AUTH_MODE=live|demo.
-export const isLiveAuth = (import.meta.env.VITE_AUTH_MODE ?? (import.meta.env.DEV ? "demo" : "live")) === "live"
+// Both production and dev sign in against live core by default; pass VITE_AUTH_MODE=demo for
+// the click-through demo.
+export const isLiveAuth = (import.meta.env.VITE_AUTH_MODE ?? "live") === "live"
 
 export class AuthApiError extends Error {
   status: number

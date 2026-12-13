@@ -3,10 +3,10 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-// In production Traefik sends these paths to core on the same host. The dev server does the
-// same, so `npm run dev` talks to a local core (`hl run`, :8080 by default). Run core with
-// HL_PUBLIC_URL=http://localhost:5173: the Live socket only opens for that exact Origin.
-const core = process.env.HL_CORE_URL ?? "http://localhost:8080"
+// In production Traefik sends these paths to core on the same host. The dev server proxies
+// them to Stevinbeta by default; set HL_CORE_URL=http://localhost:8080 for a local core
+// (`hl run`, with HL_PUBLIC_URL=http://localhost:5173 so the Live socket accepts the Origin).
+const core = process.env.HL_CORE_URL ?? "https://stevinbeta.stevin.app"
 // A remote core (HL_CORE_URL=https://sandbox.stevin.app) is behind a proxy that routes by Host,
 // so the Host must be its own; a local one keeps the browser's, which Live's Origin check needs.
 const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(core)
