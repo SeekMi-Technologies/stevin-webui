@@ -99,7 +99,7 @@ function LiveMcpList() {
   const showCatalogError = !availableRows.length && catalogFailed && !tools.searching
   const install = useMutation({
     mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
-    onSuccess: (_, r) => { toast.success(tr("已安装 {0}", [r.title]), { description: tr("连接账号并审核工具后才会开放。") }); openDetail("mcps", r.id) },
+    onSuccess: (_, r) => { toast.success(tr("已安装 {0}", [r.title]), { description: tr("请在「权限」中选择工具。如需登录，请按提示操作。") }); openDetail("mcps", r.id) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
@@ -241,7 +241,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
       method: "POST",
       body: { name: i, url: u, summary: desc.trim(), auth, ...(allowManagedUrl && { allow_managed_url: true }) },
     }),
-    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
+    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("请在「权限」中选择工具。如需登录，请按提示操作。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
     onError: (e) => {
       const conflict = e instanceof ApiError ? managedMcpUrlConflict(e.status, e.detail) : null
       if (conflict) setManagedConflict(conflict)
@@ -261,7 +261,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
       >
         <div className="flex shrink-0 items-center justify-between px-6 pt-5 pb-1.5">
           <DialogTitle className="text-base font-semibold">{tr("添加自定义 MCP")}</DialogTitle>
-          <DialogDescription className="sr-only">{tr("按地址接入一个远程 MCP 服务器。")}</DialogDescription>
+          <DialogDescription className="sr-only">{tr("输入远程 MCP 服务器的网址进行连接。")}</DialogDescription>
           <DialogClose asChild>
             <Button variant="ghost" size="icon-sm" className={cn(SETTING_ICON_BUTTON, "-mr-1.5")} aria-label={tr("关闭")}>
               <X />
@@ -582,7 +582,7 @@ function LiveMcp({ id }: { id: string }) {
     : session?.state === "error" ? { tone: "bad" as const, label: tr("连接失败") }
     : s
   const cardConnected = m.connected && m.status !== "pending_auth"
-  const installPermissionReason = tr("只有有 MCP 管理权限的人才能添加。")
+  const installPermissionReason = tr("添加此服务器需要 MCP 管理权限。")
   const connectionAction = !m.installed
     ? write
       ? <Button variant="secondary" disabled={act.isPending} onClick={install}>{tr("连接")}</Button>
@@ -647,7 +647,7 @@ function LiveMcp({ id }: { id: string }) {
             {m.unreviewed && m.tools.length > 0 && <InfoPanel tone="warn" title={tr("工具还没审核")} body={tr("到「权限」页逐个允许 Stevin 可以使用的工具。")}
               actions={<Button size="sm" variant="outline" onClick={() => setTab("permissions")}>{tr("去审核工具")}</Button>} />}
           </>}
-          <ConnectionInfo name={m.title} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!m.installed ? tr("添加只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。") : undefined}>
+          <ConnectionInfo name={m.title} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!m.installed ? tr("添加后，如有登录提示，请先完成登录。然后在「权限」中选择允许 Stevin 使用的工具。") : undefined}>
             {connectionRows}
           </ConnectionInfo>
         </DetailGrid>
@@ -847,7 +847,7 @@ export function ToolReview({ m, editable, onSaved, managedReviewPath }: {
                         <div className="flex h-6 shrink-0 items-center gap-1.5 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
                           {managedReviewPath && t.changed && !allowed.has(t.name) && editable
                             ? <div className="flex items-center gap-2">
-                                <Button size="sm" variant="outline" onClick={() => apply(new Set([...allowed, t.name]), [t.name])}>{tr("重新审核")}</Button>
+                                <Button size="sm" variant="outline" onClick={() => apply(new Set([...allowed, t.name]), [t.name])}>{tr("允许使用更新后的工具")}</Button>
                                 {t.selected && <Button size="sm" variant="ghost" onClick={() => apply(allowed, undefined, [t.name])}>{tr("移除")}</Button>}
                               </div>
                             : <Switch checked={allowed.has(t.name)} disabled={!editable} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}

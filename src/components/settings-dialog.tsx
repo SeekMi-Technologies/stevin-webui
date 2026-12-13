@@ -699,10 +699,13 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     const showFeishu = ids.feishu_available !== undefined
       ? ids.feishu_available
       : !!ids.feishu_open_id || (integrations ? !!(feishuConnected || larkConnected) : true)
-    const feishuLabel = larkConnected && !feishuConnected ? "Lark" : tr("飞书")
+    const isLark = Boolean(larkConnected && !feishuConnected)
+    const feishuLabel = isLark ? "Lark" : tr("飞书")
     const hasAnyChannel = showFeishu || ids.slack_available || account.whatsapp_enabled || account.phone_enabled
     return <Block title={tr("聊天身份")} description={tr("关联的聊天身份用于识别你在不同渠道中的账号。")}>
-      {showFeishu && <SettingRow inline label={feishuLabel} description={ids.feishu_open_id ? tr("已关联到你的飞书账号，在飞书里可以直接找 Stevin。") : tr("在飞书里给 Stevin 发一句话，就会关联上。")}>
+      {showFeishu && <SettingRow inline label={feishuLabel} description={ids.feishu_open_id
+        ? (isLark ? tr("Lark 账号已关联。你可以直接在 Lark 中联系 Stevin。") : tr("飞书账号已关联。你可以直接在飞书中联系 Stevin。"))
+        : (isLark ? tr("在 Lark 中给 Stevin 发一条消息，即可关联账号。") : tr("在飞书中给 Stevin 发一条消息，即可关联账号。"))}>
         {ids.feishu_open_id ? <StatusBadge tone="ok">{tr("已关联")}</StatusBadge> : <StatusBadge tone="idle">{tr("未关联")}</StatusBadge>}
       </SettingRow>}
       {ids.slack_available && <SettingRow inline label="Slack">

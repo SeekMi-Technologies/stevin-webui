@@ -285,7 +285,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
             <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} />
           </div>
         ) : <div className="flex flex-col gap-3">
-          <p className="text-xs text-muted-foreground">{tr("这里还不能编辑：需要更新服务端。")}</p>
+          <p className="text-xs text-muted-foreground">{!s.writable ? tr("你只能查看此技能的文件。") : tr("暂时无法编辑此技能的文件。")}</p>
           <FilesEditor key={opened ?? ""} main={s.content ?? s.body} mainLabel="SKILL.md" refs={saved.refs} open={opened} startReading />
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={

@@ -1053,7 +1053,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
 
   const startInlineRename = () => {
     if (live) {
-      toast.info(tr("线上历史会话暂为只读，暂不支持重命名"))
+      toast.info(tr("这条对话为只读，无法重命名。"))
       return
     }
     setTitleDraft(title)
@@ -1131,7 +1131,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   }
                 >
                   <Share />
-                  <span>{tr("分享对话")}</span>
+                  <span>{tr("复制对话链接")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => copyText(sessionId, tr("已复制会话 ID"))}
@@ -1165,13 +1165,13 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={tr("分享对话")}
+                  aria-label={tr("复制对话链接")}
                   onClick={() => copyText(window.location.href, tr("已复制链接"))}
                 >
                   <Share />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{tr("分享对话")}</TooltipContent>
+              <TooltipContent>{tr("复制对话链接")}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>

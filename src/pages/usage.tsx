@@ -1,6 +1,6 @@
 import * as React from "react"
 import { ArrowUpRight, CheckCircle2, Clock, Info, Loader2, RefreshCw, X } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, TEXT_LINK } from "@/lib/utils"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -11,7 +11,7 @@ import { SETTING_BADGE, SETTING_BUTTON, SETTING_PRIMARY_BUTTON } from "@/compone
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { byModel, daily, demoPlans } from "@/data"
-import { tr } from "@/i18n"
+import { lang, tr } from "@/i18n"
 import { toast } from "@/lib/toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { api, ApiError, errorText } from "@/lib/api"
@@ -218,11 +218,11 @@ function BillingReturnBanner({ state, onRetry, onDismiss }: { state: BillingRetu
     <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/35 bg-warning-soft/85 px-3.5 py-2.5 text-sm font-medium text-warning dark:bg-warning-soft/60">
       <span className="flex items-center gap-2.5">
         <Clock className="size-4 shrink-0 text-warning" aria-hidden="true" />
-        <span>{tr("付款仍在处理中，页面会自动继续检测。")}</span>
+        <span>{tr("暂时无法确认套餐是否已更新。")}</span>
       </span>
       <Button variant="outline" className="h-7 gap-1.5 rounded-lg border-warning/35 bg-background/85 px-2.5 text-sm font-normal text-foreground hover:bg-background" onClick={onRetry}>
         <RefreshCw className="size-3.5" aria-hidden="true" />
-        {tr("重新检测")}
+        {tr("再次检查")}
       </Button>
     </div>
   )
@@ -252,6 +252,12 @@ function LiveUsage() {
     </div>
   )
   const pct = Math.round(u.percent)
+  const exhausted = u.included_tokens > 0
+    ? u.used_tokens >= u.included_tokens
+    : u.included_credits > 0
+      ? u.used_credits >= u.included_credits
+      : u.percent >= 100
+  const almostOut = !exhausted && pct >= 100
   const days = u.daily.map((d) => ({ date: `${+d.date.slice(5, 7)}/${+d.date.slice(8, 10)}`, credits: d.credits }))
   const top = u.by_model[0]
   return (
@@ -263,12 +269,13 @@ function LiveUsage() {
             <span className="text-sm">{tr("已含额度")}</span>
             <span className="text-sm tabular-nums">{u.used_credits.toLocaleString()} / {u.included_credits.toLocaleString()} credits</span>
           </div>
-          <Progress aria-label={tr("已含额度")} value={Math.min(100, pct)} className={cn(pct >= 100 ? "[&_[data-slot=progress-indicator]]:bg-destructive" : pct >= 80 ? "[&_[data-slot=progress-indicator]]:bg-warning" : "[&_[data-slot=progress-indicator]]:bg-info-border")} />
+          <Progress aria-label={tr("已含额度")} value={Math.min(100, pct)} className={cn(exhausted ? "[&_[data-slot=progress-indicator]]:bg-destructive" : pct >= 80 ? "[&_[data-slot=progress-indicator]]:bg-warning" : "[&_[data-slot=progress-indicator]]:bg-info-border")} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">{tr("已用 {0}% · {1}重置", [pct, day(u.period_end)])}{u.pricing_pending ? ` · ${tr("{0} 次运行正在计价", [u.pricing_pending])}` : ""}</p>
             <Button variant="secondary" className={SETTING_BUTTON} onClick={() => openSettings("plan")}>{tr("更换套餐")}</Button>
           </div>
-          {pct >= 100 && <p className="text-xs text-destructive">{tr("本期额度已用完，新的任务会被拒绝，直到升级或下个周期。")}</p>}
+          {exhausted && <p className="text-xs text-destructive">{tr("本期额度已用完。请升级套餐，或等到下个计费周期再提交任务。")}</p>}
+          {almostOut && <p className="text-xs text-warning">{tr("本期额度即将用完。")}</p>}
       </Panel>
       <div className="flex flex-col gap-6">
         <Part title={tr("本期每日用量")} note={tr("今日消耗 {0} 额度", [(u.daily[u.daily.length - 1]?.credits ?? 0).toLocaleString()])}>
@@ -358,7 +365,15 @@ function LivePlan() {
           disabled={busy}
         />
       </div>}
-      {currentPlans && !currentPlans.billing_enabled && <p className="text-xs text-muted-foreground">{tr("这个工作区没有接入在线支付；更换套餐请联系我们。")}</p>}
+      {currentPlans && !currentPlans.billing_enabled && (
+        <p className="text-xs text-muted-foreground">
+          {lang === "zh" ? (
+            <>如需更换套餐，请<a className={TEXT_LINK} href="mailto:support@stevinhq.com">联系支持团队</a>。</>
+          ) : (
+            <><a className={TEXT_LINK} href="mailto:support@stevinhq.com">Contact support</a> to change your plan.</>
+          )}
+        </p>
+      )}
       <DowngradeConfirmDialog
         target={downgradeTarget}
         currentName={u.plan_name}
@@ -436,7 +451,7 @@ function DowngradeConfirmDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{tr("降级到 {0}？", [targetLabel])}</AlertDialogTitle>
           <AlertDialogDescription>
-            {tr("当前计费周期结束前仍可继续使用现有额度，最终变更需在订阅管理页确认后生效。")}
+            {tr("请在订阅管理页确认降级。本计费周期结束前，你仍可使用当前套餐的剩余额度。")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {target && (

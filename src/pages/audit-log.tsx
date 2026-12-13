@@ -306,7 +306,7 @@ export function AuditLogPage() {
       {isInitialLoading ? (
         <ListSkeleton meta="w-32" />
       ) : items.length === 0 ? (
-        <PageEmpty title={tr("还没有审计日志")} description={tr("成员、权限、模型和组织设置的变更记录都会显示在这里。")} />
+        <PageEmpty title={tr("暂无审计记录")} description={tr("成员、权限、模型、软件包和工作区设置的变更会显示在这里。")} />
       ) : tools.rows.length > 0 ? (
         <ListTable className={RUN_TABLE}>
           <TableHeader>
@@ -350,7 +350,7 @@ export function AuditLogPage() {
         </ListTable>
       ) : (
         <NoMatch className="flex flex-col items-center gap-3">
-          <span>{tools.q.trim() ? tr("没有与「{0}」匹配的审计日志", [tools.q.trim()]) : tr("没有符合筛选条件的审计日志")}</span>
+          <span>{tools.q.trim() ? tr("未找到与「{0}」匹配的记录", [tools.q.trim()]) : tr("没有符合筛选条件的记录")}</span>
           <Button variant="secondary" size="sm" onClick={() => { clearFilters(); tools.setQ("") }}>{tr("清除筛选")}</Button>
         </NoMatch>
       )}

@@ -119,10 +119,10 @@ function LiveLibraryList() {
         )
       })()}
       {!list.data ? <ListSkeleton meta={null} /> : all.length === 0 ? (
-        <PageEmpty title={tr("还没有资料")} description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
+        <PageEmpty title={tr("还没有资料")} description={tr("让 Stevin 生成文档、报告或会议纪要。保存后，文件会显示在这里。")} />
       ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
         <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
-          description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
+          description={types[0] === "file" ? tr("让 Stevin 生成文档、报告或会议纪要。保存后，文件会显示在这里。") : tr("已保存的逐字稿会显示在这里。")} />
       ) : tools.rows.length ? (
         <ItemList filler={paged.filler}>
           {paged.rows.map((a) => (

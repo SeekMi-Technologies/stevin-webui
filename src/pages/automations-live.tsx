@@ -139,7 +139,7 @@ function AutomationRunsBoard({
   const retryRun = useMutation({
     mutationFn: ({ automationId, taskId }: { automationId: string; taskId: string }) =>
       api(`${path(automationId)}/runs/${encodeURIComponent(taskId)}/retry`, { method: "POST" }),
-    onSuccess: () => toast.success(tr("已重新运行这次事件")),
+    onSuccess: () => toast.success(tr("已提交重试请求")),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -601,7 +601,7 @@ function LiveAutomationList() {
             const Icon = KIND_ICON[kindOf(a)] ?? Zap
             // When it last ran is in the automation itself. The list only says so when it has stopped
             // firing or missed a run.
-            const warning = a.stalled ? tr("已停止触发") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
+            const warning = a.stalled ? tr("暂无后续运行计划") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
             const first = a.triggers[0]
             const scheduleZone = first?.type === "schedule" ? zoneOf(String((first as { rrule?: string }).rrule ?? "")) : null
             const otherZone = scheduleZone && scheduleZone !== viewerZone ? scheduleZone : null
@@ -643,7 +643,7 @@ function RunDialog({ a, onOpenChange }: { a: { id: string; title: string; trigge
   const [context, setContext] = React.useState("")
   const run = useMutation({
     mutationFn: () => api(`${path(a!.id)}/run`, { method: "POST", body: context.trim() ? { context: context.trim() } : {} }),
-    onSuccess: () => { toast.success(tr("已开始运行"), { description: a!.title }); setContext(""); onOpenChange(false) },
+    onSuccess: () => { toast.success(tr("已提交运行请求"), { description: a!.title }); setContext(""); onOpenChange(false) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -695,7 +695,7 @@ function CancelDialog({ a, onOpenChange, onDone }: { a: { id: string; title: str
 }
 
 const OUTCOME: Record<string, { tone: "ok" | "info" | "warn" | "bad" | "idle" | "running"; label: string }> = {
-  delivered: { tone: "ok", label: tr("已送达") },
+  delivered: { tone: "ok", label: tr("已生成结果") },
   silent: { tone: "idle", label: tr("无需汇报") },
   failed: { tone: "bad", label: tr("失败") },
   skipped: { tone: "idle", label: tr("已跳过") },
@@ -763,7 +763,7 @@ function LiveAutomation({ id }: { id: string }) {
         media={<Icon className="size-5" />}
         title={a.title}
         meta={<><span>{KIND_LABEL[kindOf(a)] ?? tr("自动化")}</span><span title={a.last_run_at ? whenExact(a.last_run_at) : undefined}>{a.last_run_at ? tr("上次运行 {0}", [when(a.last_run_at)]) : tr("尚未运行")}</span></>}
-        status={a.stalled ? { tone: "warn", label: tr("已停止触发") } : { tone: "ok", label: tr("运行中") }}
+        status={a.stalled ? { tone: "warn", label: tr("暂无后续运行计划") } : { tone: "ok", label: tr("运行中") }}
         actions={a.can_write ? (
           <HeadMore>
             <DropdownMenuItem onSelect={() => setRunning(true)}><Play />{tr("立即运行")}</DropdownMenuItem>
@@ -815,7 +815,7 @@ function LiveAutomation({ id }: { id: string }) {
         </Facts>
       }>
         {a.missed_at && <InfoPanel tone="warn" title={tr("错过了一次运行")} body={tr("{0} 本该运行，但当时服务没有在线。错过的不会补跑；需要的话可以立即运行一次。", [whenExact(a.missed_at)])} />}
-        {a.stalled && <InfoPanel tone="warn" title={tr("已停止触发")} body={tr("它的触发源已经不再送达事件。检查一下插件或 Webhook 的配置。")} />}
+        {a.stalled && <InfoPanel tone="warn" title={tr("暂无后续运行计划")} body={tr("如需继续运行，请检查定时设置。")} />}
         <div className="flex flex-col items-start gap-2">
           <div className="relative w-full max-w-3xl">
             <Markdown text={a.goal} breaks className={longGoal && !showGoal ? "max-h-36 overflow-hidden" : undefined} />
@@ -994,8 +994,14 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
           </Field>}
           <Field>
             <FieldLabel htmlFor="a-max">{tr("每小时最多运行")}</FieldLabel>
-            <Input id="a-max" inputMode="numeric" value={maxPerHour} onChange={(e) => setMaxPerHour(e.target.value.replace(/\D/g, ""))} placeholder={tr("不限")} />
-            <FieldDescription className="text-xs">{tr("超出频率上限的触发事件将被自动跳过。")}</FieldDescription>
+            {(() => {
+              const hasEventTrigger = triggers.some((t) => t.type !== "schedule")
+              const usesDefault = hasEventTrigger && !(Number(maxPerHour) > 0)
+              return <>
+                <Input id="a-max" inputMode="numeric" value={maxPerHour} onChange={(e) => setMaxPerHour(e.target.value.replace(/\D/g, ""))} placeholder={hasEventTrigger ? tr("默认 20 次") : tr("不限")} />
+                <FieldDescription className="text-xs">{usesDefault ? tr("事件触发、手动运行和重试每 60 分钟合计最多 20 次，超出后会跳过。定时运行不计入。") : tr("超出频率上限的触发事件将被自动跳过。")}</FieldDescription>
+              </>
+            })()}
           </Field>
         </Facts>
       }>
@@ -1005,7 +1011,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
         <Field data-invalid={tried && !goal.trim() || undefined}>
           <FieldLabel htmlFor="a-goal">{tr("执行指令")}</FieldLabel>
           <Textarea id="a-goal" value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} />
-          {tried && !goal.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("每次触发时 Stevin 按这段说明去做，结果发给你。")}</FieldDescription>}
+          {tried && !goal.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("Stevin 每次运行时都会执行这些指令。你可以在「运行记录」中查看结果。")}</FieldDescription>}
         </Field>
         <Section title={tr("触发条件")} hint={triggers.length > 1 ? tr("满足任意一个就运行") : undefined} action={
             <DropdownMenu>

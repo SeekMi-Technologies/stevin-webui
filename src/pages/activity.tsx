@@ -452,7 +452,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
     onSuccess: (result, { task, ok }) => {
       closeTask()
-      toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
+      toast.success(ok ? tr("已批准") : tr("已拒绝此操作"), { description: task.title })
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
@@ -462,14 +462,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
     if (live) { decision.mutate({ task, ok, remember }); return }
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     closeTask()
-    toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
+    toast.success(ok ? tr("已批准") : tr("已拒绝此操作"), { description: task.title })
   }
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
     onSuccess: (_, body) => commit(() => {
       setCreating(false)
       clearTaskFilters()
-      toast.success(tr("任务已启动"), { description: body.title })
+      toast.success(tr("任务已提交"), { description: body.title })
     }),
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
@@ -680,8 +680,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <div className="grid items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {tab === "overview" && <>
-                  {taskOpen.approval && (
-                    <Part tone={taskOpen.destructive ? "destructive" : "warning"} title={<><Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</>}>
+                  {taskOpen.approval && (() => {
+                    const approvalHeading = !live || taskOpen.canApprove ? tr("等待你批准") : tr("等待审批")
+                    return (
+                    <Part tone={taskOpen.destructive ? "destructive" : "warning"} title={<><Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{approvalHeading} · {tr("删除后不可撤销")}</> : approvalHeading}</>}>
                       <div className="flex flex-col gap-1.5 text-sm">
                         {taskOpen.approvalNote && <p className="whitespace-pre-wrap">{taskOpen.approvalNote}</p>}
                         <p className={cn("whitespace-pre-wrap", live ? "font-mono text-xs leading-relaxed text-muted-foreground" : !!taskOpen.approvalNote && "text-muted-foreground")}>{taskOpen.approval}</p>
@@ -699,7 +701,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
                         </div>
                       )}
                     </Part>
-                  )}
+                    )
+                  })()}
                   {live && openKey && detail.error && !detail.data && (
                     <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
@@ -810,7 +813,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               seed.unshift(task)
               setItems((all) => all.includes(task) ? [...all] : [task, ...all])
               commit(() => setCreating(false))
-              toast.success(tr("任务已启动"), { description: taskTitle })
+              toast.success(tr("任务已提交"), { description: taskTitle })
             }}
           >
             <FieldGroup className="gap-4">

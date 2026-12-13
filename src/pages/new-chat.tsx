@@ -211,7 +211,7 @@ export function NewChatPage() {
           tasks: [optimistic, ...prev.tasks].slice(0, RECENT_ACTIVITY_LIMIT),
         }
       })
-      toast.success(tr("任务已启动"), { description: body.title })
+      toast.success(tr("任务已提交"), { description: body.title })
     },
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
@@ -255,7 +255,7 @@ export function NewChatPage() {
       setDemoItems((prev) => [task, ...prev.filter((t) => t.id !== task.id)].slice(0, RECENT_ACTIVITY_LIMIT))
       toggleActivitiesExpanded(true)
       setText("")
-      toast.success(tr("任务已启动"), { description: title })
+      toast.success(tr("任务已提交"), { description: title })
     },
     [creation, demoItems, live, mayCreate, text, toggleActivitiesExpanded],
   )
