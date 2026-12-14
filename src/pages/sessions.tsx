@@ -30,6 +30,12 @@ import {
 } from "lucide-react"
 
 import { ConversationSkeleton, DetailTabs, useListed } from "@/components/detail"
+import {
+  applyEarlierPage,
+  createMessageWindow,
+  reconcileLatestWithGapFill,
+  type MessageWindow,
+} from "@/lib/session-messages-window"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import {
@@ -832,45 +838,109 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     refetchOnWindowFocus: true,
     refetchInterval: (q) => q.state.error && !q.state.data ? false : sessionMessagesPollInterval(q.state.data?.messages),
   })
-  const [earlierLivePages, setEarlierLivePages] = React.useState<
-    SessionMessage[][]
-  >([])
-  const [liveCursor, setLiveCursor] = React.useState<number | null | undefined>(
-    undefined
+  const [liveWindowState, setLiveWindowState] = React.useState<{
+    sessionId: string
+    window: MessageWindow<SessionMessage>
+  }>(() => ({ sessionId, window: createMessageWindow<SessionMessage>() }))
+  const liveWindow = React.useMemo(
+    () => (liveWindowState.sessionId === sessionId ? liveWindowState.window : createMessageWindow<SessionMessage>()),
+    [liveWindowState, sessionId],
   )
+  const liveWindowRef = React.useRef<{ sessionId: string; window: MessageWindow<SessionMessage> }>(liveWindowState)
+  React.useEffect(() => {
+    liveWindowRef.current = { sessionId, window: liveWindow }
+  }, [sessionId, liveWindow])
   const [loadingEarlier, setLoadingEarlier] = React.useState(false)
+  const prependAnchorRef = React.useRef<{
+    viewport: HTMLElement
+    scrollHeight: number
+    scrollTop: number
+  } | null>(null)
+
+  React.useEffect(() => {
+    const latest = liveInitial.data
+    if (!live || !latest) return
+    let cancelled = false
+    const current = liveWindowRef.current.sessionId === sessionId
+      ? liveWindowRef.current.window
+      : createMessageWindow<SessionMessage>()
+    void reconcileLatestWithGapFill(
+      current,
+      latest,
+      (beforeId) => fetchSessionMessages(sessionId, beforeId, MSG_LIMIT),
+    )
+      .then((next) => {
+        if (cancelled) return
+        liveWindowRef.current = { sessionId, window: next }
+        setLiveWindowState({ sessionId, window: next })
+      })
+      .catch(() => {
+        // Gap backfill failed transiently; next poll will retry reconciliation.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [live, liveInitial.data, sessionId])
 
   const earlierCursor = live
-    ? liveCursor !== undefined
-      ? liveCursor
+    ? liveWindow.initialized
+      ? liveWindow.earlierCursor
       : (liveInitial.data?.earlier_before_id ?? null)
     : (demoPages[0]?.earlier_before_id ?? null)
 
   const messages: SessionMessage[] = React.useMemo(() => {
     if (live) {
-      const base = liveInitial.data?.messages ?? []
-      return [...earlierLivePages.flat(), ...base]
+      if (liveWindow.initialized) return liveWindow.messages
+      return liveInitial.data?.messages ?? []
     }
     const base = demoPages.flatMap((p) => p.messages)
     return liveDraft ? [...base, liveDraft] : base
-  }, [live, liveInitial.data, earlierLivePages, demoPages, liveDraft])
+  }, [live, liveWindow, liveInitial.data, demoPages, liveDraft])
+
+  React.useLayoutEffect(() => {
+    const snap = prependAnchorRef.current
+    if (!snap) return
+    prependAnchorRef.current = null
+    const delta = snap.viewport.scrollHeight - snap.scrollHeight
+    if (delta > 0) snap.viewport.scrollTop = snap.scrollTop + delta
+  }, [messages])
 
   const loadEarlier = async () => {
     if (earlierCursor == null || loadingEarlier) return
+    const viewport = document.querySelector<HTMLElement>('[data-slot="message-scroller-viewport"]')
+    const captureScroll = () => {
+      if (viewport) {
+        prependAnchorRef.current = {
+          viewport,
+          scrollHeight: viewport.scrollHeight,
+          scrollTop: viewport.scrollTop,
+        }
+      }
+    }
     if (!live) {
       const prev = demoSessionMessages(sessionId, earlierCursor, DEMO_MSG_LIMIT)
-      if (prev) setDemoPages((pages) => [prev, ...pages])
+      if (prev) {
+        captureScroll()
+        setDemoPages((pages) => [prev, ...pages])
+      }
       return
     }
+    const targetSessionId = sessionId
     setLoadingEarlier(true)
     try {
       const res = await fetchSessionMessages(
-        sessionId,
+        targetSessionId,
         earlierCursor,
         MSG_LIMIT
       )
-      setEarlierLivePages((pages) => [res.messages, ...pages])
-      setLiveCursor(res.earlier_before_id)
+      if (targetSessionId !== sessionId) return
+      captureScroll()
+      setLiveWindowState((prev) => {
+        const base = prev.sessionId === targetSessionId ? prev.window : createMessageWindow<SessionMessage>()
+        const next = applyEarlierPage(base, res)
+        liveWindowRef.current = { sessionId: targetSessionId, window: next }
+        return { sessionId: targetSessionId, window: next }
+      })
     } catch {
       toast.error(tr("加载更早消息失败，请重试"))
     } finally {
@@ -989,9 +1059,10 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     const fromSidebar = qc.getQueryData<{ sessions: SessionSummary[] }>([
       "sessions",
       "sidebar",
+      me.user.id,
     ])
     return fromSidebar?.sessions.find((s) => s.session_id === sessionId)
-  }, [live, qc, sessionId])
+  }, [live, me.user.id, qc, sessionId])
 
   if (live && liveInitial.error && !liveInitial.data) {
     return (
@@ -1053,7 +1124,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
 
   const startInlineRename = () => {
     if (live) {
-      toast.info(tr("线上历史会话暂为只读，暂不支持重命名"))
+      toast.info(tr("这条对话为只读，无法重命名。"))
       return
     }
     setTitleDraft(title)
@@ -1131,7 +1202,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   }
                 >
                   <Share />
-                  <span>{tr("分享对话")}</span>
+                  <span>{tr("复制对话链接")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => copyText(sessionId, tr("已复制会话 ID"))}
@@ -1165,13 +1236,13 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={tr("分享对话")}
+                  aria-label={tr("复制对话链接")}
                   onClick={() => copyText(window.location.href, tr("已复制链接"))}
                 >
                   <Share />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{tr("分享对话")}</TooltipContent>
+              <TooltipContent>{tr("复制对话链接")}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>

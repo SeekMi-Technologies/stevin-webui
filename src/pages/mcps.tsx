@@ -44,7 +44,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   const [installed, setInstalled] = useState(() => [...mcpInstalled])
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
-  const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast.success(tr("已安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") }) }
+  const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast.success(tr("已安装 {0}", [m.name]), { description: tr("请在「权限」中选择工具。如需登录，请按提示操作。") }) }
   const catalog = mcpCatalog.filter((m) => !installed.some((i) => i.id === m.id))
   type Row = (typeof mcpInstalled)[number] & { installed: boolean }
   const rows: Row[] = [...installed.map((m) => ({ ...m, installed: true })), ...catalog.map((m) => ({ ...m, source: tr("托管"), enabled: 0, connected: false, installed: false }))]
@@ -133,7 +133,7 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
         setInstalled((a) => [...a, m])
         setCustom(false)
         navigate(`mcps/${m.id}`)
-        toast.success(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
+        toast.success(tr("已注册并安装 {0}", [m.name]), { description: tr("请在「权限」中选择工具。如需登录，请按提示操作。") })
       }} />
     </div>
   )
@@ -376,7 +376,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
           {!m.connected && <InfoPanel section={tr("连接状态")} tone="warn" title={tr("还没连接")} body={tr("连接账号后，审核并启用需要的工具。")}
             actions={<Button size="sm" variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>} />}
         </>}
-      <ConnectionInfo name={m.name} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!installed ? tr("添加只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。") : undefined}>
+      <ConnectionInfo name={m.name} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!installed ? tr("添加后，如有登录提示，请先完成登录。然后在「权限」中选择允许 Stevin 使用的工具。") : undefined}>
           {connectionRows}
         </ConnectionInfo>
       </DetailGrid>

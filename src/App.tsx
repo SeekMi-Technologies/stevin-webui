@@ -37,24 +37,27 @@ import { lang, setLang, tr, type Lang } from "@/i18n"
 
 import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
+import { shouldHandleMuteKey } from "@/lib/live-call-media"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
 import { ListSkeleton, intent } from "@/components/page-table"
 
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
+// Only high-frequency core pages opt into post-login idle warmup; heavier or infrequent pages
+// load on hover/focus intent or actual navigation.
 const LoginPage = lazyPage(() => import("@/pages/auth").then((m) => m.LoginPage))
 const SettingsDialog = lazyPage(() => import("@/components/settings-dialog").then((m) => m.SettingsDialog))
-const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
+const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage), { preload: "idle" })
 const AuditLogPage = lazyPage(() => import("@/pages/audit-log").then((m) => m.AuditLogPage))
 const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
 const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) => m.IntegrationsPage))
 const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
 const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
 const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
-const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage))
+const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage), { preload: "idle" })
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
-const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage))
+const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage), { preload: "idle" })
 const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
 
 const TEAM_LABEL = tr("团队")
@@ -161,8 +164,8 @@ function useShortcuts() {
         openSettings()
         return
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
-      if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
+      if (typingTarget(e.target)) return
+      if (shouldHandleMuteKey(e)) window.dispatchEvent(new CustomEvent("hl:mute"))
     }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
@@ -234,6 +237,10 @@ const LISTS: Record<string, Parameters<typeof warm>[0][]> = isLiveAuth ? {
   automations: [automationsListQuery],
   library: [libraryListQuery],
 } : {}
+const PAGE_BY_ID = new Map(ALL.map((item) => [item.id, item.page]))
+const warmPage = (id: string) => {
+  void PAGE_BY_ID.get(id)?.preload()
+}
 const warmList = (id: string) => LISTS[id]?.forEach(warm)
 
 // The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
@@ -334,7 +341,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
                   return (
                     <SidebarMenuItem key={i.id}>
                       <SidebarMenuButton asChild isActive={active} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
-                        <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
+                        <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   )
@@ -505,8 +512,15 @@ function CustomizeRedirect() {
   return null
 }
 
+function PreloadPages() {
+  const { ready } = useSession()
+  useEffect(() => {
+    if (ready) preloadPages()
+  }, [ready])
+  return null
+}
+
 export default function App() {
-  useEffect(preloadPages, [])
   const pathRoute = usePathRoute()
   const section = settingsSection(pathRoute)
   const route = section ? settingsBackground() : pathRoute
@@ -574,6 +588,7 @@ export default function App() {
   const isNewChat = cur.id === "new" && !status
   return (
     <SessionGate>
+    <PreloadPages />
     <TooltipProvider>
       <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
         <a

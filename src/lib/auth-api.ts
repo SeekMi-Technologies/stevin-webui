@@ -99,12 +99,29 @@ export async function refreshSession(body: { refresh_token?: string } = {}): Pro
 // refresh token is single-use, so two tabs rotating it at once would sign each other out.
 // Logout bumps a localStorage generation so a rotation queued in any tab stands down.
 const AUTH_LOCK = "hl-auth-cookie-writer"
-const LOGOUT_GENERATION = "hl-logout-generation"
+export const LOGOUT_GENERATION = "hl-logout-generation"
 let restoring: Promise<boolean> | null = null
 let signingOut = false
+const logoutListeners = new Set<() => void>()
+
+export function isSigningOut(): boolean {
+  return signingOut
+}
 
 export function logoutGeneration(): string {
   try { return localStorage.getItem(LOGOUT_GENERATION) ?? "" } catch { return "" }
+}
+
+export function onLogoutGenerationChange(listener: () => void): () => void {
+  logoutListeners.add(listener)
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === LOGOUT_GENERATION || event.key === null) listener()
+  }
+  if (typeof window !== "undefined") window.addEventListener("storage", onStorage)
+  return () => {
+    logoutListeners.delete(listener)
+    if (typeof window !== "undefined") window.removeEventListener("storage", onStorage)
+  }
 }
 
 // A deadline only for silent rotation; logout waits as long as it takes, because giving up
@@ -150,6 +167,7 @@ export async function logout(): Promise<{ status: string }> {
   if (!isLiveAuth) return { status: "logged out" }
   signingOut = true
   try { localStorage.setItem(LOGOUT_GENERATION, crypto.randomUUID()) } catch { /* server-side revocation still applies */ }
+  for (const listener of logoutListeners) listener()
   try {
     return await withAuthLock((signal) => request(AUTH_ENDPOINTS.logout, "POST", undefined, signal))
   } catch (error) {

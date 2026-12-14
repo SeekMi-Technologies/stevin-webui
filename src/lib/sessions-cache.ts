@@ -66,6 +66,22 @@ export function writeCachedSidebarSessions(
   }
 }
 
+export function writeCachedSidebarSessionsIfFresh(
+  userId: string,
+  capturedGeneration: string,
+  currentGeneration: () => string,
+  currentUserId: () => string,
+  isSigningOutNow: () => boolean,
+  data: SessionListResponse,
+  storage: StorageLike | null = defaultStorage(),
+): boolean {
+  if (!userId || isSigningOutNow() || capturedGeneration !== currentGeneration() || currentUserId() !== userId) {
+    return false
+  }
+  writeCachedSidebarSessions(userId, capturedGeneration, data, storage)
+  return true
+}
+
 export function clearCachedSidebarSessions(storage: StorageLike | null = defaultStorage()): void {
   if (!storage) return
   try {

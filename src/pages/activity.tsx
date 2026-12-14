@@ -92,9 +92,9 @@ function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => 
     initialPageParam: null as { anchor: string; cursor: string } | null,
     getNextPageParam: (last, all) => last.next_cursor && all[0].anchor ? { anchor: all[0].anchor, cursor: last.next_cursor } : undefined,
     enabled: live,
-    // A first read that failed waits for 重试: polling on would wipe the error every 3 s.
+    // Pause background polling on any load or pagination error so manual retry does not race it.
     refetchInterval: (q) => {
-      if (q.state.error && !q.state.data) return false
+      if (q.state.error) return false
       const tasks = q.state.data?.pages.flatMap((page) => page.tasks)
       return tasksPollInterval(tasks, { activeMs: 3_000, idleMs: 30_000 })
     },
@@ -104,10 +104,10 @@ function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => 
   const groups = useMemo(() => chunks && runsOf(chunks.flatMap((c) => c.tasks).map(toTask).filter(matches)), [chunks, matches])
   // The last group read may go on in the next chunk, so a page is whole only with a group after it.
   const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE
-  const { hasNextPage, isFetching, fetchNextPage } = query
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query
   useEffect(() => {
-    if (short && hasNextPage && !isFetching) void fetchNextPage()
-  }, [short, hasNextPage, isFetching, fetchNextPage])
+    if (short && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
+  }, [short, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
   const mine = groups?.slice(index * LIVE_PAGE, (index + 1) * LIVE_PAGE)
   const before = groups?.slice(0, index * LIVE_PAGE).reduce((n, g) => n + g.length, 0) ?? 0
   const more = !!groups && (groups.length > (index + 1) * LIVE_PAGE || hasNextPage)
@@ -115,10 +115,16 @@ function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => 
     data: chunks?.[0],
     rows: useMemo(() => mine?.flat(), [mine]),
     error: query.error,
-    retry: () => void query.refetch(),
+    isFetchNextPageError,
+    retrying: query.isFetching,
+    retry: () => {
+      if (query.isFetching) return
+      if (query.isFetchNextPageError) void query.fetchNextPage()
+      else void query.refetch()
+    },
     index,
     before,
-    loading: short && hasNextPage,
+    loading: short && hasNextPage && !isFetchNextPageError,
     // The pages read so far; with more of the ledger unread the last of them may still grow.
     pages: Math.max(index + 1, Math.ceil((groups?.length ?? 0) / LIVE_PAGE)),
     unread: !!hasNextPage,
@@ -452,7 +458,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       api<Decision>(`/api/tasks/${encodeURIComponent(String(task.id))}/${ok ? "approve" : "reject"}`, { method: "POST", body: remember ? { remember: true } : {} }),
     onSuccess: (result, { task, ok }) => {
       closeTask()
-      toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
+      toast.success(ok ? tr("已批准") : tr("已拒绝此操作"), { description: task.title })
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
@@ -462,14 +468,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
     if (live) { decision.mutate({ task, ok, remember }); return }
     setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
     closeTask()
-    toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
+    toast.success(ok ? tr("已批准") : tr("已拒绝此操作"), { description: task.title })
   }
   const creation = useMutation({
     mutationFn: (body: { title: string; goal: string }) => api<{ id: string }>("/api/tasks", { method: "POST", body }),
     onSuccess: (_, body) => commit(() => {
       setCreating(false)
       clearTaskFilters()
-      toast.success(tr("任务已启动"), { description: body.title })
+      toast.success(tr("任务已提交"), { description: body.title })
     }),
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
@@ -520,8 +526,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {/* No task yet (a first login): all filter counts are 0, with the introduction below. */}
         {live && feed.error && feed.data && (
           <div role="status" className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-1.5 text-sm text-warning">
-            <CircleAlert className="size-4 shrink-0" />{tr("刷新失败，当前显示的是上次加载的数据，恢复连接后将自动更新。")}
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
+            <CircleAlert className="size-4 shrink-0" />
+            {feed.isFetchNextPageError
+              ? tr("加载更多任务失败，当前显示已加载的数据。")
+              : tr("刷新失败，当前显示的是上次加载的数据，恢复连接后将自动更新。")}
+            <Button variant="ghost" size="sm" className="ml-auto" disabled={feed.retrying} onClick={feed.retry}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
           </div>
         )}
         {live && feed.error && !feed.data ? (
@@ -680,8 +689,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
               <div className="grid items-start gap-x-10 gap-y-6 px-6 py-5 max-sm:px-4 md:grid-cols-[minmax(0,1fr)_13rem]">
                 <div className="flex min-w-0 flex-col gap-6">
                   {tab === "overview" && <>
-                  {taskOpen.approval && (
-                    <Part tone={taskOpen.destructive ? "destructive" : "warning"} title={<><Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</>}>
+                  {taskOpen.approval && (() => {
+                    const approvalHeading = !live || taskOpen.canApprove ? tr("等待你批准") : tr("等待审批")
+                    return (
+                    <Part tone={taskOpen.destructive ? "destructive" : "warning"} title={<><Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{approvalHeading} · {tr("删除后不可撤销")}</> : approvalHeading}</>}>
                       <div className="flex flex-col gap-1.5 text-sm">
                         {taskOpen.approvalNote && <p className="whitespace-pre-wrap">{taskOpen.approvalNote}</p>}
                         <p className={cn("whitespace-pre-wrap", live ? "font-mono text-xs leading-relaxed text-muted-foreground" : !!taskOpen.approvalNote && "text-muted-foreground")}>{taskOpen.approval}</p>
@@ -699,7 +710,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
                         </div>
                       )}
                     </Part>
-                  )}
+                    )
+                  })()}
                   {live && openKey && detail.error && !detail.data && (
                     <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                   )}
@@ -810,7 +822,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               seed.unshift(task)
               setItems((all) => all.includes(task) ? [...all] : [task, ...all])
               commit(() => setCreating(false))
-              toast.success(tr("任务已启动"), { description: taskTitle })
+              toast.success(tr("任务已提交"), { description: taskTitle })
             }}
           >
             <FieldGroup className="gap-4">

@@ -342,7 +342,7 @@ function LiveIntegration({ id }: { id: string }) {
     ? tr("需要插件管理和安装权限。")
     : slack
     ? tr("只有所有者可以把 Stevin 添加到 Slack。")
-    : tr("只有有插件管理权限的人才能连接。")
+    : tr("连接此插件需要插件管理权限。")
   const headConnect = !p.connected && p.connectable && !p.blocked_by && !uninstallRequired
   const headBlocked = !p.connected && ((!write && p.connectable) || (write && (!!p.blocked_by || uninstallRequired)))
   const blockedTip = !write ? connectionPermissionReason : uninstallRequired ? tr("请先卸载 Slack 应用，再重新添加。") : blockedReason
@@ -385,7 +385,7 @@ function LiveIntegration({ id }: { id: string }) {
     </>}
     {canForget && <>
       {canShowDisconnect && <DropdownMenuSeparator />}
-      <DropdownMenuItem variant="destructive" disabled={post.isPending} onSelect={() => setForgetting(true)}><Trash2 />{tr("忘记安装")}</DropdownMenuItem>
+      <DropdownMenuItem variant="destructive" disabled={post.isPending} onSelect={() => setForgetting(true)}><Trash2 />{tr("解除安装关联")}</DropdownMenuItem>
     </>}
   </> : null
   const formFields = p.id === "feishu" || p.id === "lark"
@@ -428,7 +428,7 @@ function LiveIntegration({ id }: { id: string }) {
         ...(hasPermissions ? [{ id: "permissions" as const, label: tr("权限") }] : []),
       ]} />
       <TabPane active={pane === "permissions"}>
-        {hasCapabilities && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
+        {hasCapabilities && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已检查授权状态") })} />}
         {hasTools && <Section title={tr("工具")} hint={tools.data ? tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length]) : undefined}><Tools p={p} write={can("tools:write")} /></Section>}
         {p.mcp && (standaloneManagedTools ? (
           <ToolReview m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
@@ -574,13 +574,13 @@ function LiveIntegration({ id }: { id: string }) {
       <AlertDialog open={forgetting} onOpenChange={setForgetting}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("忘记 {0} 的安装？", [p.title])}</AlertDialogTitle>
-            <AlertDialogDescription>{tr("只清除当前工作区的安装关联，不会卸载外部应用。")}</AlertDialogDescription>
+            <AlertDialogTitle>{tr("解除与 {0} 的安装关联？", [p.title])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("只会解除与当前工作区的关联。外部应用仍会保留。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={!canForget || post.isPending}
-              onClick={() => post.mutate({ path: "forget-installation", done: tr("已忘记安装") })}>{tr("忘记安装")}</AlertDialogAction>
+              onClick={() => post.mutate({ path: "forget-installation", done: tr("已解除安装关联") })}>{tr("解除安装关联")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -831,7 +831,7 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
   const missing = rows.filter((f) => f.state !== "granted")
   return (
     <Section title={tr("能力")} hint={tr("{0} 项 · 只能使用已在 {1} 管理后台批准的权限", [rows.length, p.title])}
-      action={write && <Button size="sm" variant="ghost" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("已在后台授权？重新检测")}</Button>}>
+      action={write && <Button size="sm" variant="ghost" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("重新检查授权")}</Button>}>
       <div className="flex min-w-0 flex-col gap-3">
       {p.grant_all_urls.length > 0 && (
         <InfoPanel tone="warn" title={tr("待批准权限：{0} 项", [missing.length])} body={tr("每个链接都会打开 {0} 管理后台。权限批准后立即生效。", [p.title])}

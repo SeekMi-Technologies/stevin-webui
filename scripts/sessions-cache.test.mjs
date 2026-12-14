@@ -6,6 +6,7 @@ import {
   readCachedSidebarSessions,
   SIDEBAR_SESSIONS_CACHE_KEY,
   writeCachedSidebarSessions,
+  writeCachedSidebarSessionsIfFresh,
 } from "../src/lib/sessions-cache.ts"
 
 function memoryStorage() {
@@ -45,4 +46,34 @@ test("ignores malformed payloads and clears cleanly", () => {
   writeCachedSidebarSessions("user-1", "gen-1", SAMPLE, storage)
   clearCachedSidebarSessions(storage)
   assert.equal(readCachedSidebarSessions("user-1", "gen-1", storage), undefined)
+})
+
+test("writeCachedSidebarSessionsIfFresh discards stale responses after logout or account switch", () => {
+  const storage = memoryStorage()
+  let currentGen = "gen-1"
+  let activeUser = "user-A"
+  let signingOut = false
+
+  // User A's request returns after logout & User B login.
+  currentGen = "gen-2"
+  activeUser = "user-B"
+  assert.equal(
+    writeCachedSidebarSessionsIfFresh("user-A", "gen-1", () => currentGen, () => activeUser, () => signingOut, SAMPLE, storage),
+    false,
+  )
+  assert.equal(storage.getItem(SIDEBAR_SESSIONS_CACHE_KEY), null)
+
+  // Even under same generation, if active user switched, discard old user's response.
+  assert.equal(
+    writeCachedSidebarSessionsIfFresh("user-A", "gen-2", () => currentGen, () => activeUser, () => signingOut, SAMPLE, storage),
+    false,
+  )
+  assert.equal(storage.getItem(SIDEBAR_SESSIONS_CACHE_KEY), null)
+
+  // Fresh response for active User B under current generation is written.
+  assert.equal(
+    writeCachedSidebarSessionsIfFresh("user-B", "gen-2", () => currentGen, () => activeUser, () => signingOut, SAMPLE, storage),
+    true,
+  )
+  assert.deepEqual(readCachedSidebarSessions("user-B", "gen-2", storage), SAMPLE)
 })

@@ -4,12 +4,22 @@ import * as React from "react"
 import { openSettings } from "@/lib/settings-route"
 import { api, type Me } from "@/lib/api"
 import { ErrorPage } from "@/pages/status"
-import { isLiveAuth, logoutGeneration } from "@/lib/auth-api"
-import { readCachedMe, writeCachedMe } from "@/lib/me-cache"
+import { isLiveAuth, isSigningOut, logoutGeneration, onLogoutGenerationChange } from "@/lib/auth-api"
+import { clearCachedMe, readCachedMe, writeCachedMeIfFresh } from "@/lib/me-cache"
+import { clearCachedSidebarSessions } from "@/lib/sessions-cache"
 import { tr } from "@/i18n"
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: (count, error) => count < 2 && !(error as { status?: number }).status, refetchOnWindowFocus: false, gcTime: 30 * 60_000 } },
+  defaultOptions: {
+    queries: {
+      retry: (count, error) =>
+        count < 2 &&
+        !(error as { status?: number }).status &&
+        (error as { name?: string }).name !== "StaleSessionError",
+      refetchOnWindowFocus: false,
+      gcTime: 30 * 60_000,
+    },
+  },
 })
 
 // Ask core ahead of a click (a row under the pointer or the focus), so the page it opens usually
@@ -72,12 +82,29 @@ function sessionFor(me: Me, live: boolean, ready: boolean): Session {
 // queries fire in parallel with /api/me; on a cold first visit the shell renders with skeleton
 // nav/body until /api/me answers (or its 401 redirects to /login?next=<here>).
 function LiveSession({ children }: { children: React.ReactNode }) {
-  const [cached] = React.useState<Me | undefined>(() => readCachedMe(logoutGeneration()))
+  const [generation, setGeneration] = React.useState(() => logoutGeneration())
+  const cached = React.useMemo<Me | undefined>(() => readCachedMe(generation), [generation])
+
+  React.useEffect(() => {
+    return onLogoutGenerationChange(() => {
+      clearCachedMe()
+      clearCachedSidebarSessions()
+      void queryClient.cancelQueries()
+      queryClient.clear()
+      setGeneration(logoutGeneration())
+    })
+  }, [])
+
   const { data, error } = useQuery({
-    queryKey: ["me"],
+    queryKey: ["me", generation],
     queryFn: async () => {
+      const startedGeneration = generation
       const me = await api<Me>("/api/me")
-      writeCachedMe(me, logoutGeneration())
+      if (!writeCachedMeIfFresh(me, startedGeneration, logoutGeneration, isSigningOut)) {
+        const stale = new Error("Stale session response")
+        stale.name = "StaleSessionError"
+        throw stale
+      }
       return me
     },
     initialData: cached,
@@ -87,7 +114,7 @@ function LiveSession({ children }: { children: React.ReactNode }) {
   // A seeded password must be changed before anything else (core's own pages force /account).
   const mustChange = !!data?.user.must_change_password
   React.useEffect(() => { if (mustChange) openSettings("account") }, [mustChange])
-  if (error && !data && (error as { status?: number }).status !== 401) {
+  if (error && !data && (error as { status?: number }).status !== 401 && !isSigningOut()) {
     return <div className="mx-auto max-w-[970px] px-6"><ErrorPage error={error} /></div>
   }
   const session = data ? sessionFor(data, true, true) : sessionFor(PENDING_ME, true, false)

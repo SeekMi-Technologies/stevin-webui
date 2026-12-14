@@ -471,10 +471,10 @@ function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?:
     })
     if (autoEnabled.length) {
       const names = autoEnabled.map((id) => labelById.get(id) ?? id).join("、")
-      toast.info(tr("已自动开启前置权限：{0}", [names]))
+      toast.info(tr("保存后，「{0}」的权限范围也会扩大。", [names]))
     } else if (autoAdjusted.length) {
       const names = autoAdjusted.map((id) => labelById.get(id) ?? id).join("、")
-      toast.info(tr("已联动调整依赖权限：{0}", [names]))
+      toast.info(tr("保存后，「{0}」的权限范围也会缩小。", [names]))
     }
   }
 
@@ -513,7 +513,7 @@ function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?:
       })()}
 
       {emptyCustom ? (
-        <PageEmpty compact title={tr("正在使用默认权限")} description={tr("切换到「全部」，展开分组后点击权限单元格即可修改。")} />
+        <PageEmpty compact title={tr("正在使用默认权限")} description={tr("关闭「已修改」筛选即可查看所有权限。")} />
       ) : (
       // No block around it, as the lists: lines the page's width. The roles stay under the top
       // bar while the page scrolls, so a column can be told from the next one far down.

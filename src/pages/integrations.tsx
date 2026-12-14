@@ -108,7 +108,7 @@ function DemoIntegrationsPage({ sub }: { sub?: string }) {
       </Dialog>
       <DemoCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} taken={[...mcpInstalled, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
         mcpInstalled.push(m)
-        toast.success(tr("已注册并安装 {0}", [m.name]), { description: tr("连接账号并审核工具后才会开放。") })
+        toast.success(tr("已注册并安装 {0}", [m.name]), { description: tr("请在「权限」中选择工具。如需登录，请按提示操作。") })
       }} />
     </>
   )

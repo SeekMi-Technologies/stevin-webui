@@ -1,7 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { clearCachedMe, ME_CACHE_KEY, readCachedMe, writeCachedMe } from "../src/lib/me-cache.ts"
+import {
+  clearCachedMe,
+  ME_CACHE_KEY,
+  readCachedMe,
+  writeCachedMe,
+  writeCachedMeIfFresh,
+} from "../src/lib/me-cache.ts"
 
 function memoryStorage() {
   const map = new Map()
@@ -61,4 +67,35 @@ test("clearCachedMe removes stored snapshot", () => {
   writeCachedMe(SAMPLE_ME, "gen-1", storage)
   clearCachedMe(storage)
   assert.equal(readCachedMe("gen-1", storage), undefined)
+})
+
+test("writeCachedMeIfFresh discards stale /api/me responses after logout generation changes or while signing out", () => {
+  const storage = memoryStorage()
+  let currentGen = "gen-1"
+  let signingOut = false
+
+  // Request started under gen-1, then another tab logged out and rotated generation to gen-2.
+  currentGen = "gen-2"
+  assert.equal(
+    writeCachedMeIfFresh(SAMPLE_ME, "gen-1", () => currentGen, () => signingOut, storage),
+    false,
+  )
+  assert.equal(readCachedMe("gen-2", storage), undefined)
+  assert.equal(storage.getItem(ME_CACHE_KEY), null)
+
+  // While signing out in this tab, never write even if generation matches.
+  signingOut = true
+  assert.equal(
+    writeCachedMeIfFresh(SAMPLE_ME, "gen-2", () => currentGen, () => signingOut, storage),
+    false,
+  )
+  assert.equal(storage.getItem(ME_CACHE_KEY), null)
+
+  // Fresh response under matching generation and not signing out is cached normally.
+  signingOut = false
+  assert.equal(
+    writeCachedMeIfFresh(SAMPLE_ME, "gen-2", () => currentGen, () => signingOut, storage),
+    true,
+  )
+  assert.deepEqual(readCachedMe("gen-2", storage), SAMPLE_ME)
 })
