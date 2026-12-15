@@ -254,6 +254,14 @@ export function useGetStarted() {
 
   const activeItem = editing ? items.find((i) => i.key === editing) : undefined
   const hasTodo = items.some((s) => !s.done && !s.deferred)
+  const completedOnce = items.length > 0 && !hasTodo
+
+  // Once the user finishes (or handles) all steps, keep Get Started closed even if
+  // an admin connects another channel later.
+  React.useEffect(() => {
+    if (completedOnce && !skipped) writeFlag(setupKey)
+  }, [completedOnce, setupKey, skipped])
+
   const visible = !skipped && hasTodo
 
   const dialog = (
