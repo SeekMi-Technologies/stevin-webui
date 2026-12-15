@@ -402,13 +402,19 @@ export function PeoplePage() {
       else if (done) toast.success(done, { description: detail })
     },
     onError: (e) => toast.error(errorText(e)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
+    onSettled: () => {
+      void queries.invalidateQueries({ queryKey: ["people"] })
+      void queries.invalidateQueries({ queryKey: ["onboarding"] })
+    },
   })
   const sync = useMutation({
     mutationFn: () => api<{ synced: number }>("/api/people/sync", { method: "POST" }),
     onSuccess: (r) => toast.success(tr("已同步通讯录（{0} 人）", [r.synced])),
     onError: (e) => toast.error(errorText(e)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
+    onSettled: () => {
+      void queries.invalidateQueries({ queryKey: ["people"] })
+      void queries.invalidateQueries({ queryKey: ["onboarding"] })
+    },
   })
   const [roleParam, setRoleParam] = useUrlState("role", "all")
   const [channelParam, setChannelParam] = useUrlState("channel", "all")

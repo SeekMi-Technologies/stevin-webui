@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowUp, ChevronDown, GitBranch, LoaderCircle, MessageCircle, Mic, Monitor, Zap } from "lucide-react"
 
 import { StevinLogo } from "@/components/brand"
+import { GetStartedSection, useGetStarted } from "@/components/get-started"
 import { TaskDetailDialog } from "@/components/task-detail-dialog"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -39,11 +40,13 @@ function RecentActivitiesPreview({
   expanded,
   onToggleExpanded,
   onDecideLocal,
+  compactTop = false,
 }: {
   demoItems: Task[]
   expanded: boolean
   onToggleExpanded: (next: boolean) => void
   onDecideLocal: (task: Task, ok: boolean) => void
+  compactTop?: boolean
 }) {
   const { live } = useSession()
   const [openKey, setOpenKey] = React.useState<string | null>(null)
@@ -77,9 +80,18 @@ function RecentActivitiesPreview({
     )
   }
 
+  if (!loading && !items.length) return null
+
   return (
     <>
-      <Collapsible open={expanded} onOpenChange={onToggleExpanded} className="mt-10 flex w-full max-w-[640px] flex-col gap-1 border-t border-border/60 pt-4 text-left">
+      <Collapsible
+        open={expanded}
+        onOpenChange={onToggleExpanded}
+        className={cn(
+          "flex w-full max-w-[640px] flex-col gap-1 border-t border-border/60 pt-4 text-left",
+          compactTop ? "mt-6" : "mt-10",
+        )}
+      >
         <div className="flex items-center justify-between px-2.5 pb-0.5">
           <CollapsibleTrigger asChild>
             <button
@@ -166,6 +178,7 @@ export function NewChatPage() {
   const { live, can, visible } = useSession()
   const queries = useQueryClient()
   const mayCreate = can("tasks:write")
+  const onboarding = useGetStarted()
   const [text, setText] = React.useState("")
   const [demoItems, setDemoItems] = React.useState<Task[]>(() => seed.slice(0, RECENT_ACTIVITY_LIMIT))
   const [activitiesExpanded, setActivitiesExpanded] = React.useState(() => {
@@ -267,8 +280,15 @@ export function NewChatPage() {
     }
   }
 
+  const hasOnboarding = onboarding.visible
+
   return (
-    <div className="flex flex-1 flex-col items-center px-6 pt-20 pb-12 sm:pt-[16vh]">
+    <div
+      className={cn(
+        "flex flex-1 flex-col items-center px-6 pb-12",
+        hasOnboarding ? "pt-10 sm:pt-14" : "pt-20 sm:pt-[16vh]",
+      )}
+    >
       <div className="w-full max-w-[640px]">
         <div className="mb-3.5 flex items-center pl-1">
           <StevinLogo className="h-5 w-auto text-foreground" />
@@ -320,12 +340,15 @@ export function NewChatPage() {
             </div>
           </div>
         </div>
+        {hasOnboarding && <div className="mt-6"><GetStartedSection items={onboarding.items} onSkip={onboarding.skip} checklistRef={onboarding.checklistRef} /></div>}
+        {onboarding.dialog}
       </div>
 
       {visible("activity") && <RecentActivitiesPreview
         demoItems={demoItems}
         expanded={activitiesExpanded}
         onToggleExpanded={toggleActivitiesExpanded}
+        compactTop={hasOnboarding}
         onDecideLocal={(task, ok) => {
           setDemoItems((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
         }}
