@@ -43,9 +43,10 @@ import { api, ApiError, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
 import { DEFAULT_MODEL, MODEL_ENDPOINT, type Account, type ModelKind } from "@/lib/account"
 import { DEFAULT_ZONE, TIMEZONE_ENDPOINT, zoneChoices, zoneLabel, zoneName } from "@/lib/timezones"
-import { ROLE_LABEL, type Role } from "@/data"
+import { ROLE_LABEL, ROLES, type Role } from "@/data"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { PermissionsView } from "@/lib/permissions"
 
 // `find` is what a section holds, so the search reaches a setting by its own name.
 const GROUPS: {
@@ -67,7 +68,7 @@ const GROUPS: {
     id: "workspace",
     label: tr("工作区"),
     items: [
-      { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区")] },
+      { id: "workspace", label: tr("工作区"), icon: Briefcase, find: [tr("工作区名称"), tr("工作区地址"), tr("时区"), tr("权限模式")] },
       { id: "models", label: tr("默认模型"), icon: Sparkle, find: [tr("对话模型"), tr("后台任务模型"), tr("自动化模型")] },
       { id: "voice-prompts", label: tr("语音提示词"), icon: FileText, find: [tr("人设"), tr("转交规则")] },
       { id: "plan", label: tr("套餐"), icon: CreditCard, find: [tr("管理订阅")] },
@@ -87,9 +88,10 @@ const IDENTITIES = [
   { ch: "WhatsApp", id: "+86 138 **** 2046", linked: true },
   { ch: "Lark", id: tr("尚未关联"), linked: false },
 ]
+type PermissionModeValue = "auto" | "ask"
 type SettingsData = {
   name: string; email: string; org: string; addr: string; zone: string; orgZone: string
-  models: Record<string, string>; mic: string
+  models: Record<string, string>; mic: string; permissionMode: PermissionModeValue
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 export const EditContext = React.createContext<EditSession | null>(null)
@@ -104,7 +106,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const section = routeSection ?? "account"
   const [q, setQ] = React.useState("")
   const searchInput = React.useRef<HTMLInputElement>(null)
-  const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
+  const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default", permissionMode: "auto" }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
   const { setDirty: setNavigationDirty } = useNavigationGuard()
@@ -508,6 +510,7 @@ function SectionBody({ id, data, setData }: { id: SectionId; data: SettingsData;
     <TextSetting id="s-org" label={tr("工作区名称")} value={data.org} onSave={(org) => setData((d) => ({ ...d, org }))} validate={(v) => !v.trim() ? tr("请输入工作区名称。") : undefined} />
     <TextSetting id="s-address" label={tr("工作区地址")} value={data.addr} suffix=".stevin.app" description={session.active === "s-address" ? tr("小写字母和数字，以字母开头。") : undefined} onSave={(addr) => setData((d) => ({ ...d, addr }))} validate={(v) => !/^[a-z][a-z0-9]*$/.test(v.trim()) ? tr("只能用小写字母和数字，并以字母开头。") : undefined} />
     <ZoneSetting hint={tr("成员没选自己的时区时用这个。")} value={data.orgZone} tag={tr("部署默认|时区")} zone={"America/Los_Angeles"} onSave={(orgZone) => setData((d) => ({ ...d, orgZone }))} />
+    <PermissionModeSetting value={data.permissionMode} onSave={(permissionMode) => setData((d) => ({ ...d, permissionMode }))} />
   </Block>
   if (id === "plan") return <section className="flex flex-col gap-3"><BlockHead title={tr("套餐")} description={tr("对整个工作区生效。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><PlanPage /></React.Suspense></section>
   if (id === "billing") return <section className="flex flex-col gap-3"><BlockHead title={tr("用量与限额")} description={tr("本计费周期内整个工作区的用量和已含额度。")} /><React.Suspense fallback={<div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}><UsagePage /></React.Suspense></section>
@@ -610,6 +613,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     {can("models:write")
       ? <ZoneSetting hint={tr("成员没选自己的时区时用这个。")} value={me.org_timezone || DEFAULT_ZONE} tag={tr("部署默认|时区")} zone={me.default_timezone || "America/Los_Angeles"} onSave={(value) => zone.mutate({ scope: "org", value })} />
       : <SettingRow inline label={tr("时区")} hint={tr("成员没选自己的时区时用这个。")}><ValueText>{zoneName(orgZone)}</ValueText></SettingRow>}
+    {can("rbac:admin") && <LivePermissionModeRow />}
   </Block>
   if (id === "models") {
     const m = account.models
@@ -652,6 +656,36 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     </Block>
   }
   return null
+}
+
+const PERMISSION_MODE_OPTIONS: { value: PermissionModeValue; label: string }[] = [
+  { value: "auto", label: tr("跳过权限确认") },
+  { value: "ask", label: tr("每次询问") },
+]
+
+function PermissionModeSetting({ value, disabled, onSave }: { value: PermissionModeValue; disabled?: boolean; onSave: (v: PermissionModeValue) => void }) {
+  const display = (v: PermissionModeValue) => PERMISSION_MODE_OPTIONS.find((o) => o.value === v)?.label ?? v
+  return <ConfirmSetting immediate label={tr("权限模式")} description={tr("控制对话中执行需确认操作前是否弹出确认卡片。")} value={value} display={display} onSave={onSave}>
+    {(current, select) => <MenuSelect value={current} disabled={disabled} onValueChange={(v) => select(v as PermissionModeValue)} label={tr("权限模式")} align="end" className={SETTING_CONTROL} contentClassName={SETTING_MENU} options={PERMISSION_MODE_OPTIONS} />}
+  </ConfirmSetting>
+}
+
+// Org-wide Permission Mode selector: reads & updates `agent:permission` for every role.
+function LivePermissionModeRow() {
+  const queries = useQueryClient()
+  const perms = useQuery({ queryKey: ["permissions", lang], queryFn: () => api<PermissionsView>(`/api/permissions?lang=${lang}`) })
+  const value: PermissionModeValue = perms.data && !ROLES.every((r) => (perms.data.matrix[r]?.["agent:permission"] ?? "auto") === "auto") ? "ask" : "auto"
+  const update = useMutation({
+    mutationFn: async (next: PermissionModeValue) => {
+      await Promise.all(ROLES.map((r) => api(`/api/permissions/${r}/${encodeURIComponent("agent:permission")}`, { method: "PUT", body: { value: next } })))
+    },
+    onSuccess: () => {
+      toast.success(tr("已保存"))
+      void queries.invalidateQueries({ queryKey: ["permissions"] })
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  return <PermissionModeSetting value={value} disabled={perms.isLoading || update.isPending} onSave={(next) => update.mutate(next)} />
 }
 
 // Core's self-service pairing: POST /api/account/pairing-code mints a code for the caller, who
