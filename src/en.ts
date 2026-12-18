@@ -2239,7 +2239,7 @@ export const en: Record<string, string> = {
   "偏快": "Fast",
   "口音": "Accent",
   "普通话": "Mandarin",
-  "美式英语": "American English",
-  "英式英语": "British English",
+  "美式英语": "American",
+  "英式英语": "British",
   "补充描述（可选）": "More detail (optional)",
 }
