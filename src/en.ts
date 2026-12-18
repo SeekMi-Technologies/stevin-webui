@@ -2215,6 +2215,7 @@ export const en: Record<string, string> = {
   "上面选几项，或直接写：情绪、性格、像谁的说话方式，越具体越接近。生成需要几秒到一分钟。": "Pick a few above, or just write: mood, character, whose way of speaking it resembles. The more specific, the closer the result. Generating takes a few seconds to a minute.",
   "正在生成…": "Generating…",
   "创建音色": "Create voice",
+  "描述太长，请删掉 {0} 个字符。": "The description is too long. Remove {0} characters.",
   "声线": "Presentation",
   "男声": "Masculine",
   "女声": "Feminine",
