@@ -55,7 +55,10 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [prompt, setPrompt] = React.useState("")
   const [traits, setTraits] = React.useState(NO_TRAITS)
   const picked = traits.flatMap((v, i) => (v === ANY ? [] : [TRAITS[i].options[Number(v)][1]]))
-  const described = [picked.length ? `Voice qualities: ${picked.join("; ")}.` : "", prompt.trim()].filter(Boolean).join(" ")
+  const qualities = picked.length ? `Voice qualities: ${picked.join("; ")}. ` : ""
+  const described = (qualities + prompt.trim()).trim()
+  // Picking a quality after typing can push the whole description past the cap.
+  const over = Math.max(0, described.length - PROMPT_MAX)
   // Shown in the dialog, not as a toast: a toast is one clipped line and these say what to do next.
   const [error, setError] = React.useState("")
   const saved = (next: Voices) => { setError(""); queries.setQueryData(KEY, next) }
@@ -114,7 +117,7 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
             </ItemGroup>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {limit > 0 && (
-              <form className="flex flex-col gap-4 border-t pt-4" onSubmit={(event) => { event.preventDefault(); if (!busy && !full && name.trim() && described) create.mutate() }}>
+              <form className="flex flex-col gap-4 border-t pt-4" onSubmit={(event) => { event.preventDefault(); if (!busy && !full && name.trim() && described && !over) create.mutate() }}>
                 <FieldGroup className="gap-4">
                   <Field>
                     <FieldLabel htmlFor="live-voice-name">{tr("音色名称")}</FieldLabel>
@@ -132,13 +135,13 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
                   </div>
                   <Field>
                     <FieldLabel htmlFor="live-voice-prompt">{picked.length ? tr("补充描述（可选）") : tr("音色描述")}</FieldLabel>
-                    <Textarea id="live-voice-prompt" value={prompt} maxLength={PROMPT_MAX - (described.length - prompt.trim().length)} rows={3} disabled={create.isPending || full} onChange={(event) => setPrompt(event.target.value)}
+                    <Textarea id="live-voice-prompt" value={prompt} maxLength={PROMPT_MAX - qualities.length} aria-invalid={over > 0} rows={3} disabled={create.isPending || full} onChange={(event) => setPrompt(event.target.value)}
                       placeholder={tr("例如：三十多岁的男声，低沉温和，语速偏慢，带一点笑意，像深夜电台主持人。")} />
-                    <FieldDescription>{full ? tr("最多保存 {0} 个音色，先删除一个再创建。", [limit]) : tr("上面选几项，或直接写：情绪、性格、像谁的说话方式，越具体越接近。生成需要几秒到一分钟。")}</FieldDescription>
+                    <FieldDescription>{over ? tr("描述太长，请删掉 {0} 个字符。", [over]) : full ? tr("最多保存 {0} 个音色，先删除一个再创建。", [limit]) : tr("上面选几项，或直接写：情绪、性格、像谁的说话方式，越具体越接近。生成需要几秒到一分钟。")}</FieldDescription>
                   </Field>
                 </FieldGroup>
                 <div className="flex justify-end">
-                  <Button type="submit" disabled={busy || full || !name.trim() || !described}>{create.isPending && <Spinner />}{create.isPending ? tr("正在生成…") : tr("创建音色")}</Button>
+                  <Button type="submit" disabled={busy || full || !name.trim() || !described || over > 0}>{create.isPending && <Spinner />}{create.isPending ? tr("正在生成…") : tr("创建音色")}</Button>
                 </div>
               </form>
             )}
