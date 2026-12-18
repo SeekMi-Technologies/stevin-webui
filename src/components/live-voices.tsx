@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { MenuSelect } from "@/components/menu-select"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
@@ -33,6 +34,18 @@ const CODES: Record<string, string> = {
   voice_provider_unavailable: tr("语音服务暂时不可用，请稍后再试。"),
   live_not_configured: tr("这个工作区的语音服务还没配置好。请联系管理员。"),
 }
+// Qualities to pick instead of finding the words. The vendor takes one description, so each
+// pick becomes English wording in front of what the member typed.
+const ANY = "-"
+const TRAITS: { label: string; options: [label: string, wording: string][] }[] = [
+  { label: tr("声线"), options: [[tr("男声"), "masculine presentation"], [tr("女声"), "feminine presentation"], [tr("中性"), "androgynous presentation"]] },
+  { label: tr("年龄感"), options: [[tr("二十多岁"), "an adult in their 20s"], [tr("三十多岁"), "an adult in their 30s"], [tr("四五十岁"), "a middle-aged adult"], [tr("年长"), "an older adult in their 60s or 70s"]] },
+  { label: tr("音高"), options: [[tr("低沉"), "low pitch"], [tr("适中"), "mid-range pitch"], [tr("偏高"), "high pitch"]] },
+  { label: tr("质感"), options: [[tr("温暖"), "a warm, smooth tone"], [tr("明亮"), "a bright, clear tone"], [tr("沙哑"), "a husky, slightly raspy tone"], [tr("轻柔"), "a soft, breathy tone"]] },
+  { label: tr("语速"), options: [[tr("偏慢"), "a slow, unhurried pace"], [tr("适中"), "a steady, conversational pace"], [tr("偏快"), "a brisk, energetic pace"]] },
+  { label: tr("口音"), options: [[tr("普通话"), "a standard Mandarin Chinese accent"], [tr("美式英语"), "an American English accent"], [tr("英式英语"), "a British English accent"]] },
+]
+const NO_TRAITS = TRAITS.map(() => ANY)
 const reason = (e: unknown) => (e instanceof ApiError && typeof e.detail === "string" && CODES[e.detail]) || errorText(e)
 
 export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -40,13 +53,16 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
   const list = useQuery({ queryKey: KEY, queryFn: () => api<Voices>("/api/live/voices"), enabled: open })
   const [name, setName] = React.useState("")
   const [prompt, setPrompt] = React.useState("")
+  const [traits, setTraits] = React.useState(NO_TRAITS)
+  const picked = traits.flatMap((v, i) => (v === ANY ? [] : [TRAITS[i].options[Number(v)][1]]))
+  const described = [picked.length ? `Voice qualities: ${picked.join("; ")}.` : "", prompt.trim()].filter(Boolean).join(" ")
   // Shown in the dialog, not as a toast: a toast is one clipped line and these say what to do next.
   const [error, setError] = React.useState("")
   const saved = (next: Voices) => { setError(""); queries.setQueryData(KEY, next) }
   const failed = (e: unknown) => setError(reason(e))
   const create = useMutation({
-    mutationFn: () => api<Voices>("/api/live/voices", { method: "POST", body: { name: name.trim(), prompt: prompt.trim() } }),
-    onSuccess: (next) => { saved(next); setName(""); setPrompt(""); toast.success(tr("音色已创建")) },
+    mutationFn: () => api<Voices>("/api/live/voices", { method: "POST", body: { name: name.trim(), prompt: described } }),
+    onSuccess: (next) => { saved(next); setName(""); setPrompt(""); setTraits(NO_TRAITS); toast.success(tr("音色已创建")) },
     onError: failed,
   })
   const select = useMutation({
@@ -98,21 +114,31 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
             </ItemGroup>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {limit > 0 && (
-              <form className="flex flex-col gap-4 border-t pt-4" onSubmit={(event) => { event.preventDefault(); if (!busy && !full && name.trim() && prompt.trim()) create.mutate() }}>
+              <form className="flex flex-col gap-4 border-t pt-4" onSubmit={(event) => { event.preventDefault(); if (!busy && !full && name.trim() && described) create.mutate() }}>
                 <FieldGroup className="gap-4">
                   <Field>
                     <FieldLabel htmlFor="live-voice-name">{tr("音色名称")}</FieldLabel>
                     <Input id="live-voice-name" value={name} maxLength={NAME_MAX} disabled={create.isPending || full} onChange={(event) => setName(event.target.value)} placeholder={tr("例如：沉稳男声")} />
                   </Field>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {TRAITS.map((trait, i) => (
+                      <Field key={trait.label} className="min-w-0 gap-1.5">
+                        <FieldLabel htmlFor={`live-voice-trait-${i}`}>{trait.label}</FieldLabel>
+                        <MenuSelect id={`live-voice-trait-${i}`} label={trait.label} size="sm" className="w-full" disabled={create.isPending || full} value={traits[i]}
+                          onValueChange={(v) => setTraits((was) => was.map((x, j) => (j === i ? v : x)))}
+                          options={[{ value: ANY, label: tr("不限") }, ...trait.options.map(([label], n) => ({ value: String(n), label }))]} />
+                      </Field>
+                    ))}
+                  </div>
                   <Field>
-                    <FieldLabel htmlFor="live-voice-prompt">{tr("音色描述")}</FieldLabel>
-                    <Textarea id="live-voice-prompt" value={prompt} maxLength={PROMPT_MAX} rows={4} disabled={create.isPending || full} onChange={(event) => setPrompt(event.target.value)}
+                    <FieldLabel htmlFor="live-voice-prompt">{picked.length ? tr("补充描述（可选）") : tr("音色描述")}</FieldLabel>
+                    <Textarea id="live-voice-prompt" value={prompt} maxLength={PROMPT_MAX - (described.length - prompt.trim().length)} rows={3} disabled={create.isPending || full} onChange={(event) => setPrompt(event.target.value)}
                       placeholder={tr("例如：三十多岁的男声，低沉温和，语速偏慢，带一点笑意，像深夜电台主持人。")} />
-                    <FieldDescription>{full ? tr("最多保存 {0} 个音色，先删除一个再创建。", [limit]) : tr("写清年龄感、音高、语速、情绪和口音，越具体越接近。生成需要几秒到一分钟。")}</FieldDescription>
+                    <FieldDescription>{full ? tr("最多保存 {0} 个音色，先删除一个再创建。", [limit]) : tr("上面选几项，或直接写：情绪、性格、像谁的说话方式，越具体越接近。生成需要几秒到一分钟。")}</FieldDescription>
                   </Field>
                 </FieldGroup>
                 <div className="flex justify-end">
-                  <Button type="submit" disabled={busy || full || !name.trim() || !prompt.trim()}>{create.isPending && <Spinner />}{create.isPending ? tr("正在生成…") : tr("创建音色")}</Button>
+                  <Button type="submit" disabled={busy || full || !name.trim() || !described}>{create.isPending && <Spinner />}{create.isPending ? tr("正在生成…") : tr("创建音色")}</Button>
                 </div>
               </form>
             )}
