@@ -84,7 +84,7 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!create.isPending) onOpenChange(next) }}>
-      <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[85svh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{tr("我的音色")}</DialogTitle>
           <DialogDescription>{tr("用文字描述你想要的声音，生成后只用于你自己的通话，下次通话生效。")}</DialogDescription>
@@ -92,7 +92,7 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
         {list.isPending ? <div className="flex justify-center py-6"><Spinner /></div>
           : list.isError ? <p className="text-sm text-destructive">{errorText(list.error)}</p>
           : <>
-            <ItemGroup className="gap-2">
+            <ItemGroup className="min-w-0 gap-2">
               {row(null, tr("默认音色"), tr("工作区的标准声音。"))}
               {voices.map((v) => row(v.id, v.name, v.prompt))}
             </ItemGroup>
