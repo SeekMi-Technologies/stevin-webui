@@ -71,7 +71,7 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
       <Item key={id ?? "default"} variant="outline" size="sm" className={cn("flex-nowrap rounded-xl", on && "border-foreground/40")}>
         <ItemMedia variant="icon" className="size-5">{on ? <Check className="text-chart-2" /> : null}</ItemMedia>
         <ItemContent className="min-w-0">
-          <ItemTitle className="block w-full truncate" title={title}>{title}</ItemTitle>
+          <ItemTitle className="block w-full truncate" title={title}>{title}{on && <span className="sr-only"> {tr("当前")}</span>}</ItemTitle>
           <ItemDescription className="line-clamp-2 [overflow-wrap:anywhere]">{description}</ItemDescription>
         </ItemContent>
         <ItemActions className="shrink-0">
