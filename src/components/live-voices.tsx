@@ -33,14 +33,17 @@ const CODES: Record<string, string> = {
   voice_provider_unavailable: tr("语音服务暂时不可用，请稍后再试。"),
   live_not_configured: tr("这个工作区的语音服务还没配置好。请联系管理员。"),
 }
-const failed = (e: unknown) => toast.error((e instanceof ApiError && typeof e.detail === "string" && CODES[e.detail]) || errorText(e))
+const reason = (e: unknown) => (e instanceof ApiError && typeof e.detail === "string" && CODES[e.detail]) || errorText(e)
 
 export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const queries = useQueryClient()
   const list = useQuery({ queryKey: KEY, queryFn: () => api<Voices>("/api/live/voices"), enabled: open })
   const [name, setName] = React.useState("")
   const [prompt, setPrompt] = React.useState("")
-  const saved = (next: Voices) => queries.setQueryData(KEY, next)
+  // Shown in the dialog, not as a toast: a toast is one clipped line and these say what to do next.
+  const [error, setError] = React.useState("")
+  const saved = (next: Voices) => { setError(""); queries.setQueryData(KEY, next) }
+  const failed = (e: unknown) => setError(reason(e))
   const create = useMutation({
     mutationFn: () => api<Voices>("/api/live/voices", { method: "POST", body: { name: name.trim(), prompt: prompt.trim() } }),
     onSuccess: (next) => { saved(next); setName(""); setPrompt(""); toast.success(tr("音色已创建")) },
@@ -68,7 +71,7 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
       <Item key={id ?? "default"} variant="outline" size="sm" className={cn("flex-nowrap rounded-xl", on && "border-foreground/40")}>
         <ItemMedia variant="icon" className="size-5">{on ? <Check className="text-chart-2" /> : null}</ItemMedia>
         <ItemContent className="min-w-0">
-          <ItemTitle>{title}</ItemTitle>
+          <ItemTitle className="block w-full truncate" title={title}>{title}</ItemTitle>
           <ItemDescription className="line-clamp-2 [overflow-wrap:anywhere]">{description}</ItemDescription>
         </ItemContent>
         <ItemActions className="shrink-0">
@@ -93,6 +96,7 @@ export function LiveVoicesDialog({ open, onOpenChange }: { open: boolean; onOpen
               {row(null, tr("默认音色"), tr("工作区的标准声音。"))}
               {voices.map((v) => row(v.id, v.name, v.prompt))}
             </ItemGroup>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {limit > 0 && (
               <form className="flex flex-col gap-4 border-t pt-4" onSubmit={(event) => { event.preventDefault(); if (!busy && !full && name.trim() && prompt.trim()) create.mutate() }}>
                 <FieldGroup className="gap-4">
