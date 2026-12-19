@@ -35,10 +35,10 @@ const DEFAULT_PROVIDERS: readonly SsoProvider[] = [
 ]
 const byOrder = (providers: readonly SsoProvider[]) => [...providers].sort((a, b) => BRAND_ORDER.indexOf(a.brand) - BRAND_ORDER.indexOf(b.brand))
 const SSO_ERRORS: Record<string, string> = {
-  "sso_link_required": "请先用现有方式登录，再到账号页面绑定 Slack。",
+  "sso_link_required": "先用原来的方式登录，再到「设置 → 聊天身份」，点击 Slack 旁的「关联」。",
   "sso_denied": "登录被拒绝。如果你的账号被停用，请联系管理员。",
   "sso_expired": "这个登录链接已过期或已用过，请重新登录。",
-  "sso_tenant": "你所在的企业不是这个控制台接入的企业。",
+  "sso_tenant": "此账号属于其他工作区。请换个账号登录，或在下方选择「切换工作区」。",
   "sso_unavailable": "这个控制台还没有开通此登录方式。",
   "sso_failed": "登录服务未完成验证，请重试。",
   "sso_no_account": "这个 Google 邮箱还没有账号。请管理员先邀请你，再重新登录。",

@@ -17,6 +17,7 @@ import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
 import { navigate, pathOf } from "@/lib/router"
 import { ORIGIN_LABEL, toTask, type CoreTaskRow, type TaskPage } from "@/lib/tasks"
+import { tasksPollInterval } from "@/lib/polling"
 import { brief, dayTime } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -50,7 +51,10 @@ function RecentActivitiesPreview({
     queryKey: ["tasks", "recent-preview"],
     queryFn: () => api<TaskPage>(`/api/tasks/page?limit=${RECENT_ACTIVITY_LIMIT}`),
     enabled: live,
-    refetchInterval: 10_000,
+    refetchInterval: (q) => {
+      if (!expanded || (q.state.error && !q.state.data)) return false
+      return tasksPollInterval(q.state.data?.tasks, { activeMs: 5_000, idleMs: 60_000 })
+    },
     staleTime: 10_000,
   })
 
@@ -63,6 +67,15 @@ function RecentActivitiesPreview({
   const openSummary = openIndex >= 0 ? items[openIndex] : null
 
   const loading = live && query.isPending
+
+  if (live && query.isError && !query.data) {
+    return (
+      <div role="status" className="mt-10 flex w-full max-w-[640px] flex-wrap items-center gap-2 border-t border-border/60 pt-4 text-sm text-muted-foreground">
+        {tr("无法加载最近活动")}
+        <Button size="sm" variant="outline" onClick={() => void query.refetch()}>{tr("重试")}</Button>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -198,7 +211,7 @@ export function NewChatPage() {
           tasks: [optimistic, ...prev.tasks].slice(0, RECENT_ACTIVITY_LIMIT),
         }
       })
-      toast.success(tr("任务已启动"), { description: body.title })
+      toast.success(tr("任务已提交"), { description: body.title })
     },
     onError: (error) => toast.error(errorText(error)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
@@ -242,7 +255,7 @@ export function NewChatPage() {
       setDemoItems((prev) => [task, ...prev.filter((t) => t.id !== task.id)].slice(0, RECENT_ACTIVITY_LIMIT))
       toggleActivitiesExpanded(true)
       setText("")
-      toast.success(tr("任务已启动"), { description: title })
+      toast.success(tr("任务已提交"), { description: title })
     },
     [creation, demoItems, live, mayCreate, text, toggleActivitiesExpanded],
   )
@@ -269,9 +282,9 @@ export function NewChatPage() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
-              disabled={creation.isPending}
+              disabled={creation.isPending || (live && !mayCreate)}
               rows={2}
-              placeholder={tr("输入你想让 Stevin 帮忙处理的事…")}
+              placeholder={!live || mayCreate ? tr("输入你想让 Stevin 帮忙处理的事…") : tr("当前账号没有创建任务的权限。")}
               aria-label={tr("新建|对话")}
               className="block w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60"
             />

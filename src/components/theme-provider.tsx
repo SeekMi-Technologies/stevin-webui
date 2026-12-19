@@ -57,6 +57,31 @@ function disableTransitionsTemporarily() {
   }
 }
 
+function readStoredTheme(storageKey: string, fallback: Theme): Theme {
+  try {
+    const storedTheme = window.localStorage.getItem(storageKey)
+    return isTheme(storedTheme) ? storedTheme : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeStoredTheme(storageKey: string, theme: Theme): void {
+  try {
+    window.localStorage.setItem(storageKey, theme)
+  } catch {
+    // Ignore storage failures (e.g. blocked storage, private mode, quota).
+  }
+}
+
+function isSameLocalStorageArea(area: Storage | null): boolean {
+  try {
+    return area === window.localStorage
+  } catch {
+    return false
+  }
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "system",
@@ -64,19 +89,14 @@ export function ThemeProvider({
   disableTransitionOnChange = true,
   ...props
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = React.useState<Theme>(() => {
-    const storedTheme = localStorage.getItem(storageKey)
-    if (isTheme(storedTheme)) {
-      return storedTheme
-    }
-
-    return defaultTheme
-  })
+  const [theme, setThemeState] = React.useState<Theme>(() =>
+    readStoredTheme(storageKey, defaultTheme)
+  )
 
   const setTheme = React.useCallback(
     (nextTheme: Theme) => {
-      localStorage.setItem(storageKey, nextTheme)
       setThemeState(nextTheme)
+      writeStoredTheme(storageKey, nextTheme)
     },
     [storageKey]
   )
@@ -121,7 +141,7 @@ export function ThemeProvider({
 
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.storageArea !== localStorage) {
+      if (!isSameLocalStorageArea(event.storageArea)) {
         return
       }
 
