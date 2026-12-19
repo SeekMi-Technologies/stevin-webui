@@ -1,15 +1,25 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 
-import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { openSettings } from "@/lib/settings-route"
 import { api, type Me } from "@/lib/api"
 import { ErrorPage } from "@/pages/status"
-import { isLiveAuth } from "@/lib/auth-api"
+import { isLiveAuth, isSigningOut, logoutGeneration, onLogoutGenerationChange } from "@/lib/auth-api"
+import { clearCachedMe, readCachedMe, writeCachedMeIfFresh } from "@/lib/me-cache"
+import { clearCachedSidebarSessions } from "@/lib/sessions-cache"
 import { tr } from "@/i18n"
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: (count, error) => count < 2 && !(error as { status?: number }).status, refetchOnWindowFocus: false, gcTime: 30 * 60_000 } },
+  defaultOptions: {
+    queries: {
+      retry: (count, error) =>
+        count < 2 &&
+        !(error as { status?: number }).status &&
+        (error as { name?: string }).name !== "StaleSessionError",
+      refetchOnWindowFocus: false,
+      gcTime: 30 * 60_000,
+    },
+  },
 })
 
 // Ask core ahead of a click (a row under the pointer or the focus), so the page it opens usually
@@ -33,80 +43,86 @@ const DEMO_ME: Me = {
   build: "demo",
 }
 
-type Session = { me: Me; live: boolean; can: (permission: string) => boolean; visible: (page: string) => boolean }
+// Placeholder while a cold first visit has no cached /api/me yet: all permissions and nav are
+// empty so nothing unauthorised renders or fires until core answers.
+const PENDING_ME: Me = {
+  user: { id: "", role: "", email: null, name: null, must_change_password: false, timezone: null },
+  auth_enabled: true,
+  scopes: {},
+  features: { live: false },
+  nav: [],
+  plan_name: null,
+  org_name: null,
+  org_timezone: null,
+  default_timezone: "UTC",
+  lang: "zh",
+  build: "",
+}
+
+type Session = { me: Me; live: boolean; ready: boolean; can: (permission: string) => boolean; visible: (page: string) => boolean }
 const Context = React.createContext<Session | null>(null)
 
 export function useSession(): Session {
   return React.useContext(Context)!
 }
 
-function sessionFor(me: Me, live: boolean): Session {
+function sessionFor(me: Me, live: boolean, ready: boolean): Session {
   const pages = new Set(me.nav.flatMap((group) => group.items.map((item) => item.id)))
   return {
     me,
     live,
+    ready,
     // An unscoped permission answers all or none; a scoped one is usable at own or wider.
-    can: (permission) => !live || (me.scopes[permission] ?? "none") !== "none",
-    visible: (page) => !live || pages.has(page) || ((page === "sessions" || page === "new") && (me.scopes["sessions:read"] ?? "none") !== "none"),
+    can: (permission) => !live || (ready && (me.scopes[permission] ?? "none") !== "none"),
+    visible: (page) => !live || (ready && (pages.has(page) || (page === "audit" && pages.has("permissions")) || ((page === "sessions" || page === "new") && (me.scopes["sessions:read"] ?? "none") !== "none"))),
   }
 }
 
-function AppShellSkeleton() {
-  return (
-    <SkeletonGroup aria-label={tr("加载中")} className="flex h-svh w-full overflow-hidden bg-background">
-      <div className="hidden w-60 shrink-0 flex-col gap-5 border-r border-sidebar-border bg-sidebar p-3 md:flex">
-        <div className="flex items-center gap-2 px-2 py-1.5">
-          <Skeleton className="size-5 rounded-md" />
-          <Skeleton className="h-4 w-20" />
-        </div>
-        <div className="flex flex-col gap-1">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="flex h-8 items-center gap-2.5 px-2.5">
-              <Skeleton className="size-4 shrink-0 rounded-md" />
-              <Skeleton className={i % 2 === 0 ? "h-3.5 w-20" : "h-3.5 w-24"} />
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-col gap-1">
-          <Skeleton className="mx-2.5 mb-1 h-3 w-16" />
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="flex h-8 items-center px-2.5">
-              <Skeleton className={i === 0 ? "h-3.5 w-36" : i === 1 ? "h-3.5 w-28" : i === 2 ? "h-3.5 w-40" : "h-3.5 w-32"} />
-            </div>
-          ))}
-        </div>
-        <div className="mt-auto flex items-center gap-2.5 px-2 py-1.5">
-          <Skeleton className="size-7 shrink-0 rounded-full" />
-          <div className="flex flex-col gap-1.5">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-2.5 w-28" />
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-1 flex-col items-center px-6 pt-16 sm:pt-24">
-        <div className="w-full max-w-[640px]">
-          <Skeleton className="mb-3.5 ml-1 h-5 w-24" />
-          <Skeleton className="h-[116px] w-full rounded-2xl" />
-        </div>
-      </div>
-    </SkeletonGroup>
-  )
-}
-
-// Nothing of the console draws until core says who you are. No session: core's 401 sends you
-// to /login?next=<here> (lib/api.ts), the same place its own pages would.
+// The shell draws immediately. On returning visits the cached /api/me lets the active page's
+// queries fire in parallel with /api/me; on a cold first visit the shell renders with skeleton
+// nav/body until /api/me answers (or its 401 redirects to /login?next=<here>).
 function LiveSession({ children }: { children: React.ReactNode }) {
-  const { data, error } = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me"), staleTime: 60_000 })
+  const [generation, setGeneration] = React.useState(() => logoutGeneration())
+  const cached = React.useMemo<Me | undefined>(() => readCachedMe(generation), [generation])
+
+  React.useEffect(() => {
+    return onLogoutGenerationChange(() => {
+      clearCachedMe()
+      clearCachedSidebarSessions()
+      void queryClient.cancelQueries()
+      queryClient.clear()
+      setGeneration(logoutGeneration())
+    })
+  }, [])
+
+  const { data, error } = useQuery({
+    queryKey: ["me", generation],
+    queryFn: async () => {
+      const startedGeneration = generation
+      const me = await api<Me>("/api/me")
+      if (!writeCachedMeIfFresh(me, startedGeneration, logoutGeneration, isSigningOut)) {
+        const stale = new Error("Stale session response")
+        stale.name = "StaleSessionError"
+        throw stale
+      }
+      return me
+    },
+    initialData: cached,
+    initialDataUpdatedAt: cached ? 0 : undefined,
+    staleTime: 60_000,
+  })
   // A seeded password must be changed before anything else (core's own pages force /account).
   const mustChange = !!data?.user.must_change_password
   React.useEffect(() => { if (mustChange) openSettings("account") }, [mustChange])
-  if (error && (error as { status?: number }).status !== 401) return <div className="mx-auto max-w-[970px] px-6"><ErrorPage error={error} /></div>
-  if (!data) return <AppShellSkeleton />
-  return <Context.Provider value={sessionFor(data, true)}>{children}</Context.Provider>
+  if (error && !data && (error as { status?: number }).status !== 401 && !isSigningOut()) {
+    return <div className="mx-auto max-w-[970px] px-6"><ErrorPage error={error} /></div>
+  }
+  const session = data ? sessionFor(data, true, true) : sessionFor(PENDING_ME, true, false)
+  return <Context.Provider value={session}>{children}</Context.Provider>
 }
 
 export function SessionGate({ children }: { children: React.ReactNode }) {
-  if (!isLiveAuth) return <Context.Provider value={sessionFor(DEMO_ME, false)}>{children}</Context.Provider>
+  if (!isLiveAuth) return <Context.Provider value={sessionFor(DEMO_ME, false, true)}>{children}</Context.Provider>
   return <LiveSession>{children}</LiveSession>
 }
 

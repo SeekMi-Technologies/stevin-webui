@@ -35,6 +35,7 @@ import { DAY_LABEL, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
+import { automationEventsPollInterval } from "@/lib/polling"
 import { buildRule, githubTriggerEvents, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type EventRow, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
 import { triggerText, triggersSummary } from "@/lib/trigger-copy"
 import { navigate } from "@/lib/router"
@@ -42,7 +43,7 @@ import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
-import { zoneLabel } from "@/lib/timezones"
+import { zoneLabel, zoneName } from "@/lib/timezones"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 
@@ -120,6 +121,10 @@ function AutomationRunsBoard({
   const queries = useQueryClient()
   const [urlAutoParam, setUrlAutoParam] = useUrlState("automation", "")
   const [urlOutcomeParam, setUrlOutcomeParam] = useUrlState("outcome", "")
+  const [urlWindow, setUrlWindow] = useUrlState("window", "all", ["all", "24h", "7d"] as const)
+  const [localWindow, setLocalWindow] = React.useState<"all" | "24h" | "7d">("all")
+  const runWindow = persistUrl ? urlWindow : localWindow
+  const setRunWindow = persistUrl ? setUrlWindow : setLocalWindow
   const [localAutos, setLocalAutos] = React.useState<string[]>([])
   const [localOutcomes, setLocalOutcomes] = React.useState<string[]>([])
 
@@ -134,12 +139,22 @@ function AutomationRunsBoard({
   const retryRun = useMutation({
     mutationFn: ({ automationId, taskId }: { automationId: string; taskId: string }) =>
       api(`${path(automationId)}/runs/${encodeURIComponent(taskId)}/retry`, { method: "POST" }),
-    onSuccess: () => toast.success(tr("已重新运行这次事件")),
+    onSuccess: () => toast.success(tr("已提交重试请求")),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
 
   const [nowMs, setNowMs] = React.useState(() => Date.now())
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const scopedRuns = React.useMemo(
+    () => showAutomation && selectedAutos.length > 0 ? runs.filter((item) => selectedAutos.includes(item.automationId)) : runs,
+    [runs, selectedAutos, showAutomation],
+  )
+  const cutoff = runWindow === "all" ? -Infinity : nowMs - (runWindow === "24h" ? 1 : 7) * 86_400_000
 
   const summary = React.useMemo(() => {
     const dayAgo = nowMs - 24 * 60 * 60 * 1000
@@ -148,7 +163,7 @@ function AutomationRunsBoard({
     let fail24h = 0
     let ok7d = 0
     let fail7d = 0
-    for (const item of runs) {
+    for (const item of scopedRuns) {
       const countN = Math.max(1, item.row.n || 1)
       const isOk = OK_OUTCOMES.has(item.row.outcome)
       const isFail = item.row.outcome === "failed"
@@ -163,16 +178,16 @@ function AutomationRunsBoard({
       }
     }
     return { ok24h, fail24h, ok7d, fail7d }
-  }, [runs, nowMs])
+  }, [scopedRuns, nowMs])
 
   const filtered = React.useMemo(
     () =>
-      runs.filter((item) => {
-        if (showAutomation && selectedAutos.length > 0 && !selectedAutos.includes(item.automationId)) return false
+      scopedRuns.filter((item) => {
+        if (item.atMs < cutoff) return false
         if (selectedOutcomes.length > 0 && !selectedOutcomes.includes(item.row.outcome)) return false
         return true
       }),
-    [runs, showAutomation, selectedAutos, selectedOutcomes],
+    [scopedRuns, cutoff, selectedOutcomes],
   )
 
   const sortOptions = React.useMemo(
@@ -188,16 +203,17 @@ function AutomationRunsBoard({
     (item) => `${showAutomation ? `${item.automationTitle} ` : ""}${plain(item.row.what)} ${OUTCOME[item.row.outcome]?.label ?? item.row.outcome}`,
     sortOptions,
   )
-  const paged = usePaged(tools.rows, `${selectedAutos.join(",")}|${selectedOutcomes.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
+  const paged = usePaged(tools.rows, `${runWindow}|${selectedAutos.join(",")}|${selectedOutcomes.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
 
   const handleRefresh = () => {
     setNowMs(Date.now())
     onRefresh()
   }
 
-  const toggleOutcomePreset = (preset: string[]) => {
-    const same = preset.length === selectedOutcomes.length && preset.every((v) => selectedOutcomes.includes(v))
+  const toggleOutcomePreset = (preset: string[], period: "24h" | "7d") => {
+    const same = runWindow === period && preset.length === selectedOutcomes.length && preset.every((v) => selectedOutcomes.includes(v))
     setSelectedOutcomes(same ? [] : preset)
+    setRunWindow(same ? "all" : period)
   }
 
   const autoOptions = showAutomation
@@ -211,7 +227,7 @@ function AutomationRunsBoard({
     .map((o) => ({
       value: o,
       label: OUTCOME[o]?.label ?? o,
-      count: runs.filter((r) => r.row.outcome === o).length,
+      count: scopedRuns.filter((r) => r.atMs >= cutoff && r.row.outcome === o).length,
     }))
     .filter((o) => o.count > 0 || selectedOutcomes.includes(o.value))
 
@@ -224,17 +240,18 @@ function AutomationRunsBoard({
       {!isInitialLoading && runs.length > 0 && (
         <div className="grid grid-cols-2 divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70 bg-muted/25 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           {[
-            { label: tr("成功 · 24 小时"), value: summary.ok24h, kind: "ok" as const },
-            { label: tr("失败 · 24 小时"), value: summary.fail24h, kind: "fail" as const },
-            { label: tr("成功 · 7 天"), value: summary.ok7d, kind: "ok" as const },
-            { label: tr("失败 · 7 天"), value: summary.fail7d, kind: "fail" as const },
+            { label: tr("成功 · 24 小时"), value: summary.ok24h, period: "24h" as const, kind: "ok" as const },
+            { label: tr("失败 · 24 小时"), value: summary.fail24h, period: "24h" as const, kind: "fail" as const },
+            { label: tr("成功 · 7 天"), value: summary.ok7d, period: "7d" as const, kind: "ok" as const },
+            { label: tr("失败 · 7 天"), value: summary.fail7d, period: "7d" as const, kind: "fail" as const },
           ].map((stat) => {
-            const active = stat.kind === "fail" ? failPresetActive : okPresetActive
+            const active = stat.period === runWindow && (stat.kind === "fail" ? failPresetActive : okPresetActive)
             return (
               <button
                 key={stat.label}
                 type="button"
-                onClick={() => toggleOutcomePreset(stat.kind === "fail" ? ["failed"] : ["delivered", "silent"])}
+                aria-pressed={active}
+                onClick={() => toggleOutcomePreset(stat.kind === "fail" ? ["failed"] : ["delivered", "silent"], stat.period)}
                 className={cn(
                   "flex flex-col items-start px-4 py-3 text-left transition-colors hover:bg-muted/50",
                   active && "bg-muted/70",
@@ -280,7 +297,16 @@ function AutomationRunsBoard({
               }]
             : []),
         ]
+        const chips = filterChips(runMenus)
+        if (runWindow !== "all") {
+          chips.push({
+            key: "window",
+            label: runWindow === "24h" ? tr("过去 24 小时") : tr("过去 7 天"),
+            onClear: () => setRunWindow("all"),
+          })
+        }
         const clearRunFilters = () => {
+          setRunWindow("all")
           setSelectedAutos([])
           setSelectedOutcomes([])
         }
@@ -306,7 +332,7 @@ function AutomationRunsBoard({
                 <RotateCw className={cn("size-4", isRefreshing && "animate-spin")} />
               </Button>
             </ListToolbar>
-            <ActiveFilters items={filterChips(runMenus)} onClearAll={clearRunFilters} />
+            <ActiveFilters items={chips} onClearAll={clearRunFilters} />
           </>
         )
       })()}
@@ -320,7 +346,7 @@ function AutomationRunsBoard({
           <TableHeader>
             <TableRow>
               <TableHead className={RUN_FIT}>{tr("结果")}</TableHead>
-              {showAutomation && <TableHead className="w-[24%] max-w-[220px]">{tr("自动化")}</TableHead>}
+              {showAutomation && <TableHead className="w-[24%] max-w-[220px] max-sm:hidden">{tr("自动化")}</TableHead>}
               <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
               <TableHead className={RUN_REST}>{tr("摘要")}</TableHead>
               <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
@@ -336,23 +362,26 @@ function AutomationRunsBoard({
                 : showAutomation
                   ? () => openDetail("automations", item.automationId)
                   : undefined
+              const automationLink = showAutomation && (
+                <a
+                  href={`/automations/${item.automationId}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                  }}
+                  className="block truncate font-medium text-foreground underline-offset-2 hover:underline"
+                  title={item.automationTitle}
+                >
+                  {item.automationTitle}
+                </a>
+              )
               const cells = (
                 <>
                   <TableCell className={RUN_FIT}>
                     <StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge>
                   </TableCell>
                   {showAutomation && (
-                    <TableCell className="max-w-[220px]">
-                      <a
-                        href={`/automations/${item.automationId}`}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                        }}
-                        className="block truncate font-medium text-foreground underline-offset-2 hover:underline"
-                        title={item.automationTitle}
-                      >
-                        {item.automationTitle}
-                      </a>
+                    <TableCell className="max-w-[220px] max-sm:hidden">
+                      {automationLink}
                     </TableCell>
                   )}
                   <TableCell
@@ -362,7 +391,8 @@ function AutomationRunsBoard({
                     {whenExact(r.at)}
                   </TableCell>
                   <TableCell className={cn(RUN_REST, "text-muted-foreground!")} title={what}>
-                    <span className="block truncate">{what || "—"}</span>
+                    {showAutomation && <div className="sm:hidden">{automationLink}</div>}
+                    <span className="block truncate max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:break-words max-sm:text-xs">{what || "—"}</span>
                     <When value={r.at} exact className="block truncate text-xs tabular-nums sm:hidden" />
                   </TableCell>
                   <TableCell className="py-0!">
@@ -401,7 +431,7 @@ function AutomationRunsBoard({
       ) : (
         <SegmentEmpty />
       )}
-      {paged.pages > 1 && <TablePager paged={paged} />}
+      <TablePager paged={paged} searching={tools.searching} />
     </div>
   )
 }
@@ -409,14 +439,18 @@ function AutomationRunsBoard({
 function LiveAutomationRuns() {
   const { can } = useSession()
   const write = can("tasks:write")
-  const list = useQuery({ ...automationsListQuery, refetchInterval: 15_000 })
+  const list = useQuery({
+    ...automationsListQuery,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : 60_000,
+  })
   const items = React.useMemo(() => list.data?.automations ?? [], [list.data?.automations])
 
   const eventQueries = useQueries({
     queries: items.map((a) => ({
       ...eventsQuery(a.id),
       staleTime: 15_000,
-      refetchInterval: 15_000,
+      refetchInterval: (q: { state: { error: unknown; data?: Events } }) =>
+        q.state.error && !q.state.data ? false : automationEventsPollInterval(q.state.data?.rows),
     })),
   })
 
@@ -445,28 +479,52 @@ function LiveAutomationRuns() {
 
   const isInitialLoading = !list.data || (items.length > 0 && eventQueries.every((q) => q.isPending && !q.data))
   const isRefreshing = list.isFetching || eventQueries.some((q) => q.isFetching)
+  const failedQueries = eventQueries.filter((q) => q.isError)
+  const missing = eventQueries.filter((q) => q.isError && !q.data)
+
+  if (items.length > 0 && missing.length === items.length) {
+    return (
+      <LoadError
+        title={tr("运行记录加载失败")}
+        error={missing[0].error}
+        retry={() => failedQueries.forEach((q) => void q.refetch())}
+      />
+    )
+  }
 
   return (
-    <AutomationRunsBoard
-      runs={allRuns}
-      automations={items}
-      showAutomation
-      persistUrl
-      canWrite={write}
-      isInitialLoading={isInitialLoading}
-      isRefreshing={isRefreshing}
-      onRefresh={() => {
-        void list.refetch()
-        eventQueries.forEach((q) => void q.refetch())
-      }}
-      empty={
-        items.length === 0 ? (
-          <PageEmpty title={tr("还没有自动化")} description={tr("创建自动化后，所有执行记录都会汇总显示在这里。")}>
-            {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
-          </PageEmpty>
-        ) : undefined
-      }
-    />
+    <div className="flex flex-col gap-3">
+      {failedQueries.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm text-muted-foreground">
+          {failedQueries.length === 1
+            ? tr("未能加载此自动化的运行记录，统计可能不完整。")
+            : tr("未能加载 {0} 个自动化的运行记录，统计可能不完整。", [failedQueries.length])}
+          <Button size="sm" variant="outline" onClick={() => failedQueries.forEach((q) => void q.refetch())}>
+            {tr("重试")}
+          </Button>
+        </div>
+      )}
+      <AutomationRunsBoard
+        runs={allRuns}
+        automations={items}
+        showAutomation
+        persistUrl
+        canWrite={write}
+        isInitialLoading={isInitialLoading}
+        isRefreshing={isRefreshing}
+        onRefresh={() => {
+          void list.refetch()
+          eventQueries.forEach((q) => void q.refetch())
+        }}
+        empty={
+          items.length === 0 ? (
+            <PageEmpty title={tr("还没有自动化")} description={tr("创建自动化后，所有执行记录都会汇总显示在这里。")}>
+              {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
+            </PageEmpty>
+          ) : undefined
+        }
+      />
+    </div>
   )
 }
 
@@ -476,8 +534,12 @@ function builtinLabel(name: string) {
 }
 
 function LiveAutomationList() {
-  const { can } = useSession()
-  const list = useQuery({ ...automationsListQuery, refetchInterval: 15_000 })
+  const { me, can } = useSession()
+  const viewerZone = zoneFor(me)
+  const list = useQuery({
+    ...automationsListQuery,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : 60_000,
+  })
   const items = list.data?.automations ?? []
   const [kindParam, setKindParam] = useUrlState("kind", "")
   const kinds = parseUrlList(kindParam, ["schedule", "event"])
@@ -539,11 +601,16 @@ function LiveAutomationList() {
             const Icon = KIND_ICON[kindOf(a)] ?? Zap
             // When it last ran is in the automation itself. The list only says so when it has stopped
             // firing or missed a run.
-            const warning = a.stalled ? tr("已停止触发") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
+            const warning = a.stalled ? tr("暂无后续运行计划") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
+            const first = a.triggers[0]
+            const scheduleZone = first?.type === "schedule" ? zoneOf(String((first as { rrule?: string }).rrule ?? "")) : null
+            const otherZone = scheduleZone && scheduleZone !== viewerZone ? scheduleZone : null
+            const summary = a.triggers.length ? triggersSummary(a.triggers) : undefined
+            const meta = summary && otherZone ? <span title={zoneLabel(otherZone)}>{summary} · {zoneName(otherZone)}</span> : summary
             return (
               <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)} onIntent={() => { warm(automationQuery(a.id)); warm(eventsQuery(a.id)) }}
                 media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning}
-                meta={a.triggers.length ? triggersSummary(a.triggers) : undefined}
+                meta={meta}
                 // No column heads: the strip says what it is on hover.
                 status={<ItemFacts>
                   <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
@@ -576,7 +643,7 @@ function RunDialog({ a, onOpenChange }: { a: { id: string; title: string; trigge
   const [context, setContext] = React.useState("")
   const run = useMutation({
     mutationFn: () => api(`${path(a!.id)}/run`, { method: "POST", body: context.trim() ? { context: context.trim() } : {} }),
-    onSuccess: () => { toast.success(tr("已开始运行"), { description: a!.title }); setContext(""); onOpenChange(false) },
+    onSuccess: () => { toast.success(tr("已提交运行请求"), { description: a!.title }); setContext(""); onOpenChange(false) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -628,7 +695,7 @@ function CancelDialog({ a, onOpenChange, onDone }: { a: { id: string; title: str
 }
 
 const OUTCOME: Record<string, { tone: "ok" | "info" | "warn" | "bad" | "idle" | "running"; label: string }> = {
-  delivered: { tone: "ok", label: tr("已送达") },
+  delivered: { tone: "ok", label: tr("已生成结果") },
   silent: { tone: "idle", label: tr("无需汇报") },
   failed: { tone: "bad", label: tr("失败") },
   skipped: { tone: "idle", label: tr("已跳过") },
@@ -648,7 +715,10 @@ const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").repla
 function LiveAutomation({ id }: { id: string }) {
   const queries = useQueryClient()
   const detail = useQuery(automationQuery(id))
-  const events = useQuery({ ...eventsQuery(id), refetchInterval: 10_000 })
+  const events = useQuery({
+    ...eventsQuery(id),
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : automationEventsPollInterval(q.state.data?.rows),
+  })
   const [running, setRunning] = React.useState(false)
   const [cancelling, setCancelling] = React.useState(false)
   const [rotating, setRotating] = React.useState(false)
@@ -693,7 +763,7 @@ function LiveAutomation({ id }: { id: string }) {
         media={<Icon className="size-5" />}
         title={a.title}
         meta={<><span>{KIND_LABEL[kindOf(a)] ?? tr("自动化")}</span><span title={a.last_run_at ? whenExact(a.last_run_at) : undefined}>{a.last_run_at ? tr("上次运行 {0}", [when(a.last_run_at)]) : tr("尚未运行")}</span></>}
-        status={a.stalled ? { tone: "warn", label: tr("已停止触发") } : { tone: "ok", label: tr("运行中") }}
+        status={a.stalled ? { tone: "warn", label: tr("暂无后续运行计划") } : { tone: "ok", label: tr("运行中") }}
         actions={a.can_write ? (
           <HeadMore>
             <DropdownMenuItem onSelect={() => setRunning(true)}><Play />{tr("立即运行")}</DropdownMenuItem>
@@ -745,7 +815,7 @@ function LiveAutomation({ id }: { id: string }) {
         </Facts>
       }>
         {a.missed_at && <InfoPanel tone="warn" title={tr("错过了一次运行")} body={tr("{0} 本该运行，但当时服务没有在线。错过的不会补跑；需要的话可以立即运行一次。", [whenExact(a.missed_at)])} />}
-        {a.stalled && <InfoPanel tone="warn" title={tr("已停止触发")} body={tr("它的触发源已经不再送达事件。检查一下插件或 Webhook 的配置。")} />}
+        {a.stalled && <InfoPanel tone="warn" title={tr("暂无后续运行计划")} body={tr("如需继续运行，请检查定时设置。")} />}
         <div className="flex flex-col items-start gap-2">
           <div className="relative w-full max-w-3xl">
             <Markdown text={a.goal} breaks className={longGoal && !showGoal ? "max-h-36 overflow-hidden" : undefined} />
@@ -924,8 +994,14 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
           </Field>}
           <Field>
             <FieldLabel htmlFor="a-max">{tr("每小时最多运行")}</FieldLabel>
-            <Input id="a-max" inputMode="numeric" value={maxPerHour} onChange={(e) => setMaxPerHour(e.target.value.replace(/\D/g, ""))} placeholder={tr("不限")} />
-            <FieldDescription className="text-xs">{tr("超出频率上限的触发事件将被自动跳过。")}</FieldDescription>
+            {(() => {
+              const hasEventTrigger = triggers.some((t) => t.type !== "schedule")
+              const usesDefault = hasEventTrigger && !(Number(maxPerHour) > 0)
+              return <>
+                <Input id="a-max" inputMode="numeric" value={maxPerHour} onChange={(e) => setMaxPerHour(e.target.value.replace(/\D/g, ""))} placeholder={hasEventTrigger ? tr("默认 20 次") : tr("不限")} />
+                <FieldDescription className="text-xs">{usesDefault ? tr("事件触发、手动运行和重试每 60 分钟合计最多 20 次，超出后会跳过。定时运行不计入。") : tr("超出频率上限的触发事件将被自动跳过。")}</FieldDescription>
+              </>
+            })()}
           </Field>
         </Facts>
       }>
@@ -935,7 +1011,7 @@ function AutomationForm({ initial }: { initial?: AutomationDetail }) {
         <Field data-invalid={tried && !goal.trim() || undefined}>
           <FieldLabel htmlFor="a-goal">{tr("执行指令")}</FieldLabel>
           <Textarea id="a-goal" value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} />
-          {tried && !goal.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("每次触发时 Stevin 按这段说明去做，结果发给你。")}</FieldDescription>}
+          {tried && !goal.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("Stevin 每次运行时都会执行这些指令。你可以在「运行记录」中查看结果。")}</FieldDescription>}
         </Field>
         <Section title={tr("触发条件")} hint={triggers.length > 1 ? tr("满足任意一个就运行") : undefined} action={
             <DropdownMenu>
