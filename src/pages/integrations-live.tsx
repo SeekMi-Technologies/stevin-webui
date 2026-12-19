@@ -9,7 +9,7 @@ import { ArrowUpRight, Code, Copy, Eye, Globe, Package, RefreshCw, RotateCw, Sea
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
-import { LiveCustomMcpDialog, ToolReview } from "@/pages/mcps-live"
+import { LiveCustomMcpDialog, McpToolsPanel } from "@/pages/mcps-live"
 import { scrollToAvailableWhenReady } from "@/components/customize"
 import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
@@ -431,13 +431,13 @@ function LiveIntegration({ id }: { id: string }) {
         {hasCapabilities && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已检查授权状态") })} />}
         {hasTools && <Section title={tr("工具")} hint={tools.data ? tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length]) : undefined}><Tools p={p} write={can("tools:write")} /></Section>}
         {p.mcp && (standaloneManagedTools ? (
-          <ToolReview m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
-            managedReviewPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}/tools`}
+          <McpToolsPanel m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
+            managedPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}`}
             onSaved={() => Promise.all([refresh(), queries.invalidateQueries({ queryKey: ["mcps"] })])} />
         ) : (
           <Section title={managedToolsTitle} hint={p.mcp.installed ? tr("已启用 {0} / {1}", [p.mcp.enabled_count, p.mcp.tools.length]) : undefined}>
-            <ToolReview m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
-              managedReviewPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}/tools`}
+            <McpToolsPanel m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
+              managedPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}`}
               onSaved={() => Promise.all([refresh(), queries.invalidateQueries({ queryKey: ["mcps"] })])} />
           </Section>
         ))}
@@ -456,24 +456,13 @@ function LiveIntegration({ id }: { id: string }) {
         <PluginDescription id={p.id} description={p.description} />
         {p.mcp?.installed && (() => {
           const ms = mcpState(p.mcp.status, p.mcp.connected)
-          const pendingReviewCount = Math.max(0, p.mcp.tools.length - p.mcp.reviewed_count)
-          if (ms.tone === "ok" && pendingReviewCount === 0) return null
-          const panelTone = ms.tone === "bad" ? "bad" : ms.tone === "warn" || pendingReviewCount > 0 ? "warn" : "info"
-          const panelTitle = ms.tone === "bad"
-            ? ms.label
-            : pendingReviewCount > 0
-              ? tr("有 {0} 个工具待审核", [pendingReviewCount])
-              : ms.label
-          const panelBody = ms.tone === "bad"
-            ? (p.mcp.detail || tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count]))
-            : pendingReviewCount > 0
-              ? tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count])
-              : (p.mcp.detail || tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count]))
+          if (ms.tone === "ok") return null
+          const panelTone = ms.tone === "bad" ? "bad" : ms.tone === "warn" ? "warn" : "info"
           return (
-            <InfoPanel tone={panelTone} title={panelTitle}
-              body={panelBody}
+            <InfoPanel tone={panelTone} title={ms.label}
+              body={p.mcp.detail || tr("已启用 {0} / {1}", [p.mcp.enabled_count, p.mcp.tools.length])}
               actions={<Button size="sm" variant="outline" onClick={() => setTab("permissions")}>
-                {pendingReviewCount > 0 ? tr("去审核工具") : tr("管理工具")}
+                {tr("管理工具")}
               </Button>} />
           )
         })()}

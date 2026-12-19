@@ -46,7 +46,6 @@ type Group = { id: GroupId; title: string; hint?: string; rows: Row[] }
 const SHORT_GROUP_LABELS: Partial<Record<GroupId, string>> = { agent: "对话中的操作" }
 const SHORT_PERMISSION_LABELS: Partial<Record<string, string>> = {
   "mcp:install": "安装 MCP",
-  "mcp:tools": "启用 MCP 工具",
   "skills:write": "创建和编辑技能",
 }
 // The lowest step of any domain: a cell at it grants nothing (a ladder's lowest still allows,
