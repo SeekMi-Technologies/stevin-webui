@@ -13,7 +13,7 @@ async function load(name) {
   return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
 }
 const { canManageConnection, connectRedirect, installedAppLabel, usesAppInstall } = await load("integrations")
-const { managedMcpPlugin, managedMcpUrlConflict, managedToolSelection, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
+const { managedMcpPlugin, managedMcpUrlConflict, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
 const { api, errorText } = await load("api")
 
 test("app installation is a card capability, not a change to legacy or channel connections", () => {
@@ -99,11 +99,4 @@ test("custom MCP names normalize before matching the core identifier rule", () =
   assert.equal(normalizeMcpName(" Foo-2 "), "foo-2")
   for (const value of [" Foo-2 ", "1", "a".repeat(24)]) assert.match(normalizeMcpName(value), VALID_MCP_NAME)
   for (const value of ["-foo", "a".repeat(25), "a_b", "a b", ""]) assert.doesNotMatch(normalizeMcpName(value), VALID_MCP_NAME)
-})
-
-test("managed tool edits preserve drifted pins unless explicitly removed", () => {
-  const tools = [{ name: "drift", selected: true, changed: true }, { name: "not-selected", changed: true }]
-  assert.deepEqual(managedToolSelection(tools, new Set(["read"])), ["read", "drift"])
-  assert.deepEqual(managedToolSelection(tools, new Set(["read"]), ["drift"]), ["read"])
-  assert.deepEqual(managedToolSelection(tools, new Set(["read", "drift"])), ["read", "drift"])
 })

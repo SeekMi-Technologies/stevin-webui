@@ -60,7 +60,6 @@ const CATEGORY_META: Record<AuditCategory, { label: string; tone: Tone; icon: ty
 
 const SHORT_PERMISSION_LABELS: Partial<Record<string, string>> = {
   "mcp:install": "安装 MCP",
-  "mcp:tools": "启用 MCP 工具",
   "skills:write": "创建和编辑技能",
 }
 

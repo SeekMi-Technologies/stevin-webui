@@ -321,7 +321,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
         // when mixed; never on 删除); in the block each tool a row: name and what it does,
         // 需确认 when it asks, its switch; the tool's own id on hover.
         <div className="flex flex-col gap-6">
-          {!tools.length ? <InlineEmpty>{tr("连接账号后，审核并启用需要的工具。")}</InlineEmpty> : <>
+          {!tools.length ? <InlineEmpty>{tr("连接账号后可查看工具。")}</InlineEmpty> : <>
           <Tabs value={filter} onValueChange={setFilter}>
             <TabsList>
               <TabsTrigger value="all" aria-controls={undefined} className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{tools.length}</span></TabsTrigger>
@@ -373,7 +373,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       }>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.desc}</p>
         {installed && <>
-          {!m.connected && <InfoPanel section={tr("连接状态")} tone="warn" title={tr("还没连接")} body={tr("连接账号后，审核并启用需要的工具。")}
+          {!m.connected && <InfoPanel section={tr("连接状态")} tone="warn" title={tr("还没连接")} body={tr("连接账号后可查看工具。")}
             actions={<Button size="sm" variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>} />}
         </>}
       <ConnectionInfo name={m.name} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!installed ? tr("添加后，如有登录提示，请先完成登录。然后在「权限」中选择允许 Stevin 使用的工具。") : undefined}>

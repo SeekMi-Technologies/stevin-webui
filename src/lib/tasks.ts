@@ -28,7 +28,7 @@ export type TaskPage = {
   has_newer: boolean
 }
 
-export type PendingCall = { tool: string; arguments?: string; display?: string; target?: string }
+export type PendingCall = { tool: string; arguments?: string; display?: string; target?: string; definition_confirmation?: boolean }
 
 export type CoreTaskDetail = CoreTaskRow & {
   goal: string
@@ -72,6 +72,9 @@ function took(started: string | null | undefined, finished: string | null | unde
 // The same in a sentence, for the calls this page knows how to name; the exact text stays under it.
 const MCP_TARGET = /^mcp:[^:]+:(.+)$/
 export function pendingNote(calls: PendingCall[] = []): string | undefined {
+  if (calls.some((call) => call.definition_confirmation)) {
+    return tr("工具首次调用或定义更新后，会在对话或任务中要求确认。")
+  }
   const notes = calls.map((call) => {
     const name = call.target?.match(MCP_TARGET)?.[1]
     if (call.tool === "connect_mcp" && name) return tr("Stevin 想连接 MCP「{0}」并使用它的工具。", [name])
