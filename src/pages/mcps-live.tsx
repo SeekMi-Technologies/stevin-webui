@@ -588,7 +588,7 @@ function LiveMcp({ id }: { id: string }) {
         ? <Button variant="secondary" disabled={connecting} onClick={scrollToConnect}>{tr("连接")}</Button>
         : null
   const connectionRows: React.ReactNode[] = []
-  if (m.connected) connectionRows.push(<PanelRow key="account" className={cn(CONNECTION_ROW, "items-start")}>
+  if (m.connected && m.credential) connectionRows.push(<PanelRow key="account" className={cn(CONNECTION_ROW, "items-start")}>
     <span className="text-muted-foreground">{tr("账号")}</span><span className="min-w-0 break-all">{m.credential}</span>
   </PanelRow>)
   groups.forEach((group, index) => {

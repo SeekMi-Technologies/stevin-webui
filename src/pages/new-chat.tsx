@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
 
 const RECENT_ACTIVITY_LIMIT = 8
+// Read more than is shown: an automation that ran twenty times in a row folds into one row.
+const RECENT_ACTIVITY_FETCH = 40
 const RECENT_ACTIVITY_OPEN_KEY = "stevin-recent-activity-open"
 const SOURCE_ICON: Record<string, typeof Zap> = {
   [ORIGIN_LABEL.agent]: MessageCircle,
@@ -49,7 +51,7 @@ function RecentActivitiesPreview({
   const [openKey, setOpenKey] = React.useState<string | null>(null)
   const query = useQuery({
     queryKey: ["tasks", "recent-preview"],
-    queryFn: () => api<TaskPage>(`/api/tasks/page?limit=${RECENT_ACTIVITY_LIMIT}`),
+    queryFn: () => api<TaskPage>(`/api/tasks/page?limit=${RECENT_ACTIVITY_FETCH}`),
     enabled: live,
     refetchInterval: (q) => {
       if (!expanded || (q.state.error && !q.state.data)) return false
@@ -58,10 +60,22 @@ function RecentActivitiesPreview({
     staleTime: 10_000,
   })
 
-  const items: Task[] = React.useMemo(() => {
+  const all: Task[] = React.useMemo(() => {
     if (!live) return demoItems
-    return (query.data?.tasks ?? []).slice(0, RECENT_ACTIVITY_LIMIT).map(toTask)
+    return (query.data?.tasks ?? []).map(toTask)
   }, [demoItems, live, query.data?.tasks])
+  // The same fold as the Activity page: consecutive finished runs of one automation are one row.
+  const runs = React.useMemo(() => {
+    const counts = new Map<Task["id"], number>()
+    const heads: Task[] = []
+    for (const t of all) {
+      const head = heads[heads.length - 1]
+      if (head && t.automation && t.status === "done" && head.status === "done" && head.automation === t.automation) counts.set(head.id, (counts.get(head.id) ?? 1) + 1)
+      else heads.push(t)
+    }
+    return { items: heads.slice(0, RECENT_ACTIVITY_LIMIT), counts }
+  }, [all])
+  const items = runs.items
 
   const openIndex = openKey ? items.findIndex((t) => String(t.id) === openKey) : -1
   const openSummary = openIndex >= 0 ? items[openIndex] : null
@@ -135,6 +149,12 @@ function RecentActivitiesPreview({
                           >
                             {STATUS_LABEL[t.status]}
                           </span>
+                          <span>·</span>
+                        </>
+                      )}
+                      {(runs.counts.get(t.id) ?? 1) > 1 && (
+                        <>
+                          <span>{tr("连续 {0} 次运行", [runs.counts.get(t.id)!])}</span>
                           <span>·</span>
                         </>
                       )}

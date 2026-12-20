@@ -4,6 +4,7 @@
 //   GET /api/sessions/{session_id}/messages?before_id&limit
 //   GET /api/sessions/search?q&since&limit
 
+import { useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/api"
 import { lang, tr } from "@/i18n"
 
@@ -798,8 +799,35 @@ export function isSessionArchived(sessionId: string): boolean {
   return archivedSessions.has(sessionId)
 }
 
+// Task and voice sessions start with the instructions core wrote for the model, not with
+// something a person typed. Their title is the task's own name, or what the session is.
+export function readableSessionTitle(raw: string): string {
+  const text = raw.trim()
+  if (/^\[Background task execution\]/i.test(text)) {
+    // Core cuts a title at 120 characters, so the name may stop mid-way: say so with an ellipsis.
+    const named = text.match(/task #\w+ \("([\s\S]+?)("\)|$)/)
+    const name = named?.[1]?.trim()
+    return name ? `${name}${named?.[2] ? "" : "…"}` : tr("后台任务")
+  }
+  if (/^##\s*Voice conversation context/i.test(text)) return tr("语音通话")
+  return text
+}
+
+// A task session's full name is the task's own title; ask core for it once and keep it.
+export function useSessionTitle(sessionId: string, fallback: string): string {
+  const taskId = /^\[Background task execution\]/i.test(fallback.trim()) ? sessionId.match(/:task:([\w-]+)$/)?.[1] : undefined
+  const task = useQuery({
+    queryKey: ["tasks", "title", taskId],
+    queryFn: () => api<{ title?: string }>(`/api/tasks/${encodeURIComponent(taskId!)}`),
+    enabled: !!taskId,
+    staleTime: Infinity,
+    retry: false,
+  })
+  return getSessionTitle(sessionId, task.data?.title?.trim() || fallback)
+}
+
 export function getSessionTitle(sessionId: string, fallback: string): string {
-  return titleOverrides.get(sessionId) ?? fallback
+  return titleOverrides.get(sessionId) ?? readableSessionTitle(fallback)
 }
 
 export function togglePinSession(sessionId: string): boolean {

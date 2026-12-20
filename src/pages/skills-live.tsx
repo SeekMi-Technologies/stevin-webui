@@ -26,6 +26,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Textarea } from "@/components/ui/textarea"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
+import { usePersonName } from "@/lib/people"
 import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
 import {
@@ -117,6 +118,7 @@ export function LiveSkillsPage({ sub }: { sub?: string }) {
 }
 
 function LiveSkillList() {
+  const personName = usePersonName()
   const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
   const queries = useQueryClient()
@@ -160,7 +162,7 @@ function LiveSkillList() {
         const meta = displayTitle !== s.name ? `${s.name} · ${blurb}` : blurb
         const Icon = SKILL_ICON[skillIconKind(s.name, section)]
         return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
-          {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${s.owner} · ${meta}` : meta)}
+          {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${personName(s.owner)} · ${meta}` : meta)}
           onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
             ...(section !== "others" && mayWrite(s) ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
@@ -231,6 +233,7 @@ function refIssueMessage(issue: SkillRefIssue): string {
 function LiveSkill({ publisher, name, startEditing }: { publisher: string; name: string; startEditing: boolean }) {
   const queries = useQueryClient()
   const owner = ownerParam()
+  const personName = usePersonName()
   const id = { publisher, name }
   const detail = useQuery(skillQuery(id, owner))
   const skillsIndex = useQuery(skillsListQuery(lang))
@@ -307,7 +310,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{brand(s.blurb)}</span></>}
+        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [personName(s.owner)]) : tr("个人技能") : tr("团队技能")}</span><span>{brand(s.blurb)}</span></>}
         status={{ tone: s.enabled ? "ok" : "idle", label: tr(s.enabled ? "已启用" : "已停用") }}
         actions={s.writable ? <>
           <HeadMore>
@@ -335,7 +338,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
           <Prop label={tr("来源")}>{personal
-            ? personalOwner ? <span>{tr("{0} 的个人技能", [personalOwner])}</span> : <span>{tr("本工作区")}</span>
+            ? personalOwner ? <span>{tr("{0} 的个人技能", [personName(personalOwner)])}</span> : <span>{tr("本工作区")}</span>
             : repositoryUrl && repo
               ? <a className={WRAP_LINK} href={repositoryUrl} target="_blank" rel="noopener"><span>github.com/{repo.slice(0, repo.lastIndexOf("/") + 1)}</span><span className="whitespace-nowrap">{repo.slice(repo.lastIndexOf("/") + 1)}<ArrowUpRight /></span></a>
               : <span>{tr("本工作区")}</span>}

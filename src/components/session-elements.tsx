@@ -1846,6 +1846,9 @@ export function UserMessageFold({
   const [overflows, setOverflows] = React.useState(false)
   const clipRef = React.useRef<HTMLDivElement>(null)
   const expanded = open || forceExpanded
+  // Written by core for the model (a task run, a voice turn), not typed by a person: two lines
+  // and a label are enough until someone asks for the rest.
+  const system = /^(\[Background task execution\]|##\s*Voice conversation context)/i.test(text.trim())
 
   React.useLayoutEffect(() => {
     const el = clipRef.current
@@ -1861,10 +1864,12 @@ export function UserMessageFold({
 
   return (
     <div className="min-w-0">
+      {system && <div className="mb-1 text-xs font-medium text-muted-foreground select-none">{tr("系统指令")}</div>}
       <div
         ref={clipRef}
         className={cn(
-          !expanded && "max-h-44 overflow-hidden",
+          system && "text-muted-foreground",
+          !expanded && (system ? "max-h-[4.5rem] overflow-hidden" : "max-h-44 overflow-hidden"),
           folded &&
             "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]"
         )}
