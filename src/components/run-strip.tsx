@@ -33,7 +33,7 @@ export function RunStrip({ days, muted = false }: { days?: RunDay[]; muted?: boo
               return <span key={d.key} aria-hidden="true" className={cn("h-4 min-w-[3px] flex-1 rounded-[1px]", tone)} />
             })}
           </div>
-          <span aria-hidden="true" className="w-9 text-right text-xs text-muted-foreground tabular-nums">{percent(sum("ok"), total)}%</span>
+          <span aria-hidden="true" className={cn("w-9 text-right text-xs tabular-nums", muted ? "text-muted-foreground" : failed > 0 ? "font-medium text-destructive" : skipped > 0 ? "font-medium text-warning" : "text-muted-foreground")}>{percent(sum("ok"), total)}%</span>
         </div>
       </TooltipTrigger>
       <TooltipContent>{summary}</TooltipContent>

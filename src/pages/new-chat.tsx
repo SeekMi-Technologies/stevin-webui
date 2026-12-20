@@ -23,6 +23,7 @@ import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
 
+const STARTERS = ["总结昨天合并的 PR", "把这周的会议纪要整理成周报", "每个工作日 9 点把待办发到 Slack"]
 const RECENT_ACTIVITY_LIMIT = 8
 // Read more than is shown: an automation that ran twenty times in a row folds into one row.
 const RECENT_ACTIVITY_FETCH = 40
@@ -340,6 +341,17 @@ export function NewChatPage() {
             </div>
           </div>
         </div>
+        {/* A blank box asks people to know what Stevin can do. These fill it in; nothing is sent. */}
+        {!text && (!live || mayCreate) && (
+          <div className="mt-3 flex flex-wrap gap-2 pl-0.5">
+            {STARTERS.map((s) => (
+              <button key={s} type="button" onClick={() => { setText(tr(s)); textareaRef.current?.focus() }}
+                className="rounded-full border border-border px-3 py-1 text-xs text-secondary-foreground transition-colors hover:bg-accent/60 focus-visible:outline-1 focus-visible:outline-info-border">
+                {tr(s)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {visible("activity") && <RecentActivitiesPreview

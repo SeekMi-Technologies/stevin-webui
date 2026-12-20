@@ -158,7 +158,8 @@
     --secondary: rgb(20 20 19 / .06);
     --secondary-foreground: #3d3d3a;
     --muted: rgb(20 20 19 / .06);
-    --muted-foreground: #8c8b85;
+    /* 4.6:1 on the page and 4.5:1 on the sidebar: WCAG AA for the 12px secondary text. */
+    --muted-foreground: #706f69;
     --accent: rgb(20 20 19 / .06);
     --accent-foreground: #141413;
     --destructive: #b53333;
@@ -205,7 +206,7 @@
     --secondary: rgb(250 249 245 / .06);
     --secondary-foreground: #c2c0b6;
     --muted: rgb(250 249 245 / .06);
-    --muted-foreground: #8e8c84;
+    --muted-foreground: #a09e96;
     --accent: rgb(250 249 245 / .06);
     --accent-foreground: #f0eee9;
     --destructive: #dd5353;
