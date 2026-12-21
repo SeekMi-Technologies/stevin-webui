@@ -742,29 +742,57 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
   const groups = m.tool_groups.length ? m.tool_groups : [{ access: "data:read", tools: m.tools }]
   const firstGroup = groups.find((g) => g.tools.length > 0)?.access
   return (
-    <div className="flex flex-col gap-5">
-      {m.installed && <div className="flex flex-wrap items-center gap-3">
-        {showRefresh && <Button type="button" variant="outline" size="sm"
-          disabled={refreshing || !onRefresh} onClick={onRefresh}>
-          <RefreshCw data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
-          {tr("刷新工具")}
-        </Button>}
-        {m.refreshed_at && <time dateTime={m.refreshed_at} className="text-xs text-muted-foreground">
-          {tr("上次刷新：{0}", [new Date(m.refreshed_at).toLocaleString(lang)])}
-        </time>}
-      </div>}
-      {m.installed && <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium">{tr("执行确认")}</span>
-          <MenuSelect label={tr("执行确认")} value={m.confirmation_mode} options={modes}
-            disabled={!editable || saving}
-            onValueChange={(value) => {
-              const mode = modes.find((mode) => mode.value === value)
-              if (mode) onSave({ confirmation_mode: mode.value })
-            }} />
-        </div>
-        <p className="text-xs text-muted-foreground">{tr("工具首次调用或定义更新后，会在对话或任务中要求确认。")}</p>
-      </div>}
+    <div className="flex flex-col gap-6">
+      {m.installed && (
+        <Panel>
+          <PanelRow className="gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm leading-5 font-medium text-foreground">{tr("执行确认")}</p>
+              <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
+                {tr("工具首次调用或定义更新后，会在对话或任务中要求确认。")}
+              </p>
+            </div>
+            <MenuSelect
+              size="sm"
+              align="end"
+              label={tr("执行确认")}
+              value={m.confirmation_mode}
+              options={modes}
+              disabled={!editable || saving}
+              className="shrink-0 bg-background text-[13px] dark:bg-background"
+              onValueChange={(value) => {
+                const mode = modes.find((mode) => mode.value === value)
+                if (mode) onSave({ confirmation_mode: mode.value })
+              }}
+            />
+          </PanelRow>
+          {(showRefresh || m.refreshed_at) && (
+            <PanelRow className="gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm leading-5 font-medium text-foreground">{tr("工具同步")}</p>
+                <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground tabular-nums">
+                  {m.refreshed_at
+                    ? <time dateTime={m.refreshed_at}>{tr("上次刷新：{0}", [new Date(m.refreshed_at).toLocaleString(lang)])}</time>
+                    : tr("从服务器获取最新的工具列表和参数定义。")}
+                </p>
+              </div>
+              {showRefresh && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 bg-background text-[13px] dark:bg-background"
+                  disabled={refreshing || !onRefresh}
+                  onClick={onRefresh}
+                >
+                  <RefreshCw data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
+                  {tr("刷新工具")}
+                </Button>
+              )}
+            </PanelRow>
+          )}
+        </Panel>
+      )}
       {!m.tools.length && <InlineEmpty>{m.connected ? tr("这个服务器还没有报告任何工具。") : tr("连接账号后可查看工具。")}</InlineEmpty>}
       <div className="flex flex-col gap-6">
         {groups.map((g) => {
