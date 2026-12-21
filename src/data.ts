@@ -265,14 +265,13 @@ export type DemoMcp = {
   auth?: { fields: { name: string; label: string; stage?: string }[]; guide_url?: string } | null
 }
 
-export type DemoMcpTool = { name: string; label: string; desc: string; access: "read" | "write" | "delete"; confirm: boolean }
+export type DemoMcpTool = { name: string; label: string; desc: string; access: "read" | "write" | "delete" }
 
 const demoMcpTool = (name: string, label: string, access: DemoMcpTool["access"]): DemoMcpTool => ({
   name,
   label: tr(label),
-  desc: tr(access === "read" ? "读取相关资源和详细信息。" : access === "write" ? "修改数据前需要确认。" : "删除操作不可撤销，需要确认。"),
+  desc: tr(access === "read" ? "读取相关资源和详细信息。" : access === "write" ? "修改数据。" : "删除数据。"),
   access,
-  confirm: access !== "read",
 })
 
 export const demoMcpTools: Record<string, DemoMcpTool[]> = {
