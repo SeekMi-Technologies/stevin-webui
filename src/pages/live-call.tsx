@@ -5,9 +5,10 @@ import { PageEmpty } from "@/components/page-table"
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowDown, Mic, Check, Circle, Headphones, Phone, TriangleAlert, X } from "lucide-react"
+import { ArrowDown, AudioLines, Mic, Check, Circle, Headphones, Phone, TriangleAlert, X } from "lucide-react"
 
 import { DetailTabs, HeadMore } from "@/components/detail"
+import { LiveVoicesDialog } from "@/components/live-voices"
 import { VoiceLens } from "@/components/voice-lens"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -25,7 +26,7 @@ import { api } from "@/lib/api"
 import { useLiveCall, type CallError, type Job } from "@/lib/live-call"
 import { brand, cn } from "@/lib/utils"
 
-type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
+type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; voices_limit?: number; phone_line?: string; phone_display?: string; phone_bound?: string | null }
 const HIFI_KEY = "stevin-live-hifi"
 const ERROR_TEXT: Record<CallError, string> = {
   unavailable: tr("实时对话暂时不可用，请稍后再试。"),
@@ -87,6 +88,7 @@ export function LiveCallPage() {
   const setHifi = (on: boolean) => { setHifiState(on); try { localStorage.setItem(HIFI_KEY, on ? "1" : "0") } catch { /* private window */ } }
   const call = useLiveCall({ hifi })
   const [view, setView] = React.useState<LiveView>("voice")
+  const [voicesOpen, setVoicesOpen] = React.useState(false)
   const [secs, setSecs] = React.useState(0)
   const [ended, setEnded] = React.useState<number | null>(null)
   const name = brand(config.data?.assistant_name || "Stevin")
@@ -187,6 +189,8 @@ export function LiveCallPage() {
       <TopBar slot="actions">
         <HeadMore>
           <DropdownMenuCheckboxItem checked={hifi} disabled={live} onCheckedChange={setHifi}><Headphones />{tr("高保真音频")}</DropdownMenuCheckboxItem>
+          {/* Only where core has personal voices (an older core sends no limit). */}
+          {!!config.data?.voices_limit && <DropdownMenuItem onSelect={() => setVoicesOpen(true)}><AudioLines />{tr("我的音色")}</DropdownMenuItem>}
           {config.data?.phone_display && <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{tr("电话接入")}</DropdownMenuLabel>
@@ -194,6 +198,7 @@ export function LiveCallPage() {
           </>}
         </HeadMore>
       </TopBar>
+      <LiveVoicesDialog open={voicesOpen} onOpenChange={setVoicesOpen} inCall={live} />
       <DetailTabs
         value={view}
         onValueChange={(v) => { setView(v); setAway(false) }}
