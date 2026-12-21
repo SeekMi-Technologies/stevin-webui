@@ -20,17 +20,14 @@ export function mcpNameFromUrl(value: string): string {
 }
 
 export type AuthField = { name: string; label: string; description: string; required: boolean; secret: boolean; stage: "account" | "config" | "header" | string }
-export type McpTool = { name: string; label: string; description?: string; access: string; confirm: string; reviewed: boolean; selected?: boolean; changed?: boolean }
+export type McpTool = { name: string; label: string; description?: string; access: string; confirm: string; enabled: boolean }
+export type ConfirmationMode = "always" | "writes" | "deletes"
 
 export function normalizeMcpName(value: string): string {
   return value.trim().toLowerCase()
 }
 
 export const VALID_MCP_NAME = /^[a-z0-9][a-z0-9-]{0,23}$/
-
-export function managedToolSelection(tools: McpTool[], next: Set<string>, dropped: string[] = []): string[] {
-  return [...new Set([...next, ...tools.filter((t) => t.changed && t.selected && !dropped.includes(t.name)).map((t) => t.name)])]
-}
 
 export function managedMcpLabel(owner: string): string {
   return owner === "github" ? tr("由 GitHub App 管理") : tr("由 {0} 管理", [owner])
@@ -64,11 +61,11 @@ export type McpDetail = {
   transport: string
   status: McpStatus
   detail: string
+  refreshed_at: string | null
   tools: McpTool[]
   tool_groups: { access: string; tools: McpTool[] }[]
-  recommended: string[]
-  reviewed_count: number
-  unreviewed: boolean
+  enabled_count: number
+  confirmation_mode: ConfirmationMode
   needs_credential: boolean
   credential: string
   auth: { scheme: string; managed: boolean; guide_url: string; fields: AuthField[] } | null
@@ -93,23 +90,9 @@ export function mcpState(status: McpStatus, connected: boolean): { tone: Tone; l
   }
 }
 
-// Core's status detail in a sentence, for the ones this page knows: the tools moved under an
-// approved review, so core refuses them until someone reviews again.
-export function mcpNote(detail: string | null | undefined): { title: string; text: string } | undefined {
-  const drift = detail?.match(/^reviewed tools no longer match the server \(missing: (.*?); changed: (.*?)\)$/)
-  if (!drift) return undefined
-  const names = (v: string) => v === "none" ? [] : v.split(", ")
-  const missing = names(drift[1]), changed = names(drift[2])
-  const parts = [
-    changed.length ? tr("{0} 个工具的参数有变化（{1}）", [changed.length, changed.join("、")]) : "",
-    missing.length ? tr("{0} 个工具已不存在（{1}）", [missing.length, missing.join("、")]) : "",
-  ].filter(Boolean)
-  return { title: tr("工具有变化，需要重新审核"), text: tr("上次审核之后，服务方更新了工具：{0}。在重新审核之前，Stevin 不会使用这个 MCP。", [parts.join(tr("；"))]) }
-}
-
-// Core's access groups, in its order, as the review groups them.
+// Core's access groups in display order.
 export const ACCESS: Record<string, { label: string; hint: string }> = {
-  "data:read": { label: tr("只读"), hint: tr("只读不写，Stevin 直接调用。") },
+  "data:read": { label: tr("只读"), hint: "" },
   "data:write": { label: tr("写入"), hint: tr("涉及数据写入，默认每次执行前均需审批。") },
   "data:delete": { label: tr("删除"), hint: tr("删除操作不可撤销，始终需要人工审批，无法设为自动放行。") },
 }
