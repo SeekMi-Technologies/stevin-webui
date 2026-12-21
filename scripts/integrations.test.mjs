@@ -31,6 +31,13 @@ test("demo MCP confirmation and refresh settings belong to the installation", as
   assert.match(source, /onUpdateSettings\(\{ confirmationMode: confirmation_mode \}\)/)
 })
 
+test("demo MCP changes persist to the installation list loaded after section navigation", async () => {
+  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
+  assert.match(source, /useState<DemoInstallation\[\]>\(\(\) => \[\.\.\.mcpInstalled\]\)/)
+  assert.match(source, /const setInstalled = [\s\S]*?const next = update\(mcpInstalled\)\s+mcpInstalled\.splice\(0, mcpInstalled\.length, \.\.\.next\)\s+setInstalledSnapshot\(next\)/)
+  assert.match(source, /setInstalled\(\(a\) => a\.filter\(\(x\) => x\.id !== removing!\.id\)\)/)
+})
+
 test("app installation is a card capability, not a change to legacy or channel connections", () => {
   const install = { private_connect: true, kind: "toolkit", link_mode: "click" }
   assert.equal(usesAppInstall(install), true)

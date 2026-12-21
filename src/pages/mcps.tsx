@@ -38,7 +38,12 @@ function DemoMcpLogo({ id, name }: { id: string; name: string }) {
 }
 
 function DemoMcpsPage({ sub }: { sub?: string }) {
-  const [installed, setInstalled] = useState<DemoInstallation[]>(() => [...mcpInstalled])
+  const [installed, setInstalledSnapshot] = useState<DemoInstallation[]>(() => [...mcpInstalled])
+  const setInstalled = (update: (items: DemoInstallation[]) => DemoInstallation[]) => {
+    const next = update(mcpInstalled)
+    mcpInstalled.splice(0, mcpInstalled.length, ...next)
+    setInstalledSnapshot(next)
+  }
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
   const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast.success(tr("已安装 {0}", [m.name]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }) }
@@ -129,7 +134,6 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
       </AlertDialog>
 
       <DemoCustomMcpDialog open={custom} onOpenChange={setCustom} taken={[...installed, ...mcpCatalog].map((m) => m.id)} onAdd={(m) => {
-        mcpInstalled.push(m)
         setInstalled((a) => [...a, m])
         setCustom(false)
         navigate(`mcps/${m.id}`)
