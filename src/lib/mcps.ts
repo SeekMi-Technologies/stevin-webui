@@ -1,6 +1,6 @@
 // Core's MCP surface (console/routers/resources.py): installed servers (GET /api/resources),
 // the directory (GET /api/resources/catalog), one installation (GET /api/resources/{id}), and
-// install / register / connect / test / review tools / enable / disable / uninstall.
+// install / register / connect / refresh tools / configure tools / enable / disable / uninstall.
 import { tr } from "@/i18n"
 import type { Tone } from "@/lib/integrations"
 

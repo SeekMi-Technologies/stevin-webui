@@ -16,6 +16,21 @@ const { canManageConnection, connectRedirect, installedAppLabel, usesAppInstall 
 const { managedMcpPlugin, managedMcpUrlConflict, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
 const { api, errorText } = await load("api")
 
+test("demo MCP permissions show fixture tools before connecting", async () => {
+  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
+  assert.match(source, /const toolGroups = groups\.map\(/)
+  assert.match(source, /tools: toolGroups\.flatMap\([^\n]+\), tool_groups: toolGroups/)
+})
+
+test("demo MCP confirmation and refresh settings belong to the installation", async () => {
+  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
+  assert.match(source, /onUpdateSettings=\{\(settings\) => setInstalled\(/)
+  assert.match(source, /item\.id === sub \? \{ \.\.\.item, \.\.\.settings \} : item/)
+  assert.match(source, /confirmation_mode: m\.confirmationMode[^\n]+refreshed_at: m\.refreshedAt/)
+  assert.match(source, /onUpdateSettings\(\{ refreshedAt: new Date\(\)\.toISOString\(\) \}\)/)
+  assert.match(source, /onUpdateSettings\(\{ confirmationMode: confirmation_mode \}\)/)
+})
+
 test("app installation is a card capability, not a change to legacy or channel connections", () => {
   const install = { private_connect: true, kind: "toolkit", link_mode: "click" }
   assert.equal(usesAppInstall(install), true)

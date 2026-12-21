@@ -97,7 +97,7 @@ function LiveMcpList() {
   const showCatalogError = !availableRows.length && catalogFailed && !tools.searching
   const install = useMutation({
     mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
-    onSuccess: (_, r) => { toast.success(tr("已安装 {0}", [r.title]), { description: tr("请在「权限」中选择工具。如需登录，请按提示操作。") }); openDetail("mcps", r.id) },
+    onSuccess: (_, r) => { toast.success(tr("已安装 {0}", [r.title]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }); openDetail("mcps", r.id) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
@@ -239,7 +239,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
       method: "POST",
       body: { name: i, url: u, summary: desc.trim(), auth, ...(allowManagedUrl && { allow_managed_url: true }) },
     }),
-    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("请在「权限」中选择工具。如需登录，请按提示操作。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
+    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
     onError: (e) => {
       const conflict = e instanceof ApiError ? managedMcpUrlConflict(e.status, e.detail) : null
       if (conflict) setManagedConflict(conflict)
@@ -691,8 +691,8 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
   )
 }
 
-// The review approves an EXACT set of tools: toggles apply optimistically without disabling
-// sibling switches, serialize/coalesce in-flight saves, and roll back if core refuses.
+type ToolSettings = { tools?: Record<string, boolean>; confirmation_mode?: ConfirmationMode }
+
 export function McpToolsPanel({ m, editable, onSaved, managedPath }: {
   m: McpDetail
   editable: boolean
@@ -713,13 +713,27 @@ export function McpToolsPanel({ m, editable, onSaved, managedPath }: {
     onError: (e) => toast.error(errorText(e)),
     onSettled: onSaved,
   })
-  const [expandedTools, setExpandedTools] = React.useState<Record<string, boolean>>({})
   const save = useMutation({
-    mutationFn: (body: { tools?: Record<string, boolean>; confirmation_mode?: ConfirmationMode }) =>
+    mutationFn: (body: ToolSettings) =>
       api(`${resourcePath}/tools`, { method: "PATCH", body }),
     onError: (e) => toast.error(errorText(e)),
     onSettled: onSaved,
   })
+  return <McpToolControls m={m} editable={editable} saving={save.isPending} refreshing={refresh.isPending}
+    onRefresh={can("resources:write") && m.status !== "disabled" ? () => refresh.mutate() : undefined}
+    showRefresh={can("resources:write")} onSave={save.mutate} />
+}
+
+export function McpToolControls({ m, editable, saving, refreshing, showRefresh, onRefresh, onSave }: {
+  m: Pick<McpDetail, "installed" | "connected" | "confirmation_mode" | "refreshed_at" | "tools" | "tool_groups">
+  editable: boolean
+  saving?: boolean
+  refreshing?: boolean
+  showRefresh: boolean
+  onRefresh?: () => void
+  onSave: (body: ToolSettings) => void
+}) {
+  const [expandedTools, setExpandedTools] = React.useState<Record<string, boolean>>({})
   const modes: { value: ConfirmationMode; label: string }[] = [
     { value: "always", label: tr("每次都确认") },
     { value: "writes", label: tr("写入和删除时确认") },
@@ -730,9 +744,9 @@ export function McpToolsPanel({ m, editable, onSaved, managedPath }: {
   return (
     <div className="flex flex-col gap-5">
       {m.installed && <div className="flex flex-wrap items-center gap-3">
-        {can("resources:write") && <Button type="button" variant="outline" size="sm"
-          disabled={refresh.isPending || m.status === "disabled"} onClick={() => refresh.mutate()}>
-          <RefreshCw data-icon="inline-start" className={cn(refresh.isPending && "animate-spin")} />
+        {showRefresh && <Button type="button" variant="outline" size="sm"
+          disabled={refreshing || !onRefresh} onClick={onRefresh}>
+          <RefreshCw data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
           {tr("刷新工具")}
         </Button>}
         {m.refreshed_at && <time dateTime={m.refreshed_at} className="text-xs text-muted-foreground">
@@ -743,10 +757,10 @@ export function McpToolsPanel({ m, editable, onSaved, managedPath }: {
         <div className="flex items-center gap-3">
           <span className="text-sm font-medium">{tr("执行确认")}</span>
           <MenuSelect label={tr("执行确认")} value={m.confirmation_mode} options={modes}
-            disabled={!editable || save.isPending}
+            disabled={!editable || saving}
             onValueChange={(value) => {
               const mode = modes.find((mode) => mode.value === value)
-              if (mode) save.mutate({ confirmation_mode: mode.value })
+              if (mode) onSave({ confirmation_mode: mode.value })
             }} />
         </div>
         <p className="text-xs text-muted-foreground">{tr("工具首次调用或定义更新后，会在对话或任务中要求确认。")}</p>
@@ -761,7 +775,7 @@ export function McpToolsPanel({ m, editable, onSaved, managedPath }: {
           const mode = n === g.tools.length ? "allow" : n === 0 ? "deny" : "custom"
           const setMode = (v: string) => {
             if (v === "allow" || v === "deny") {
-              save.mutate({ tools: Object.fromEntries(rows.map((t) => [t.name, v === "allow"])) })
+              onSave({ tools: Object.fromEntries(rows.map((t) => [t.name, v === "allow"])) })
             }
           }
           return (
@@ -776,7 +790,7 @@ export function McpToolsPanel({ m, editable, onSaved, managedPath }: {
                   {meta.hint && <HelpTip size="icon-xs" label={meta.label}>{meta.hint}</HelpTip>}
                 </div>
                 {editable && g.access !== "data:delete" && (
-                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} disabled={save.isPending} label={tr("{0}工具", [meta.label])} className="min-w-28 bg-background text-[13px] dark:bg-background"
+                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} disabled={saving} label={tr("{0}工具", [meta.label])} className="min-w-28 bg-background text-[13px] dark:bg-background"
                     options={[
                       {
                         value: "allow",
@@ -832,8 +846,8 @@ export function McpToolsPanel({ m, editable, onSaved, managedPath }: {
                           </span>
                         </button>
                         <div className="flex h-6 shrink-0 items-center gap-1.5 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
-                          <Switch checked={t.enabled} disabled={!editable || save.isPending} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
-                            onCheckedChange={(v) => save.mutate({ tools: { [t.name]: v } })} />
+                          <Switch checked={t.enabled} disabled={!editable || saving} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
+                            onCheckedChange={(v) => onSave({ tools: { [t.name]: v } })} />
                           <Button
                             type="button"
                             variant="ghost"
