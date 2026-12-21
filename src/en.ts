@@ -1431,6 +1431,8 @@ export const en: Record<string, string> = {
   "{0} 连接正常": "{0} connection OK",
   "测试连接": "Test connection",
   "刷新工具": "Refresh tools",
+  "工具同步": "Tool sync",
+  "从服务器获取最新的工具列表和参数定义。": "Fetch the latest tool list and definitions from the server.",
   "上次刷新：{0}": "Last refreshed: {0}",
   "新增 {0}，变更 {1}，移除 {2}": "Added {0}, changed {1}, removed {2}",
   "这个服务器还没有报告任何工具。": "This server has not reported any tools yet.",
