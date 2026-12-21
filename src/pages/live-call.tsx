@@ -198,7 +198,7 @@ export function LiveCallPage() {
           </>}
         </HeadMore>
       </TopBar>
-      <LiveVoicesDialog open={voicesOpen} onOpenChange={setVoicesOpen} />
+      <LiveVoicesDialog open={voicesOpen} onOpenChange={setVoicesOpen} inCall={live} />
       <DetailTabs
         value={view}
         onValueChange={(v) => { setView(v); setAway(false) }}
