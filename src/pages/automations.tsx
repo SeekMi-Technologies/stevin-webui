@@ -25,7 +25,7 @@ import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel
 import { FilterSelect, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { automations as seed, DAY_LABEL, integrations, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
+import { automations as seed, DAY_LABEL, integrations, mcpCatalog, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -34,6 +34,7 @@ import { InputGroupInput } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
 import { Bell, Bot, MessageCircle, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
+import { demoAutomationTools } from "@/lib/automations"
 import { brief, dayOf } from "@/lib/time"
 import { navigate } from "@/lib/router"
 import { LiveAutomationsPage } from "@/pages/automations-live"
@@ -44,11 +45,7 @@ const MODELS = [{ value: "default", label: tr("默认（gpt-5.1）") }, { value:
 const LIMITS = [{ value: "none", label: tr("不限") }, { value: "5/10m", label: tr("10 分钟内最多 5 次") }, { value: "20/1h", label: tr("1 小时内最多 20 次") }]
 const label = (opts: { value: string; label: string }[], v: string) => opts.find((o) => o.value === v)?.label ?? v
 
-// What an automation may use: the connected integrations, then the connected MCP servers.
-const TOOLS = [
-  ...integrations.filter((i) => i.status === "connected").map((i) => ({ id: i.id, name: i.name, kind: tr("插件|类型") })),
-  ...mcpInstalled.filter((m) => m.connected).map((m) => ({ id: `mcp:${m.id}`, name: m.name, kind: "MCP" })),
-]
+const toolOptions = (selected: string[]) => demoAutomationTools(integrations, mcpInstalled, mcpCatalog, selected)
 // Who can hear when a run finishes: the members with an account, and the group chats.
 const GROUPS = [tr("全员群"), tr("研发群"), tr("销售群"), tr("客服群")]
 const MEMBERS = people.filter((p) => p.account === "active").map((p) => p.name)
@@ -184,7 +181,7 @@ function TriggerRow({ d, set, onRemove }: { d: TriggerDraft; set: (p: Partial<Tr
 function AutomationForm({ d, set, strict, owner, onEnabled, head }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; owner: string; onEnabled?: (on: boolean) => void; head?: React.ReactNode }) {
   const setTrigger = (key: number, p: Partial<TriggerDraft>) => set({ triggers: d.triggers.map((t) => (t.key === key ? { ...t, ...p } : t)) })
   const [q, setQ] = useState("")
-  const tools = TOOLS.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const tools = toolOptions(d.tools).filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
   const taken = new Set(d.notify.map((n) => n.to))
   return (
     // The same page as the automation's own: what it does, its triggers, tools and who hears
@@ -262,9 +259,12 @@ function AutomationForm({ d, set, strict, owner, onEnabled, head }: { d: Draft; 
             {tools.length ? tools.map((t) => (
               <FieldLabel key={t.id} className="mx-4 w-auto! cursor-pointer gap-0 rounded-none! border-0! font-normal hover:bg-transparent! has-data-checked:bg-transparent dark:has-data-checked:bg-transparent [&+&]:border-t!">
                 <Field orientation="horizontal" className="min-h-12 items-center gap-3 px-0! py-2!">
-                <Checkbox checked={d.tools.includes(t.id)} onCheckedChange={(c) => set({ tools: c ? [...d.tools, t.id] : d.tools.filter((x) => x !== t.id) })} />
+                <Checkbox checked={d.tools.includes(t.id)} onCheckedChange={(c) => {
+                  if (!c) set({ tools: d.tools.filter((x) => x !== t.id) })
+                  else if (t.available) set({ tools: [...d.tools, t.id] })
+                }} />
                 <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{t.kind}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{!t.available ? tr("不可用") : t.id.startsWith("mcp:") ? "MCP" : tr("插件|类型")}</span>
                 </Field>
               </FieldLabel>
             )) : <p className="px-4 py-6 text-center text-muted-foreground">{tr("没有与「{0}」匹配的插件或 MCP", [q.trim()])}</p>}
@@ -542,6 +542,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
   const st = settingsOf(a)
+  const toolNames = new Map(toolOptions(st.tools).map(({ id, name, available }) => [id, available ? name : tr("{0}（不可用）", [name])]))
   const failedTask = !a.lastOk ? tasks.find((task) => task.automation === a.id && task.status === "failed") : undefined
   const total = days.reduce((x, d) => x + d.ok + d.failed, 0)
   // One decimal below 100, so a single failure never reads as 100%.
@@ -658,7 +659,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           <Prop label={tr("上次触发")}><span className="tabular-nums" title={a.last}>{brief(a.last)}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</span></Prop>
           <Prop label={tr("模型和频率上限")}><span>{label(MODELS, a.model ?? "default")}</span><span className="text-xs text-muted-foreground">{label(LIMITS, a.limit ?? "5/10m")}</span></Prop>
           <Prop label={tr("可用工具")}>
-            <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <FactTag key={id}>{TOOLS.find((t) => t.id === id)?.name ?? id}</FactTag>)}</div>
+            <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <FactTag key={id}>{toolNames.get(id) ?? id}</FactTag>)}</div>
           </Prop>
           <Prop label={tr("完成后通知")}>
             {st.notify.length ? st.notify.map((n) => (

@@ -7,6 +7,17 @@ const source = await readFile(new URL("../src/lib/automations.ts", import.meta.u
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } })
 const lib = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
 
+test("demo automations omit removed MCPs from new choices and keep saved choices removable", () => {
+  const linear = { id: "linear", name: "Linear", connected: true }
+  const installed = [linear]
+  const options = (selected) => lib.demoAutomationTools([], installed, [linear], selected)
+  assert.deepEqual(options([]), [{ id: "mcp:linear", name: "Linear", available: true }])
+  installed.splice(0, 1)
+  assert.deepEqual(options([]), [])
+  assert.deepEqual(options(["mcp:linear"]), [{ id: "mcp:linear", name: "Linear", available: false }])
+  assert.deepEqual(options([]), [])
+})
+
 const tz = "Asia/Shanghai"
 const rule = (r) => `DTSTART;TZID=${tz}:19700101T000000\nRRULE:${r}`
 
