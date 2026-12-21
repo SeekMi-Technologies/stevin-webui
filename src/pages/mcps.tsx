@@ -38,7 +38,7 @@ function DemoMcpLogo({ id, name }: { id: string; name: string }) {
 }
 
 function DemoMcpsPage({ sub }: { sub?: string }) {
-  const [installed, setInstalled] = useState(() => [...mcpInstalled])
+  const [installed, setInstalled] = useState<DemoInstallation[]>(() => [...mcpInstalled])
   const [custom, setCustom] = useState(false)
   const [removing, setRemoving] = useState<(typeof mcpInstalled)[number] | null>(null)
   const install = (m: (typeof mcpCatalog)[number]) => { setInstalled((a) => [...a, { ...m, source: tr("托管"), enabled: 0, connected: false }]); toast.success(tr("已安装 {0}", [m.name]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }) }
@@ -54,7 +54,10 @@ function DemoMcpsPage({ sub }: { sub?: string }) {
   if (mine || listed) return (
     <>
       <McpDetail key={sub} m={mine ?? { ...listed!, source: tr("托管"), enabled: 0, connected: false }} installed={!!mine}
-        onInstall={() => install(listed!)} onRemove={() => setRemoving(mine!)} />
+        onInstall={() => install(listed!)} onRemove={() => setRemoving(mine!)}
+        onUpdateSettings={(settings) => setInstalled((items) => items.map((item) =>
+          item.id === sub ? { ...item, ...settings } : item
+        ))} />
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -225,6 +228,8 @@ export function DemoCustomMcpDialog({ open, onOpenChange, taken, onAdd, onBrowse
 }
 
 type Mcp = (typeof mcpInstalled)[number]
+type DemoToolSettings = { confirmationMode?: ConfirmationMode; refreshedAt?: string }
+type DemoInstallation = Mcp & DemoToolSettings
 type Tool = DemoMcpTool
 
 function toolsOf(m: Mcp): Tool[] {
@@ -236,20 +241,24 @@ const ACCESS = [
   { id: "delete", label: tr("删除") },
 ] as const
 
-function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: boolean; onInstall: () => void; onRemove: () => void }) {
+function McpDetail({ m, installed, onInstall, onRemove, onUpdateSettings }: {
+  m: DemoInstallation
+  installed: boolean
+  onInstall: () => void
+  onRemove: () => void
+  onUpdateSettings: (settings: DemoToolSettings) => void
+}) {
   const [tab, setTab] = useState<"overview" | "permissions">("overview")
-  const [confirmationMode, setConfirmationMode] = useState<ConfirmationMode>("writes")
-  const [refreshedAt, setRefreshedAt] = useState<string | null>(null)
   const [expandedToolGroups, setExpandedToolGroups] = useState<Record<string, boolean>>({})
   const tools = toolsOf(m)
   const groups = ACCESS.map((group) => ({ ...group, tools: tools.filter((tool) => tool.access === group.id) })).filter((group) => group.tools.length > 0)
   const [allowed, setAllowed] = useState(() => new Set(tools.slice(0, m.enabled).map((t) => t.name)))
-  const toolGroups = m.connected ? groups.map(({ id, tools }) => ({
+  const toolGroups = groups.map(({ id, tools }) => ({
     access: `data:${id}`,
     tools: tools.map(({ name, label, desc }) => ({
       name, label, description: desc, access: `data:${id}`, confirm: "", enabled: allowed.has(name),
     })),
-  })) : []
+  }))
   const listSeparator = lang === "zh" ? "、" : ", "
   const authFields = (m.auth?.fields ?? []).filter((field) => field.stage !== "header")
   const authorization = !m.auth || !m.needs_credential
@@ -316,14 +325,14 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
         tabs={installed ? [{ id: "overview" as const, label: tr("概况") }, { id: "permissions" as const, label: tr("权限") }] : [{ id: "overview" as const, label: tr("概况") }]} />
       {installed && tab === "permissions" ? (
         <McpToolControls m={{
-          installed, connected: m.connected, confirmation_mode: confirmationMode, refreshed_at: refreshedAt,
+          installed, connected: m.connected, confirmation_mode: m.confirmationMode ?? "writes", refreshed_at: m.refreshedAt ?? null,
           tools: toolGroups.flatMap((group) => group.tools), tool_groups: toolGroups,
         }} editable showRefresh onRefresh={() => {
           if (!m.connected) { toast.error(tr("连接失败")); return }
-          setRefreshedAt(new Date().toISOString())
+          onUpdateSettings({ refreshedAt: new Date().toISOString() })
           toast.success(tr("新增 {0}，变更 {1}，移除 {2}", [0, 0, 0]))
         }} onSave={({ tools, confirmation_mode }) => {
-          if (confirmation_mode) setConfirmationMode(confirmation_mode)
+          if (confirmation_mode) onUpdateSettings({ confirmationMode: confirmation_mode })
           if (tools) setAllowed((previous) => {
             const next = new Set(previous)
             for (const [name, enabled] of Object.entries(tools)) {
@@ -343,7 +352,7 @@ function McpDetail({ m, installed, onInstall, onRemove }: { m: Mcp; installed: b
       }>
         <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.desc}</p>
         {installed && <>
-          {!m.connected && <InfoPanel section={tr("连接状态")} tone="warn" title={tr("还没连接")} body={tr("连接账号后可查看工具。")}
+          {!m.connected && <InfoPanel section={tr("连接状态")} tone="warn" title={tr("还没连接")} body={tr("连接账号后可刷新工具。")}
             actions={<Button size="sm" variant="outline" onClick={() => toast(tr("正在连接 {0}", [m.name]))}><Plug data-icon="inline-start" />{tr("连接")}</Button>} />}
         </>}
       <ConnectionInfo name={m.name} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!installed ? tr("添加后，如有登录提示，请先完成登录。") : undefined}>

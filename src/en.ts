@@ -1855,6 +1855,7 @@ export const en: Record<string, string> = {
   "注册并安装": "Register and install",
   "描述": "Description",
   "连接账号后可查看工具。": "Connect an account to view its tools.",
+  "连接账号后可刷新工具。": "Connect an account to refresh tools.",
   "。": ".",
   "添加第一个技能": "Add your first skill",
   "邀请成员": "Invite members",
