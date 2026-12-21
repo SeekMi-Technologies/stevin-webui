@@ -2,7 +2,26 @@
 // a schedule's fields ⇄ the RRULE core stores ("DTSTART;TZID=<zone>:19700101T000000\nRRULE:…").
 // The test for showing a stored rule as fields is ROUND TRIP EQUALITY, as core's own editor:
 // a rule these fields cannot say exactly stays verbatim (edited as text), never approximated.
-import type { Freq, Schedule } from "@/data"
+import type { DemoMcp, Freq, Integration, Schedule } from "@/data"
+
+export function demoAutomationTools(
+  integrations: readonly Pick<Integration, "id" | "name" | "status">[],
+  installed: readonly Pick<DemoMcp, "id" | "name" | "connected">[],
+  catalog: readonly Pick<DemoMcp, "id" | "name">[],
+  selected: readonly string[],
+) {
+  const available = [
+    ...integrations.filter((tool) => tool.status === "connected").map(({ id, name }) => ({ id, name, available: true })),
+    ...installed.filter((mcp) => mcp.connected).map(({ id, name }) => ({ id: `mcp:${id}`, name, available: true })),
+  ]
+  const ids = new Set(available.map((tool) => tool.id))
+  return [...available, ...selected.filter((id) => !ids.has(id)).map((id) => {
+    const name = id.startsWith("mcp:")
+      ? [...installed, ...catalog].find((mcp) => mcp.id === id.slice(4))?.name
+      : integrations.find((tool) => tool.id === id)?.name
+    return { id, name: name ?? id, available: false }
+  })]
+}
 
 export type CoreTrigger =
   | { type: "schedule"; rrule: string }
