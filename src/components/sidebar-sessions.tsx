@@ -50,7 +50,7 @@ import {
   fetchSessionMessages,
   fetchSessions,
   getDemoSessionsVersion,
-  getSessionTitle,
+  useSessionTitle,
   isSessionPinned,
   parseSessionChannel,
   sessionKindLabel,
@@ -101,7 +101,7 @@ function SidebarSessionItem({
   live: boolean
 }) {
   const pinned = isSessionPinned(session.session_id)
-  const title = getSessionTitle(session.session_id, session.title || tr("无标题对话"))
+  const title = useSessionTitle(session.session_id, session.title || tr("无标题对话"))
   const channel = parseSessionChannel(session.session_id)
   const href = sessionHref(session.session_id)
   const dateLabel = when(session.last_at ?? session.first_at, "")

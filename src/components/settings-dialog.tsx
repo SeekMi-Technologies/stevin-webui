@@ -20,7 +20,7 @@ import { closeSettings, openSettings, type SectionId } from "@/lib/settings-rout
 import { MenuSelect } from "@/components/menu-select"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { BAR_INSET } from "@/components/scroll-box"
-import { SETTING_BADGE, SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
+import { SETTING_BADGE, SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_ROWS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -106,8 +106,10 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const [q, setQ] = React.useState("")
   const searchInput = React.useRef<HTMLInputElement>(null)
   const [tabsNode, setTabsNode] = React.useState<HTMLDivElement | null>(null)
+  const [tabsOverflow, setTabsOverflow] = React.useState(false)
   const [canScrollTabsLeft, setCanScrollTabsLeft] = React.useState(false)
   const [canScrollTabsRight, setCanScrollTabsRight] = React.useState(false)
+  const centeredSection = React.useRef<string | null>(null)
   const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
@@ -149,8 +151,11 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const canShowSection = shown(current)
   const loadingSection = live && section === "models" && account.isPending
 
+  const tabCount = groups.reduce((n, g) => n + g.items.length, 0)
+
   const updateTabsOverflow = React.useCallback((el: HTMLDivElement | null = tabsNode) => {
     if (!el) return
+    setTabsOverflow(el.scrollWidth > el.clientWidth + 4)
     setCanScrollTabsLeft(el.scrollLeft > 4)
     setCanScrollTabsRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 4)
   }, [tabsNode])
@@ -168,13 +173,26 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
       observer?.disconnect()
       window.removeEventListener("resize", check)
     }
-  }, [open, tabsNode, q, groups.length, updateTabsOverflow])
+  }, [open, tabsNode, q, tabCount, updateTabsOverflow])
 
   React.useEffect(() => {
-    if (!open || !tabsNode) return
-    const activeTab = tabsNode.querySelector<HTMLElement>('[aria-current="page"]')
-    activeTab?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })
-  }, [open, tabsNode, section])
+    if (!open) {
+      centeredSection.current = null
+      return
+    }
+    if (!tabsNode) return
+    const raf = window.requestAnimationFrame(() => {
+      const activeTab = tabsNode.querySelector<HTMLElement>('[aria-current="page"]')
+      if (activeTab) {
+        const target = activeTab.getBoundingClientRect().left - tabsNode.getBoundingClientRect().left + tabsNode.scrollLeft - (tabsNode.clientWidth - activeTab.offsetWidth) / 2
+        const left = Math.max(0, Math.min(target, tabsNode.scrollWidth - tabsNode.clientWidth))
+        tabsNode.scrollTo({ left, behavior: centeredSection.current && centeredSection.current !== section ? "smooth" : "auto" })
+      }
+      centeredSection.current = section
+      updateTabsOverflow(tabsNode)
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [open, tabsNode, section, tabCount, tabsOverflow, updateTabsOverflow])
 
   return (
     <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => { setDirty(false); closeSettings() } }}>
@@ -185,7 +203,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
         // The dialog itself takes the focus on opening, so no control wears a focus ring before a key is pressed.
         onOpenAutoFocus={(e) => { opener.current = document.activeElement as HTMLElement | null; e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
         onCloseAutoFocus={(e) => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }}
-        className={cn("flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
+        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
         <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5 max-lg:h-auto max-lg:border-b-0 max-lg:px-4 max-lg:pt-3 max-lg:pb-1">
           <DialogTitle className="text-base font-semibold max-lg:text-lg">{tr("设置")}</DialogTitle>
           <DialogDescription className="sr-only">{tr("你的账号、外观、模型和语音")}</DialogDescription>
@@ -199,11 +217,29 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
               <InputGroupInput ref={searchInput} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("搜索")} aria-label={tr("搜索设置")} className="text-sm leading-5" />
               {q && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={tr("清除搜索")} onClick={() => { setQ(""); searchInput.current?.focus() }}><X /></InputGroupButton></InputGroupAddon>}
             </InputGroup>
-            <div className="relative min-w-0">
+            <div className="flex min-w-0 items-center gap-1">
+              {tabsOverflow && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={tr("向左滚动标签")}
+                  disabled={!canScrollTabsLeft}
+                  className={cn(SETTING_ICON_BUTTON, "hidden size-7 rounded-lg max-lg:flex")}
+                  onClick={() => tabsNode?.scrollBy({ left: -180, behavior: "smooth" })}
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+              )}
               <div
                 ref={setTabsNode}
                 onScroll={(e) => updateTabsOverflow(e.currentTarget)}
-                className="flex flex-col gap-1.5 max-lg:flex-row max-lg:flex-nowrap max-lg:items-center max-lg:gap-1 max-lg:overflow-x-auto max-lg:scroll-px-9 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden"
+                className={cn(
+                  "flex w-full flex-col gap-1.5 max-lg:w-auto max-lg:min-w-0 max-lg:flex-1 max-lg:flex-row max-lg:flex-nowrap max-lg:items-center max-lg:gap-1 max-lg:overflow-x-auto max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden",
+                  canScrollTabsLeft && canScrollTabsRight && "max-lg:[mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%_-_16px),transparent)]",
+                  canScrollTabsLeft && !canScrollTabsRight && "max-lg:[mask-image:linear-gradient(to_right,transparent,black_16px,black)]",
+                  !canScrollTabsLeft && canScrollTabsRight && "max-lg:[mask-image:linear-gradient(to_right,black,black_calc(100%_-_16px),transparent)]",
+                )}
               >
                 {groups.map((g, i) => (
                   <React.Fragment key={g.id}>
@@ -223,33 +259,18 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
                 ))}
                 {!groups.length && <NoMatch className="pt-8 max-lg:py-1 max-lg:text-xs">{tr("没有与「{0}」匹配的设置", [q.trim()])}</NoMatch>}
               </div>
-              {canScrollTabsLeft && (
-                <div className="pointer-events-none absolute inset-y-0 left-0 hidden items-center bg-gradient-to-r from-popover via-popover/95 to-transparent pr-5 max-lg:flex">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={tr("向左滚动标签")}
-                    className={cn(SETTING_ICON_BUTTON, "pointer-events-auto size-7 rounded-lg")}
-                    onClick={() => tabsNode?.scrollBy({ left: -180, behavior: "smooth" })}
-                  >
-                    <ChevronLeft className="size-4" />
-                  </Button>
-                </div>
-              )}
-              {canScrollTabsRight && (
-                <div className="pointer-events-none absolute inset-y-0 right-0 hidden items-center bg-gradient-to-l from-popover via-popover/95 to-transparent pl-5 max-lg:flex">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={tr("向右滚动标签")}
-                    className={cn(SETTING_ICON_BUTTON, "pointer-events-auto size-7 rounded-lg")}
-                    onClick={() => tabsNode?.scrollBy({ left: 180, behavior: "smooth" })}
-                  >
-                    <ChevronRight className="size-4" />
-                  </Button>
-                </div>
+              {tabsOverflow && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={tr("向右滚动标签")}
+                  disabled={!canScrollTabsRight}
+                  className={cn(SETTING_ICON_BUTTON, "hidden size-7 rounded-lg max-lg:flex")}
+                  onClick={() => tabsNode?.scrollBy({ left: 180, behavior: "smooth" })}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
               )}
             </div>
           </nav>
@@ -268,7 +289,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
       </DialogContent>
     </Dialog>
     <AlertDialog open={!!pending} onOpenChange={(next) => !next && setPending(null)}>
-      <AlertDialogContent className={SETTING_TOKENS}>
+      <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>{tr("放弃未保存的修改？")}</AlertDialogTitle><AlertDialogDescription>{tr("修改尚未保存。离开后将恢复之前的设置。")}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel>{tr("继续编辑")}</AlertDialogCancel><AlertDialogAction onClick={() => { const action = pending; setPending(null); setActive(null); setDirty(false); action?.() }}>{tr("放弃修改")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
@@ -360,7 +381,7 @@ function EmailSetting({ value, onSave }: { value: string; onSave: (email: string
       <Button type="button" variant="secondary" className={SETTING_BUTTON} onClick={openDialog}>{tr("更改")}</Button>
     </SettingRow>
     <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next) }}>
-      <DialogContent className={cn("sm:max-w-sm", SETTING_TOKENS)}>
+      <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{tr("更改工作邮箱")}</DialogTitle>
           <DialogDescription>{tr("用于登录控制台以及接收验证码和通知。")}</DialogDescription>
@@ -427,7 +448,7 @@ function PasswordSetting({ mustChange, onSave }: { mustChange?: boolean; onSave:
       <Button type="button" variant="secondary" className={SETTING_BUTTON} onClick={openDialog}>{tr("更改")}</Button>
     </SettingRow>
     <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next) }}>
-      <DialogContent className={cn("sm:max-w-sm", SETTING_TOKENS)}>
+      <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{tr("修改密码")}</DialogTitle>
           <DialogDescription>{tr("修改密码后，所有设备都将退出登录，需要重新登录。")}</DialogDescription>
@@ -545,7 +566,7 @@ function ConfirmSetting<T extends string | boolean>({ label, description, hint, 
       {children(value, (next) => { if (next !== value) session.request(() => { if (immediate) { onSave(next); if (!quiet) toast.success(tr("已保存")) } else setPending({ value: next }) }) })}
     </SettingRow>
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
-      <AlertDialogContent className={SETTING_TOKENS}>
+      <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>{tr("确认修改{0}？", [label])}</AlertDialogTitle><AlertDialogDescription>{pending && tr("将「{0}」从「{1}」改为「{2}」。", [label, display(value), display(pending.value)])}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel>{tr("取消")}</AlertDialogCancel><AlertDialogAction onClick={() => { if (!pending) return; onSave(pending.value); setPending(null); toast.success(tr("已保存")) }}>{tr("确认")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>

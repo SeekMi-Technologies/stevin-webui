@@ -147,7 +147,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
               // As a form field (a new record): the same grey box as the fields under it.
               className={editTitle.field ? undefined : cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-info-border md:text-xl")} />
           ) : (
-            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-[22px] leading-7 font-semibold tracking-[-0.015em]" : "text-xl font-semibold tracking-[-0.01em]")}>{title}</h1>
+            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-[22px] leading-7 font-semibold tracking-[-0.015em] max-sm:line-clamp-2 max-sm:whitespace-normal" : "text-xl font-semibold tracking-[-0.01em]")}>{title}</h1>
           )}
           {badge}
         </div>
@@ -178,7 +178,8 @@ function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
 function metaParts(children: React.ReactNode): React.ReactNode[] {
   return React.Children.toArray(children).flatMap((child) => {
     if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) return metaParts(child.props.children)
-    return [child]
+    // `value && <span/>` leaves "" behind when the value is empty; it is not a part.
+    return typeof child === "string" && !child.trim() ? [] : [child]
   })
 }
 
