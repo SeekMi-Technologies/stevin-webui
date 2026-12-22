@@ -60,3 +60,27 @@ test("the chart library loads for an automation's page, not for the list", async
   await expect(page.locator("[data-slot=chart] svg").first()).toBeVisible()
   expect(charts()).not.toEqual([])
 })
+
+test("a demo file downloads from the list", async ({ page }) => {
+  const problems = await open(page, "library", "en")
+  await page.getByRole("button", { name: /more actions/i }).nth(4).click()
+  const file = page.waitForEvent("download")
+  await page.getByRole("menuitem", { name: "Download" }).click()
+  expect((await file).suggestedFilename()).toBe("retention_oct.py")
+  expect(problems).toEqual([])
+})
+
+test("switching a demo skill back to an earlier version brings its files back", async ({ page }) => {
+  await open(page, "skills/team/meeting-notes", "en")
+  await page.getByRole("tab", { name: "File", exact: true }).click()
+  await page.getByRole("radio", { name: "Edit" }).click()
+  await page.getByRole("textbox", { name: "SKILL.md" }).fill("---\nname: meeting-notes\ndescription: changed\n---\nNEW TEXT")
+  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0)
+  await page.getByRole("tab", { name: "Overview" }).click()
+  await page.getByRole("button", { name: /this version/i }).first().click()
+  await expect(page.getByText("changed", { exact: true })).toHaveCount(0)
+  await page.getByRole("tab", { name: "File", exact: true }).click()
+  await page.getByRole("radio", { name: "Edit" }).click()
+  await expect(page.getByRole("textbox", { name: "SKILL.md" })).not.toHaveValue(/NEW TEXT/)
+})

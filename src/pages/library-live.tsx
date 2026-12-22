@@ -19,6 +19,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
+import { isLiveAuth } from "@/lib/auth-api"
 import type { Artifact, Listed } from "@/lib/library"
 import { libraryListQuery } from "@/lib/page-queries"
 import { warm } from "@/session"
@@ -45,6 +46,13 @@ const turnsOf = (body: string) => {
 const LANGUAGES: Record<string, string> = { zho: "中文", cmn: "中文", zh: "中文", yue: "粤语", eng: "英语", en: "英语", jpn: "日语", ja: "日语", kor: "韩语", ko: "韩语", fra: "法语", fr: "法语", deu: "德语", de: "德语", spa: "西班牙语", es: "西班牙语" }
 const languageName = (code: string) => { const k = code.toLowerCase().split(/[-_]/)[0]; return LANGUAGES[k] ? tr(LANGUAGES[k]) : code }
 const speakerName = (who: string) => { const m = /^speaker[_ ]?(\d+)$/i.exec(who); return m ? tr("说话人 {0}", [Number(m[1]) + 1]) : who }
+
+// Core streams the file from its own address; the demo has none, so its file is in the record.
+async function download(id: string) {
+  if (isLiveAuth) { window.location.assign(`/api/artifacts/${encodeURIComponent(id)}/download`); return }
+  const a = await api<Artifact>(`/api/artifacts/${encodeURIComponent(id)}`)
+  Object.assign(document.createElement("a"), { href: a.download, download: a.filename }).click()
+}
 
 export function LiveLibraryPage({ sub }: { sub?: string }) {
   if (sub) return <LiveArtifact key={sub} id={sub} />
@@ -124,7 +132,7 @@ function LiveLibraryList() {
               meta={<span className="tabular-nums">{[typeOf(a), a.person_name].filter(Boolean).join(" · ")}{" · "}<When value={a.created} label={tr("创建时间")} className="" /></span>}
               menu={<RowMenu items={[
                 { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", a.id) },
-                ...(isFile(a) ? [{ label: tr("下载"), icon: Download, onSelect: () => { window.location.assign(`/api/artifacts/${encodeURIComponent(a.id)}/download`) } }] : []),
+                ...(isFile(a) ? [{ label: tr("下载"), icon: Download, onSelect: () => { void download(a.id) } }] : []),
               ]} />} />
           ))}
         </ItemList>

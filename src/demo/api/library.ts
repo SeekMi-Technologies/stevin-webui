@@ -32,11 +32,12 @@ function one(id: string): Artifact {
   const { person_name: _name, filename, version: _version, size_bytes, ...shared } = row(l)
   void _name; void _version
   if (isRecording(l)) return { ...shared, sections: sectionsOf(l), body: "" }
-  const body = TEXT.test(l.name) ? tr("# {0}\n\n这是演示文件，内容只用来看界面。", [l.name]) : ""
+  const text = tr("# {0}\n\n这是演示文件，内容只用来看界面。", [l.name])
+  const body = TEXT.test(l.name) ? text : ""
   return {
     ...shared, id, sections: [], body, filename, size_bytes, version: old ? 1 : 2,
     versions: [{ id: base, version: 2, created: at(...l.created) }, { id: `${base}-v1`, version: 1, created: at(l.created[0] + 5, "09:12") }],
-    ...(body ? { download: `data:text/plain;charset=utf-8,${encodeURIComponent(body)}` } : {}),
+    download: `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`,
   }
 }
 
