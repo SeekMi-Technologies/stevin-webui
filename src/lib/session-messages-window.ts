@@ -73,6 +73,19 @@ export function applyLatestPage<T extends MessageWithId>(
   }
 }
 
+// The user may load earlier pages while a gap is being filled: keep those and their cursor.
+export function commitReconciled<T extends MessageWithId>(
+  current: MessageWindow<T>,
+  reconciled: MessageWindow<T>,
+): MessageWindow<T> {
+  if (!current.initialized) return reconciled
+  return {
+    messages: mergeMessagesById(current.messages, reconciled.messages),
+    earlierCursor: current.earlierCursor,
+    initialized: true,
+  }
+}
+
 export async function reconcileLatestWithGapFill<T extends MessageWithId>(
   window: MessageWindow<T>,
   latestPage: MessagePage<T>,

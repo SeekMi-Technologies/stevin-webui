@@ -103,6 +103,7 @@ export const LOGOUT_GENERATION = "hl-logout-generation"
 let restoring: Promise<boolean> | null = null
 let signingOut = false
 const logoutListeners = new Set<() => void>()
+const logoutFailedListeners = new Set<() => void>()
 
 export function isSigningOut(): boolean {
   return signingOut
@@ -122,6 +123,12 @@ export function onLogoutGenerationChange(listener: () => void): () => void {
     logoutListeners.delete(listener)
     if (typeof window !== "undefined") window.removeEventListener("storage", onStorage)
   }
+}
+
+// A sign-out core never confirmed leaves the cookies valid, so the session has to be read again.
+export function onLogoutFailed(listener: () => void): () => void {
+  logoutFailedListeners.add(listener)
+  return () => { logoutFailedListeners.delete(listener) }
 }
 
 // A deadline only for silent rotation; logout waits as long as it takes, because giving up
@@ -172,6 +179,7 @@ export async function logout(): Promise<{ status: string }> {
     return await withAuthLock((signal) => request(AUTH_ENDPOINTS.logout, "POST", undefined, signal))
   } catch (error) {
     signingOut = false
+    for (const listener of logoutFailedListeners) listener()
     throw error
   }
 }

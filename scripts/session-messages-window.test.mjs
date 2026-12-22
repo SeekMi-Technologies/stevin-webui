@@ -4,6 +4,7 @@ import test from "node:test"
 import {
   applyEarlierPage,
   applyLatestPage,
+  commitReconciled,
   createMessageWindow,
   reconcileLatestWithGapFill,
 } from "../src/lib/session-messages-window.ts"
@@ -92,4 +93,18 @@ test("bridges multi-page gap when >50 new messages arrive and preserves earliest
   win = applyEarlierPage(win, getAfter120(win.earlierCursor))
   assert.deepEqual(win.messages.map((m) => m.id), rangeMessages(1, 270).map((m) => m.id))
   assert.equal(win.earlierCursor, null)
+})
+
+test("keeps an earlier page loaded while a gap is still being filled", async () => {
+  const before = makeBackend(150, 50)
+  const after = makeBackend(270, 50)
+  const snapshot = applyLatestPage(createMessageWindow(), before(null)).window
+  let current = snapshot
+  const reconciled = await reconcileLatestWithGapFill(snapshot, after(null), async (cursor) => {
+    if (current === snapshot) current = applyEarlierPage(current, before(current.earlierCursor))
+    return after(cursor)
+  })
+  const win = commitReconciled(current, reconciled)
+  assert.deepEqual(win.messages.map((m) => m.id), rangeMessages(51, 270).map((m) => m.id))
+  assert.equal(win.earlierCursor, 51)
 })

@@ -32,6 +32,7 @@ import {
 import { ConversationSkeleton, DetailTabs, useListed } from "@/components/detail"
 import {
   applyEarlierPage,
+  commitReconciled,
   createMessageWindow,
   reconcileLatestWithGapFill,
   type MessageWindow,
@@ -871,8 +872,10 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     )
       .then((next) => {
         if (cancelled) return
-        liveWindowRef.current = { sessionId, window: next }
-        setLiveWindowState({ sessionId, window: next })
+        setLiveWindowState((prev) => ({
+          sessionId,
+          window: prev.sessionId === sessionId ? commitReconciled(prev.window, next) : next,
+        }))
       })
       .catch(() => {
         // Gap backfill failed transiently; next poll will retry reconciliation.
