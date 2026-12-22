@@ -27,8 +27,8 @@ const createToast = (
       : sonnerOptions.description
 
     return (
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate" title={typeof desc === "string" ? desc : undefined}>{desc}</span>
+      <span className="flex min-w-0 items-start gap-2">
+        <span className="line-clamp-2 min-w-0" title={typeof desc === "string" ? desc : undefined}>{desc}</span>
         <button
           type="button"
           className={cn(ICON_LINK, "shrink-0 text-xs rounded-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border")}

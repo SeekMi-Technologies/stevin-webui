@@ -2,7 +2,7 @@ import { useDraftGuard } from "@/components/draft-guard"
 import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ButtonGroup } from "@/components/ui/button-group"
-import { byName, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListIcons, ListSearch, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { useState } from "react"
 import { ArrowRight, Calendar, ChevronRight, CirclePause, CirclePlay, Clock, Copy, Eye, KeyRound, GitBranch, Pencil, Play, Plus, Table2, Trash2, Webhook, Zap } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -22,11 +22,10 @@ import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from "@/componen
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusBadge } from "@/components/status"
 import { announceSaved, DetailGrid, DetailTabs, Facts, FactTag, InfoPanel, Panel, PanelRow, Prop, Section, DetailHead, EditActions, HeadMore, openDetail } from "@/components/detail"
-import { FilterSelect, MAIN_LIST_PAGE_SIZE, PAGE_SIZE } from "@/components/page-table"
-import { pageSpan } from "@/lib/paging"
+import { FilterSelect, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
 import { TopBar } from "@/components/top-bar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { automations as seed, DAY_LABEL, integrations, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
+import { automations as seed, DAY_LABEL, integrations, mcpCatalog, mcpInstalled, people, tasks, ruleText, scheduleText, TRIGGER_LABEL, triggersOf, triggerText, type Automation, type Freq, type Notify, type Schedule, type Trigger, type TriggerKind } from "@/data"
 import { SETTING_ROWS, SettingRow } from "@/components/settings"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -35,6 +34,7 @@ import { InputGroupInput } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
 import { Bell, Bot, MessageCircle, Search, User, X } from "lucide-react"
 import { tr } from "@/i18n"
+import { demoAutomationTools } from "@/lib/automations"
 import { brief, dayOf } from "@/lib/time"
 import { navigate } from "@/lib/router"
 import { LiveAutomationsPage } from "@/pages/automations-live"
@@ -45,11 +45,7 @@ const MODELS = [{ value: "default", label: tr("默认（gpt-5.1）") }, { value:
 const LIMITS = [{ value: "none", label: tr("不限") }, { value: "5/10m", label: tr("10 分钟内最多 5 次") }, { value: "20/1h", label: tr("1 小时内最多 20 次") }]
 const label = (opts: { value: string; label: string }[], v: string) => opts.find((o) => o.value === v)?.label ?? v
 
-// What an automation may use: the connected integrations, then the connected MCP servers.
-const TOOLS = [
-  ...integrations.filter((i) => i.status === "connected").map((i) => ({ id: i.id, name: i.name, kind: tr("插件|类型") })),
-  ...mcpInstalled.filter((m) => m.connected).map((m) => ({ id: `mcp:${m.id}`, name: m.name, kind: "MCP" })),
-]
+const toolOptions = (selected: string[]) => demoAutomationTools(integrations, mcpInstalled, mcpCatalog, selected)
 // Who can hear when a run finishes: the members with an account, and the group chats.
 const GROUPS = [tr("全员群"), tr("研发群"), tr("销售群"), tr("客服群")]
 const MEMBERS = people.filter((p) => p.account === "active").map((p) => p.name)
@@ -185,7 +181,7 @@ function TriggerRow({ d, set, onRemove }: { d: TriggerDraft; set: (p: Partial<Tr
 function AutomationForm({ d, set, strict, owner, onEnabled, head }: { d: Draft; set: (p: Partial<Draft>) => void; strict?: boolean; owner: string; onEnabled?: (on: boolean) => void; head?: React.ReactNode }) {
   const setTrigger = (key: number, p: Partial<TriggerDraft>) => set({ triggers: d.triggers.map((t) => (t.key === key ? { ...t, ...p } : t)) })
   const [q, setQ] = useState("")
-  const tools = TOOLS.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const tools = toolOptions(d.tools).filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
   const taken = new Set(d.notify.map((n) => n.to))
   return (
     // The same page as the automation's own: what it does, its triggers, tools and who hears
@@ -263,9 +259,12 @@ function AutomationForm({ d, set, strict, owner, onEnabled, head }: { d: Draft; 
             {tools.length ? tools.map((t) => (
               <FieldLabel key={t.id} className="mx-4 w-auto! cursor-pointer gap-0 rounded-none! border-0! font-normal hover:bg-transparent! has-data-checked:bg-transparent dark:has-data-checked:bg-transparent [&+&]:border-t!">
                 <Field orientation="horizontal" className="min-h-12 items-center gap-3 px-0! py-2!">
-                <Checkbox checked={d.tools.includes(t.id)} onCheckedChange={(c) => set({ tools: c ? [...d.tools, t.id] : d.tools.filter((x) => x !== t.id) })} />
+                <Checkbox checked={d.tools.includes(t.id)} onCheckedChange={(c) => {
+                  if (!c) set({ tools: d.tools.filter((x) => x !== t.id) })
+                  else if (t.available) set({ tools: [...d.tools, t.id] })
+                }} />
                 <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{t.kind}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{!t.available ? tr("不可用") : t.id.startsWith("mcp:") ? "MCP" : tr("插件|类型")}</span>
                 </Field>
               </FieldLabel>
             )) : <p className="px-4 py-6 text-center text-muted-foreground">{tr("没有与「{0}」匹配的插件或 MCP", [q.trim()])}</p>}
@@ -456,7 +455,7 @@ function DemoAutomationsPage({ sub }: { sub?: string }) {
               title={<span className={cn(!a.enabled && "text-muted-foreground")}>{a.name}</span>}
               meta={`${TRIGGER_LABEL[a.trigger]} · ${ruleText(a)}${a.more?.length ? tr(" 等 {0} 个触发条件", [a.more.length + 1]) : ""}${a.enabled ? "" : ` · ${tr("已停用|自动化")}`}`}
               status={<ItemFacts>
-                <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></span>
+                <span className="w-44 max-sm:w-9" title={tr("近 30 天")}><RunStrip days={runsOf(a, 30).days.map((d) => ({ key: d.k, ok: d.ok, failed: d.failed, skipped: d.skipped }))} muted={!a.enabled} /></span>
               </ItemFacts>}
               menu={<RowMenu items={[
                 { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("automations", a.id) },
@@ -540,11 +539,10 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const [chart, setChart] = useState("runs")
   const [range, setRange] = useState("30")
   const [result, setResult] = useState("all")
-  // 运行记录 grows a page at a time, by the lists' own rule: 10 rows, a tail of 5 or fewer with them.
-  const [shownPages, setShownPages] = useState(1)
   const { days, runs } = runsOf(a, Number(range))
   const ts = triggersOf(a)
   const st = settingsOf(a)
+  const toolNames = new Map(toolOptions(st.tools).map(({ id, name, available }) => [id, available ? name : tr("{0}（不可用）", [name])]))
   const failedTask = !a.lastOk ? tasks.find((task) => task.automation === a.id && task.status === "failed") : undefined
   const total = days.reduce((x, d) => x + d.ok + d.failed, 0)
   // One decimal below 100, so a single failure never reads as 100%.
@@ -552,7 +550,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
   const credits = days.reduce((x, d) => x + d.credits, 0)
   const failureCount = runs.filter((r) => r.result === "failed").length
   const listed = runs.filter((r) => result === "all" || r.result === result)
-  const shown = pageSpan(shownPages, listed.length, PAGE_SIZE)[1]
+  const runsPaged = usePaged(listed, `${range}|${result}`, MAIN_LIST_PAGE_SIZE)
   const rangeLabel = label(RANGES, range)
   return (
     <div className="flex flex-col gap-8">
@@ -590,18 +588,22 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
       <>
       {/* The same parts as the live page: 概况 is what it does, when, and how it has gone;
           运行记录 is every run. */}
-      <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
-        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]} />
+      <DetailTabs
+        className="-mt-3 -mb-2"
+        value={tab}
+        onValueChange={setTab}
+        label={tr("自动化")}
+        tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]}
+        end={tab === "runs" ? (
+          <div className="flex shrink-0 items-center gap-1.5 pb-1.5">
+            {runs.length > 0 && <FilterSelect value={result} onValueChange={setResult} all={tr("全部结果")} label={tr("结果")}
+              options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
+            <MenuSelect value={range} onValueChange={setRange} options={RANGES} label={tr("时间范围")} align="end" />
+          </div>
+        ) : undefined}
+      />
       {tab === "runs" ? (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground tabular-nums">{runs.length ? tr("{0} · {1} 条", [rangeLabel, runs.length.toLocaleString()]) : tr("尚无运行记录")}</span>
-            <span className="ml-auto flex items-center gap-2">
-              {runs.length > 0 && <FilterSelect value={result} onValueChange={(v) => { setResult(v); setShownPages(1) }} all={tr("全部结果")} label={tr("结果")}
-                options={(["ok", "failed", "skipped"] as Result[]).map((r) => ({ value: r, label: RESULT_LABEL[r] }))} />}
-              <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" />
-            </span>
-          </div>
           {runs.length === 0 ? <InlineEmpty>{tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")}</InlineEmpty>
             : listed.length === 0 ? <InlineEmpty>{tr("{0}没有「{1}」的运行。", [rangeLabel, RESULT_LABEL[result as Result]])}</InlineEmpty> : <>
               <ListTable bare className={RUN_TABLE}>
@@ -614,7 +616,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {listed.slice(0, shown).map((r) => {
+                  {runsPaged.rows.map((r) => {
                     const t = ts[r.t]
                     const I = TRIGGER_ICON[t.trigger]
                     const badge = <StatusBadge tone={RESULT_TONE[r.result]}>{RESULT_LABEL[r.result]}</StatusBadge>
@@ -641,13 +643,10 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                       </TableRow>
                     )
                   })}
+                  <FillerRows paged={runsPaged} cols={4} />
                 </TableBody>
               </ListTable>
-              {listed.length > shown && (
-                <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => setShownPages((n) => n + 1)}>
-                  {tr("再显示 {0} 条", [pageSpan(shownPages + 1, listed.length, PAGE_SIZE)[1] - shown])}
-                </Button>
-              )}
+              <TablePager paged={runsPaged} />
             </>}
         </div>
       ) : (
@@ -660,7 +659,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
           <Prop label={tr("上次触发")}><span className="tabular-nums" title={a.last}>{brief(a.last)}{!a.lastOk && <span className="text-destructive">{tr(" · 失败")}</span>}</span></Prop>
           <Prop label={tr("模型和频率上限")}><span>{label(MODELS, a.model ?? "default")}</span><span className="text-xs text-muted-foreground">{label(LIMITS, a.limit ?? "5/10m")}</span></Prop>
           <Prop label={tr("可用工具")}>
-            <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <FactTag key={id}>{TOOLS.find((t) => t.id === id)?.name ?? id}</FactTag>)}</div>
+            <div className="flex flex-wrap gap-1.5">{st.tools.map((id) => <FactTag key={id}>{toolNames.get(id) ?? id}</FactTag>)}</div>
           </Prop>
           <Prop label={tr("完成后通知")}>
             {st.notify.length ? st.notify.map((n) => (
@@ -696,7 +695,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                 <TabsTrigger value="usage" aria-controls={undefined} className="px-3">{tr("用量")}</TabsTrigger>
               </TabsList>
             </Tabs>
-            <MenuSelect value={range} onValueChange={(v) => { setRange(v); setShownPages(1) }} options={RANGES} label={tr("时间范围")} align="end" />
+            <MenuSelect value={range} onValueChange={setRange} options={RANGES} label={tr("时间范围")} align="end" />
           </span>}>
           <Panel className="py-4">
               {chart === "runs" ? (
@@ -724,7 +723,7 @@ function AutomationDetail({ a, onToggle, onSave, onCancel, onDuplicate }: { a: A
                 </ChartContainer>
               )}
           </Panel>
-          {chart === "runs" && failureCount > 0 && <Button variant="ghost" size="sm" className="-ml-2 self-start text-muted-foreground" onClick={() => { setResult("failed"); setShownPages(1); setTab("runs") }}>{tr("查看失败记录 {0}", [failureCount])}<ChevronRight data-icon="inline-end" /></Button>}
+          {chart === "runs" && failureCount > 0 && <Button variant="ghost" size="sm" className="-ml-2 self-start text-muted-foreground" onClick={() => { setResult("failed"); setTab("runs") }}>{tr("查看失败记录 {0}", [failureCount])}<ChevronRight data-icon="inline-end" /></Button>}
         </Section>
       </DetailGrid>
       )}

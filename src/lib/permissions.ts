@@ -2,7 +2,7 @@
 // one write: PUT /api/permissions/{role}/{permission}.
 import type { Role } from "@/data"
 
-export type CorePermissionRow = { id: string; group: string; scoped: boolean; select: boolean; prefix: string; choices: string[] }
+export type CorePermissionRow = { id: string; group: string; scoped: boolean; select: boolean; prefix: string; choices: string[]; requires?: string[] }
 export type PermissionsView = {
   roles: Role[]
   permissions: CorePermissionRow[]

@@ -2,7 +2,27 @@
 // a schedule's fields ⇄ the RRULE core stores ("DTSTART;TZID=<zone>:19700101T000000\nRRULE:…").
 // The test for showing a stored rule as fields is ROUND TRIP EQUALITY, as core's own editor:
 // a rule these fields cannot say exactly stays verbatim (edited as text), never approximated.
-import type { Freq, Schedule } from "@/data"
+import type { DemoMcp, Freq, Integration, Schedule } from "@/data"
+import { tr } from "@/i18n"
+
+export function demoAutomationTools(
+  integrations: readonly Pick<Integration, "id" | "name" | "status">[],
+  installed: readonly Pick<DemoMcp, "id" | "name" | "connected">[],
+  catalog: readonly Pick<DemoMcp, "id" | "name">[],
+  selected: readonly string[],
+) {
+  const available = [
+    ...integrations.filter((tool) => tool.status === "connected").map(({ id, name }) => ({ id, name, available: true })),
+    ...installed.filter((mcp) => mcp.connected).map(({ id, name }) => ({ id: `mcp:${id}`, name, available: true })),
+  ]
+  const ids = new Set(available.map((tool) => tool.id))
+  return [...available, ...selected.filter((id) => !ids.has(id)).map((id) => {
+    const name = id.startsWith("mcp:")
+      ? [...installed, ...catalog].find((mcp) => mcp.id === id.slice(4))?.name
+      : integrations.find((tool) => tool.id === id)?.name
+    return { id, name: name ?? id, available: false }
+  })]
+}
 
 export type CoreTrigger =
   | { type: "schedule"; rrule: string }
@@ -72,6 +92,86 @@ export function buildRule(s: Schedule, tz: string): string {
     : s.freq === "weekly" ? `FREQ=WEEKLY;BYDAY=${[...s.days].sort((a, b) => a - b).map((d) => DAYS[d - 1]).join(",")}${at}`
     : `FREQ=MONTHLY;BYMONTHDAY=${s.date || 1}${at}`
   return `DTSTART;TZID=${tz}:19700101T000000\nRRULE:${rule}`
+}
+
+export function nextRun(s: Schedule, tz: string, now = new Date()): Date | null {
+  const time = /^(\d{1,2}):(\d{2})$/.exec(s.time)
+  if (!time || Number(time[1]) > 23 || Number(time[2]) > 59) return null
+  if (s.freq === "weekly" && !s.days.length) return null
+
+  let formatter: Intl.DateTimeFormat
+  try {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+  } catch {
+    return null
+  }
+
+  const local = Object.fromEntries(formatter.formatToParts(now).map(({ type, value }) => [type, Number(value)]))
+  const today = Date.UTC(local.year, local.month - 1, local.day)
+  const hour = Number(time[1])
+  const minute = Number(time[2])
+  const offsetAt = (instant: number) => {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map(({ type, value }) => [type, Number(value)]))
+    const wall = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second)
+    return wall - Math.floor(instant / 1000) * 1000
+  }
+  const toInstant = (year: number, month: number, day: number) => {
+    const wall = Date.UTC(year, month - 1, day, hour, minute)
+    const before = offsetAt(wall - 86400000)
+    const after = offsetAt(wall + 86400000)
+    if (before === after) return new Date(wall - before)
+    const c1 = wall - before
+    const formatsAsWallTime = (instant: number) => {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map(({ type, value }) => [type, Number(value)]))
+      return parts.year === year && parts.month === month && parts.day === day && parts.hour === hour && parts.minute === minute
+    }
+    if (formatsAsWallTime(c1)) return new Date(c1)
+    const c2 = wall - after
+    if (formatsAsWallTime(c2)) return new Date(c2)
+    return new Date(c1)
+  }
+
+  for (let offset = 0; offset < 400; offset++) {
+    const day = new Date(today + offset * 86400000)
+    const year = day.getUTCFullYear()
+    const month = day.getUTCMonth() + 1
+    const date = day.getUTCDate()
+    const weekday = (day.getUTCDay() + 6) % 7 + 1
+    const matches = s.freq === "daily"
+      || s.freq === "weekdays" && weekday <= 5
+      || s.freq === "weekly" && s.days.includes(weekday)
+      || s.freq === "monthly" && date === s.date && s.date <= new Date(Date.UTC(year, month, 0)).getUTCDate()
+    if (!matches) continue
+    const next = toInstant(year, month, date)
+    if (next.getTime() > now.getTime()) return next
+  }
+  return null
+}
+
+const SLACK_ADDRESS = /`?slack:(T[A-Z0-9]+):([A-Z][A-Z0-9]+)`?(?:\s*\((#[^)\s]+)\))?/g
+
+export function readableGoal(text: string, slackUserName?: (id: string) => string | undefined): string {
+  const channelNames = new Map<string, string>()
+  for (const [, , id, name] of text.matchAll(SLACK_ADDRESS)) {
+    if (/^[CGD]/.test(id) && name) channelNames.set(id, name)
+  }
+  return text.replace(SLACK_ADDRESS, (address, team: string, id: string, name?: string) => {
+    if (/^[CGD]/.test(id)) {
+      const channel = name ?? channelNames.get(id)
+      return channel ? `Slack ${channel}` : tr("Slack 频道")
+    }
+    if (/^[UW]/.test(id)) return slackUserName?.(`${team}:${id}`) ?? tr("Slack 成员")
+    return address.replace(/`/g, "")
+  })
 }
 
 // The fields a stored rule says, or null when they cannot say it exactly.
