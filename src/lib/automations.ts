@@ -126,8 +126,18 @@ export function nextRun(s: Schedule, tz: string, now = new Date()): Date | null 
   }
   const toInstant = (year: number, month: number, day: number) => {
     const wall = Date.UTC(year, month - 1, day, hour, minute)
-    const first = wall - offsetAt(wall)
-    return new Date(wall - offsetAt(first))
+    const before = offsetAt(wall - 86400000)
+    const after = offsetAt(wall + 86400000)
+    if (before === after) return new Date(wall - before)
+    const c1 = wall - before
+    const formatsAsWallTime = (instant: number) => {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map(({ type, value }) => [type, Number(value)]))
+      return parts.year === year && parts.month === month && parts.day === day && parts.hour === hour && parts.minute === minute
+    }
+    if (formatsAsWallTime(c1)) return new Date(c1)
+    const c2 = wall - after
+    if (formatsAsWallTime(c2)) return new Date(c2)
+    return new Date(c1)
   }
 
   for (let offset = 0; offset < 400; offset++) {

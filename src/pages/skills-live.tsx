@@ -130,7 +130,7 @@ function LiveSkillList() {
   type Row = SkillRow & { section: Section }
   const inSection = (rows: SkillRow[] | undefined, section: Section): Row[] => (rows ?? []).map((s) => ({ ...s, section }))
   const allRows = [...inSection(data?.team, "team"), ...inSection(data?.mine, "mine"), ...inSection(data?.others, "others")]
-  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${s.section === "others" ? s.owner : ""}`, byName((s: Row) => s.title || s.name))
+  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${s.section === "others" ? `${s.owner} ${personName(s.owner)}` : ""}`, byName((s: Row) => s.title || s.name))
   const sectionRows = (section: Section) => tools.rows.filter((s) => s.section === section)
   const [expanded, setExpanded] = React.useState({ team: false, mine: false, others: false })
   const toggle = useMutation({

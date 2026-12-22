@@ -56,6 +56,9 @@ test("nextRun finds the next matching wall-clock time in its time zone", () => {
   assert.equal(lib.nextRun(schedule("daily"), tz, new Date("2026-12-25T02:00:00Z")).toISOString(), "2026-12-26T01:00:00.000Z")
   assert.equal(lib.nextRun(schedule("monthly", "09:00", { date: 31 }), tz, new Date("2027-02-01T00:00:00Z")).toISOString(), "2027-03-31T01:00:00.000Z")
   assert.equal(lib.nextRun(schedule("daily"), "America/Los_Angeles", new Date("2027-03-13T18:00:00Z")).toISOString(), "2027-03-14T16:00:00.000Z")
+  assert.equal(lib.nextRun(schedule("daily", "02:30"), "America/Los_Angeles", new Date("2027-03-14T08:00:00Z")).toISOString(), "2027-03-14T10:30:00.000Z")
+  assert.equal(lib.nextRun(schedule("daily", "02:30"), "America/Los_Angeles", new Date("2027-03-14T09:45:00Z")).toISOString(), "2027-03-14T10:30:00.000Z")
+  assert.equal(lib.nextRun(schedule("daily", "01:30"), "America/Los_Angeles", new Date("2027-11-07T07:00:00Z")).toISOString(), "2027-11-07T08:30:00.000Z")
   assert.equal(lib.nextRun(schedule("weekly"), tz, new Date("2026-12-25T02:00:00Z")), null)
 })
 

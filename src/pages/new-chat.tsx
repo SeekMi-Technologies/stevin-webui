@@ -64,17 +64,21 @@ function RecentActivitiesPreview({
     if (!live) return demoItems
     return (query.data?.tasks ?? []).map(toTask)
   }, [demoItems, live, query.data?.tasks])
+  const pageHasMore = live && query.data?.next_cursor != null
   // The same fold as the Activity page: consecutive finished runs of one automation are one row.
   const runs = React.useMemo(() => {
     const counts = new Map<Task["id"], number>()
+    const lowerBounds = new Set<Task["id"]>()
     const heads: Task[] = []
-    for (const t of all) {
+    for (const [index, t] of all.entries()) {
       const head = heads[heads.length - 1]
-      if (head && t.automation && t.status === "done" && head.status === "done" && head.automation === t.automation) counts.set(head.id, (counts.get(head.id) ?? 1) + 1)
-      else heads.push(t)
+      if (head && t.automation && t.status === "done" && head.status === "done" && head.automation === t.automation) {
+        counts.set(head.id, (counts.get(head.id) ?? 1) + 1)
+        if (pageHasMore && index === all.length - 1) lowerBounds.add(head.id)
+      } else heads.push(t)
     }
-    return { items: heads.slice(0, RECENT_ACTIVITY_LIMIT), counts }
-  }, [all])
+    return { items: heads.slice(0, RECENT_ACTIVITY_LIMIT), counts, lowerBounds }
+  }, [all, pageHasMore])
   const items = runs.items
 
   const openIndex = openKey ? items.findIndex((t) => String(t.id) === openKey) : -1
@@ -127,6 +131,7 @@ function RecentActivitiesPreview({
               {items.map((t) => {
                 const Icon = SOURCE_ICON[t.source] ?? MessageCircle
                 const highlightStatus = t.status === "review" || t.status === "failed" || t.status === "running"
+                const runCount = runs.counts.get(t.id) ?? 1
                 return (
                   <button
                     key={t.id}
@@ -152,9 +157,9 @@ function RecentActivitiesPreview({
                           <span>·</span>
                         </>
                       )}
-                      {(runs.counts.get(t.id) ?? 1) > 1 && (
+                      {runCount > 1 && (
                         <>
-                          <span>{tr("连续 {0} 次运行", [runs.counts.get(t.id)!])}</span>
+                          <span>{tr("连续 {0} 次运行", [`${runCount}${runs.lowerBounds.has(t.id) ? "+" : ""}`])}</span>
                           <span>·</span>
                         </>
                       )}
