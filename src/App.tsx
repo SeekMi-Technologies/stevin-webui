@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -24,6 +24,8 @@ import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInst
 import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
 import { typingTarget } from "@/lib/shortcuts"
+import { isPaletteShortcut } from "@/lib/command-search"
+import { Kbd } from "@/components/ui/kbd"
 import { LoginPage } from "@/pages/auth"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
@@ -56,6 +58,12 @@ const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) =>
 const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage))
 const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
 
+// ⌘K's palette is a chunk of its own, read on the first open (or when the pointer reaches 搜索).
+const loadCommandMenu = () => import("@/components/command-menu")
+const CommandMenu = lazy(loadCommandMenu)
+const openSearch = () => window.dispatchEvent(new CustomEvent("hl:search"))
+const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"
+
 const TEAM_LABEL = tr("团队")
 const TEAM_TABS = [
   { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
@@ -87,6 +95,8 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
+// The palette's pages: every page but 新建对话, which it lists as an action.
+const PALETTE_PAGES = ALL.filter(({ id }) => id !== "new").map(({ id, label, icon }) => ({ id, label, icon }))
 // The sidebar groups 插件 / 技能 / MCP under 插件 (Plugins) and 成员 / 权限 under 团队.
 // The sidebar's icons: plain outlines, a little larger and lighter than the 16px ones elsewhere.
 // Collapsed to icons, the 32px button keeps them centred.
@@ -309,6 +319,12 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           <SidebarGroup className="px-2 pt-1">
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
+                {/* The one search: opens the ⌘K palette. */}
+                <SidebarMenuItem>
+                  <SidebarMenuButton tooltip={tr("搜索")} onClick={openSearch} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+                    <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{MOD_KEY}K</Kbd>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
                 {sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
@@ -482,6 +498,24 @@ export default function App() {
     return () => vp.removeEventListener("scroll", on)
   }, [route, scroller])
   useShortcuts()
+  // The palette: ⌘K / Ctrl+K toggles it, the sidebar's 搜索 opens it. Its chunk loads on the
+  // first open and stays mounted after, so closing animates and reopening is instant.
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [cmdLoaded, setCmdLoaded] = useState(false)
+  const cmdIsOpen = useRef(false)
+  useEffect(() => { cmdIsOpen.current = cmdOpen }, [cmdOpen])
+  useEffect(() => {
+    const show = (open: boolean) => { if (open) setCmdLoaded(true); setCmdOpen(open) }
+    const on = (e: KeyboardEvent) => {
+      if (!isPaletteShortcut(e, typingTarget(e.target), cmdIsOpen.current)) return
+      e.preventDefault()
+      show(!cmdIsOpen.current)
+    }
+    const search = () => show(true)
+    window.addEventListener("keydown", on)
+    window.addEventListener("hl:search", search)
+    return () => { window.removeEventListener("keydown", on); window.removeEventListener("hl:search", search) }
+  }, [])
   const hasDetailHead = useHasDetailHead()
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
@@ -636,6 +670,7 @@ export default function App() {
         </SidebarInset>
       </SidebarProvider>
       <SettingsDialog section={section} />
+      {cmdLoaded && <Suspense fallback={null}><CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} pages={PALETTE_PAGES} /></Suspense>}
       <Toaster position="bottom-right" />
     </TooltipProvider>
     </SessionGate>
