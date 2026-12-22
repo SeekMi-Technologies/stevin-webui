@@ -47,11 +47,12 @@ const LANGUAGES: Record<string, string> = { zho: "中文", cmn: "中文", zh: "�
 const languageName = (code: string) => { const k = code.toLowerCase().split(/[-_]/)[0]; return LANGUAGES[k] ? tr(LANGUAGES[k]) : code }
 const speakerName = (who: string) => { const m = /^speaker[_ ]?(\d+)$/i.exec(who); return m ? tr("说话人 {0}", [Number(m[1]) + 1]) : who }
 
-// Core streams the file from its own address; the demo has none, so its file is in the record.
+// Core streams the file from its own address; the demo has none, so its file is in the
+// record: a note in place of an image or a workbook, named .txt so it opens.
 async function download(id: string) {
   if (isLiveAuth) { window.location.assign(`/api/artifacts/${encodeURIComponent(id)}/download`); return }
   const a = await api<Artifact>(`/api/artifacts/${encodeURIComponent(id)}`)
-  Object.assign(document.createElement("a"), { href: a.download, download: a.filename }).click()
+  Object.assign(document.createElement("a"), { href: a.download, download: a.body ? a.filename : `${a.filename}.txt` }).click()
 }
 
 export function LiveLibraryPage({ sub }: { sub?: string }) {
