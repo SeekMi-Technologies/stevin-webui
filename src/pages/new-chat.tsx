@@ -20,7 +20,7 @@ import { ORIGIN_LABEL, toTask, type CoreTaskRow, type TaskPage } from "@/lib/tas
 import { tasksPollInterval } from "@/lib/polling"
 import { brief, dayTime } from "@/lib/time"
 import { toast } from "@/lib/toast"
-import { cn } from "@/lib/utils"
+import { cn, TAP_TARGET } from "@/lib/utils"
 import { useSession } from "@/session"
 
 const RECENT_ACTIVITY_LIMIT = 8
@@ -102,7 +102,7 @@ function RecentActivitiesPreview({
           <CollapsibleTrigger asChild>
             <button
               type="button"
-              className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+              className={cn("-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
             >
               <ChevronDown className={cn("size-3.5 transition-transform", !expanded && "-rotate-90")} />
               <span>{tr("最近活动")}</span>
@@ -110,7 +110,7 @@ function RecentActivitiesPreview({
           </CollapsibleTrigger>
           <a
             href={pathOf("activity")}
-            className="rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+            className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
           >
             {tr("查看全部")}
           </a>

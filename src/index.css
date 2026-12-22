@@ -362,11 +362,6 @@
 [data-sonner-toast] [data-close-button] svg { width: 16px; height: 16px; }
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] [data-close-button]:hover { background: var(--muted) !important; color: var(--foreground) !important; }
 
-@media (pointer: coarse) {
-  [data-slot="button"]:is([data-size^="icon"], [data-size="xs"], [data-size="sm"]):not(.absolute):not(.fixed):not(.overflow-hidden) { position: relative; }
-  [data-slot="button"]:is([data-size^="icon"], [data-size="xs"], [data-size="sm"]):not(.absolute):not(.fixed):not(.overflow-hidden)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 40px) / 2)); }
-}
-
 /* Nested modals: keep the outer viewport scrim untouched and dim only the parent dialog itself. */
 :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) ~ :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) {
   background-color: transparent;

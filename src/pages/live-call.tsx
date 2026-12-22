@@ -85,7 +85,7 @@ import { toast } from "@/lib/toast"
 export type CallRow = { call_sid: string; started_at: string; duration_s: number | null; end_reason: string; turns: number | null; first_words: string }
 type CallItem = { at: string; who: "you" | "stevin" | "job"; text?: string; job?: { id: string; title: string; state: string; result: string; request?: string } }
 type CallDetail = { call_sid: string; items: CallItem[]; duration_s: number | null; end_reason: string; turns: number | null }
-import { brand, cn } from "@/lib/utils"
+import { brand, cn, TAP_TARGET } from "@/lib/utils"
 
 export type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
 
@@ -762,7 +762,7 @@ function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: Call
         <CollapsibleTrigger asChild>
           <button
             type="button"
-            className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+            className={cn("-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
           >
             <ChevronDown className={cn("size-3.5 transition-transform", !expanded && "-rotate-90")} />
             <span>{tr("最近通话")}</span>
@@ -771,7 +771,7 @@ function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: Call
         <button
           type="button"
           onClick={onViewAll}
-          className="rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+          className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
         >
           {tr("查看全部")}
         </button>

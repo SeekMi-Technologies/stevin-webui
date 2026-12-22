@@ -117,7 +117,8 @@ export function humanizeModelId(value: string, defaultLabel = "跟随默认"): s
   if (brands[brand.toLowerCase()]) {
     return [brands[brand.toLowerCase()], ...parts.map((part) => {
       const lower = part.toLowerCase()
-      if (lower === "v4") return "V4"
+      if (/^v\d+$/i.test(part)) return part.toUpperCase()
+      if (/^\d+b$/i.test(part)) return `${part.slice(0, -1)}B`
       if (/^[a-z]+$/.test(lower)) return lower[0].toUpperCase() + lower.slice(1)
       return part
     })].join(" ")
