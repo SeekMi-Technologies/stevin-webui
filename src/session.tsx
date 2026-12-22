@@ -5,7 +5,7 @@ import { ME } from "@/demo"
 import { openSettings } from "@/lib/settings-route"
 import { api, type Me } from "@/lib/api"
 import { ErrorPage } from "@/pages/status"
-import { isLiveAuth, isSigningOut, logoutGeneration, onLogoutGenerationChange } from "@/lib/auth-api"
+import { isLiveAuth, isSigningOut, logoutGeneration, onLogoutFailed, onLogoutGenerationChange } from "@/lib/auth-api"
 import { clearCachedMe, readCachedMe, writeCachedMeIfFresh } from "@/lib/me-cache"
 import { clearCachedSidebarSessions } from "@/lib/sessions-cache"
 
@@ -79,6 +79,7 @@ function LiveSession({ children }: { children: React.ReactNode }) {
       setGeneration(logoutGeneration())
     })
   }, [])
+  React.useEffect(() => onLogoutFailed(() => { void queryClient.invalidateQueries({ queryKey: ["me"] }) }), [])
 
   const { data, error } = useQuery({
     queryKey: ["me", generation],

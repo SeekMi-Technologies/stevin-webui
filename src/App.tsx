@@ -220,7 +220,7 @@ const MENU_ROW = "h-7 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
 // sidebar entry, so the list is usually there by the click.
 const LISTS: Record<string, Parameters<typeof warm>[0][]> = isLiveAuth ? {
   live: [liveCallsQuery, liveConfigQuery],
-  customize: [integrationsListQuery, skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
+  customize: [integrationsListQuery(lang), skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
   automations: [automationsListQuery],
   library: [libraryListQuery],
 } : {}
@@ -512,6 +512,9 @@ function PreloadPages() {
 export default function App() {
   const pathRoute = usePathRoute()
   const section = settingsSection(pathRoute)
+  // Loaded on first open, then kept mounted: the demo's saved settings live in it.
+  const [settingsOpened, setSettingsOpened] = useState(false)
+  if (section && !settingsOpened) setSettingsOpened(true)
   const route = section ? settingsBackground() : pathRoute
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
@@ -686,7 +689,7 @@ export default function App() {
           )}
         </SidebarInset>
       </SidebarProvider>
-      {section && <Suspense fallback={null}><SettingsDialog section={section} /></Suspense>}
+      {settingsOpened && <Suspense fallback={null}><SettingsDialog section={section} /></Suspense>}
       <Toaster position="bottom-right" />
     </TooltipProvider>
     </SessionGate>

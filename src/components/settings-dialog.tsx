@@ -650,7 +650,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
   const { me, can } = useSession()
   const session = React.useContext(EditContext)!
   const queries = useQueryClient()
-  const integrationsQuery = useQuery({ ...integrationsListQuery, enabled: id === "identities" })
+  const integrationsQuery = useQuery({ ...integrationsListQuery(lang), enabled: id === "identities" })
   const credentials = useMutation({
     mutationFn: (body: { email?: string; password?: string }) => api("/api/account/credentials", { method: "POST", body }),
     onSuccess: (_, body) => {

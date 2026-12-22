@@ -52,9 +52,8 @@ export function SessionBanner({ p, onNewLink, busy = false, section = tr("连接
   )
 }
 
-export function ConnectBlock({ p, blockedProviders, canConnect, write, permissionReason, busy, onConnect }: {
+export function ConnectBlock({ p, canConnect, write, permissionReason, busy, onConnect }: {
   p: Provider
-  blockedProviders?: Provider[]
   canConnect: boolean
   write: boolean
   permissionReason: string
@@ -64,7 +63,7 @@ export function ConnectBlock({ p, blockedProviders, canConnect, write, permissio
   const [values, setValues] = React.useState<Record<string, string>>(() => ({ ...(p.form_defaults ?? {}) }))
   const [missing, setMissing] = React.useState(false)
   const pending = p.session?.state === "pending" || p.session?.state === "starting" || p.session?.state === "committing"
-  const blockedReason = blockedReasonFor(p, blockedProviders)
+  const blockedReason = blockedReasonFor(p)
   const showConnectContent = canConnect && (p.form?.length || p.link_mode === "copy")
   const showBlockedReason = !!p.blocked_by && write
   const showPermission = !write

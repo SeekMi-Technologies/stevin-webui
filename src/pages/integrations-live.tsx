@@ -19,11 +19,11 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { cn, TEXT_LINK } from "@/lib/utils"
-import { tr } from "@/i18n"
+import { lang, tr } from "@/i18n"
 import { navigate, urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { usePersonName } from "@/lib/people"
-import { integrationsListQuery } from "@/lib/customize-queries"
+import { integrationQuery, integrationsListQuery } from "@/lib/customize-queries"
 import { integrationPollInterval } from "@/lib/polling"
 import { authorizationOf, canManageConnection, connectRedirect, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
 import { mcpState } from "@/lib/mcps"
@@ -31,7 +31,7 @@ import { useSession, warm } from "@/session"
 import { LoadError, SectionedListSkeleton } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 import { PluginDescription } from "@/components/plugin-description"
-import { blockedProviderTitle, blockedReasonFor, BUILTIN_ICON, BUILTIN_SHORT, fieldOf, INFO_LABEL, INFO_VALUE, kindOf, LIST_SEPARATOR, localized, logoFallback, SHORT } from "@/components/integration-shared"
+import { blockedReasonFor, BUILTIN_ICON, BUILTIN_SHORT, fieldOf, INFO_LABEL, INFO_VALUE, kindOf, LIST_SEPARATOR, logoFallback, logoSrc, SHORT } from "@/components/integration-shared"
 import { DefaultRepo, Grants, SettingsForm, Tools, type ToolSurface } from "@/components/integration-settings"
 import { ConnectBlock, PluginConnectionInfo, PublishBanner, SessionBanner, SsoBanner } from "@/components/integration-connect"
 
@@ -96,7 +96,7 @@ export const label = (zh: string) => tr(zh)
 const yours = (p: Provider) => p.connected || (p.id === "slack" && p.status === "installed") || (!!p.session && p.session.state !== "done")
 
 function Logo({ p, size }: { p: Provider; size?: "default" | "lg" }) {
-  return <LogoTile size={size}><LogoImg src={p.logo} size={size} fallback={logoFallback(p)} /></LogoTile>
+  return <LogoTile size={size}><LogoImg src={logoSrc(p)} size={size} fallback={logoFallback(p)} /></LogoTile>
 }
 
 function useConnect() {
@@ -125,19 +125,17 @@ export function LiveIntegrationsPage({ sub }: { sub?: string }) {
   return <LiveIntegrationList />
 }
 
-// One plugin, as its page reads it and as a row under the pointer asks for it ahead.
-const integrationQuery = (id: string) => ({ queryKey: ["integrations", "one", id], queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}`) })
 
 function LiveIntegrationList() {
   const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
   const list = useQuery({
-    ...integrationsListQuery,
+    ...integrationsListQuery(lang),
     refetchOnWindowFocus: true,
     refetchInterval: (q) => q.state.error && !q.state.data ? false : integrationPollInterval(q.state.data?.integrations ?? []),
   })
   const connect = useConnect()
-  const items = (list.data?.integrations ?? []).map(localized)
+  const items = list.data?.integrations ?? []
   const tools = useListTools(items, (p) => `${p.title} ${p.description} ${p.info?.account ?? ""} ${p.info?.workspace ?? ""}`, byName((p: Provider) => p.title))
   const connected = tools.rows.filter(yours)
   const available = tools.rows.filter((p) => !yours(p))
@@ -171,7 +169,7 @@ function LiveIntegrationList() {
                 : (p.id === "slack" && p.reauthorize ? tr("Slack 授权需要更新") : undefined) || p.sso?.error || p.publish?.error
               const meta = [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
               return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} {...stated(s, meta, issue)}
-                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
+                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id, lang))}
                 menu={<RowMenu items={[{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} />} />
             })}
           </ListSection>}
@@ -181,18 +179,17 @@ function LiveIntegrationList() {
               const canAdd = p.connectable && canManageConnection(p, can, me.user.role)
               const installApp = usesAppInstall(p)
               const actionLabel = installApp ? tr("连接 {0} App", [p.title]) : tr("连接 {0}", [p.title])
-              const blockedTitle = p.blocked_by ? blockedProviderTitle(p.blocked_by, items) : ""
-              const disabledReason = p.blocked_by ? blockedReasonFor(p, items) : undefined
+              const disabledReason = p.blocked_by ? blockedReasonFor(p) : undefined
               const cardMeta = [
                 BUILTIN_SHORT[p.id] ? tr("内置") : (p.id !== "slack" && SHORT[p.id]) ? "" : metaOf(p),
-                blockedTitle ? tr("与{0}互斥", [blockedTitle]) : "",
+                p.blocked_by ? tr("与{0}互斥", [p.blocked_by]) : "",
               ].filter(Boolean).join(" · ") || undefined
               return <ItemCard key={p.id}
                 media={<span className={cn(p.blocked_by && "opacity-60")}><Logo p={p} /></span>}
                 title={p.title}
                 desc={BUILTIN_SHORT[p.id] ? tr(BUILTIN_SHORT[p.id]) : SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
                 meta={cardMeta}
-                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id))}
+                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id, lang))}
                 action={canAdd ? { label: actionLabel, pending: installApp && connect.isPending && connect.variables.provider.id === p.id,
                   onClick: p.blocked_by ? () => {} : installApp
                     ? () => connect.mutate({ provider: p, restart: p.session?.state === "pending" })
@@ -212,11 +209,10 @@ function LiveIntegration({ id }: { id: string }) {
   const queries = useQueryClient()
   const [slackResult, setSlackResult] = useUrlState("slack_install", "")
   const query = useQuery({
-    ...integrationQuery(id),
+    ...integrationQuery(id, lang),
     refetchOnWindowFocus: true,
     refetchInterval: (q) => q.state.error && !q.state.data ? false : integrationPollInterval([q.state.data]),
   })
-  const blockerList = useQuery({ ...integrationsListQuery, enabled: !!query.data?.blocked_by, staleTime: 60_000 })
   const write = canManageConnection({ id, private_connect: query.data?.private_connect }, can, me.user.role)
   const connect = useConnect()
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
@@ -235,7 +231,7 @@ function LiveIntegration({ id }: { id: string }) {
   const hasTools = !!query.data?.connected && canReadTools
   // Core's page probes the live granted scopes once on load; the poll then reads what it stored.
   const probed = React.useRef(false)
-  const p = query.data && localized(query.data)
+  const p = query.data
   React.useEffect(() => {
     if (!p || probed.current || !write || !p.connected || p.permissions === null) return
     probed.current = true
@@ -259,7 +255,7 @@ function LiveIntegration({ id }: { id: string }) {
   const uninstallRequired = !!slackNotice?.uninstall
   const canConnect = write && p.connectable && !p.blocked_by && !uninstallRequired
   const pending = p.session?.state === "pending" || p.session?.state === "starting" || p.session?.state === "committing"
-  const blockedReason = blockedReasonFor(p, blockerList.data?.integrations)
+  const blockedReason = blockedReasonFor(p)
   const connectionPermissionReason = p.private_connect === true
     ? tr("需要插件管理和安装权限。")
     : slack
@@ -332,7 +328,7 @@ function LiveIntegration({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-8">
       <DetailHead
-        media={<LogoImg src={p.logo} size="lg" fallback={logoFallback(p)} />}
+        media={<LogoImg src={logoSrc(p)} size="lg" fallback={logoFallback(p)} />}
         title={p.title}
         // Who it is from, then its kind, under the name. Every
         // plugin ships with Stevin; what a workspace adds itself is an MCP.
@@ -437,7 +433,7 @@ function LiveIntegration({ id }: { id: string }) {
         {!slack && <SessionBanner p={p} busy={connect.isPending} onNewLink={write ? () => {
           connect.mutate({ provider: p, restart: true })
         } : undefined} />}
-        {!p.connected && !slack && <ConnectBlock p={p} blockedProviders={blockerList.data?.integrations} canConnect={canConnect} write={write} permissionReason={connectionPermissionReason} busy={connect.isPending} onConnect={(body) => {
+        {!p.connected && !slack && <ConnectBlock p={p} canConnect={canConnect} write={write} permissionReason={connectionPermissionReason} busy={connect.isPending} onConnect={(body) => {
           connect.mutate({ provider: p, body })
         }} />}
         {slack && p.connected && (p.reauthorize || p.running) && (
