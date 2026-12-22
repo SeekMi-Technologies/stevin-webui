@@ -18,6 +18,7 @@ import { StevinWordmark } from "@/components/brand"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, returnPath, routeOf, urlOf } from "@/lib/router"
+import { byModel, daily, tasks } from "@/demo"
 import { isLiveAuth } from "@/lib/auth-api"
 import { planLabel, useUsage } from "@/lib/billing"
 import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
@@ -49,16 +50,16 @@ const LoginPage = lazyPage(() => import("@/pages/auth").then((m) => m.LoginPage)
 const SettingsDialog = lazyPage(() => import("@/components/settings-dialog").then((m) => m.SettingsDialog))
 const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage), { preload: "idle" })
 const AuditLogPage = lazyPage(() => import("@/pages/audit-log").then((m) => m.AuditLogPage))
-const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
-const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) => m.IntegrationsPage))
-const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
+const AutomationsPage = lazyPage(() => import("@/pages/automations-live").then((m) => m.LiveAutomationsPage))
+const IntegrationsPage = lazyPage(() => import("@/pages/integrations-live").then((m) => m.LiveIntegrationsPage))
+const LibraryPage = lazyPage(() => import("@/pages/library-live").then((m) => m.LiveLibraryPage))
 const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
-const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
+const McpsPage = lazyPage(() => import("@/pages/mcps-live").then((m) => m.LiveMcpsPage))
 const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage), { preload: "idle" })
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
 const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage), { preload: "idle" })
-const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
+const SkillsPage = lazyPage(() => import("@/pages/skills-live").then((m) => m.LiveSkillsPage))
 
 const TEAM_LABEL = tr("团队")
 const TEAM_TABS = [
@@ -106,35 +107,20 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
     return [item]
   })
 
-type DemoData = typeof import("@/data")
-let demoDataCache: DemoData | null = null
-let demoDataPromise: Promise<DemoData> | null = null
-function useDemoData(): DemoData | null {
-  const [data, setData] = useState<DemoData | null>(() => demoDataCache)
-  useEffect(() => {
-    if (isLiveAuth || data) return
-    demoDataPromise ??= import("@/data").then((m) => { demoDataCache = m; return m })
-    let alive = true
-    void demoDataPromise.then((m) => { if (alive) setData(m) })
-    return () => { alive = false }
-  }, [data])
-  return isLiveAuth ? null : data
-}
-
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
-const DETAIL_TITLE: Record<string, (id: string, demo: DemoData | null) => string | undefined> = {
-  activity: (id, demo) => demo?.tasks.find((task) => String(task.id) === id)?.title,
-  automations: (id, demo) => (id === "new" ? tr("新建自动化") : demo?.automations.find((a) => String(a.id) === id)?.name),
-  library: (id, demo) => demo?.library.find((l) => String(l.id) === id)?.name,
+const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
+  activity: (id) => tasks.find((task) => String(task.id) === id)?.title,
+  automations: (id) => (id === "new" ? tr("新建自动化") : undefined),
+  library: () => undefined,
   sessions: (id) => {
     let decoded = id
     try { decoded = decodeURIComponent(id) } catch { /* keep raw */ }
     return (!isLiveAuth ? demoSessionSummary(decoded)?.title : undefined) || (isLiveAuth ? tr("对话|页面") : undefined)
   },
   live: () => (isLiveAuth ? tr("实时对话") : undefined),
-  integrations: (id, demo) => demo?.integrations.find((i) => i.id === id)?.name,
-  mcps: (id, demo) => demo ? [...demo.mcpInstalled, ...demo.mcpCatalog].find((m) => m.id === id)?.name : undefined,
-  skills: (id, demo) => (id === "new" ? tr("新建技能") : demo?.skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
+  integrations: () => undefined,
+  mcps: () => undefined,
+  skills: (id) => (id === "new" ? tr("新建技能") : (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
 }
 
 // The status pages (404, no network, failed).
@@ -285,13 +271,12 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   const toggleLabel = isMobile || open ? tr("收起侧栏") : tr("展开侧栏")
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
-  const demo = useDemoData()
-  const used = demo ? demo.byModel.reduce((n, model) => n + model.credits, 0) : 0
+  const used = byModel.reduce((n, model) => n + model.credits, 0)
   const quotaPercent = live ? Math.round(usage.data?.percent ?? 0) : Math.round((used / 10000) * 10) * 10
   const [now] = useState(() => Date.now())
   const daysRemaining = live
     ? Math.max(0, Math.ceil(((usage.data ? new Date(`${usage.data.period_end.slice(0, 10)}T00:00:00`).getTime() : now) - now) / 86_400_000))
-    : Math.max(0, 31 - (demo?.daily.length ?? 0))
+    : Math.max(0, 31 - daily.length)
   const showQuota = !live || !!usage.data
   const planName = usage.data?.plan_name ?? me.plan_name
   const planKey = (planName ?? "").trim().toLowerCase()
@@ -574,7 +559,6 @@ export default function App() {
     }
     document.title = `${label} - Stevin`
   }, [base, sub, online, section, teamTab])
-  const demo = useDemoData()
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><Suspense fallback={null}><LoginPage /></Suspense><Toaster position="bottom-right" /></>
   // An address that is no page, no network, a page that failed (#offline, #error show the
@@ -583,9 +567,10 @@ export default function App() {
   const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
-  // The demo knows its records' names; live, a page reads its own record (and says when it is
-  // missing), so any id on a page that has records passes through under the page's name.
-  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub, demo) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
+  // The page reads its own record (and says when it is missing), so any id on a page that has
+  // records passes through under the page's name. The demo's activity knows its tasks' titles.
+  const own = isLiveAuth || !["activity", "sessions", "live"].includes(cur.id)
+  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (own && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
   const isSessionDetail = (cur.id === "sessions" || cur.id === "live") && !!detail
   const isLiveFullHeight = cur.id === "live" && isLiveAuth && !detail
   const isNewChat = cur.id === "new" && !status

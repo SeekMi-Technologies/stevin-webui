@@ -8,7 +8,6 @@ import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCircle, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
@@ -21,7 +20,6 @@ import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -31,7 +29,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { DAY_LABEL, type Freq, type Schedule } from "@/data"
+import { DAY_LABEL, type Freq, type Schedule } from "@/lib/domain-labels"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
@@ -41,6 +39,7 @@ import { triggerText, triggersSummary, recurrenceText } from "@/lib/trigger-copy
 import { useSlackUserName } from "@/lib/people"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
+import { lazyPage } from "@/lib/lazy-page"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
@@ -705,11 +704,7 @@ const OUTCOME: Record<string, { tone: "ok" | "info" | "warn" | "bad" | "idle" | 
   rejected: { tone: "warn", label: tr("已拒收") },
 }
 
-const runsConfig = {
-  ok: { label: tr("完成|结果"), color: "var(--chart-2)" },
-  failed: { label: tr("失败"), color: "var(--destructive)" },
-  skipped: { label: tr("跳过|结果"), color: "var(--chart-3)" },
-} satisfies ChartConfig
+const RunsChart = lazyPage(() => import("@/components/runs-chart").then((m) => m.RunsChart))
 // A run's summary on one line: Markdown's marks off, a link down to its words.
 const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/^\s*(#{1,6}|[-*>])\s+/gm, "").replace(/\s+/g, " ").trim()
 
@@ -853,18 +848,7 @@ function LiveAutomation({ id }: { id: string }) {
           action={detailRuns.length > 0 ? <Button variant="ghost" size="sm" className="-mr-2 text-muted-foreground" onClick={() => setTab("runs")}>{tr("运行记录")}<ChevronRight data-icon="inline-end" /></Button> : undefined}>
           <Panel className="py-4">
             {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p> : !events.data ? <Skeleton className="h-36 w-full" /> : (
-              <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
-                <BarChart data={days} margin={{ left: -8, right: 4 }}>
-                  <CartesianGrid vertical={false} />
-                  <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-                  <YAxis domain={[0, (dataMax: number) => Math.max(2, dataMax)]} allowDecimals={false} tickLine={false} axisLine={false} width={40} />
-                  <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-                  <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" maxBarSize={18} />
-                  <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" maxBarSize={18} />
-                  <Bar dataKey="skipped" stackId="r" fill="var(--color-skipped)" radius={[2, 2, 0, 0]} maxBarSize={18} />
-                  <ChartLegend itemSorter={null} content={<ChartLegendContent />} />
-                </BarChart>
-              </ChartContainer>
+              <React.Suspense fallback={<Skeleton className="h-36 w-full" />}><RunsChart days={days} /></React.Suspense>
             )}
           </Panel>
         </Section>

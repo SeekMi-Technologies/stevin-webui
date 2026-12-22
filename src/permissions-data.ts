@@ -2,7 +2,7 @@
 import schema from '@/permissions-schema.json'
 import { lang, tr } from '@/i18n'
 import { brand } from '@/lib/utils'
-import type { Role } from '@/data'
+import type { Role } from '@/lib/domain-labels'
 
 // Core also has ladders of its own (autonomy: ask … auto), so a value is any string.
 export type PermissionValue = 'allow' | 'deny' | 'none' | 'own' | 'all' | (string & {})

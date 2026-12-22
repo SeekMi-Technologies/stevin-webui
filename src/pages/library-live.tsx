@@ -16,6 +16,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
+import type { Artifact, Listed } from "@/lib/library"
 import { libraryListQuery } from "@/lib/page-queries"
 import { warm } from "@/session"
 import { whenExact } from "@/lib/time"
@@ -23,19 +24,6 @@ import { When } from "@/components/when"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { ListSkeleton, LoadError } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
-
-export type Listed = {
-  id: string; kind: string; created: string | null; chars: number; person_id: string; person_name: string
-  title: string; duration_s: number; language: string; summary: string; published: boolean
-  filename: string; version: number; size_bytes: number
-}
-type Artifact = Omit<Listed, "person_name" | "filename" | "version" | "size_bytes"> & {
-  sections: { id: string; start_s: number; end_s: number; text: string }[]
-  body: string
-  filename?: string; mime?: string; version?: number; size_bytes?: number
-  versions?: { id: string; version: number; created: string | null }[]
-  download?: string
-}
 
 const isFile = (a: { kind: string }) => a.kind === "file"
 const clock = (s: number) => { const t = Math.round(s); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}` }

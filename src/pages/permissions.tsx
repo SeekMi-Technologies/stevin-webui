@@ -14,7 +14,8 @@ import { HelpTip } from "@/components/help-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
-import { people as demoPeople, ROLE_LABEL, ROLES, type Role } from "@/data"
+import { buildDemoAuditSeed, ME, people as demoPeople } from "@/demo"
+import { ROLE_LABEL, ROLES, type Role } from "@/lib/domain-labels"
 import type { PeopleView } from "@/lib/people"
 import { permissionGroups, PERMISSION_VALUE_LABEL as VALUE_LABEL, type PermissionRow as Row, type PermissionValue as Value } from "@/permissions-data"
 import { lang, tr } from "@/i18n"
@@ -25,7 +26,6 @@ import { whenExact } from "@/lib/time"
 import type { PermissionsView } from "@/lib/permissions"
 import { buildRequiresMap, resolvePermissionChange } from "@/lib/permission-deps"
 import { appendDemoAuditEntries } from "@/lib/audit-log"
-import { buildDemoAuditSeed } from "@/pages/audit-log"
 import { useSession } from "@/session"
 
 // The console's permission table, drawn as the lists are: no block around it, lines the page's
@@ -423,7 +423,7 @@ function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?:
       return {
         id: `demo-save-${ts}-${idx}`,
         category: "permission" as const,
-        who: tr("陈思远"),
+        who: ME.user.name ?? "",
         what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.r], c.row.label]),
         to: `${prevVal} → ${nextVal}`,
         at: whenExact(ts, ts),

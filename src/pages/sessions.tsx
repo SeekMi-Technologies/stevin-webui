@@ -666,7 +666,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
 
       const now = new Date().toISOString()
       const userSpeaker =
-        me.user.name || (lang === "en" ? "Siyuan Chen" : "陈思远")
+        me.user.name || me.user.email || tr("账号")
       if (!skipUserAppend) {
         const userMsg = appendDemoMessage(sessionId, {
           role: "user",
@@ -832,7 +832,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
         timersRef.current.push(tid)
       })
     },
-    [me.user.name, sessionId]
+    [me.user.name, me.user.email, sessionId]
   )
 
   const liveInitial = useQuery({
