@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { toast } from "@/lib/toast"
@@ -20,18 +21,15 @@ import { canonicalUrl, interceptLinks, navigate, pathOf, returnPath, routeOf, ur
 import { isLiveAuth } from "@/lib/auth-api"
 import { planLabel, useUsage } from "@/lib/billing"
 import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
-import { automations, byModel, daily, integrations, library, mcpCatalog, mcpInstalled, skills, tasks } from "@/data"
-import { SettingsDialog } from "@/components/settings-dialog"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
 import { typingTarget } from "@/lib/shortcuts"
-import { LoginPage } from "@/pages/auth"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
 import { integrationsListQuery, mcpsCatalogQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
 import { automationsListQuery, libraryListQuery, liveCallsQuery, liveConfigQuery } from "@/lib/page-queries"
 import { demoSessionSummary } from "@/lib/sessions"
 import { logout } from "@/lib/auth-api"
-import { ROLE_LABEL } from "@/data"
+import { ROLE_LABEL } from "@/lib/domain-labels"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
 import { CUSTOMIZE, CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
@@ -39,27 +37,34 @@ import { lang, setLang, tr, type Lang } from "@/i18n"
 
 import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
+import { shouldHandleMuteKey } from "@/lib/live-call-media"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
 import { ListSkeleton, intent } from "@/components/page-table"
 
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
-const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage))
+// Only high-frequency core pages opt into post-login idle warmup; heavier or infrequent pages
+// load on hover/focus intent or actual navigation.
+const LoginPage = lazyPage(() => import("@/pages/auth").then((m) => m.LoginPage))
+const SettingsDialog = lazyPage(() => import("@/components/settings-dialog").then((m) => m.SettingsDialog))
+const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage), { preload: "idle" })
+const AuditLogPage = lazyPage(() => import("@/pages/audit-log").then((m) => m.AuditLogPage))
 const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
 const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) => m.IntegrationsPage))
 const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
 const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
 const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
-const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage))
+const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage), { preload: "idle" })
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
-const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage))
+const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage), { preload: "idle" })
 const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
 
 const TEAM_LABEL = tr("团队")
 const TEAM_TABS = [
   { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
   { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
+  { id: "audit", label: tr("审计日志"), icon: History, page: AuditLogPage },
 ] as const
 
 const NAV = [
@@ -97,24 +102,39 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
   .flatMap((item): SidebarItem[] => {
     if (item.id === "integrations") return [{ id: "customize", label: EXPLORE_LABEL, icon: Plug }]
     if (item.id === "people") return [{ id: "team", label: TEAM_LABEL, icon: Users }]
-    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions" || item.id === "sessions" || item.id === "activity") return []
+    if (CUSTOMIZE_IDS.includes(item.id) || item.id === "permissions" || item.id === "audit" || item.id === "sessions" || item.id === "activity") return []
     return [item]
   })
 
+type DemoData = typeof import("@/data")
+let demoDataCache: DemoData | null = null
+let demoDataPromise: Promise<DemoData> | null = null
+function useDemoData(): DemoData | null {
+  const [data, setData] = useState<DemoData | null>(() => demoDataCache)
+  useEffect(() => {
+    if (isLiveAuth || data) return
+    demoDataPromise ??= import("@/data").then((m) => { demoDataCache = m; return m })
+    let alive = true
+    void demoDataPromise.then((m) => { if (alive) setData(m) })
+    return () => { alive = false }
+  }, [data])
+  return isLiveAuth ? null : data
+}
+
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
-const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
-  activity: (id) => tasks.find((task) => String(task.id) === id)?.title,
-  automations: (id) => (id === "new" ? tr("新建自动化") : automations.find((a) => String(a.id) === id)?.name),
-  library: (id) => library.find((l) => String(l.id) === id)?.name,
+const DETAIL_TITLE: Record<string, (id: string, demo: DemoData | null) => string | undefined> = {
+  activity: (id, demo) => demo?.tasks.find((task) => String(task.id) === id)?.title,
+  automations: (id, demo) => (id === "new" ? tr("新建自动化") : demo?.automations.find((a) => String(a.id) === id)?.name),
+  library: (id, demo) => demo?.library.find((l) => String(l.id) === id)?.name,
   sessions: (id) => {
     let decoded = id
     try { decoded = decodeURIComponent(id) } catch { /* keep raw */ }
-    return demoSessionSummary(decoded)?.title || (isLiveAuth ? tr("对话|页面") : undefined)
+    return (!isLiveAuth ? demoSessionSummary(decoded)?.title : undefined) || (isLiveAuth ? tr("对话|页面") : undefined)
   },
   live: () => (isLiveAuth ? tr("实时对话") : undefined),
-  integrations: (id) => integrations.find((i) => i.id === id)?.name,
-  mcps: (id) => [...mcpInstalled, ...mcpCatalog].find((m) => m.id === id)?.name,
-  skills: (id) => (id === "new" ? tr("新建技能") : skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
+  integrations: (id, demo) => demo?.integrations.find((i) => i.id === id)?.name,
+  mcps: (id, demo) => demo ? [...demo.mcpInstalled, ...demo.mcpCatalog].find((m) => m.id === id)?.name : undefined,
+  skills: (id, demo) => (id === "new" ? tr("新建技能") : demo?.skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
 }
 
 // The status pages (404, no network, failed).
@@ -144,8 +164,8 @@ function useShortcuts() {
         openSettings()
         return
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || typingTarget(e.target)) return
-      if (e.key === "m" || e.key === "M") window.dispatchEvent(new CustomEvent("hl:mute"))
+      if (typingTarget(e.target)) return
+      if (shouldHandleMuteKey(e)) window.dispatchEvent(new CustomEvent("hl:mute"))
     }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
@@ -217,6 +237,10 @@ const LISTS: Record<string, Parameters<typeof warm>[0][]> = isLiveAuth ? {
   automations: [automationsListQuery],
   library: [libraryListQuery],
 } : {}
+const PAGE_BY_ID = new Map(ALL.map((item) => [item.id, item.page]))
+const warmPage = (id: string) => {
+  void PAGE_BY_ID.get(id)?.preload()
+}
 const warmList = (id: string) => LISTS[id]?.forEach(warm)
 
 // The rail as this person may see it: core's /api/me nav decides (same gates as its routes).
@@ -251,7 +275,7 @@ export async function signOut() {
 function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId?: string }) {
   const { theme, setTheme } = useTheme()
   const sidebar = useSidebar_()
-  const { me } = useSession()
+  const { me, live, ready } = useSession()
   const displayName = me.user.name || me.user.email || tr("账号")
   // The organisation is core's (/api/me); without a name, the workspace's own address.
   const orgName = me.org_name || window.location.hostname.split(".")[0]
@@ -261,13 +285,13 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   const toggleLabel = isMobile || open ? tr("收起侧栏") : tr("展开侧栏")
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
-  const { live } = useSession()
-  const used = byModel.reduce((n, model) => n + model.credits, 0)
+  const demo = useDemoData()
+  const used = demo ? demo.byModel.reduce((n, model) => n + model.credits, 0) : 0
   const quotaPercent = live ? Math.round(usage.data?.percent ?? 0) : Math.round((used / 10000) * 10) * 10
   const [now] = useState(() => Date.now())
   const daysRemaining = live
     ? Math.max(0, Math.ceil(((usage.data ? new Date(`${usage.data.period_end.slice(0, 10)}T00:00:00`).getTime() : now) - now) / 86_400_000))
-    : Math.max(0, 31 - daily.length)
+    : Math.max(0, 31 - (demo?.daily.length ?? 0))
   const showQuota = !live || !!usage.data
   const planName = usage.data?.plan_name ?? me.plan_name
   const planKey = (planName ?? "").trim().toLowerCase()
@@ -309,7 +333,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           <SidebarGroup className="px-2 pt-1">
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {sidebar.map((i) => {
+                {ready ? sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
                     : i.id === "new" ? route === "new" || route === "activity"
@@ -317,33 +341,60 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
                   return (
                     <SidebarMenuItem key={i.id}>
                       <SidebarMenuButton asChild isActive={active} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
-                        <a href={pathOf(i.href ?? i.id)} {...intent(() => warmList(i.id))}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
+                        <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   )
-                })}
+                }) : Array.from({ length: 6 }, (_, i) => (
+                  <SidebarMenuItem key={i}>
+                    <div className="flex h-8 items-center gap-2.5 px-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+                      <Skeleton className="size-4 shrink-0 rounded-md" />
+                      <Skeleton className={cn("h-3.5 group-data-[collapsible=icon]:hidden", i % 2 === 0 ? "w-20" : "w-24")} />
+                    </div>
+                  </SidebarMenuItem>
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-          <SidebarSessions route={route} activeSessionId={activeSessionId} navIconClass={NAV_ICON} />
+          {ready ? (
+            <SidebarSessions route={route} activeSessionId={activeSessionId} navIconClass={NAV_ICON} />
+          ) : (
+            <div className="mt-2 flex flex-col gap-1 px-2 group-data-[collapsible=icon]:hidden">
+              <Skeleton className="mx-2.5 mb-1 h-3 w-16" />
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="flex h-8 items-center px-2.5">
+                  <Skeleton className={i === 0 ? "h-3.5 w-36" : i === 1 ? "h-3.5 w-28" : i === 2 ? "h-3.5 w-40" : "h-3.5 w-32"} />
+                </div>
+              ))}
+            </div>
+          )}
         </ScrollArea>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-2 group-data-[collapsible=icon]:border-t-0">
+        {!ready ? (
+          <div className="flex h-9 items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+            <Skeleton className="size-6 shrink-0 rounded-full group-data-[collapsible=icon]:size-7" />
+            <Skeleton className="h-3.5 w-24 group-data-[collapsible=icon]:hidden" />
+          </div>
+        ) : (
         <SidebarMenu>
-          {/* Single-line Claude-style footer: compact avatar, name · plan ⌄ on the left, settings
+          {/* Single-line footer: compact avatar, name · plan ⌄ on the left, settings
               gear pinned to the right. Collapsed, settings sits above the avatar. */}
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
-                    {planName && (
-                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                        <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
-                      </span>
-                    )}
+                  <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
+                    {/* The plan wraps out of sight when both don't fit, so the name keeps the room. */}
+                    <span className="flex h-5 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden">
+                      <span className="max-w-full truncate text-sm leading-5 font-medium text-foreground">{displayName}</span>
+                      {planName && (
+                        <span className="shrink-0 whitespace-nowrap text-xs leading-5 text-muted-foreground">
+                          <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
+                        </span>
+                      )}
+                    </span>
                     <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
                   </span>
                   <span className="sr-only">{tr("账号")}</span>
@@ -432,6 +483,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
             <SidebarMenuButton tooltip={tr("设置")} aria-label={tr("设置")} onClick={() => openSettings()} className={`w-auto shrink-0 rounded-lg px-2.5 text-text-secondary group-data-[collapsible=icon]:order-first ${NAV_ICON}`}><Settings strokeWidth={1.75} /></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        )}
       </SidebarFooter>
       <SidebarRail />
       </nav>
@@ -440,13 +492,14 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
 }
 
 // Keep the server-provided navigation gate in place before mounting a protected page.
-function PageGate({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  const { visible, can } = useSession()
+function PageGate({ id, label, fallback, children }: { id: string; label: string; fallback?: React.ReactNode; children: React.ReactNode }) {
+  const { ready, visible, can } = useSession()
   const allowed = visible(id)
-  const activityHome = id === "new" && !allowed && visible("activity")
+  const activityHome = ready && id === "new" && !allowed && visible("activity")
   useEffect(() => {
     if (activityHome) navigate("activity", { replace: true })
   }, [activityHome])
+  if (!ready) return <>{fallback ?? null}</>
   if (activityHome) return null
   return allowed ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
@@ -454,16 +507,28 @@ function PageGate({ id, label, children }: { id: string; label: string; children
 // /plugins with no tab: the first of 插件 / 技能 / MCP this person can reach, as the sidebar
 // entry opens. With none, 插件's own no-access page answers.
 function CustomizeRedirect() {
-  const { visible } = useSession()
+  const { ready, visible } = useSession()
   const first = CUSTOMIZE_IDS.find(visible) ?? CUSTOMIZE_IDS[0]
-  useEffect(() => { navigate(first, { replace: true, search: location.search }) }, [first])
+  useEffect(() => {
+    if (ready) navigate(first, { replace: true, search: location.search })
+  }, [ready, first])
+  return null
+}
+
+function PreloadPages() {
+  const { ready } = useSession()
+  useEffect(() => {
+    if (ready) preloadPages()
+  }, [ready])
   return null
 }
 
 export default function App() {
-  useEffect(preloadPages, [])
   const pathRoute = usePathRoute()
   const section = settingsSection(pathRoute)
+  // Loaded on first open, then kept mounted: the demo's saved settings live in it.
+  const [settingsOpened, setSettingsOpened] = useState(false)
+  if (section && !settingsOpened) setSettingsOpened(true)
   const route = section ? settingsBackground() : pathRoute
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
@@ -500,6 +565,7 @@ export default function App() {
     let label: string
     if (section) label = tr("设置")
     else if (base === "login") label = tr("登录")
+    else if (base === "plugins") label = EXPLORE_LABEL
     else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
     else if (base === "new") label = tr("新建对话")
@@ -511,23 +577,25 @@ export default function App() {
     }
     document.title = `${label} - Stevin`
   }, [base, sub, online, section, teamTab])
+  const demo = useDemoData()
   // Sign in stands alone, outside the shell.
-  if (base === "login") return <><LoginPage /><Toaster position="bottom-right" /></>
-  if (base === "plugins") return <SessionGate><CustomizeRedirect /></SessionGate>
+  if (base === "login") return <><Suspense fallback={null}><LoginPage /></Suspense><Toaster position="bottom-right" /></>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
-  const found = ALL.find((p) => p.id === base)
+  const found = ALL.find((p) => p.id === (base === "plugins" ? CUSTOMIZE_IDS[0] : base))
   const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   // The demo knows its records' names; live, a page reads its own record (and says when it is
   // missing), so any id on a page that has records passes through under the page's name.
-  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
+  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub, demo) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
   const isSessionDetail = (cur.id === "sessions" || cur.id === "live") && !!detail
   const isLiveFullHeight = cur.id === "live" && isLiveAuth && !detail
   const isNewChat = cur.id === "new" && !status
   return (
     <SessionGate>
+    {base === "plugins" && <CustomizeRedirect />}
+    <PreloadPages />
     <TooltipProvider>
       <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
         <a
@@ -558,7 +626,7 @@ export default function App() {
               </header>
               <div className="flex min-h-full flex-col">
                 {!online && <div className="mx-auto w-full max-w-[640px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
+                <PageGate id={cur.id} label={cur.label} fallback={<NewChatSkeleton />}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
               </div>
             </ScrollArea>
           ) : isSessionDetail || isLiveFullHeight ? (
@@ -580,7 +648,7 @@ export default function App() {
               <div className="flex min-h-0 flex-1 flex-col">
                 {!online && !status && <div className="mx-auto w-full max-w-[740px] px-6 pt-3"><OfflineBanner /></div>}
                 {status ? <status.page /> : (
-                  <PageGate id={cur.id} label={cur.label}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={isSessionDetail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>
+                  <PageGate id={cur.id} label={cur.label} fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><ErrorBoundary at={route}><Suspense fallback={<div className="mx-auto w-full max-w-[740px] px-6 py-8"><ConversationSkeleton /></div>}><Page key={cur.id} sub={isSessionDetail ? sub : undefined} /></Suspense></ErrorBoundary></PageGate>
                 )}
               </div>
             </div>
@@ -621,7 +689,7 @@ export default function App() {
               <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
                 {!online && !status && <OfflineBanner />}
                 {status ? <status.page /> : (
-                  <PageGate id={cur.id} label={cur.label}>
+                  <PageGate id={cur.id} label={cur.label} fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
                     {!detail && (teamTab || CUSTOMIZE_IDS.includes(cur.id)) && <GroupedListTabs value={cur.id} team={!!teamTab} />}
                     <ErrorBoundary at={route}>
                       <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
@@ -635,7 +703,7 @@ export default function App() {
           )}
         </SidebarInset>
       </SidebarProvider>
-      <SettingsDialog section={section} />
+      {settingsOpened && <Suspense fallback={null}><SettingsDialog section={section} /></Suspense>}
       <Toaster position="bottom-right" />
     </TooltipProvider>
     </SessionGate>

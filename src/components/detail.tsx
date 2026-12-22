@@ -147,11 +147,11 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
               // As a form field (a new record): the same grey box as the fields under it.
               className={editTitle.field ? undefined : cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-info-border md:text-xl")} />
           ) : (
-            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-2xl leading-8 font-medium" : "font-semibold text-xl")}>{title}</h1>
+            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-[22px] leading-7 font-semibold tracking-[-0.015em] max-sm:line-clamp-2 max-sm:whitespace-normal" : "text-xl font-semibold tracking-[-0.01em]")}>{title}</h1>
           )}
           {badge}
         </div>
-        {meta && <Meta truncateLast={!!media} className={media ? "mt-0.5 text-sm leading-5" : undefined}>{meta}</Meta>}
+        {meta && <Meta truncateLast={!!media} className={media ? "mt-0.5 text-[13px] leading-5" : undefined}>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
       {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
@@ -166,7 +166,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
 
 function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
   return (
-    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-sm text-text-secondary">
+    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 text-[13px] font-medium text-text-secondary">
       {tone === "ok" ? <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" /> : <StatusIcon tone={tone} className="size-3.5" />}
       {label}
     </span>
@@ -178,7 +178,8 @@ function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
 function metaParts(children: React.ReactNode): React.ReactNode[] {
   return React.Children.toArray(children).flatMap((child) => {
     if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) return metaParts(child.props.children)
-    return [child]
+    // `value && <span/>` leaves "" behind when the value is empty; it is not a part.
+    return typeof child === "string" && !child.trim() ? [] : [child]
   })
 }
 
@@ -285,8 +286,8 @@ export function Block({ title, hint, action, children }: { title: string; hint?:
 export function Section({ title, hint, action, children }: { title: React.ReactNode; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="flex shrink-0 items-center gap-2 text-base font-semibold">{title}</h2>
+      <div className="flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h2 className="flex shrink-0 items-center gap-2 text-sm leading-5 font-semibold text-foreground">{title}</h2>
         {hint && <span className="min-w-0 text-xs text-muted-foreground tabular-nums">{hint}</span>}
         {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
       </div>
@@ -306,7 +307,7 @@ export function PanelRow({ className, asChild, ...props }: React.ComponentProps<
   return <Comp className={cn("flex min-h-12 min-w-0 items-center gap-3 border-t py-2 first:border-t-0", className)} {...props} />
 }
 
-export const CONNECTION_ROW = "grid min-h-0 grid-cols-[8rem_minmax(0,1fr)] gap-4 border-t-0 py-[3px] max-sm:grid-cols-[6rem_minmax(0,1fr)]"
+export const CONNECTION_ROW = "grid min-h-0 grid-cols-[8.5rem_minmax(0,1fr)] gap-4 border-t-0 py-1.5 text-[13px] leading-5 max-sm:grid-cols-[6.5rem_minmax(0,1fr)]"
 
 export function ConnectionInfo({ name, status, actions, hint, hasRows, children }: {
   name: React.ReactNode
@@ -321,22 +322,22 @@ export function ConnectionInfo({ name, status, actions, hint, hasRows, children 
     <Section title={tr("连接信息")} hint={hint}>
       <Collapsible open={open} onOpenChange={setOpen}>
         <Panel>
-          <PanelRow data-connection-info-header="" className="gap-3 py-3">
-            <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+          <PanelRow data-connection-info-header="" className="min-h-11 gap-3 py-2.5">
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                {status.tone === "ok" && <Check className="size-4" />}
+              <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                {status.tone === "ok" && <Check className="size-3.5 text-success" />}
                 {status.label}
               </span>
               {actions}
               {hasRows && <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="icon" className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open}>
-                  {open ? <ChevronUp /> : <ChevronDown />}
+                <Button variant="ghost" size="icon" className="size-7 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open}>
+                  {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                 </Button>
               </CollapsibleTrigger>}
             </div>
           </PanelRow>
-          {hasRows && <CollapsibleContent><div data-connection-info-rows="" className="-mt-[9px] pb-2">{children}</div></CollapsibleContent>}
+          {hasRows && <CollapsibleContent><div data-connection-info-rows="" className="border-t border-border/60 py-2.5">{children}</div></CollapsibleContent>}
         </Panel>
       </Collapsible>
     </Section>
@@ -383,16 +384,20 @@ export function InfoPanel({ section, tone = "info", title, body, actions, childr
   actions?: React.ReactNode
   children?: React.ReactNode
 }) {
+  const inlineActions = !!actions && !children
   const panel = (
     <Panel role={tone === "bad" ? "alert" : undefined}>
-      <PanelRow className="items-start gap-4 py-3">
-        {NOTE_ICON[tone]}
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{title}</p>
-          {body != null && body !== "" && <p className="mt-1 text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">{body}</p>}
-          {children && <div className="mt-3 flex flex-col gap-3">{children}</div>}
-          {actions && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{actions}</div>}
+      <PanelRow className={cn("gap-3.5 py-3", inlineActions ? "items-center max-sm:flex-col max-sm:items-start" : "items-start")}>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          {NOTE_ICON[tone]}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm leading-5 font-medium">{title}</p>
+            {body != null && body !== "" && <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{body}</p>}
+            {children && <div className="mt-3 flex flex-col gap-3">{children}</div>}
+            {actions && !inlineActions && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">{actions}</div>}
+          </div>
         </div>
+        {inlineActions && <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:pl-7">{actions}</div>}
       </PanelRow>
     </Panel>
   )
@@ -402,7 +407,7 @@ export function InfoPanel({ section, tone = "info", title, body, actions, childr
 // The side of a second-level page: its facts straight on the page, each a small label over its
 // value. Under the main column on a narrow window, in two columns.
 export function Facts({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col gap-6 text-sm max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2", className)}>{children}</div>
+  return <div className={cn("flex flex-col gap-5 text-[13px] leading-5 max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2", className)}>{children}</div>
 }
 // A word in a fact's value (a category, a permission): a small grey tag.
 export function FactTag({ className, ...props }: React.ComponentProps<typeof Badge>) {
@@ -414,9 +419,9 @@ export function SidePanel({ children, className }: { children: React.ReactNode; 
 }
 export function Prop({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-xs text-muted-foreground">{label}</h3>
-      <div className="flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]">{children}</div>
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
+      <div className="flex min-w-0 flex-col gap-1.5 [overflow-wrap:anywhere]">{children}</div>
     </section>
   )
 }

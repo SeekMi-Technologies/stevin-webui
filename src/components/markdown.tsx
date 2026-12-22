@@ -118,6 +118,13 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
   )
 }
 
+function nodeText(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node)
+  if (Array.isArray(node)) return node.map(nodeText).join("")
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) return nodeText(node.props.children)
+  return ""
+}
+
 const parts: Components = {
   // A document's own headings sit under the page's h1 and its block's h3, never beside them.
   h1: el("h3", "text-base font-medium"),
@@ -135,6 +142,9 @@ const parts: Components = {
   th: el("th", "border-b bg-muted/50 px-3 py-2 font-normal text-muted-foreground"),
   td: el("td", "border-b px-3 py-2 align-top [tr:last-child>&]:border-b-0"),
   hr: () => <hr className="border-border" />,
+  // Chinese has no italic: a browser slants the glyphs instead, which reads as a rendering fault.
+  // Emphasis there is weight, as Chinese typesetting does it.
+  em: ({ children }) => /[\u3400-\u9fff]/.test(nodeText(children)) ? <em className="font-medium not-italic">{children}</em> : <em>{children}</em>,
 }
 
 // The parser is only fetched when some Markdown is first shown; until then the text reads as written.

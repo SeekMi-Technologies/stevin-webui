@@ -26,9 +26,24 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Textarea } from "@/components/ui/textarea"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
+import { usePersonName } from "@/lib/people"
 import { skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
-import { skillApi, skillDisplayTitle, skillIconKind, skillPath, type SkillDetail, type SkillIconKind, type SkillRow } from "@/lib/skills"
+import {
+  mergeUploadedRefs,
+  normalizeSkillRefPath,
+  skillApi,
+  skillDisplayTitle,
+  skillIconKind,
+  skillPath,
+  skillReadableMain,
+  validateSkillRefs,
+  type SkillDetail,
+  type SkillIconKind,
+  type SkillRefIssue,
+  type SkillRefValidation,
+  type SkillRow,
+} from "@/lib/skills"
 import { When } from "@/components/when"
 import { brand, cn, ICON_LINK, MUTED_LINK, WRAP_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
@@ -103,6 +118,7 @@ export function LiveSkillsPage({ sub }: { sub?: string }) {
 }
 
 function LiveSkillList() {
+  const personName = usePersonName()
   const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
   const queries = useQueryClient()
@@ -114,7 +130,7 @@ function LiveSkillList() {
   type Row = SkillRow & { section: Section }
   const inSection = (rows: SkillRow[] | undefined, section: Section): Row[] => (rows ?? []).map((s) => ({ ...s, section }))
   const allRows = [...inSection(data?.team, "team"), ...inSection(data?.mine, "mine"), ...inSection(data?.others, "others")]
-  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${s.section === "others" ? s.owner : ""}`, byName((s: Row) => s.title || s.name))
+  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${s.section === "others" ? `${s.owner} ${personName(s.owner)}` : ""}`, byName((s: Row) => s.title || s.name))
   const sectionRows = (section: Section) => tools.rows.filter((s) => s.section === section)
   const [expanded, setExpanded] = React.useState({ team: false, mine: false, others: false })
   const toggle = useMutation({
@@ -146,7 +162,7 @@ function LiveSkillList() {
         const meta = displayTitle !== s.name ? `${s.name} · ${blurb}` : blurb
         const Icon = SKILL_ICON[skillIconKind(s.name, section)]
         return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
-          {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${s.owner} · ${meta}` : meta)}
+          {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${personName(s.owner)} · ${meta}` : meta)}
           onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={[
             { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
             ...(section !== "others" && mayWrite(s) ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
@@ -199,15 +215,32 @@ function LiveSkillList() {
 
 const REVISIONS_SHOWN = 5
 
+function refValidationReason(validation: SkillRefValidation): string | undefined {
+  if (validation.ok) return undefined
+  const first = validation.issues[0]
+  if (!first) return undefined
+  return first.kind === "empty"
+    ? tr("请填写所有参考文件的路径")
+    : tr("存在重复的参考文件路径：{0}", [first.path])
+}
+
+function refIssueMessage(issue: SkillRefIssue): string {
+  return issue.kind === "empty"
+    ? tr("请填写文件路径，或移除此未命名文件。")
+    : tr("路径「{0}」与另一个参考文件重复，请修改路径或移除重复文件。", [issue.path])
+}
+
 function LiveSkill({ publisher, name, startEditing }: { publisher: string; name: string; startEditing: boolean }) {
   const queries = useQueryClient()
   const owner = ownerParam()
+  const personName = usePersonName()
   const id = { publisher, name }
   const detail = useQuery(skillQuery(id, owner))
   const skillsIndex = useQuery(skillsListQuery(lang))
   const refresh = () => queries.invalidateQueries({ queryKey: ["skills"] })
   const consent = useConsent()
   const [edit, setEdit] = React.useState<{ content: string; refs: { key: number; name: string; text: string }[] } | null>(null)
+  const [focusRef, setFocusRef] = React.useState<{ key: number; tick: number } | null>(null)
   const [removing, setRemoving] = React.useState(false)
   const [allRevisions, setAllRevisions] = React.useState(false)
   const [tab, setTab] = React.useState<"overview" | "files">(startEditing ? "files" : "overview")
@@ -245,11 +278,25 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   // administrator, but its switch, rollback, unpin and delete only address the caller's own —
   // offering them here would act on the administrator's skill of the same name.
   const foreign = !!owner
+  const refCheck = validateSkillRefs(draft.refs)
+  const saveReason = refValidationReason(refCheck)
+  const focusFirstIssue = () => {
+    const first = refCheck.issues[0]
+    if (first) setFocusRef((prev) => ({ key: first.key, tick: (prev?.tick ?? 0) + 1 }))
+    if (saveReason) toast.error(saveReason)
+  }
   const save = () => {
     if (!edit) return
-    const refs = Object.fromEntries(edit.refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
+    const check = validateSkillRefs(edit.refs)
+    if (!check.ok) {
+      const first = check.issues[0]
+      if (first) setFocusRef((prev) => ({ key: first.key, tick: (prev?.tick ?? 0) + 1 }))
+      const msg = refValidationReason(check)
+      if (msg) toast.error(msg)
+      return
+    }
     consent.guard(
-      (confirm) => api<SkillRow>(skillApi(s, owner), { method: "PUT", body: { content: edit.content, refs, confirm_code: confirm } }),
+      (confirm) => api<SkillRow>(skillApi(s, owner), { method: "PUT", body: { content: edit.content, refs: check.files, confirm_code: confirm } }),
       () => { guard.commit(() => setEdit(null)); toast.success(tr("已保存"), { description: tr("已存为新版本并立即生效。") }); void refresh() },
     )
   }
@@ -263,7 +310,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{brand(s.blurb)}</span></>}
+        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [personName(s.owner)]) : tr("个人技能") : tr("团队技能")}</span><span>{brand(s.blurb)}</span></>}
         status={{ tone: s.enabled ? "ok" : "idle", label: tr(s.enabled ? "已启用" : "已停用") }}
         actions={s.writable ? <>
           <HeadMore>
@@ -281,17 +328,17 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       {tab === "files" ? (
         s.writable && s.content ? (
           <div className="flex flex-col gap-3">
-            {dirty && <TopBar slot="actions"><EditActions saveLabel={tr("保存")} onCancel={() => guard.discard(() => setEdit(null))} onSave={save} /></TopBar>}
-            <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} />
+            {dirty && <TopBar slot="actions"><EditActions saveLabel={tr("保存")} onCancel={() => guard.discard(() => setEdit(null))} onSave={save} onBlocked={focusFirstIssue} reason={saveReason} /></TopBar>}
+            <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} focusRef={focusRef} />
           </div>
         ) : <div className="flex flex-col gap-3">
-          <p className="text-xs text-muted-foreground">{tr("这里还不能编辑：需要更新服务端。")}</p>
-          <FilesEditor key={opened ?? ""} main={s.content ?? s.body} mainLabel="SKILL.md" refs={saved.refs} open={opened} startReading />
+          <p className="text-xs text-muted-foreground">{!s.writable ? tr("你只能查看此技能的文件。") : tr("暂时无法编辑此技能的文件。")}</p>
+          <FilesEditor key={opened ?? ""} main={skillReadableMain(s)} mainLabel="SKILL.md" refs={saved.refs} open={opened} startReading />
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
           <Prop label={tr("来源")}>{personal
-            ? personalOwner ? <span>{tr("{0} 的个人技能", [personalOwner])}</span> : <span>{tr("本工作区")}</span>
+            ? personalOwner ? <span>{tr("{0} 的个人技能", [personName(personalOwner)])}</span> : <span>{tr("本工作区")}</span>
             : repositoryUrl && repo
               ? <a className={WRAP_LINK} href={repositoryUrl} target="_blank" rel="noopener"><span>github.com/{repo.slice(0, repo.lastIndexOf("/") + 1)}</span><span className="whitespace-nowrap">{repo.slice(repo.lastIndexOf("/") + 1)}<ArrowUpRight /></span></a>
               : <span>{tr("本工作区")}</span>}
@@ -373,31 +420,55 @@ function useFill(min = 384, bottomOffset = 0) {
 // files: a path inside the skill and its text; uploads are read as text; .py files become
 // helpers in the sandbox), the chosen file at the right, as text or, for Markdown, as it
 // reads. Without onMain/onRefs it only shows them. On a phone the list goes over the file.
-export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0, bleed = true }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number; bleed?: boolean }) {
+export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0, bleed = true, focusRef = null }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number; bleed?: boolean; focusRef?: { key: number; tick: number } | null }) {
   const upload = React.useRef<HTMLInputElement>(null)
   const [frame, fill] = useFill(384, bottomOffset)
-  const [at, setAt] = React.useState<number | null>(() => refs.find((r) => r.name === open)?.key ?? null)
+  const [atState, setAtState] = React.useState<{ key: number | null; focusTick: number }>(() => ({
+    key: refs.find((r) => r.name === open)?.key ?? null,
+    focusTick: focusRef?.tick ?? 0,
+  }))
+  const at = focusRef && focusRef.tick > atState.focusTick ? focusRef.key : atState.key
+  const setAt = (key: number | null) => setAtState({ key, focusTick: focusRef?.tick ?? atState.focusTick })
   const [reading, setReading] = React.useState(startReading)
   const [copiedFile, setCopiedFile] = React.useState(false)
+  const [pendingUpload, setPendingUpload] = React.useState<{
+    incoming: { name: string; text: string }[]
+    conflicts: string[]
+  } | null>(null)
   const next = () => Math.max(0, ...refs.map((r) => r.key)) + 1
   const file = refs.find((r) => r.key === at)
   const text = file ? file.text : main
   const set = (patch: Partial<Ref>) => onRefs?.(refs.map((r) => r.key === file!.key ? { ...r, ...patch } : r))
+  const validation = React.useMemo(() => (onRefs ? validateSkillRefs(refs) : null), [onRefs, refs])
+  const currentIssue = file && validation ? validation.issuesByKey[file.key] : undefined
   const markdown = !file || /\.(md|markdown)$/i.test(file.name)
   const row = (chosen: boolean) => cn("flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left font-mono text-xs outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-info-border max-md:w-auto max-md:shrink-0", chosen && "bg-muted")
+  const resolveUpload = (mode: "rename" | "replace") => {
+    if (!pendingUpload || !onRefs) return
+    let seq = next()
+    const { refs: merged, focusKey } = mergeUploadedRefs(refs, pendingUpload.incoming, mode, () => seq++)
+    onRefs(merged)
+    if (focusKey !== null) setAt(focusKey)
+    setPendingUpload(null)
+  }
   return (
-    // -mb-12: the page's own 72 under its last block would leave the frame short of the foot. With
-    // the save bar up the 48 comes off the height instead: under the margin the bar covers the last lines.
+    <>
+    {/* -mb-12: the page's own 72 under its last block would leave the frame short of the foot. With
+        the save bar up the 48 comes off the height instead: under the margin the bar covers the last lines. */}
     <div ref={frame} style={fill} className={cn("flex min-w-0 overflow-hidden rounded-xl border max-md:flex-col", bottomOffset ? "md:h-[calc(var(--fill)-3rem)]" : bleed ? "md:-mb-12 md:h-(--fill)" : "md:h-(--fill)")}>
       <div className="flex shrink-0 flex-col md:w-60 md:border-r max-md:border-b">
         <ScrollBox className="min-h-0 md:flex-1">
           <div role="tablist" aria-label={tr("文件")} aria-orientation="vertical" className="flex flex-col gap-0.5 p-2 max-md:flex-row max-md:overflow-x-auto">
             <button type="button" role="tab" aria-selected={!file} className={row(!file)} onClick={() => setAt(null)}><FileText className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">SKILL.md</span></button>
-            {refs.map((r) => (
-              <button key={r.key} type="button" role="tab" aria-selected={r.key === at} title={r.name || undefined} className={row(r.key === at)} onClick={() => setAt(r.key)}>
-                <FileText className="size-4 shrink-0 text-muted-foreground" /><span className={cn("truncate", !r.name && "font-sans text-muted-foreground")}>{r.name || tr("未命名")}</span>
-              </button>
-            ))}
+            {refs.map((r) => {
+              const issue = validation?.issuesByKey[r.key]
+              return (
+                <button key={r.key} type="button" role="tab" aria-selected={r.key === at} title={r.name || undefined} className={cn(row(r.key === at), issue && "text-destructive")} onClick={() => setAt(r.key)}>
+                  <FileText className={cn("size-4 shrink-0", issue ? "text-destructive" : "text-muted-foreground")} />
+                  <span className={cn("truncate", !r.name && "font-sans", !r.name && !issue && "text-muted-foreground")}>{r.name || tr("未命名")}</span>
+                </button>
+              )
+            })}
           </div>
         </ScrollBox>
         {onRefs && <div className="flex items-center gap-1 border-t p-2">
@@ -407,14 +478,30 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
             const files = [...(e.target.files ?? [])]
             e.target.value = ""
             if (!files.length) return
-            const read = await Promise.all(files.map(async (f, i) => ({ key: next() + i, name: `references/${f.name}`, text: await f.text() })))
-            onRefs([...refs, ...read]); setAt(read[0].key)
+            const incoming = await Promise.all(files.map(async (f) => ({ name: `references/${f.name}`, text: await f.text() })))
+            const existingPaths = new Set(refs.map((r) => normalizeSkillRefPath(r.name)).filter(Boolean))
+            const seenIncoming = new Set<string>()
+            const conflicts: string[] = []
+            for (const item of incoming) {
+              const p = normalizeSkillRefPath(item.name)
+              if ((existingPaths.has(p) || seenIncoming.has(p)) && !conflicts.includes(p)) {
+                conflicts.push(p)
+              }
+              seenIncoming.add(p)
+            }
+            if (conflicts.length > 0) {
+              setPendingUpload({ incoming, conflicts })
+              return
+            }
+            let seq = next()
+            const added = incoming.map((item) => ({ key: seq++, name: item.name, text: item.text }))
+            onRefs([...refs, ...added]); setAt(added[0].key)
           }} />
         </div>}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
-          {file && onRefs ? <Input key={file.key} value={file.name} onChange={(e) => set({ name: e.target.value })} placeholder="references/notes.md" aria-label={tr("文件名")} autoFocus={!file.name} className="h-8 max-w-sm min-w-0 font-mono text-xs md:text-xs" />
+          {file && onRefs ? <Input key={file.key} value={file.name} onChange={(e) => set({ name: e.target.value })} placeholder="references/notes.md" aria-label={tr("文件名")} aria-invalid={!!currentIssue || undefined} autoFocus={!file.name} className="h-8 max-w-sm min-w-0 font-mono text-xs md:text-xs" />
             : <span className="truncate font-mono text-xs text-muted-foreground">{file ? file.name : mainLabel}</span>}
           {file?.name.endsWith(".py") && <FactTag>{tr("沙箱脚本")}</FactTag>}
           <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums"><span className="max-sm:hidden">{tr("{0} 行", [text.split("\n").length])}</span></span>
@@ -450,6 +537,11 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
           )}
           {file && onRefs && <IconTip label={tr("移除 {0}", [file.name || tr("这个文件")])}><Button variant="ghost" size="icon-sm" aria-label={tr("移除 {0}", [file.name || tr("这个文件")])} className="text-muted-foreground hover:text-destructive" onClick={() => { onRefs(refs.filter((r) => r.key !== file.key)); setAt(null) }}><Trash2 /></Button></IconTip>}
         </div>
+        {currentIssue && (
+          <p role="alert" className="border-y border-destructive/20 bg-destructive/5 px-4 py-1.5 text-xs text-destructive">
+            {refIssueMessage(currentIssue)}
+          </p>
+        )}
         {markdown && reading
           ? <ScrollBox className="min-h-0 flex-1 max-md:flex-none max-md:h-(--mobile-fill)"><Markdown text={text.replace(/^---\n[\s\S]*?\n---\n?/, "")} className="px-4 pb-4" /></ScrollBox>
           : <ScrollBox className="min-h-0 flex-1 max-md:flex-none max-md:h-(--mobile-fill)">
@@ -474,6 +566,22 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
           </ScrollBox>}
       </div>
     </div>
+    <AlertDialog open={!!pendingUpload} onOpenChange={(open) => { if (!open) setPendingUpload(null) }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tr("已有同名参考文件")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {tr("以下路径已存在：{0}。请选择改名保留两份，或替换现有文件内容。", [pendingUpload?.conflicts.join("、") ?? ""])}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+          <Button variant="outline" onClick={() => resolveUpload("rename")}>{tr("改名保留两份")}</Button>
+          <AlertDialogAction onClick={() => resolveUpload("replace")}>{tr("替换现有文件")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   )
 }
 
@@ -490,25 +598,38 @@ function LiveNewSkill() {
   const [body, setBody] = React.useState(TEMPLATE_BODY)
   const [team, setTeam] = React.useState(false)
   const [refs, setRefs] = React.useState<Ref[]>([])
+  const [focusRef, setFocusRef] = React.useState<{ key: number; tick: number } | null>(null)
   const [tried, setTried] = React.useState(false)
   const guard = useDraftGuard(!!name || !!what || body !== TEMPLATE_BODY || team || refs.length > 0)
   const consent = useConsent()
   const n = name.trim()
-  const reason = !n ? tr("请输入技能名称") : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -。") : !what.trim() ? tr("请描述该技能的用途") : undefined
+  const refCheck = validateSkillRefs(refs)
+  const refReason = refValidationReason(refCheck)
+  const reason = !n ? tr("请输入技能名称") : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -。") : !what.trim() ? tr("请描述该技能的用途") : refReason
+  const handleBlocked = () => {
+    setTried(true)
+    if (!refCheck.ok && refCheck.issues[0]) {
+      setFocusRef((prev) => ({ key: refCheck.issues[0].key, tick: (prev?.tick ?? 0) + 1 }))
+      if (refReason) toast.error(refReason)
+    }
+  }
   const create = () => {
     if (reason) return
+    if (!refCheck.ok) {
+      handleBlocked()
+      return
+    }
     // JSON's quoted string is a valid YAML double-quoted scalar: a ":" or "#" stays text.
     const content = `---\nname: ${n}\ndescription: ${JSON.stringify(what.trim().replace(/\s*\n+\s*/g, " "))}\n---\n${body}`
-    const files = Object.fromEntries(refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
     consent.guard(
-      (confirm) => api<SkillRow>("/api/skills", { method: "POST", body: { content, refs: files, team, confirm_code: confirm } }),
+      (confirm) => api<SkillRow>("/api/skills", { method: "POST", body: { content, refs: refCheck.files, team, confirm_code: confirm } }),
       (row) => guard.commit(() => { toast.success(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`) }),
     )
   }
   const nameInvalid = (tried || !!n) && !NAME.test(n)
   return (
     <div className="flex flex-col gap-6">
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => navigate("skills"))} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
+      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => navigate("skills"))} onSave={create} onBlocked={handleBlocked} reason={reason} /></TopBar>
       <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
         <Facts>
           {admin ? (
@@ -544,7 +665,7 @@ function LiveNewSkill() {
           {tried && !what.trim() ? <FieldError>{tr("请描述该技能的用途")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
         </Field>
         <Section title={tr("文件")}>
-          <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} bleed={false} />
+          <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} bleed={false} focusRef={focusRef} />
         </Section>
       </DetailGrid>
       {consent.dialog}

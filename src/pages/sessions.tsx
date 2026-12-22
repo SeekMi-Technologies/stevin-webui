@@ -31,6 +31,14 @@ import {
 } from "lucide-react"
 
 import { ConversationSkeleton, DetailTabs, useListed } from "@/components/detail"
+import {
+  applyEarlierPage,
+  commitReconciled,
+  createMessageWindow,
+  mergeMessagesById,
+  reconcileLatestWithGapFill,
+  type MessageWindow,
+} from "@/lib/session-messages-window"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import {
@@ -108,6 +116,7 @@ import {
   fetchSessions,
   getDemoSessionsVersion,
   getSessionTitle,
+  useSessionTitle,
   isSessionPinned,
   parseSessionChannel,
   renameDemoSession,
@@ -125,6 +134,7 @@ import { toast } from "@/lib/toast"
 import { useUrlState } from "@/lib/url-state"
 import { cn } from "@/lib/utils"
 import { useSession, warm } from "@/session"
+import { sessionMessagesPollInterval, sessionsListPollInterval } from "@/lib/polling"
 
 const PAGE_LIMIT = 20
 const MSG_LIMIT = 50
@@ -133,6 +143,10 @@ const DEMO_MSG_LIMIT = 4
 
 type KindFilter = "all" | "dm" | "group" | "task"
 type SinceRange = "all" | "7d" | "30d" | "90d"
+
+function SessionTitle({ id, raw }: { id: string; raw: string }) {
+  return <>{useSessionTitle(id, raw)}</>
+}
 
 function safeDecode(value: string): string {
   try {
@@ -266,6 +280,12 @@ function SessionsList() {
     initialPageParam: null as number | null,
     getNextPageParam: (lastPage) => lastPage.next_before_id ?? undefined,
     enabled: live,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => {
+      if (q.state.error && !q.state.data) return false
+      return sessionsListPollInterval(q.state.data?.pages[0]?.sessions)
+    },
   })
 
   const allSessions: SessionSummary[] = React.useMemo(
@@ -387,7 +407,9 @@ function SessionsList() {
             <span>
               {live && liveSearch.isFetching
                 ? tr("正在搜索…")
-                : tr("找到 {0} 条相关消息", [searchHits.length])}
+                : searchHits.length === 30
+                  ? tr("显示前 30 条相关消息")
+                  : tr("找到 {0} 条相关消息", [searchHits.length])}
             </span>
           </span>
           <MenuSelect
@@ -423,7 +445,6 @@ function SessionsList() {
               const channel = parseSessionChannel(hit.session_id)
               const speakerLabel =
                 hit.role === "assistant" ? "Stevin" : hit.speaker || tr("你")
-              const title = summary?.title || tr("无标题对话")
               return (
                 <ItemRow
                   key={`${hit.session_id}-${hit.message_id}`}
@@ -431,7 +452,7 @@ function SessionsList() {
                   media={<LogoTile>{kindIcon(summary?.kind ?? "dm")}</LogoTile>}
                   title={
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate">{title}</span>
+                      <span className="truncate"><SessionTitle id={hit.session_id} raw={summary?.title || tr("无标题对话")} /></span>
                       <Badge
                         variant="secondary"
                         className="shrink-0 font-normal"
@@ -535,7 +556,7 @@ function SessionsList() {
                         : undefined
                     }
                     media={<LogoTile>{kindIcon(s.kind)}</LogoTile>}
-                    title={s.title || tr("无标题对话")}
+                    title={<SessionTitle id={s.session_id} raw={s.title || tr("无标题对话")} />}
                     meta={
                       <span className="tabular-nums">
                         {sessionKindLabel(s.kind)}{" · "}
@@ -838,6 +859,12 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
         MSG_LIMIT
       ),
     enabled: live,
+    refetchOnWindowFocus: true,
+    // The page around a linked message is history: only the newest page polls.
+    refetchInterval: (q) =>
+      highlightId != null || (q.state.error && !q.state.data)
+        ? false
+        : sessionMessagesPollInterval(q.state.data?.messages),
   })
   const [laterLivePages, setLaterLivePages] = React.useState<
     SessionMessage[][]
@@ -846,17 +873,55 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
     number | null | undefined
   >(undefined)
   const [loadingLater, setLoadingLater] = React.useState(false)
-  const [earlierLivePages, setEarlierLivePages] = React.useState<
-    SessionMessage[][]
-  >([])
-  const [liveCursor, setLiveCursor] = React.useState<number | null | undefined>(
-    undefined
+  const [liveWindowState, setLiveWindowState] = React.useState<{
+    sessionId: string
+    window: MessageWindow<SessionMessage>
+  }>(() => ({ sessionId, window: createMessageWindow<SessionMessage>() }))
+  const liveWindow = React.useMemo(
+    () => (liveWindowState.sessionId === sessionId ? liveWindowState.window : createMessageWindow<SessionMessage>()),
+    [liveWindowState, sessionId],
   )
+  const liveWindowRef = React.useRef<{ sessionId: string; window: MessageWindow<SessionMessage> }>(liveWindowState)
+  React.useEffect(() => {
+    liveWindowRef.current = { sessionId, window: liveWindow }
+  }, [sessionId, liveWindow])
   const [loadingEarlier, setLoadingEarlier] = React.useState(false)
+  const prependAnchorRef = React.useRef<{
+    viewport: HTMLElement
+    scrollHeight: number
+    scrollTop: number
+  } | null>(null)
+
+  React.useEffect(() => {
+    const latest = liveInitial.data
+    if (!live || !latest) return
+    let cancelled = false
+    const current = liveWindowRef.current.sessionId === sessionId
+      ? liveWindowRef.current.window
+      : createMessageWindow<SessionMessage>()
+    void reconcileLatestWithGapFill(
+      current,
+      latest,
+      (beforeId) => fetchSessionMessages(sessionId, beforeId, MSG_LIMIT),
+    )
+      .then((next) => {
+        if (cancelled) return
+        setLiveWindowState((prev) => ({
+          sessionId,
+          window: prev.sessionId === sessionId ? commitReconciled(prev.window, next) : next,
+        }))
+      })
+      .catch(() => {
+        // Gap backfill failed transiently; next poll will retry reconciliation.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [live, liveInitial.data, sessionId])
 
   const earlierCursor = live
-    ? liveCursor !== undefined
-      ? liveCursor
+    ? liveWindow.initialized
+      ? liveWindow.earlierCursor
       : (liveInitial.data?.earlier_before_id ?? null)
     : (demoPages[0]?.earlier_before_id ?? null)
   const laterCursor = live
@@ -867,19 +932,23 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
 
   const messages: SessionMessage[] = React.useMemo(() => {
     if (live) {
-      const base = liveInitial.data?.messages ?? []
-      return [...earlierLivePages.flat(), ...base, ...laterLivePages.flat()]
+      const base = liveWindow.initialized
+        ? liveWindow.messages
+        : (liveInitial.data?.messages ?? [])
+      const later = laterLivePages.flat()
+      return later.length ? mergeMessagesById(base, later) : base
     }
     const base = demoPages.flatMap((p) => p.messages)
     return liveDraft ? [...base, liveDraft] : base
-  }, [
-    live,
-    liveInitial.data,
-    earlierLivePages,
-    laterLivePages,
-    demoPages,
-    liveDraft,
-  ])
+  }, [live, liveWindow, liveInitial.data, laterLivePages, demoPages, liveDraft])
+
+  React.useLayoutEffect(() => {
+    const snap = prependAnchorRef.current
+    if (!snap) return
+    prependAnchorRef.current = null
+    const delta = snap.viewport.scrollHeight - snap.scrollHeight
+    if (delta > 0) snap.viewport.scrollTop = snap.scrollTop + delta
+  }, [messages])
 
   const targetReady = live ? !!liveInitial.data : true
   const targetMissing =
@@ -893,20 +962,40 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
 
   const loadEarlier = async () => {
     if (earlierCursor == null || loadingEarlier) return
+    const viewport = document.querySelector<HTMLElement>('[data-slot="message-scroller-viewport"]')
+    const captureScroll = () => {
+      if (viewport) {
+        prependAnchorRef.current = {
+          viewport,
+          scrollHeight: viewport.scrollHeight,
+          scrollTop: viewport.scrollTop,
+        }
+      }
+    }
     if (!live) {
       const prev = demoSessionMessages(sessionId, earlierCursor, DEMO_MSG_LIMIT)
-      if (prev) setDemoPages((pages) => [prev, ...pages])
+      if (prev) {
+        captureScroll()
+        setDemoPages((pages) => [prev, ...pages])
+      }
       return
     }
+    const targetSessionId = sessionId
     setLoadingEarlier(true)
     try {
       const res = await fetchSessionMessages(
-        sessionId,
+        targetSessionId,
         earlierCursor,
         MSG_LIMIT
       )
-      setEarlierLivePages((pages) => [res.messages, ...pages])
-      setLiveCursor(res.earlier_before_id)
+      if (targetSessionId !== sessionId) return
+      captureScroll()
+      setLiveWindowState((prev) => {
+        const base = prev.sessionId === targetSessionId ? prev.window : createMessageWindow<SessionMessage>()
+        const next = applyEarlierPage(base, res)
+        liveWindowRef.current = { sessionId: targetSessionId, window: next }
+        return { sessionId: targetSessionId, window: next }
+      })
     } catch {
       toast.error(tr("加载更早消息失败，请重试"))
     } finally {
@@ -1052,10 +1141,12 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
     const fromSidebar = qc.getQueryData<{ sessions: SessionSummary[] }>([
       "sessions",
       "sidebar",
+      me.user.id,
     ])
     return fromSidebar?.sessions.find((s) => s.session_id === sessionId)
-  }, [live, qc, sessionId])
+  }, [live, me.user.id, qc, sessionId])
 
+  const taskTitle = useSessionTitle(sessionId, cachedSummary?.title || liveInitial.data?.messages.find((m) => m.role === "user")?.text.slice(0, 120) || "")
   if (live && liveInitial.error && !liveInitial.data) {
     return (
       <div className="mx-auto w-full max-w-[740px] px-6 py-8">
@@ -1107,7 +1198,7 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
   const pinned = isSessionPinned(sessionId)
   const rawTitle =
     cachedSummary?.title || firstUserMsg?.text.slice(0, 120) || tr("无标题对话")
-  const title = getSessionTitle(sessionId, rawTitle)
+  const title = taskTitle || getSessionTitle(sessionId, rawTitle)
   const firstAt = cachedSummary?.first_at ?? messages[0]?.created ?? null
   const lastAt =
     cachedSummary?.last_at ?? messages[messages.length - 1]?.created ?? null
@@ -1116,7 +1207,7 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
 
   const startInlineRename = () => {
     if (live) {
-      toast.info(tr("线上历史会话暂为只读，暂不支持重命名"))
+      toast.info(tr("这条对话为只读，无法重命名。"))
       return
     }
     setTitleDraft(title)
@@ -1194,7 +1285,7 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
                   }
                 >
                   <Share />
-                  <span>{tr("分享对话")}</span>
+                  <span>{tr("复制对话链接")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => copyText(sessionId, tr("已复制会话 ID"))}
@@ -1228,13 +1319,13 @@ function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={tr("分享对话")}
+                  aria-label={tr("复制对话链接")}
                   onClick={() => copyText(window.location.href, tr("已复制链接"))}
                 >
                   <Share />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{tr("分享对话")}</TooltipContent>
+              <TooltipContent>{tr("复制对话链接")}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
