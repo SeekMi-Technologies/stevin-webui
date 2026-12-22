@@ -478,11 +478,15 @@ export function ListToolbar({ tabs, value, onValueChange, children, loading }: {
 export type SortOption<T> = { value: string; label: string; compare?: (a: T, b: T) => number }
 // The query and the order alone, for a list core searches and sorts: `term` is the query a
 // moment after the typing stops, so a request goes out per pause and not per key.
+// Core refuses a search past 200 characters (code points) with 422; a pasted or linked longer
+// one is cut to that, so the list still answers.
+export const SEARCH_MAX = 200
+export const clampSearch = (q: string) => [...q].length > SEARCH_MAX ? [...q].slice(0, SEARCH_MAX).join("") : q
 export function useListQuery(sorts: readonly { value: string }[]) {
   const [q, setQ] = useUrlState("q", "")
   const [stored, setSort] = useUrlState("sort", sorts[0].value)
   const sort = sorts.some((o) => o.value === stored) ? stored : sorts[0].value
-  const typed = q.trim()
+  const typed = clampSearch(q.trim())
   const [settled, setSettled] = React.useState(typed)
   React.useEffect(() => {
     if (!typed) return

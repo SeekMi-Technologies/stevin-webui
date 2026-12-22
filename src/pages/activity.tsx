@@ -79,6 +79,8 @@ const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
 // rows (polled, as core's own board does every 3 s); later chunks hold its anchor so rows don't
 // slide under them.
 const CHUNK = 50
+// How many chunks past the first a page reads by itself before waiting for 下一页.
+const AUTO_CHUNKS = 4
 const TASK_FILTERS: TaskFilter[] = ["all", "routine", "review", "failed", "done"]
 // Core orders the ledger by when a task was created; the sample data is listed newest first.
 const TASK_SORTS = [{ value: "recent", label: tr("最近") }, { value: "oldest", label: tr("最早") }]
@@ -115,7 +117,12 @@ function useTaskFeed(asked: TaskQuery, live: boolean) {
   // Nothing in common any more (a chunk's worth of new rows since): start over from the newest.
   const apart = !!first?.tasks.length && !!latest?.tasks.length
     && !latest.tasks.some((t) => first!.tasks.some((f) => f.id === t.id))
-  if (latest && (!first || apart)) {
+  // Hold the newest read again when the held one can no longer be trusted to continue from:
+  // the newest is the whole result (nothing after it, so nothing held can be missing or stale),
+  // or the held chunk was the end and the newest now goes on (task 51 arriving after exactly 50).
+  const whole = !!latest && !latest.next_cursor
+  const grew = !!latest?.next_cursor && !!first && !first.next_cursor
+  if (latest && first !== latest && (!first || apart || whole || grew)) {
     first = latest
     setHeld({ filterKey, page: latest })
   }
@@ -132,12 +139,21 @@ function useTaskFeed(asked: TaskQuery, live: boolean) {
   const later = tail.data?.pages
   const groups = useMemo(() => {
     if (!latest || !first) return undefined
+    // A held row inside the newest read's range but missing from it no longer matches (an
+    // approved task leaving 待审核): drop it rather than show it with its old status.
+    const fresh = new Set(latest.tasks.map((t) => t.id))
+    let shared = -1
+    first.tasks.forEach((t, i) => { if (fresh.has(t.id)) shared = i })
+    const kept = { ...first, tasks: first.tasks.filter((t, i) => i > shared || fresh.has(t.id)) }
     const seen = new Set<string>()
-    const rows = [latest, first, ...(later ?? [])].flatMap((c) => c.tasks).filter((t) => !seen.has(t.id) && seen.add(t.id))
+    const rows = [latest, kept, ...(later ?? [])].flatMap((c) => c.tasks).filter((t) => !seen.has(t.id) && seen.add(t.id))
     return runsOf(rows.map(toTask))
   }, [latest, first, later])
   // The last group read may go on in the next chunk, so a page is whole only with a group after it.
-  const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE
+  // Runs of one automation fold into one group, so a page can stay short for many chunks:
+  // read on by itself only a few chunks per page, then leave the rest to 下一页.
+  const capped = (later?.length ?? 0) >= (index + 1) * AUTO_CHUNKS
+  const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE && !capped
   const hasNextPage = later ? tail.hasNextPage : !!from
   const { isFetching, fetchNextPage } = tail
   useEffect(() => {

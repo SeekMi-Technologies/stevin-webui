@@ -97,7 +97,18 @@ function LiveLibraryList() {
     { value: "transcript", label: tr("逐字稿"), ...(facets ? { count: facets.kinds.transcript } : {}) },
     { value: "file", label: tr("文件"), ...(facets ? { count: facets.kinds.file } : {}) },
   ]
-  const ownerOptions = owners.map((o) => ({ value: o.id, label: o.name || o.id, count: o.count }))
+  // A chosen owner stays in the menu (and its chip stays removable) when the search leaves
+  // them nothing: core lists only owners with matches, under the name last seen for them.
+  const [ownerNames, setOwnerNames] = React.useState<{ from?: unknown; names: Record<string, string> }>({ names: {} })
+  if (facets?.owners && ownerNames.from !== facets.owners) {
+    const named = Object.fromEntries(facets.owners.filter((o) => o.name).map((o) => [o.id, o.name]))
+    setOwnerNames({ from: facets.owners, names: { ...ownerNames.names, ...named } })
+  }
+  const ownerOptions = [
+    ...owners.map((o) => ({ value: o.id, label: o.name || o.id, count: o.count })),
+    ...selectedOwners.filter((id) => !owners.some((o) => o.id === id))
+      .map((id) => ({ value: id, label: ownerNames.names[id] ?? id, count: 0 })),
+  ]
   const clearLibraryFilters = () => { setKindParam(""); setOwnerParam("") }
   const chosen = tools.searching || selectedOwners.length > 0 || types.length > 0
   // Nothing chosen and nothing found: the library itself is empty.
@@ -110,7 +121,7 @@ function LiveLibraryList() {
     <div className="flex flex-col gap-4">
       {!empty && (() => {
         const libMenus = [
-          ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
+          ...(owners.length > 1 || selectedOwners.length > 0 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
           { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
         ]
         return (

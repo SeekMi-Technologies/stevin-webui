@@ -1,6 +1,6 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { ActiveFilters, filterChips, IconTip, InlineEmpty, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty, PagerBar, pageItems } from "@/components/page-table"
+import { ActiveFilters, clampSearch, filterChips, IconTip, InlineEmpty, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty, PagerBar, pageItems } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, CircleHelp, History, ListFilter, Lock, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -276,7 +276,7 @@ export function PermissionsPage() {
   const [auditAsk, setAuditAsk] = useState({ q: "", type: "", page: 1 })
   const [auditTerm, setAuditTerm] = useState("")
   useEffect(() => {
-    const timer = window.setTimeout(() => setAuditTerm(auditAsk.q.trim()), 250)
+    const timer = window.setTimeout(() => setAuditTerm(clampSearch(auditAsk.q.trim())), 250)
     return () => window.clearTimeout(timer)
   }, [auditAsk.q])
   const auditParams = new URLSearchParams({ limit: String(AUDIT_PAGE_SIZE), page: String(auditAsk.page) })

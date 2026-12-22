@@ -500,8 +500,9 @@ export function PeoplePage() {
   }
   type Section = { id: string; title: string; rows: Person[]; limit: number; count: number }
   // A page's rows arrive section by section; a section's count is of every page, not this one.
+  // Below people:accounts core sends no section (it would reveal account state): such rows are "all".
   const liveSections = (): Section[] => (Object.keys(SECTION_TITLE) as PeopleSection[])
-    .map((id) => ({ id, title: SECTION_TITLE[id], rows: rows.filter((p) => p.section === id), limit: Infinity, count: facets?.sections[id] ?? 0 }))
+    .map((id) => ({ id, title: SECTION_TITLE[id], rows: rows.filter((p) => (p.section ?? "all") === id), limit: Infinity, count: facets?.sections[id] ?? 0 }))
     .filter((s) => s.rows.length > 0)
   const sampleSections = (): Section[] => (withAccounts
     ? ([
