@@ -7,8 +7,9 @@ const source = await readFile(new URL("../src/lib/sessions.ts", import.meta.url)
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 } })
 const api = "data:text/javascript," + encodeURIComponent("export const api = async (path) => path")
 const i18n = "data:text/javascript," + encodeURIComponent("export const lang = () => 'zh'; export const tr = (s) => s")
+const query = "data:text/javascript," + encodeURIComponent("export const useQuery = () => ({})")
 const { demoSessionMessages, demoListSessions, fetchSessionMessages } = await import(
-  "data:text/javascript;base64," + Buffer.from(outputText.replace("@/lib/api", api).replace("@/i18n", i18n)).toString("base64"))
+  "data:text/javascript;base64," + Buffer.from(outputText.replace("@/lib/api", api).replace("@/i18n", i18n).replace("@tanstack/react-query", query)).toString("base64"))
 
 test("a plain open asks for the newest page and nothing else", async () => {
   assert.equal(await fetchSessionMessages("dm:a b", null, 50), "/api/sessions/dm%3Aa%20b/messages?limit=50")
