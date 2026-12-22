@@ -49,6 +49,11 @@ const KIND: Record<SearchKind | "integrations", { heading: string; icon: LucideI
   skills: { heading: tr("技能"), icon: Lightbulb },
   mcps: { heading: "MCP", icon: Wrench },
 }
+// The page a record kind lives on: its rows show only while that page is visible.
+const KIND_PAGE: Record<SearchKind | "integrations", string> = {
+  tasks: "activity", sessions: "sessions", automations: "automations", library: "library",
+  people: "people", integrations: "integrations", skills: "skills", mcps: "mcps",
+}
 const RECORD_KINDS = [...SEARCH_KINDS.slice(0, 5), "integrations", ...SEARCH_KINDS.slice(5)] as (SearchKind | "integrations")[]
 type Row = Omit<Found, "kind"> & { kind: SearchKind | "integrations" }
 
@@ -113,8 +118,9 @@ function Palette({ pages, close }: { pages: PalettePage[]; close: () => void }) 
   // Core's answer for the text as it stood a moment ago; the last answer stays while the next
   // one is on its way, so the list does not blink between keystrokes.
   const remote = useQuery({
-    queryKey: ["search", asked],
-    queryFn: () => api<SearchResponse>(`/api/search?q=${encodeURIComponent(asked)}&limit=5`),
+    // Core picks a skill's description by ?lang=, so the language is part of the answer.
+    queryKey: ["search", asked, lang],
+    queryFn: () => api<SearchResponse>(`/api/search?q=${encodeURIComponent(asked)}&limit=5&lang=${lang}`),
     enabled: live && asked.length > 0,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -124,7 +130,9 @@ function Palette({ pages, close }: { pages: PalettePage[]; close: () => void }) 
   const show = (label: string, ...more: (string | undefined)[]) => matches(q, label, ...more)
 
   const pageRows = pages.filter((p) => visible(p.id) && show(p.label, p.id))
-  const settingRows = SETTINGS.filter((s) => show(s.label, tr("设置")))
+  // The settings dialog's own rule: default models and voice prompts need models:write.
+  const settingShown = (id: SectionId) => id === "voice-prompts" ? live && can("models:write") : id !== "models" || !live || can("models:write")
+  const settingRows = SETTINGS.filter((s) => settingShown(s.id) && show(s.label, tr("设置")))
   const actions = [
     visible("new") && { key: "new-chat", label: tr("新建对话"), icon: Plus, more: "new chat", go: () => navigate("new") },
     visible("automations") && can("tasks:write") && { key: "new-automation", label: tr("新建自动化"), icon: Zap, more: "new automation", go: () => navigate("automations/new") },
@@ -136,8 +144,14 @@ function Palette({ pages, close }: { pages: PalettePage[]; close: () => void }) 
   ].filter((a) => !!a).filter((a) => show(a.label, a.more))
 
   // Records list only once something is typed, so the empty palette stays short.
-  const local = q ? cached.filter((row) => show(row.label, row.hint)) : []
-  const fromCore = q && live && remote.data ? foundRows(remote.data.groups) : []
+  // Every record kind is gated by its page as /api/me has it now: a permission narrowed since
+  // these were cached (or since core's answer) must not leave their titles searchable here.
+  const kindShown = (kind: Row["kind"]) => visible(KIND_PAGE[kind])
+  const local = q ? cached.filter((row) => kindShown(row.kind) && show(row.label, row.hint)) : []
+  // Only core's answer for the text as it stands: an older one would let Enter open a row
+  // from the previous query while the next is on its way.
+  const current = !!remote.data && asked === q && remote.data.q === q
+  const fromCore = q && live && current ? foundRows(remote.data!.groups).filter((row) => kindShown(row.kind)) : []
   const records = RECORD_KINDS.map((kind) => {
     const mine = local.filter((row) => row.kind === kind).slice(0, LOCAL_ROWS) as Found[]
     const theirs = fromCore.filter((row) => row.kind === kind)

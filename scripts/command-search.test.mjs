@@ -48,7 +48,7 @@ test("core's results lead to their pages", () => {
     ["sessions", "hello", "sessions/dm%3At1%3Aslack%3AU1", "?msg=42"],
     ["automations", "Digest", "automations/au1", undefined],
     ["library", "a.pdf", "library/af_1", undefined],
-    ["people", "Ann", "people", undefined],
+    ["people", "Ann", "people", "?q=ann%40x.io"],
     ["skills", "my notes", "skills/person/my%20notes", undefined],
     ["mcps", "mcp:custom/x", "mcps/mcp:custom/x", undefined],
   ])

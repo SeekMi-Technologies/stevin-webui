@@ -42,7 +42,7 @@ export function foundRows(groups: SearchGroups): Found[] {
   for (const s of groups.sessions ?? []) rows.push({ key: `sessions:${s.session_id}:${s.message_id}`, kind: "sessions", label: s.snippet, route: `sessions/${encodeURIComponent(s.session_id)}`, search: `?msg=${s.message_id}` })
   for (const a of groups.automations ?? []) rows.push({ key: `automations:${a.id}`, kind: "automations", label: a.title, route: `automations/${encodeURIComponent(a.id)}` })
   for (const l of groups.library ?? []) rows.push({ key: `library:${l.id}`, kind: "library", label: l.title || l.filename || l.id, hint: l.person_name || undefined, route: `library/${encodeURIComponent(l.id)}` })
-  for (const p of groups.people ?? []) rows.push({ key: `people:${p.id}`, kind: "people", label: p.name, hint: p.email || undefined, route: "people" })
+  for (const p of groups.people ?? []) rows.push({ key: `people:${p.id}`, kind: "people", label: p.name, hint: p.email || undefined, route: "people", search: `?q=${encodeURIComponent(p.email || p.name)}` })
   for (const k of groups.skills ?? []) rows.push({ key: `skills:${k.publisher}/${k.name}`, kind: "skills", label: k.name, hint: k.blurb || undefined, route: `skills/${k.publisher}/${encodeURIComponent(k.name)}` })
   for (const m of groups.mcps ?? []) rows.push({ key: `mcps:${m.resource_id}`, kind: "mcps", label: m.title || m.resource_id, route: `mcps/${m.resource_id}` })
   return rows
