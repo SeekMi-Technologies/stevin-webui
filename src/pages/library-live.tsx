@@ -1,22 +1,27 @@
 // The library on core's data (console/routers/library.py): every transcript and saved file the
-// signed-in person may read, under the same scope the agent reads them with. Artifacts are
-// immutable, so there is nothing to edit: a transcript reads (summary, its sections or its
-// text), a file downloads (GET /api/artifacts/{id}/download), each version its own row.
+// signed-in person may read, under the same scope the agent reads them with. What is in one never
+// changes: a transcript reads (summary, its sections or its text), a file downloads
+// (GET /api/artifacts/{id}/download), each version its own row. Its name can change and it can be
+// deleted, by those core says may (can_edit, can_delete).
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Check, ChevronRight, Copy, Download, Eye, FileAudio, FileText, History, Link2, Search, WrapText } from "lucide-react"
+import { ArrowRight, Check, ChevronRight, Copy, Download, Eye, FileAudio, FileText, History, Link2, Pencil, Search, Trash2, WrapText } from "lucide-react"
 import { toast } from "@/lib/toast"
 
-import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
+import { useDraftGuard } from "@/components/draft-guard"
+import { copyLibraryLink, DeleteLibraryDialog, editableName, nameError, RenameLibraryDialog, useRenameLibraryItem } from "@/components/library-actions"
+import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { ActiveFilters, byName, filterChips, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
 import { SessionFindBar } from "@/components/session-elements"
 import { Button } from "@/components/ui/button"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
+import { sameName } from "@/lib/library"
 import { libraryListQuery } from "@/lib/page-queries"
+import { navigate } from "@/lib/router"
 import { warm } from "@/session"
 import { whenExact } from "@/lib/time"
 import { When } from "@/components/when"
@@ -28,6 +33,7 @@ export type Listed = {
   id: string; kind: string; created: string | null; chars: number; person_id: string; person_name: string
   title: string; duration_s: number; language: string; summary: string; published: boolean
   filename: string; version: number; size_bytes: number
+  can_edit?: boolean; can_delete?: boolean
 }
 type Artifact = Omit<Listed, "person_name" | "filename" | "version" | "size_bytes"> & {
   sections: { id: string; start_s: number; end_s: number; text: string }[]
@@ -66,6 +72,9 @@ function LiveLibraryList() {
   React.useEffect(() => { if (list.data) noteFiles(list.data.artifacts.filter(isFile).map((a) => a.id)) }, [list.data])
   const [kindParam, setKindParam] = useUrlState("kind", "")
   const [ownerParam, setOwnerParam] = useUrlState("owner", "")
+  // The item outlives `open`, so a closing dialog keeps its words.
+  const [asked, setAsked] = React.useState<{ what: "rename" | "delete"; a: Listed; open: boolean } | null>(null)
+  const closeAsked = () => setAsked((x) => x && { ...x, open: false })
   // Keyed by person, labelled by name: two people may share a name.
   const owners = [...new Map(all.filter((a) => a.person_id).map((a) => [a.person_id, a.person_name || a.person_id])).entries()]
   const ownerIds = owners.map(([id]) => id)
@@ -134,11 +143,17 @@ function LiveLibraryList() {
               menu={<RowMenu items={[
                 { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", a.id) },
                 ...(isFile(a) ? [{ label: tr("下载"), icon: Download, onSelect: () => { window.location.assign(`/api/artifacts/${encodeURIComponent(a.id)}/download`) } }] : []),
+                { label: tr("复制链接"), icon: Link2, onSelect: () => void copyLibraryLink(a.id) },
+                ...(a.can_edit ? [{ label: tr("重命名"), icon: Pencil, onSelect: () => setAsked({ what: "rename", a, open: true }) }] : []),
+                "separator",
+                ...(a.can_delete ? [{ label: tr("删除"), icon: Trash2, destructive: true, onSelect: () => setAsked({ what: "delete", a, open: true }) }] : []),
               ]} />} />
           ))}
         </ItemList>
       ) : <NoMatch>{tools.searching ? tr("没有与「{0}」匹配的资料", [tools.q.trim()]) : tr("没有符合筛选条件的资料")}</NoMatch>}
       <TablePager paged={paged} />
+      {asked?.what === "rename" && <RenameLibraryDialog a={asked.a} open={asked.open} onOpenChange={closeAsked} />}
+      {asked?.what === "delete" && <DeleteLibraryDialog a={asked.a} name={nameOf(asked.a)} ids={[asked.a.id]} open={asked.open} onOpenChange={closeAsked} />}
     </div>
   )
 }
@@ -171,6 +186,8 @@ function LiveArtifact({ id }: { id: string }) {
   const [copiedBody, setCopiedBody] = React.useState(false)
   const [wrapLines, setWrapLines] = React.useState(true)
   const [findOpen, setFindOpen] = React.useState(false)
+  const [draft, setDraft] = React.useState<string | null>(null)
+  const [deleting, setDeleting] = React.useState(false)
   const [findQuery, setFindQuery] = React.useState("")
   const [findIndex, setFindIndex] = React.useState(0)
   const refs = React.useRef<Record<string, HTMLDivElement | null>>({})
@@ -181,6 +198,8 @@ function LiveArtifact({ id }: { id: string }) {
     return () => window.clearTimeout(timer)
   }, [tab, active])
   const a = one.data
+  const guard = useDraftGuard(!!a && draft !== null && !sameName(draft, editableName(a).stem))
+  const rename = useRenameLibraryItem(() => guard.commit(() => setDraft(null)))
   const isFileNow = !!a && isFile(a)
   React.useEffect(() => { if (isFileNow) noteFiles([id]) }, [isFileNow, id])
   React.useEffect(() => {
@@ -224,13 +243,19 @@ function LiveArtifact({ id }: { id: string }) {
     if (key) refs.current[key]?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
-  if (one.error && !a) return (
-    <LoadError title={one.error instanceof ApiError && one.error.status === 404 ? tr("未找到该资料") : tr("资料加载失败")} error={one.error} />
+  // Deleted since it was last read: what this tab still holds of it is not shown.
+  const gone = one.error instanceof ApiError && one.error.status === 404
+  if (one.error && (!a || gone)) return (
+    <LoadError title={gone ? tr("未找到该资料") : tr("资料加载失败")} error={one.error} />
   )
   if (!a) return <DetailSkeleton tabs={!(listed ? isFile(listed) : seenFiles().includes(id))} />
   const file = isFile(a)
   const name = nameOf(a)
-  const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); toast.success(tr("已复制链接")) } catch { toast.error(tr("复制失败，请重试")) } }
+  const saveName = () => {
+    if (draft === null || rename.isPending) return
+    if (sameName(draft, editableName(a).stem)) setDraft(null)
+    else rename.mutate({ id, name: draft.trim() })
+  }
   const copyTextBody = async () => {
     const raw = file
       ? a.body
@@ -256,12 +281,19 @@ function LiveArtifact({ id }: { id: string }) {
       <DetailHead
         media={file ? <FileText className="size-5" /> : <FileAudio className="size-5" />}
         title={name}
+        editTitle={draft === null ? undefined : { value: draft, onChange: setDraft, label: tr("名称"), invalid: !!nameError(draft) }}
         meta={<><span>{typeOf(a)}</span><span>{file ? bytes(a.size_bytes ?? 0) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])}</span></>}
-        actions={<>
+        actions={draft !== null ? <EditActions onCancel={() => guard.discard(() => setDraft(null))} onSave={saveName} disabled={rename.isPending} reason={sameName(draft, editableName(a).stem) ? undefined : nameError(draft)} /> : <>
           {a.download && (!file || a.body) && <Button variant="outline" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
-          <HeadMore><DropdownMenuItem onSelect={() => void copyLink()}><Link2 />{tr("复制链接")}</DropdownMenuItem></HeadMore>
+          <HeadMore>
+            {a.can_edit && <DropdownMenuItem onSelect={() => setDraft(editableName(a).stem)}><Pencil />{tr("重命名")}</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={() => void copyLibraryLink(id)}><Link2 />{tr("复制链接")}</DropdownMenuItem>
+            {a.can_delete && <DropdownMenuSeparator />}
+            {a.can_delete && <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}><Trash2 />{tr("删除")}</DropdownMenuItem>}
+          </HeadMore>
         </>}
       />
+      <DeleteLibraryDialog a={a} name={name} ids={[id, ...(a.versions ?? []).map((v) => v.id)]} open={deleting} onOpenChange={setDeleting} onDone={() => navigate("library", { replace: true })} />
       {/* 概况 is what it is; 逐字稿 / 内容 is the text itself, on the page as it reads. */}
       {text && (
         <DetailTabs
