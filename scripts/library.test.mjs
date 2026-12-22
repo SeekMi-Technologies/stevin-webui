@@ -10,7 +10,13 @@ const lib = await import("data:text/javascript;base64," + Buffer.from(outputText
 test("a rename edits the name and leaves the extension", () => {
   assert.deepEqual(lib.splitExtension("Q3 报告.pdf"), { stem: "Q3 报告", extension: ".pdf" })
   assert.deepEqual(lib.splitExtension("backup.tar.gz"), { stem: "backup.tar", extension: ".gz" })
+  assert.deepEqual(lib.splitExtension("report..pdf"), { stem: "report.", extension: ".pdf" })
   for (const whole of ["README", ".env", "draft.", ""]) assert.deepEqual(lib.splitExtension(whole), { stem: whole, extension: "" })
+})
+
+test("saving an untouched name is not a rename", () => {
+  assert.ok(lib.sameName("report ", "report ") && lib.sameName(" report ", "report"))
+  assert.ok(!lib.sameName("report", "report ") && !lib.sameName("Q3", "report"))
 })
 
 test("a name core would refuse is caught before it is sent", () => {

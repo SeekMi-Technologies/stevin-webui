@@ -19,6 +19,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
+import { sameName } from "@/lib/library"
 import { libraryListQuery } from "@/lib/page-queries"
 import { navigate } from "@/lib/router"
 import { warm } from "@/session"
@@ -197,7 +198,7 @@ function LiveArtifact({ id }: { id: string }) {
     return () => window.clearTimeout(timer)
   }, [tab, active])
   const a = one.data
-  const guard = useDraftGuard(!!a && draft !== null && draft.trim() !== editableName(a).stem)
+  const guard = useDraftGuard(!!a && draft !== null && !sameName(draft, editableName(a).stem))
   const rename = useRenameLibraryItem(() => guard.commit(() => setDraft(null)))
   const isFileNow = !!a && isFile(a)
   React.useEffect(() => { if (isFileNow) noteFiles([id]) }, [isFileNow, id])
@@ -252,7 +253,7 @@ function LiveArtifact({ id }: { id: string }) {
   const name = nameOf(a)
   const saveName = () => {
     if (draft === null || rename.isPending) return
-    if (draft.trim() === editableName(a).stem) setDraft(null)
+    if (sameName(draft, editableName(a).stem)) setDraft(null)
     else rename.mutate({ id, name: draft.trim() })
   }
   const copyTextBody = async () => {
@@ -282,7 +283,7 @@ function LiveArtifact({ id }: { id: string }) {
         title={name}
         editTitle={draft === null ? undefined : { value: draft, onChange: setDraft, label: tr("名称"), invalid: !!nameError(draft) }}
         meta={<><span>{typeOf(a)}</span><span>{file ? bytes(a.size_bytes ?? 0) : a.duration_s ? minutes(a.duration_s) : tr("{0} 字", [a.chars])}</span></>}
-        actions={draft !== null ? <EditActions onCancel={() => guard.discard(() => setDraft(null))} onSave={saveName} disabled={rename.isPending} reason={draft.trim() === editableName(a).stem ? undefined : nameError(draft)} /> : <>
+        actions={draft !== null ? <EditActions onCancel={() => guard.discard(() => setDraft(null))} onSave={saveName} disabled={rename.isPending} reason={sameName(draft, editableName(a).stem) ? undefined : nameError(draft)} /> : <>
           {a.download && (!file || a.body) && <Button variant="outline" asChild><a href={a.download} download><Download data-icon="inline-start" />{tr("下载")}</a></Button>}
           <HeadMore>
             {a.can_edit && <DropdownMenuItem onSelect={() => setDraft(editableName(a).stem)}><Pencil />{tr("重命名")}</DropdownMenuItem>}

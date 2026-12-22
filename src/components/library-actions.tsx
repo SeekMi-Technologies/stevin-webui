@@ -9,7 +9,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
 import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
-import { NAME_MAX, nameProblem, splitExtension } from "@/lib/library"
+import { NAME_MAX, nameProblem, sameName, splitExtension } from "@/lib/library"
 import { libraryListQuery } from "@/lib/page-queries"
 import { urlOf } from "@/lib/router"
 import { toast } from "@/lib/toast"
@@ -68,7 +68,7 @@ function RenameForm({ a, onClose }: { a: Named; onClose: () => void }) {
   return (
     <form noValidate className="flex flex-col gap-4" onSubmit={(e) => {
       e.preventDefault()
-      if (name.trim() === stem) onClose()
+      if (sameName(name, stem)) onClose()
       else if (!nameError(name) && !rename.isPending) rename.mutate({ id: a.id, name: name.trim() })
     }}>
       <DialogHeader>
@@ -106,7 +106,8 @@ export function DeleteLibraryDialog({ a, name, ids, open, onOpenChange, onDone }
       onOpenChange(false)
       onDone?.()
     },
-    onError: (e) => toast.error(errorText(e)),
+    // A file can lose some of its older versions before core has to stop.
+    onError: (e) => { toast.error(errorText(e)); void queries.invalidateQueries({ queryKey: ["library"] }) },
     onSettled: () => queries.invalidateQueries({ queryKey: libraryListQuery.queryKey, exact: true }),
   })
   return (
