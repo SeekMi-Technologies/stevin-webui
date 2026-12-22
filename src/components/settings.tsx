@@ -32,7 +32,7 @@ export function SettingRow({ label, description, hint, htmlFor, inline, error, c
           <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
           {hint && <HelpTip size="icon-xs" label={tr("关于「{0}」", [label])} side="top" contentClassName="w-max max-w-96 px-3 py-2 text-left leading-5 whitespace-normal">{hint}</HelpTip>}
         </div>
-        {description && <FieldDescription id={htmlFor ? `${htmlFor}-description` : undefined} className="text-xs leading-5">{description}</FieldDescription>}
+        {description && <FieldDescription id={htmlFor ? `${htmlFor}-description` : undefined} className="text-[13px] leading-5">{description}</FieldDescription>}
         {error && <FieldError id={htmlFor ? `${htmlFor}-error` : undefined} className="text-xs">{error}</FieldError>}
       </FieldContent>
       <div className="flex shrink-0 items-center gap-3">{children}</div>
