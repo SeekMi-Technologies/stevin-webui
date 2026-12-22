@@ -27,6 +27,7 @@ import {
   Search,
   Share,
   Users,
+  X,
 } from "lucide-react"
 
 import { ConversationSkeleton, DetailTabs, useListed } from "@/components/detail"
@@ -606,7 +607,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const highlightId = React.useMemo(() => {
     const raw = new URLSearchParams(window.location.search).get("msg")
     const num = raw ? Number(raw) : NaN
-    return Number.isFinite(num) ? num : null
+    return Number.isInteger(num) && num > 0 ? num : null
   }, [])
   const [activeHighlight, setActiveHighlight] = React.useState<number | null>(
     highlightId
@@ -614,7 +615,12 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const msgRefs = React.useRef<Record<number, HTMLDivElement | null>>({})
 
   const [demoPages, setDemoPages] = React.useState(() => {
-    const initial = demoSessionMessages(sessionId, null, DEMO_MSG_LIMIT)
+    const initial = demoSessionMessages(
+      sessionId,
+      null,
+      DEMO_MSG_LIMIT,
+      highlightId
+    )
     return initial ? [initial] : []
   })
   const [liveDraft, setLiveDraft] = React.useState<SessionMessage | null>(null)
@@ -817,10 +823,27 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   )
 
   const liveInitial = useQuery({
-    queryKey: ["sessions", "messages", sessionId],
-    queryFn: () => fetchSessionMessages(sessionId, null, MSG_LIMIT),
+    // A link to one message opens on the page around it; a plain open reads the newest
+    // page under the key the list rows prewarm.
+    queryKey:
+      highlightId != null
+        ? ["sessions", "messages", sessionId, "around", highlightId]
+        : ["sessions", "messages", sessionId],
+    queryFn: () =>
+      fetchSessionMessages(
+        sessionId,
+        highlightId != null ? { aroundId: highlightId } : null,
+        MSG_LIMIT
+      ),
     enabled: live,
   })
+  const [laterLivePages, setLaterLivePages] = React.useState<
+    SessionMessage[][]
+  >([])
+  const [liveLaterCursor, setLiveLaterCursor] = React.useState<
+    number | null | undefined
+  >(undefined)
+  const [loadingLater, setLoadingLater] = React.useState(false)
   const [earlierLivePages, setEarlierLivePages] = React.useState<
     SessionMessage[][]
   >([])
@@ -834,15 +857,37 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       ? liveCursor
       : (liveInitial.data?.earlier_before_id ?? null)
     : (demoPages[0]?.earlier_before_id ?? null)
+  const laterCursor = live
+    ? liveLaterCursor !== undefined
+      ? liveLaterCursor
+      : (liveInitial.data?.later_after_id ?? null)
+    : null
 
   const messages: SessionMessage[] = React.useMemo(() => {
     if (live) {
       const base = liveInitial.data?.messages ?? []
-      return [...earlierLivePages.flat(), ...base]
+      return [...earlierLivePages.flat(), ...base, ...laterLivePages.flat()]
     }
     const base = demoPages.flatMap((p) => p.messages)
     return liveDraft ? [...base, liveDraft] : base
-  }, [live, liveInitial.data, earlierLivePages, demoPages, liveDraft])
+  }, [
+    live,
+    liveInitial.data,
+    earlierLivePages,
+    laterLivePages,
+    demoPages,
+    liveDraft,
+  ])
+
+  const targetReady = live ? !!liveInitial.data : true
+  const targetMissing =
+    highlightId != null &&
+    targetReady &&
+    !messages.some((m) => m.id === highlightId) &&
+    (live
+      ? liveInitial.data?.around_found !== true
+      : demoPages[0]?.around_found !== true)
+  const [targetNoticeClosed, setTargetNoticeClosed] = React.useState(false)
 
   const loadEarlier = async () => {
     if (earlierCursor == null || loadingEarlier) return
@@ -864,6 +909,33 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       toast.error(tr("加载更早消息失败，请重试"))
     } finally {
       setLoadingEarlier(false)
+    }
+  }
+
+  const loadLater = async () => {
+    if (laterCursor == null || loadingLater) return
+    setLoadingLater(true)
+    try {
+      const res = await fetchSessionMessages(
+        sessionId,
+        { afterId: laterCursor },
+        MSG_LIMIT
+      )
+      setLaterLivePages((pages) => [...pages, res.messages])
+      setLiveLaterCursor(res.later_after_id ?? null)
+      // The scroller pins to the bottom when content grows there; keep the reader at
+      // the first line that just arrived instead.
+      const first = res.messages[0]?.id
+      if (first != null)
+        window.requestAnimationFrame(() =>
+          window.requestAnimationFrame(() =>
+            msgRefs.current[first]?.scrollIntoView({ block: "start" })
+          )
+        )
+    } catch {
+      toast.error(tr("加载更新消息失败，请重试"))
+    } finally {
+      setLoadingLater(false)
     }
   }
 
@@ -1204,6 +1276,27 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
               onScroll={(e) => updateActiveRailFromScroll(e.currentTarget)}
             >
               <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-2 px-6 pt-4 pb-10">
+                {targetMissing && !targetNoticeClosed && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+                  >
+                    <span className="flex-1">
+                      {tr(
+                        "未找到链接指向的消息：它可能已不存在，或不在你的可见范围内。已为你显示最新消息。"
+                      )}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={tr("关闭")}
+                      onClick={() => setTargetNoticeClosed(true)}
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  </div>
+                )}
+
                 {earlierCursor != null && (
                   <div className="flex justify-center">
                     <Button
@@ -1378,6 +1471,24 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                       </MessageScrollerItem>
                     )
                   })
+                )}
+
+                {laterCursor != null && (
+                  <div className="flex justify-center">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void loadLater()}
+                      disabled={loadingLater}
+                    >
+                      {loadingLater ? (
+                        <Spinner className="size-3.5" />
+                      ) : (
+                        <ChevronDown className="size-3.5" />
+                      )}
+                      {tr("加载更新的消息")}
+                    </Button>
+                  </div>
                 )}
               </MessageScrollerContent>
             </MessageScrollerViewport>
