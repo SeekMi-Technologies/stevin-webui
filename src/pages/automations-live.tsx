@@ -15,7 +15,7 @@ import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMo
 import { useDraftGuard } from "@/components/draft-guard"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
-import { RunStrip, RunStripHelp } from "@/components/run-strip"
+import { RunRate, RunStrip, RunStripHelp } from "@/components/run-strip"
 import { ActiveFilters, byName, FillerRows, filterChips, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, OpenableTableRow, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
@@ -608,13 +608,18 @@ function LiveAutomationList() {
             const otherZone = scheduleZone && scheduleZone !== viewerZone ? scheduleZone : null
             const summary = a.triggers.length ? triggersSummary(a.triggers) : undefined
             const meta = summary && otherZone ? <span title={zoneLabel(otherZone)}>{summary} · {zoneName(otherZone)}</span> : summary
+            const runDays = stripDays(a.spark) ?? []
+            const hasRuns = runDays.some((d) => d.ok + d.failed + d.skipped > 0)
+            const mobileMeta = warning || meta || hasRuns
+              ? <>{warning ?? meta}{hasRuns && <><span className="text-muted-foreground"> · </span><RunRate days={runDays} /></>}</>
+              : undefined
             return (
               <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)} onIntent={() => { warm(automationQuery(a.id)); warm(eventsQuery(a.id)) }}
-                media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning}
+                media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={mobileMeta}
                 meta={meta}
                 // No column heads: the strip says what it is on hover.
                 status={<ItemFacts>
-                  <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
+                  <span className="w-44 max-sm:hidden" title={tr("近 30 天")}><RunStrip days={runDays} /></span>
                   {warning && <span className="max-sm:hidden" title={a.missed_at && !a.stalled ? whenExact(a.missed_at) : undefined}><StatusBadge tone="warn">{warning}</StatusBadge></span>}
                 </ItemFacts>}
                 menu={<RowMenu items={[

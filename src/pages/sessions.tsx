@@ -434,7 +434,7 @@ function SessionsList() {
               const channel = parseSessionChannel(hit.session_id)
               const speakerLabel =
                 hit.role === "assistant" ? "Stevin" : hit.speaker || tr("你")
-              const title = summary?.title || tr("无标题对话")
+              const title = getSessionTitle(hit.session_id, summary?.title || tr("无标题对话"))
               return (
                 <ItemRow
                   key={`${hit.session_id}-${hit.message_id}`}
@@ -546,7 +546,7 @@ function SessionsList() {
                         : undefined
                     }
                     media={<LogoTile>{kindIcon(s.kind)}</LogoTile>}
-                    title={s.title || tr("无标题对话")}
+                    title={getSessionTitle(s.session_id, s.title || tr("无标题对话"))}
                     meta={
                       <span className="tabular-nums">
                         {sessionKindLabel(s.kind)}{" · "}

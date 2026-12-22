@@ -16,6 +16,10 @@ test("humanizeModelId formats internal model slugs and deployment defaults clean
   assert.equal(humanizeModelId("anthropic/claude-sonnet-4-5-20250929"), "Claude Sonnet 4.5")
   assert.equal(humanizeModelId("openai/gpt-5.1-mini"), "GPT-5.1 Mini")
   assert.equal(humanizeModelId("google/gemini-2.5-pro"), "Gemini 2.5 Pro")
+  assert.equal(humanizeModelId("deepseek-v4-flash"), "DeepSeek V4 Flash")
+  assert.equal(humanizeModelId("deepseek/deepseek-chat"), "DeepSeek Chat")
+  assert.equal(humanizeModelId("qwen-32b"), "Qwen 32b")
+  assert.equal(humanizeModelId("meta/llama-3.1-instruct"), "Llama 3.1 Instruct")
   assert.equal(humanizeModelId("custom-internal-model"), "custom-internal-model")
 })
 

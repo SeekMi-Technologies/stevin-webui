@@ -19,7 +19,6 @@ export const SETTING_GHOST_BUTTON = "h-7 rounded-lg px-2.5 text-sm font-normal h
 export const SETTING_ICON_BUTTON = "size-7 rounded-lg text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
 export const SETTING_INPUT = "h-7 rounded-lg border-transparent bg-secondary text-sm leading-5 focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0"
 export const SETTING_BADGE = "h-5 rounded-full px-2 text-[11px] font-medium"
-export const SETTING_TOKENS = "[--border:rgb(31_30_29/.07)] [--muted-foreground:#706f69] [--text-secondary:#5c5b57] dark:[--border:rgb(222_220_209/.09)] dark:[--muted-foreground:#a09e96] dark:[--text-secondary:#a8a69e]"
 export const SETTING_CONTROL = "h-7! w-fit max-w-full rounded-lg border-transparent bg-transparent py-0 px-2.5 text-sm font-normal text-foreground hover:bg-foreground/10 data-[state=open]:bg-foreground/10 aria-expanded:bg-foreground/10"
 export const SETTING_MENU = `rounded-2xl p-1.5 shadow-lg [&_[data-slot=select-group]]:p-0 [&_[data-slot=select-item]]:h-7 [&_[data-slot=select-item]]:rounded-lg [&_[data-slot=select-item]]:py-0 [&_[data-slot=select-item]]:pl-2.5 [&_[data-slot=select-item]]:pr-9 [&_[data-slot=select-item][data-highlighted]]:bg-foreground/10 ${SETTING_COMBO_ITEMS}`
 export const SETTING_COMBO_MENU = `w-auto max-w-[calc(100vw-2rem)] rounded-2xl overflow-hidden shadow-lg ${SETTING_COMBO_ITEMS}`

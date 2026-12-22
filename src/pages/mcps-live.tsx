@@ -13,7 +13,7 @@ import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Fac
 import { HelpTip } from "@/components/help-tip"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
-import { SETTING_ICON_BUTTON, SETTING_MENU, SETTING_TOKENS } from "@/components/settings"
+import { SETTING_ICON_BUTTON, SETTING_MENU } from "@/components/settings"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { byName, IconTip, InlineEmpty, ItemCard, ItemGrid, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -252,10 +252,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
     <Dialog open={open} onOpenChange={(v) => v ? reset(v) : close()}>
       <DialogContent
         showCloseButton={false}
-        className={cn(
-          "flex max-h-[min(85vh,680px)] w-[calc(100%-2rem)] max-w-xl! flex-col gap-0 overflow-hidden rounded-2xl p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none",
-          SETTING_TOKENS,
-        )}
+        className="flex max-h-[min(85vh,680px)] w-[calc(100%-2rem)] max-w-xl! flex-col gap-0 overflow-hidden rounded-2xl p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none"
       >
         <div className="flex shrink-0 items-center justify-between px-6 pt-5 pb-1.5">
           <DialogTitle className="text-base font-semibold">{tr("添加自定义 MCP")}</DialogTitle>

@@ -348,19 +348,24 @@
   [data-slot="table-cell"] a
 ) svg { translate: 0 -0.25px; }
 
-/* Toasts: two lines at most (title, description), filled 18px status icon and × aligned to the title's ink. */
+/* Toast text wraps with the status icon and × aligned to its first line. */
 :root { --toast-success: #3f9142; --toast-warning: #c98a1a; --toast-error: var(--destructive); }
 .dark { --toast-success: #7ab948; --toast-warning: #d1a041; }
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] { padding: 14px 10px 14px 14px; border-radius: 12px; gap: 12px; align-items: flex-start; box-shadow: 0 6px 20px rgb(0 0 0 / .08), 0 1px 3px rgb(0 0 0 / .05); }
 .dark [data-sonner-toaster] [data-sonner-toast][data-styled=true] { box-shadow: 0 8px 24px rgb(0 0 0 / .45); }
 [data-sonner-toast] [data-content] { flex: 1; min-width: 0; gap: 2px; align-self: flex-start; }
-[data-sonner-toast] [data-title] { font-size: 14px; font-weight: 400; line-height: 20px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-[data-sonner-toast] [data-description] { font-size: 12px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); }
+[data-sonner-toast] [data-title] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; white-space: normal; font-size: 14px; font-weight: 400; line-height: 20px !important; max-width: 100%; }
+[data-sonner-toast] [data-description] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; white-space: normal; font-size: 12px; line-height: 18px; color: var(--muted-foreground); }
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] [data-icon] { width: 18px; height: 20px; margin: 0 !important; align-self: flex-start; display: flex; align-items: center; justify-content: center; transform: translateY(-1px); }
 [data-sonner-toast] [data-icon] svg { width: 18px; height: 18px; }
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] [data-close-button] { order: 3 !important; position: static !important; transform: none !important; width: 28px !important; height: 28px !important; border: 0 !important; background: transparent !important; color: var(--muted-foreground) !important; border-radius: 8px !important; flex-shrink: 0; align-self: flex-start; margin-top: -5px !important; left: auto !important; top: auto !important; }
 [data-sonner-toast] [data-close-button] svg { width: 16px; height: 16px; }
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] [data-close-button]:hover { background: var(--muted) !important; color: var(--foreground) !important; }
+
+@media (pointer: coarse) {
+  [data-slot="button"]:is([data-size^="icon"], [data-size="xs"], [data-size="sm"]):not(.absolute):not(.fixed):not(.overflow-hidden) { position: relative; }
+  [data-slot="button"]:is([data-size^="icon"], [data-size="xs"], [data-size="sm"]):not(.absolute):not(.fixed):not(.overflow-hidden)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 40px) / 2)); }
+}
 
 /* Nested modals: keep the outer viewport scrim untouched and dim only the parent dialog itself. */
 :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) ~ :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) {

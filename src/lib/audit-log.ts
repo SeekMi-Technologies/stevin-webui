@@ -104,6 +104,24 @@ export function humanizeModelId(value: string, defaultLabel = "跟随默认"): s
       })
       .join(" ")
   }
+  const brands: Record<string, string> = {
+    deepseek: "DeepSeek",
+    qwen: "Qwen",
+    llama: "Llama",
+    mistral: "Mistral",
+    kimi: "Kimi",
+    glm: "GLM",
+    grok: "Grok",
+  }
+  const [brand, ...parts] = withoutDate.split("-")
+  if (brands[brand.toLowerCase()]) {
+    return [brands[brand.toLowerCase()], ...parts.map((part) => {
+      const lower = part.toLowerCase()
+      if (lower === "v4") return "V4"
+      if (/^[a-z]+$/.test(lower)) return lower[0].toUpperCase() + lower.slice(1)
+      return part
+    })].join(" ")
+  }
   return raw
 }
 

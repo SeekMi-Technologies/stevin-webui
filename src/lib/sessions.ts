@@ -798,8 +798,25 @@ export function isSessionArchived(sessionId: string): boolean {
   return archivedSessions.has(sessionId)
 }
 
+export function readableSessionTitle(raw: string): string {
+  const text = raw
+    .trim()
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/\*\*|__/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+  if (/^\[Background task execution\]/i.test(text)) {
+    const named = text.match(/task #\w+ \("([\s\S]+?)("\)|$)/)
+    const name = named?.[1]?.trim()
+    return name ? `${name}${named?.[2] ? "" : "…"}` : tr("后台任务")
+  }
+  if (/^Voice conversation context/i.test(text)) return tr("语音通话")
+  return text
+}
+
 export function getSessionTitle(sessionId: string, fallback: string): string {
-  return titleOverrides.get(sessionId) ?? fallback
+  return titleOverrides.get(sessionId) ?? readableSessionTitle(fallback)
 }
 
 export function togglePinSession(sessionId: string): boolean {

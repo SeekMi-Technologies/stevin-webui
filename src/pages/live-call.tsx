@@ -33,7 +33,7 @@ import {
   type SessionRailItem,
 } from "@/components/session-elements"
 import { MenuSelect } from "@/components/menu-select"
-import { SETTING_CONTROL, SETTING_ICON_BUTTON, SETTING_MENU, SETTING_ROWS, SETTING_TOKENS, SettingRow } from "@/components/settings"
+import { SETTING_CONTROL, SETTING_ICON_BUTTON, SETTING_MENU, SETTING_ROWS, SettingRow } from "@/components/settings"
 import { VoiceLens } from "@/components/voice-lens"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { When } from "@/components/when"
@@ -910,10 +910,7 @@ function LiveConfigDialog({
           e.preventDefault()
           panel.focus()
         }}
-        className={cn(
-          "flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-3xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none",
-          SETTING_TOKENS,
-        )}
+        className="flex h-[min(85vh,720px)] w-[calc(100%-2rem)] max-w-3xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none"
       >
         <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2.5 pl-5">
           <DialogTitle className="text-base font-semibold">{tr("实时对话配置")}</DialogTitle>
@@ -1045,7 +1042,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
     () =>
       [
         { id: "voice" as const, label: tr("语音") },
-        { id: "history" as const, label: tr("最近通话") },
+        { id: "history" as const, label: tr("通话记录") },
       ] as const,
     [],
   )

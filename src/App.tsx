@@ -378,14 +378,14 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           </div>
         ) : (
         <SidebarMenu>
-          {/* Single-line Claude-style footer: compact avatar, name · plan ⌄ on the left, settings
+          {/* Single-line footer: compact avatar, name · plan ⌄ on the left, settings
               gear pinned to the right. Collapsed, settings sits above the avatar. */}
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
+                  <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
                     {planName && (
                       <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
@@ -559,6 +559,7 @@ export default function App() {
     let label: string
     if (section) label = tr("设置")
     else if (base === "login") label = tr("登录")
+    else if (base === "plugins") label = EXPLORE_LABEL
     else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
     else if (base === "new") label = tr("新建对话")
@@ -573,10 +574,9 @@ export default function App() {
   const demo = useDemoData()
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><Suspense fallback={null}><LoginPage /></Suspense><Toaster position="bottom-right" /></>
-  if (base === "plugins") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
-  const found = ALL.find((p) => p.id === base)
+  const found = ALL.find((p) => p.id === (base === "plugins" ? CUSTOMIZE_IDS[0] : base))
   const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
@@ -588,6 +588,7 @@ export default function App() {
   const isNewChat = cur.id === "new" && !status
   return (
     <SessionGate>
+    {base === "plugins" && <CustomizeRedirect />}
     <PreloadPages />
     <TooltipProvider>
       <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
