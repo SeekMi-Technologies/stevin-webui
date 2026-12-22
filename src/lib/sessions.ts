@@ -83,6 +83,27 @@ export type SessionMessagesResponse = {
   session_id: string
   messages: SessionMessage[]
   earlier_before_id: number | null
+  later_after_id?: number | null
+  /** Present on an `around_id` read: false means the page is the newest one instead. */
+  around_found?: boolean
+}
+
+export type SessionMessagesCursor =
+  | { beforeId: number }
+  | { afterId: number }
+  | { aroundId: number }
+
+export function sessionMessagesQuery(
+  cursor: number | SessionMessagesCursor | null | undefined,
+  limit: number,
+): string {
+  const params = new URLSearchParams()
+  params.set("limit", String(limit))
+  if (typeof cursor === "number") params.set("before_id", String(cursor))
+  else if (cursor && "beforeId" in cursor) params.set("before_id", String(cursor.beforeId))
+  else if (cursor && "afterId" in cursor) params.set("after_id", String(cursor.afterId))
+  else if (cursor && "aroundId" in cursor) params.set("around_id", String(cursor.aroundId))
+  return params.toString()
 }
 
 export type SessionSearchHit = {
@@ -154,14 +175,11 @@ export function fetchSessions(beforeId?: number | null, limit = 20): Promise<Ses
 
 export function fetchSessionMessages(
   sessionId: string,
-  beforeId?: number | null,
+  cursor?: number | SessionMessagesCursor | null,
   limit = 50,
 ): Promise<SessionMessagesResponse> {
-  const params = new URLSearchParams()
-  params.set("limit", String(limit))
-  if (beforeId != null) params.set("before_id", String(beforeId))
   return api<SessionMessagesResponse>(
-    `/api/sessions/${encodeURIComponent(sessionId)}/messages?${params.toString()}`,
+    `/api/sessions/${encodeURIComponent(sessionId)}/messages?${sessionMessagesQuery(cursor, limit)}`,
   )
 }
 
@@ -1038,9 +1056,24 @@ export function demoSessionMessages(
   sessionId: string,
   beforeId?: number | null,
   limit = 4,
+  aroundId?: number | null,
 ): SessionMessagesResponse | null {
   const rec = demoRecords().find((r) => r.summary.session_id === sessionId)
   if (!rec) return null
+  if (aroundId != null) {
+    // Demo sessions are short: open from a little before the target through the newest.
+    const at = rec.messages.findIndex((m) => m.id === aroundId)
+    if (at >= 0) {
+      const page = rec.messages.slice(Math.max(0, at - Math.floor(limit / 2)))
+      return {
+        session_id: sessionId,
+        messages: page,
+        earlier_before_id: page[0].id !== rec.messages[0].id ? page[0].id : null,
+        later_after_id: null,
+        around_found: true,
+      }
+    }
+  }
   const eligible = beforeId != null ? rec.messages.filter((m) => m.id < beforeId) : rec.messages
   const page = eligible.slice(-limit)
   const hasEarlier = eligible.length > page.length
@@ -1048,6 +1081,7 @@ export function demoSessionMessages(
     session_id: sessionId,
     messages: page,
     earlier_before_id: hasEarlier && page.length > 0 ? page[0].id : null,
+    ...(aroundId != null ? { around_found: false } : {}),
   }
 }
 
