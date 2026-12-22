@@ -10,11 +10,12 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
 import { NAME_MAX, nameProblem, sameName, splitExtension } from "@/lib/library"
-import { libraryListQuery } from "@/lib/page-queries"
 import { urlOf } from "@/lib/router"
 import { toast } from "@/lib/toast"
 
 type Named = { id: string; kind: string; title: string; filename?: string }
+// Every page of the list core has answered: a search, filter or page of its own each.
+const LISTS = { queryKey: ["library", "list"] }
 const path = (id: string) => `/api/artifacts/${encodeURIComponent(id)}`
 
 export const editableName = (a: Named) => a.kind === "file" ? splitExtension(a.filename ?? "") : { stem: a.title, extension: "" }
@@ -39,7 +40,7 @@ export function useRenameLibraryItem(onDone: () => void) {
     mutationFn: ({ id, name }: { id: string; name: string }) =>
       api<{ id: string; title: string; filename: string }>(path(id), { method: "PATCH", body: { name } }),
     onSuccess: (saved) => {
-      queries.setQueryData<{ artifacts: Named[] }>(libraryListQuery.queryKey, (list) =>
+      queries.setQueriesData<{ artifacts: Named[] }>(LISTS, (list) =>
         list && { ...list, artifacts: list.artifacts.map((a) => a.id === saved.id ? { ...a, ...saved } : a) })
       queries.setQueryData<Named>(["library", saved.id], (a) => a && { ...a, ...saved })
       toast.success(tr("已保存"), { description: saved.filename || saved.title })
@@ -101,7 +102,7 @@ export function DeleteLibraryDialog({ a, name, ids, open, onOpenChange, onDone }
     mutationFn: () => api<{ deleted: string; ids?: string[] }>(path(a.id), { method: "DELETE" }),
     onSuccess: (done) => {
       const gone = new Set(done?.ids ?? [a.id, ...ids])
-      queries.setQueryData<{ artifacts: Named[]; total: number }>(libraryListQuery.queryKey, (list) => {
+      queries.setQueriesData<{ artifacts: Named[]; total: number }>(LISTS, (list) => {
         const artifacts = list?.artifacts.filter((x) => done?.ids ? !gone.has(x.id) : !(x.id === a.id || (x.kind === "file" && gone.has(x.id))))
         return list && artifacts && { ...list, artifacts, total: list.total - (list.artifacts.length - artifacts.length) }
       })
@@ -117,7 +118,7 @@ export function DeleteLibraryDialog({ a, name, ids, open, onOpenChange, onDone }
     // Core deletes the rows in one transaction (the stored bytes follow from its queue), so a
     // failed delete changed nothing: the list stays as it is.
     onError: (e) => toast.error(errorText(e)),
-    onSettled: () => queries.invalidateQueries({ queryKey: libraryListQuery.queryKey, exact: true }),
+    onSettled: () => queries.invalidateQueries(LISTS),
   })
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>

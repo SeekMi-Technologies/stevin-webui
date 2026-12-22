@@ -63,7 +63,7 @@ export function AccessDeniedPage({ page, canReadPeople }: { page: string; canRea
   const recovery = useStatusRecovery()
   const { data } = useQuery({
     queryKey: ["access-denied-owners"],
-    queryFn: () => api<PeopleView>("/api/people", { redirectOn401: false }),
+    queryFn: () => api<PeopleView>("/api/people?limit=20&role=owner", { redirectOn401: false }),
     enabled: canReadPeople,
     retry: false,
     select: (view) => view.people.filter((person) => person.owner || person.role === "owner"),

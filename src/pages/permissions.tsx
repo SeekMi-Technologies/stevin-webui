@@ -284,12 +284,13 @@ export function PermissionsPage() {
   const { live } = useSession()
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["permissions", lang], queryFn: () => api<PermissionsView>(`/api/permissions?lang=${lang}`), enabled: live })
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
+  // Headcounts only: one row, with what each role holds across the whole workspace.
+  const people = useQuery({ queryKey: ["people", "headcount"], queryFn: () => api<PeopleView>("/api/people?limit=1"), enabled: live })
   const model = useMemo(() => view.data ? liveModel(view.data) : null, [view.data])
   // Who holds each role, for the column heads and the save bar.
   const count = (rows: { role: string }[]) => rows.reduce<Partial<Record<Role, number>>>((n, p) => ({ ...n, [p.role]: (n[p.role as Role] ?? 0) + 1 }), {})
   const headcount: Headcount = live
-    ? people.data && !people.isError ? count(people.data.people) : null
+    ? people.data && !people.isError ? (people.data.facets?.roles ?? null) : null
     : count(demoPeople)
   if (!live) return <PermissionsTable model={demoModel} headcount={headcount} />
   if (view.error) return (
