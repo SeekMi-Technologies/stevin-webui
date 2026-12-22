@@ -13,7 +13,7 @@ export const automationsListQuery = {
 // menu choice would show, whatever is chosen in that menu now.
 export type LibraryPage = {
   artifacts: Listed[]; total: number; page: number; limit: number
-  facets: { kinds: { transcript: number; file: number }; owners: { id: string; name: string; count: number }[] }
+  facets: { kinds: { transcript: number; file: number }; owners: { id: string; name: string; count: number }[]; owners_more?: boolean }
 }
 export type LibraryAsk = { page: number; limit: number; q: string; sort: string; kind: string; owner: string }
 export const LIBRARY_PAGE_SIZE = 12

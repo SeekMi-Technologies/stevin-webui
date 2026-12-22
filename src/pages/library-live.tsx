@@ -121,7 +121,9 @@ function LiveLibraryList() {
     <div className="flex flex-col gap-4">
       {!empty && (() => {
         const libMenus = [
-          ...(owners.length > 1 || selectedOwners.length > 0 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
+          ...(owners.length > 1 || selectedOwners.length > 0 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0,
+            // Core lists the first 200 owners by name (a chosen one always among them).
+            ...(facets?.owners_more ? { note: tr("只列出前 {0} 位，搜索可缩小范围", [owners.length]) } : {}) }] : []),
           { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
         ]
         return (

@@ -599,6 +599,8 @@ type ListFilterSortMenu = {
   options: ListFilterSortOption[]
   onValuesChange: (values: string[]) => void
   isDefault: boolean
+  // A line under the options, e.g. that the list was cut short.
+  note?: string
 }
 type ListFilterSortSort = { label: string; value: string; options: { value: string; label: string }[]; onValueChange: (value: string) => void }
 
@@ -691,6 +693,12 @@ export function ListFilterSort({ label, sort, menus, toggles = [], onClear }: {
                   {option.count !== undefined && <span className="ml-auto tabular-nums text-muted-foreground">{option.count}</span>}
                 </DropdownMenuCheckboxItem>
               ))}
+              {menu.note && (
+                <>
+                  <DropdownMenuSeparator />
+                  <p className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">{menu.note}</p>
+                </>
+              )}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         ))}

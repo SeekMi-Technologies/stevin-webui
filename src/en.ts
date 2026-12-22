@@ -2019,6 +2019,7 @@ export const en: Record<string, string> = {
   "当前筛选": "Active filters",
   "清除筛选：{0}": "Clear filter: {0}",
   "清除筛选": "Clear filters",
+  "只列出前 {0} 位，搜索可缩小范围": "Showing the first {0}. Search to narrow the list.",
   "查看失败记录 {0}": "View failed run ({0})||View failed runs ({0})",
   "邀请团队成员": "Invite team members",
   "MCP|列表": "MCP",
