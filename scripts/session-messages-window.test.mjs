@@ -108,3 +108,9 @@ test("keeps an earlier page loaded while a gap is still being filled", async () 
   assert.deepEqual(win.messages.map((m) => m.id), rangeMessages(51, 270).map((m) => m.id))
   assert.equal(win.earlierCursor, 51)
 })
+
+test("an empty transcript takes the cursor of the first page with messages", () => {
+  const empty = applyLatestPage(createMessageWindow(), { messages: [], earlier_before_id: null }).window
+  const reconciled = applyLatestPage(empty, makeBackend(51, 50)(null)).window
+  assert.equal(commitReconciled(empty, reconciled).earlierCursor, 2)
+})

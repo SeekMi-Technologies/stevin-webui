@@ -78,7 +78,7 @@ export function commitReconciled<T extends MessageWithId>(
   current: MessageWindow<T>,
   reconciled: MessageWindow<T>,
 ): MessageWindow<T> {
-  if (!current.initialized) return reconciled
+  if (!current.initialized || current.messages.length === 0) return reconciled
   return {
     messages: mergeMessagesById(current.messages, reconciled.messages),
     earlierCursor: current.earlierCursor,
