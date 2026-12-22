@@ -213,7 +213,10 @@ function HighlightedSnippet({ text, query }: { text: string; query: string }) {
 }
 
 export function SessionsPage({ sub }: { sub?: string }) {
-  if (sub) return <SessionDetail key={sub} sessionId={safeDecode(sub)} />
+  // The linked message is part of what is open: another hit in the same session (or Back to
+  // the last one) opens a fresh detail on its own window, not the one already scrolled.
+  const [msg] = useUrlState("msg", "")
+  if (sub) return <SessionDetail key={`${sub}?${msg}`} sessionId={safeDecode(sub)} msg={msg} />
   return <SessionsList />
 }
 
@@ -601,14 +604,13 @@ function SessionsList() {
   )
 }
 
-function SessionDetail({ sessionId }: { sessionId: string }) {
+function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
   const { live, me } = useSession()
   const qc = useQueryClient()
   const highlightId = React.useMemo(() => {
-    const raw = new URLSearchParams(window.location.search).get("msg")
-    const num = raw ? Number(raw) : NaN
+    const num = msg ? Number(msg) : NaN
     return Number.isInteger(num) && num > 0 ? num : null
-  }, [])
+  }, [msg])
   const [activeHighlight, setActiveHighlight] = React.useState<number | null>(
     highlightId
   )
@@ -1272,33 +1274,34 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 }}
               />
             )}
+            {/* Outside the scroll: the viewport opens at the newest line, so a notice at the top
+                of its content would never be seen. */}
+            {targetMissing && !targetNoticeClosed && (
+              <div
+                role="status"
+                className="mx-auto mt-2 flex w-[calc(100%-3rem)] max-w-[692px] shrink-0 items-start gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+              >
+                <span className="flex-1">
+                  {tr(
+                    "未找到链接指向的消息：它可能已不存在，或不在你的可见范围内。已为你显示最新消息。"
+                  )}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={tr("关闭")}
+                  onClick={() => setTargetNoticeClosed(true)}
+                >
+                  <X className="size-3.5" />
+                </Button>
+              </div>
+            )}
             <MessageScrollerViewport
               onScroll={(e) => updateActiveRailFromScroll(e.currentTarget)}
             >
               <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-2 px-6 pt-4 pb-10">
-                {targetMissing && !targetNoticeClosed && (
-                  <div
-                    role="status"
-                    className="flex items-start gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
-                  >
-                    <span className="flex-1">
-                      {tr(
-                        "未找到链接指向的消息：它可能已不存在，或不在你的可见范围内。已为你显示最新消息。"
-                      )}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={tr("关闭")}
-                      onClick={() => setTargetNoticeClosed(true)}
-                    >
-                      <X className="size-3.5" />
-                    </Button>
-                  </div>
-                )}
-
                 {earlierCursor != null && (
-                  <div className="flex justify-center">
+                  <div data-scroller-chrome="" className="flex justify-center">
                     <Button
                       variant="outline"
                       size="sm"
