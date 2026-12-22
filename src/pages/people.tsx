@@ -354,19 +354,27 @@ export function PeoplePage() {
   const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
   const integrationsQuery = useQuery({ ...integrationsListQuery(lang), enabled: live })
   const integrations = integrationsQuery.data?.integrations
-  const hasFeishuOrLark = integrations ? integrations.some((p) => (p.id === "feishu" || p.id === "lark") && p.connected) : true
+  const hasFeishu = !!integrations?.some((p) => p.id === "feishu" && p.connected)
+  const hasLark = !!integrations?.some((p) => p.id === "lark" && p.connected)
+  const hasFeishuOrLark = integrations ? (hasFeishu || hasLark) : true
   const hasSlack = !!integrations?.some((p) => p.id === "slack" && p.connected)
   const showSync = live && !!view.data?.can_sync && hasFeishuOrLark
   const showClaim = live && !!view.data?.can_claim && hasFeishuOrLark
-  const disableDescription = !live || !integrations
+  const disableDescription = !live
     ? tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")
-    : hasFeishuOrLark && hasSlack
-      ? tr("立即退出控制台；在 Slack 中发消息会被忽略，飞书里仍可与 Stevin 对话；随时可再启用。")
-      : hasSlack
-        ? tr("立即退出控制台，在 Slack 中发消息也会被忽略；随时可再启用。")
-        : hasFeishuOrLark
-          ? tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")
-          : tr("立即退出控制台；随时可再启用。")
+    : !integrations
+      ? tr("立即退出控制台；随时可再启用。")
+      : hasLark && !hasFeishu
+        ? hasSlack
+          ? tr("此成员将立即退出控制台。Stevin 将忽略此成员在 Slack 中的消息。此成员仍可在 Lark 中与 Stevin 对话。你可以随时重新启用此账号。")
+          : tr("此成员将立即退出控制台，仍可在 Lark 中与 Stevin 对话。你可以随时重新启用此账号。")
+        : hasFeishu && hasSlack
+          ? tr("立即退出控制台；在 Slack 中发消息会被忽略，飞书里仍可与 Stevin 对话；随时可再启用。")
+          : hasSlack
+            ? tr("立即退出控制台，在 Slack 中发消息也会被忽略；随时可再启用。")
+            : hasFeishu
+              ? tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")
+              : tr("立即退出控制台；随时可再启用。")
   const [inviting, setInviting] = useState(false)
   const inviteButton = useRef<HTMLButtonElement>(null)
   const [demoItems, setItems] = useState<Person[]>(() => seed.map((p, i) => ({ ...p, created: demoCreated(i), self: p.role === "owner" })))
@@ -382,9 +390,9 @@ export function PeoplePage() {
     onSuccess: (result, { done, detail }) => {
       if (result && result.email_sent === false) {
         const description = detail
-          ? tr("{0} 可以在登录页用邮箱验证码登录", [detail])
-          : tr("对方可以在登录页用邮箱验证码登录")
-        toast.warning(tr("已保存，但邮件没有发出去"), { description })
+          ? tr("{0} 可使用邮箱验证码登录。", [detail])
+          : tr("对方可使用邮箱验证码登录。")
+        toast.warning(tr("邀请已保存，邮件发送失败。"), { description })
       }
       // A pairing code is DM'd, never shown here: say who got it (core's delivered / owner_notified).
       else if (result && "owner_notified" in result) {
@@ -552,7 +560,7 @@ export function PeoplePage() {
         const unsent = results.flatMap((r, i) => r.status === "fulfilled" && r.value.email_sent === false ? [list[i].email] : [])
         const sent = results.length - failed.length - unsent.length
         if (sent) toast.success(tr("已发出 {0} 封邀请", [sent]))
-        if (unsent.length) toast.warning(tr("已保存，但邮件没有发出去"), { description: tr("{0} 可以在登录页用邮箱验证码登录", [unsent.join("、")]) })
+        if (unsent.length) toast.warning(tr("邀请已保存，邮件发送失败。"), { description: tr("{0} 可使用邮箱验证码登录。", [unsent.join("、")]) })
         if (failed.length) toast.error(tr("有 {0} 个邀请没有成功", [failed.length]), { description: failed.join("、") })
         void queries.invalidateQueries({ queryKey: ["people"] })
       })

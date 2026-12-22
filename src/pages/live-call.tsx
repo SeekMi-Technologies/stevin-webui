@@ -1,4 +1,4 @@
-import { ItemList, ItemRow, ListIcons, ListSearch, ListSkeleton, LogoTile, NoMatch, PageEmpty } from "@/components/page-table"
+import { ItemList, ItemRow, ListIcons, ListSearch, ListSkeleton, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, TablePager, usePaged } from "@/components/page-table"
 // Live (实时对话) on core: a real voice session (lib/live-call.ts) in the demo page's shape —
 // the voice in the middle with the latest line under it and the call pill below, or the whole
 // record; what Stevin started shows as work items, and one waiting on you can be answered here
@@ -517,7 +517,7 @@ function CallDetailView({ callSid, summary, onNewCall }: { callSid: string; summ
   const [activeRailId, setActiveRailId] = React.useState<number | null>(null)
   const items = React.useMemo(() => detail.data?.items ?? [], [detail.data?.items])
   const firstUserLine = items.find((i) => i.who === "you" && i.text?.trim())?.text?.trim()
-  const title = summary?.first_words || firstUserLine || tr("无对话内容")
+  const title = summary?.first_words || firstUserLine || tr("语音通话")
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -607,10 +607,10 @@ function CallDetailView({ callSid, summary, onNewCall }: { callSid: string; summ
               <TooltipContent>{tr("在当前对话中查找")}</TooltipContent>
             </Tooltip>
             <HeadIcon
-              label={tr("分享对话")}
+              label={tr("复制通话记录链接")}
               onClick={() => {
                 void navigator.clipboard.writeText(window.location.href).then(
-                  () => toast.success(tr("已复制链接")),
+                  () => toast.success(tr("链接已复制。只有你能通过此链接查看通话记录。")),
                   () => toast.error(tr("复制失败")),
                 )
               }}
@@ -664,7 +664,7 @@ function CallDetailView({ callSid, summary, onNewCall }: { callSid: string; summ
                   </div>
                 ) : items.length === 0 ? (
                   <p className="py-12 text-center text-sm text-muted-foreground">
-                    {tr("无对话内容")}
+                    {tr("暂无通话内容")}
                   </p>
                 ) : (
                   items.map((item, i) => {
@@ -797,7 +797,7 @@ function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: Call
                 className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-accent/60"
               >
                 <Mic className="size-3.5 shrink-0 text-muted-foreground/70" />
-                <span className="min-w-0 flex-1 truncate text-foreground">{c.first_words || tr("无对话内容")}</span>
+                <span className="min-w-0 flex-1 truncate text-foreground">{c.first_words || tr("语音通话")}</span>
                 <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
                   <When value={c.started_at} className="" />
                   {c.duration_s != null && <><span>·</span><span>{mmss(Math.round(c.duration_s))}</span></>}
@@ -814,6 +814,7 @@ function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: Call
 function CallHistoryList({ calls, query, loading, error, onRetry, onOpen }: { calls: CallRow[]; query: string; loading?: boolean; error?: boolean; onRetry?: () => void; onOpen: (call: CallRow) => void }) {
   const q = query.trim().toLowerCase()
   const filtered = q ? calls.filter((c) => (c.first_words || "").toLowerCase().includes(q)) : calls
+  const paged = usePaged(filtered, q, MAIN_LIST_PAGE_SIZE)
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-[970px] flex-1 px-6 py-2">
@@ -842,14 +843,14 @@ function CallHistoryList({ calls, query, loading, error, onRetry, onOpen }: { ca
   }
   return (
     <ScrollArea type="scroll" className="h-full min-h-0 w-full flex-1 [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
-      <div className="mx-auto w-full max-w-[970px] px-6 py-2 pb-10">
+      <div className="mx-auto flex w-full max-w-[970px] flex-col gap-3 px-6 py-2 pb-10">
         <ItemList>
-          {filtered.map((c) => (
+          {paged.rows.map((c) => (
             <ItemRow
               key={c.call_sid}
               onOpen={() => onOpen(c)}
               media={<LogoTile><Mic /></LogoTile>}
-              title={c.first_words || tr("无对话内容")}
+              title={c.first_words || tr("语音通话")}
               meta={
                 <span className="tabular-nums">
                   <When value={c.started_at} className="" />
@@ -860,6 +861,7 @@ function CallHistoryList({ calls, query, loading, error, onRetry, onOpen }: { ca
             />
           ))}
         </ItemList>
+        <TablePager paged={paged} />
       </div>
     </ScrollArea>
   )
@@ -1011,7 +1013,11 @@ export function LiveCallPage({ sub }: { sub?: string }) {
     }
   }, [live, call.state, qc])
   React.useEffect(() => {
-    const on = () => call.setMuted(!call.muted)
+    const on = () => {
+      if (call.state === "connecting" || call.state === "live") {
+        call.setMuted(!call.muted)
+      }
+    }
     window.addEventListener("hl:mute", on)
     return () => window.removeEventListener("hl:mute", on)
   }, [call])
@@ -1109,6 +1115,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
             variant={activeView === "transcript" ? "secondary" : "ghost"}
             size="sm"
             aria-pressed={activeView === "transcript"}
+            aria-label={tr("逐字稿")}
             onClick={() => setView(activeView === "transcript" ? "voice" : "transcript")}
             className={cn(
               "h-8 gap-1.5",

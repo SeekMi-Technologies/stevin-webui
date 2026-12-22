@@ -42,6 +42,9 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { pathOf } from "@/lib/router"
+import { isSigningOut, logoutGeneration } from "@/lib/auth-api"
+import { sessionsListPollInterval } from "@/lib/polling"
+import { readCachedSidebarSessions, writeCachedSidebarSessionsIfFresh } from "@/lib/sessions-cache"
 import {
   demoListSessions,
   fetchSessionMessages,
@@ -235,17 +238,48 @@ export function SidebarSessions({
   activeSessionId?: string
   navIconClass: string
 }) {
-  const { live, visible } = useSession()
+  const { me, live, visible } = useSession()
   const [open, setOpen] = React.useState(true)
   const [kindFilter, setKindFilter] = React.useState<KindFilter>("all")
   const [sortMode, setSortMode] = React.useState<SortMode>("activity")
   const canSee = visible("sessions")
+  const userId = me.user.id
+  const activeUserIdRef = React.useRef(userId)
+  React.useEffect(() => { activeUserIdRef.current = userId }, [userId])
+
+  const cached = React.useMemo(
+    () => (live && canSee ? readCachedSidebarSessions(userId, logoutGeneration()) : undefined),
+    [live, canSee, userId],
+  )
 
   const liveQuery = useQuery({
-    queryKey: ["sessions", "sidebar"],
-    queryFn: () => fetchSessions(null, SIDEBAR_LIMIT),
-    enabled: live && canSee,
+    queryKey: ["sessions", "sidebar", userId],
+    queryFn: async () => {
+      const startedUserId = userId
+      const startedGeneration = logoutGeneration()
+      const data = await fetchSessions(null, SIDEBAR_LIMIT)
+      if (
+        !writeCachedSidebarSessionsIfFresh(
+          startedUserId,
+          startedGeneration,
+          logoutGeneration,
+          () => activeUserIdRef.current,
+          isSigningOut,
+          data,
+        )
+      ) {
+        const stale = new Error("Stale sidebar sessions response")
+        stale.name = "StaleSessionError"
+        throw stale
+      }
+      return data
+    },
+    enabled: live && canSee && Boolean(userId),
+    initialData: cached,
+    initialDataUpdatedAt: cached ? 0 : undefined,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => !open || (q.state.error && !q.state.data) ? false : sessionsListPollInterval(q.state.data?.sessions),
   })
 
   const demoVersion = React.useSyncExternalStore(

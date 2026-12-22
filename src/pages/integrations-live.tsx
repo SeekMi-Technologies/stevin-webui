@@ -9,9 +9,9 @@ import { ArrowUpRight, Code, Copy, Eye, Globe, Package, RefreshCw, RotateCw, Sea
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
-import { LiveCustomMcpDialog, ToolReview } from "@/pages/mcps-live"
+import { LiveCustomMcpDialog, McpToolsPanel } from "@/pages/mcps-live"
 import { scrollToAvailableWhenReady } from "@/components/customize"
-import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
 import { byName, ItemCard, ItemGrid, ItemRow, stated, ListSection, IconTip, InlineEmpty, ListIcons, ListSearch, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
 import { StatusBadge } from "@/components/status"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -28,7 +28,8 @@ import { lang, tr } from "@/i18n"
 import { navigate, urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { integrationQuery, integrationsListQuery } from "@/lib/customize-queries"
-import { authorizationOf, canManageConnection, connectRedirect, installedAppLabel, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
+import { integrationPollInterval } from "@/lib/polling"
+import { authorizationOf, canManageConnection, connectRedirect, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
 import { mcpState } from "@/lib/mcps"
 import { useSession, warm } from "@/session"
 import slackLogo from "@/assets/providers/slack.png"
@@ -37,7 +38,7 @@ import { LoadError, SectionedListSkeleton } from "@/components/page-table"
 import { DetailSkeleton } from "@/components/detail"
 import { PluginDescription } from "@/components/plugin-description"
 
-const POLL = 2500
+// LiveIntegrationList / LiveIntegration only poll while a connect, publish, or SSO flow is pending.
 const LIST_SEPARATOR = lang === "zh" ? "、" : ", "
 const SHORT: Record<string, string> = {
   feishu: "在飞书里和 Stevin 对话、交办工作",
@@ -129,7 +130,7 @@ const FIELD: Record<string, { label: string; placeholder?: string; secret?: bool
   pkg_allow_names: { label: tr("无需审批即可安装的包"), placeholder: tr("pandas、openpyxl、tabulate —— 只写包名；留空则每次安装都需要审批") },
 }
 const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.includes("secret") }
-const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码") }
+const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码"), installation_id: tr("安装 ID"), repo_count: tr("仓库数") }
 const BUILTIN_ICON: Record<string, LucideIcon> = { code_exec: Code, code_packages: Package, stevin_tools: Globe }
 const logoFallback = (p: Provider) => {
   const Icon = BUILTIN_ICON[p.id]
@@ -183,7 +184,11 @@ export function LiveIntegrationsPage({ sub }: { sub?: string }) {
 function LiveIntegrationList() {
   const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
-  const list = useQuery({ ...integrationsListQuery(lang), refetchInterval: POLL })
+  const list = useQuery({
+    ...integrationsListQuery(lang),
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : integrationPollInterval(q.state.data?.integrations ?? []),
+  })
   const connect = useConnect()
   const items = list.data?.integrations ?? []
   const tools = useListTools(items, (p) => `${p.title} ${p.description} ${p.info?.account ?? ""} ${p.info?.workspace ?? ""}`, byName((p: Provider) => p.title))
@@ -257,7 +262,11 @@ function LiveIntegration({ id }: { id: string }) {
   const { can, me } = useSession()
   const queries = useQueryClient()
   const [slackResult, setSlackResult] = useUrlState("slack_install", "")
-  const query = useQuery({ ...integrationQuery(id, lang), refetchInterval: POLL })
+  const query = useQuery({
+    ...integrationQuery(id, lang),
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : integrationPollInterval([q.state.data]),
+  })
   const write = canManageConnection({ id, private_connect: query.data?.private_connect }, can, me.user.role)
   const connect = useConnect()
   const refresh = () => queries.invalidateQueries({ queryKey: ["integrations"] })
@@ -305,7 +314,7 @@ function LiveIntegration({ id }: { id: string }) {
     ? tr("需要插件管理和安装权限。")
     : slack
     ? tr("只有所有者可以把 Stevin 添加到 Slack。")
-    : tr("只有有插件管理权限的人才能连接。")
+    : tr("连接此插件需要插件管理权限。")
   const headConnect = !p.connected && p.connectable && !p.blocked_by && !uninstallRequired
   const headBlocked = !p.connected && ((!write && p.connectable) || (write && (!!p.blocked_by || uninstallRequired)))
   const blockedTip = !write ? connectionPermissionReason : uninstallRequired ? tr("请先卸载 Slack 应用，再重新添加。") : blockedReason
@@ -346,7 +355,10 @@ function LiveIntegration({ id }: { id: string }) {
       {p.connected && !p.form && <><DropdownMenuItem disabled={!write} onSelect={() => { if (slack) setSlackResult(""); connect.mutate({ provider: p, restart: true }) }}><RefreshCw />{slack ? tr("重新授权 Slack") : tr("重新连接")}</DropdownMenuItem><DropdownMenuSeparator /></>}
       <DropdownMenuItem variant="destructive" disabled={!write} onSelect={() => setDisconnecting(true)}><Unplug />{slack ? tr("卸载 Slack 应用") : tr("断开连接")}</DropdownMenuItem>
     </>}
-    {canForget && <DropdownMenuItem variant="destructive" disabled={post.isPending} onSelect={() => setForgetting(true)}><Trash2 />{tr("忘记安装")}</DropdownMenuItem>}
+    {canForget && <>
+      {canShowDisconnect && <DropdownMenuSeparator />}
+      <DropdownMenuItem variant="destructive" disabled={post.isPending} onSelect={() => setForgetting(true)}><Trash2 />{tr("解除安装关联")}</DropdownMenuItem>
+    </>}
   </> : null
   const formFields = p.id === "feishu" || p.id === "lark"
     ? ["App ID", "App Secret"]
@@ -364,6 +376,8 @@ function LiveIntegration({ id }: { id: string }) {
   const hasCapabilities = p.connected && p.permissions !== null
   const hasPermissions = hasCapabilities || hasTools || !!p.mcp
   const pane = tab === "permissions" && hasPermissions ? "permissions" : "overview"
+
+  const standaloneManagedTools = !!p.mcp && !hasCapabilities && !hasTools
 
   return (
     <div className="flex flex-col gap-8">
@@ -386,34 +400,77 @@ function LiveIntegration({ id }: { id: string }) {
         ...(hasPermissions ? [{ id: "permissions" as const, label: tr("权限") }] : []),
       ]} />
       <TabPane active={pane === "permissions"}>
-        {hasCapabilities && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已按管理后台重新检测") })} />}
+        {hasCapabilities && <Grants p={p} write={write} busy={post.isPending} onRecheck={() => post.mutate({ path: "permissions/probe", done: tr("已检查授权状态") })} />}
         {hasTools && <Section title={tr("工具")} hint={tools.data ? tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length]) : undefined}><Tools p={p} write={can("tools:write")} /></Section>}
-        {p.mcp && <Section title={managedToolsTitle}>
-          <ToolReview m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
-            managedReviewPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}/tools`}
+        {p.mcp && (standaloneManagedTools ? (
+          <McpToolsPanel m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
+            managedPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}`}
             onSaved={() => Promise.all([refresh(), queries.invalidateQueries({ queryKey: ["mcps"] })])} />
-        </Section>}
+        ) : (
+          <Section title={managedToolsTitle} hint={p.mcp.installed ? tr("已启用 {0} / {1}", [p.mcp.enabled_count, p.mcp.tools.length]) : undefined}>
+            <McpToolsPanel m={p.mcp} editable={p.mcp.installed && can("resources:policy")}
+              managedPath={`/api/integrations/${encodeURIComponent(p.id)}/mcp/${encodeURIComponent(p.mcp.resource_id)}`}
+              onSaved={() => Promise.all([refresh(), queries.invalidateQueries({ queryKey: ["mcps"] })])} />
+          </Section>
+        ))}
       </TabPane>
       <TabPane active={pane === "overview"}><DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
         <Facts>
           <Prop label={tr("开发者")}>{["slack", "feishu", "lark", "whatsapp"].includes(p.id)
             ? <Meta className="flex-nowrap whitespace-nowrap text-sm text-foreground"><span>Stevin</span><span className="text-muted-foreground">{tr("内置集成")}</span></Meta>
             : "Stevin"}</Prop>
-          {kindOf(p) && <Prop label={tr("类型")}><FactTag className="w-fit">{kindOf(p)}</FactTag></Prop>}
-          {!installApp && <Prop label={tr("授权")}>{authorization.label}</Prop>}
+          {kindOf(p) && <Prop label={tr("类型")}>{kindOf(p)}</Prop>}
+          <Prop label={tr("授权")}>{installApp ? tr("工作区应用安装") : authorization.label}</Prop>
           {hasTools && tools.data && <Prop label={tr("工具")}><button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("已启用 {0} / {1}", [tools.data.tools.filter((t) => t.enabled).length, tools.data.tools.length])}</button></Prop>}
+          {!hasTools && p.mcp?.installed && <Prop label={tr("工具")}><button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("已启用 {0} / {1}", [p.mcp.enabled_count, p.mcp.tools.length])}</button></Prop>}
         </Facts>
       }>
         <PluginDescription id={p.id} description={p.description} />
-        {installApp && p.connected && <InfoPanel section={tr("连接信息")} tone="ok" title={installedAppLabel(p.info)}
-          body={p.id === "github" ? p.info.account_type === "User"
-            ? tr("由 GitHub 账号所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")
-            : tr("由 GitHub 组织所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")
-            : undefined} />}
-        {p.mcp?.installed && <InfoPanel section={managedToolsTitle} title={mcpState(p.mcp.status, p.mcp.connected).label}
-          body={<><span className="block">{tr("已审核 {0} / {1}；已启用 {2}", [p.mcp.reviewed_count, p.mcp.tools.length, p.mcp.enabled_count])}</span>
-            {p.mcp.detail && <span className="block">{p.mcp.detail}</span>}</>}
-          actions={<Button size="sm" variant="outline" onClick={() => setTab("permissions")}>{tr("工具")}</Button>} />}
+        {p.mcp?.installed && (() => {
+          const ms = mcpState(p.mcp.status, p.mcp.connected)
+          if (ms.tone === "ok") return null
+          const panelTone = ms.tone === "bad" ? "bad" : ms.tone === "warn" ? "warn" : "info"
+          return (
+            <InfoPanel tone={panelTone} title={ms.label}
+              body={p.mcp.detail || tr("已启用 {0} / {1}", [p.mcp.enabled_count, p.mcp.tools.length])}
+              actions={<Button size="sm" variant="outline" onClick={() => setTab("permissions")}>
+                {tr("管理工具")}
+              </Button>} />
+          )
+        })()}
+        {installApp && p.connected && <ConnectionInfo name={p.info.account || p.title} status={s} actions={headMoreItems ? <HeadMore>{headMoreItems}</HeadMore> : undefined} hasRows>
+          {p.id === "github" && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
+            <span className="text-muted-foreground">{tr("安装主体")}</span>
+            <span className="min-w-0">{p.info.account_type === "User" ? tr("GitHub 账号") : tr("GitHub 组织")}</span>
+          </PanelRow>}
+          {p.id === "github" && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
+            <span className="text-muted-foreground">{tr("授权方式")}</span>
+            <span className="min-w-0">{p.info.account_type === "User"
+              ? tr("由 GitHub 账号所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")
+              : tr("由 GitHub 组织所有者在安装时授权，日常使用不需要绑定个人 GitHub 账号。")}</span>
+          </PanelRow>}
+          {p.mcp?.installed && p.mcp.tools.length > 0 && <PanelRow className={cn(CONNECTION_ROW, "items-start")}>
+            <span className="text-muted-foreground">{tr("工具")}</span>
+            <div className="flex min-w-0 flex-col items-start gap-1">
+              <MeasuredClamp clampClassName="line-clamp-2" after={(truncated) => truncated && <button type="button" className={cn("rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setTab("permissions")}>{tr("显示全部 {0} 个", [p.mcp!.tools.length])}</button>}>
+                {p.mcp.tools.map((tool) => tool.label).join(LIST_SEPARATOR)}
+              </MeasuredClamp>
+            </div>
+          </PanelRow>}
+          {Object.entries(p.info).filter(([key, value]) => !!value && key !== "account" && key !== "account_type").map(([key, value]) => (
+            <PanelRow key={key} className={cn(CONNECTION_ROW, "items-start")}>
+              <span className="text-muted-foreground">{INFO_LABEL[key] ?? key}</span>
+              {key === "installation_id"
+                ? <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 break-all tabular-nums">{value}</span>
+                    <Button variant="ghost" size="icon-xs" className="shrink-0 -my-[2px]" aria-label={tr("复制")} onClick={async () => {
+                      try { await navigator.clipboard.writeText(value); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
+                    }}><Copy /></Button>
+                  </div>
+                : <span className="min-w-0 break-all">{value}</span>}
+            </PanelRow>
+          ))}
+        </ConnectionInfo>}
         {slack && !p.connected && (slackNotice || pending || (!write && !p.blocked_by)) && (
           <Section title={tr("连接状态")}>
             <div className="flex flex-col gap-3">
@@ -427,7 +484,7 @@ function LiveIntegration({ id }: { id: string }) {
             </div>
           </Section>
         )}
-        {!slack && <SessionBanner p={p} busy={connect.isPending} onNewLink={write && !installApp ? () => {
+        {!slack && <SessionBanner p={p} busy={connect.isPending} onNewLink={write ? () => {
           connect.mutate({ provider: p, restart: true })
         } : undefined} />}
         {!p.connected && !slack && <ConnectBlock p={p} canConnect={canConnect} write={write} permissionReason={connectionPermissionReason} busy={connect.isPending} onConnect={(body) => {
@@ -478,13 +535,13 @@ function LiveIntegration({ id }: { id: string }) {
       <AlertDialog open={forgetting} onOpenChange={setForgetting}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("忘记 {0} 的安装？", [p.title])}</AlertDialogTitle>
-            <AlertDialogDescription>{tr("只清除当前工作区的安装关联，不会卸载外部应用。")}</AlertDialogDescription>
+            <AlertDialogTitle>{tr("解除与 {0} 的安装关联？", [p.title])}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("只会解除与当前工作区的关联。外部应用仍会保留。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={!canForget || post.isPending}
-              onClick={() => post.mutate({ path: "forget-installation", done: tr("已忘记安装") })}>{tr("忘记安装")}</AlertDialogAction>
+              onClick={() => post.mutate({ path: "forget-installation", done: tr("已解除安装关联") })}>{tr("解除安装关联")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -734,7 +791,7 @@ function Grants({ p, write, busy, onRecheck }: { p: Provider; write: boolean; bu
   const missing = rows.filter((f) => f.state !== "granted")
   return (
     <Section title={tr("能力")} hint={tr("{0} 项 · 只能使用已在 {1} 管理后台批准的权限", [rows.length, p.title])}
-      action={write && <Button size="sm" variant="ghost" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("已在后台授权？重新检测")}</Button>}>
+      action={write && <Button size="sm" variant="ghost" disabled={busy} onClick={onRecheck}><RefreshCw data-icon="inline-start" />{tr("重新检查授权")}</Button>}>
       <div className="flex min-w-0 flex-col gap-3">
       {p.grant_all_urls.length > 0 && (
         <InfoPanel tone="warn" title={tr("待批准权限：{0} 项", [missing.length])} body={tr("每个链接都会打开 {0} 管理后台。权限批准后立即生效。", [p.title])}

@@ -3,7 +3,7 @@ import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Hand
 import { Badge } from "@/components/ui/badge"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
-import { STATUS_LABEL, type TaskStatus } from "@/data"
+import { STATUS_LABEL, type TaskStatus } from "@/lib/domain-labels"
 
 export type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
 
