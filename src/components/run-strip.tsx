@@ -20,12 +20,6 @@ function runStats(days?: RunDay[], muted = false) {
   return { total, failed, skipped, rate, tone }
 }
 
-export function RunRate({ days, muted = false }: { days?: RunDay[]; muted?: boolean }) {
-  const { rate, tone } = runStats(days, muted)
-  if (rate === null) return null
-  return <span className={tone}>{tr("成功率 {0}%", [rate])}</span>
-}
-
 export function RunStrip({ days, muted = false }: { days?: RunDay[]; muted?: boolean }) {
   const { total, failed, skipped, rate, tone } = runStats(days, muted)
   if (!days?.length || rate === null) return <span className="text-xs text-muted-foreground">—</span>
@@ -39,7 +33,7 @@ export function RunStrip({ days, muted = false }: { days?: RunDay[]; muted?: boo
     <Tooltip>
       <TooltipTrigger asChild>
         <div className="flex w-fit items-center gap-2">
-          <div role="img" aria-label={summary} className="flex w-32 items-center gap-px">
+          <div role="img" aria-label={summary} className="flex w-32 items-center gap-px max-sm:hidden">
             {days.map((d) => {
               const ran = d.ok + d.failed + d.skipped > 0
               const tone = muted ? (ran ? "bg-muted-foreground/30" : "bg-muted-foreground/15") : d.failed ? "bg-destructive" : d.skipped ? "bg-chart-3" : d.ok ? "bg-chart-2" : "bg-muted-foreground/15"
@@ -47,6 +41,7 @@ export function RunStrip({ days, muted = false }: { days?: RunDay[]; muted?: boo
             })}
           </div>
           <span aria-hidden="true" className={cn("w-9 text-right text-xs tabular-nums", tone)}>{rate}%</span>
+          <span className="sr-only sm:hidden">{tr("成功率 {0}%", [rate])}</span>
         </div>
       </TooltipTrigger>
       <TooltipContent>{summary}</TooltipContent>

@@ -386,12 +386,15 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
                 <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
                   <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
-                    {planName && (
-                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                        <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
-                      </span>
-                    )}
+                    {/* The plan wraps out of sight when both don't fit, so the name keeps the room. */}
+                    <span className="flex h-5 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden">
+                      <span className="max-w-full truncate text-sm leading-5 font-medium text-foreground">{displayName}</span>
+                      {planName && (
+                        <span className="shrink-0 whitespace-nowrap text-xs leading-5 text-muted-foreground">
+                          <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
+                        </span>
+                      )}
+                    </span>
                     <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
                   </span>
                   <span className="sr-only">{tr("账号")}</span>

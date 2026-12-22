@@ -62,7 +62,7 @@ function DailyChart({ days }: { days: { date: string; credits: number }[] }) {
       <BarChart data={days} margin={{ top: 8, left: 0, right: 4 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={16} interval="equidistantPreserveStart" />
-        <YAxis domain={[0, (max: number) => Math.ceil(max * 1.1)]} allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+        <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
         <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
         <Bar isAnimationActive={false} dataKey="credits" fill="var(--color-credits)" radius={[2, 2, 0, 0]} maxBarSize={18} />
       </BarChart>

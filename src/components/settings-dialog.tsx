@@ -109,7 +109,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const [tabsOverflow, setTabsOverflow] = React.useState(false)
   const [canScrollTabsLeft, setCanScrollTabsLeft] = React.useState(false)
   const [canScrollTabsRight, setCanScrollTabsRight] = React.useState(false)
-  const tabsOpened = React.useRef(false)
+  const centeredSection = React.useRef<string | null>(null)
   const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
@@ -151,6 +151,8 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const canShowSection = shown(current)
   const loadingSection = live && section === "models" && account.isPending
 
+  const tabCount = groups.reduce((n, g) => n + g.items.length, 0)
+
   const updateTabsOverflow = React.useCallback((el: HTMLDivElement | null = tabsNode) => {
     if (!el) return
     setTabsOverflow(el.scrollWidth > el.clientWidth + 4)
@@ -171,26 +173,26 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
       observer?.disconnect()
       window.removeEventListener("resize", check)
     }
-  }, [open, tabsNode, q, groups.length, updateTabsOverflow])
+  }, [open, tabsNode, q, tabCount, updateTabsOverflow])
 
   React.useEffect(() => {
     if (!open) {
-      tabsOpened.current = false
+      centeredSection.current = null
       return
     }
     if (!tabsNode) return
     const raf = window.requestAnimationFrame(() => {
       const activeTab = tabsNode.querySelector<HTMLElement>('[aria-current="page"]')
       if (activeTab) {
-        const target = activeTab.offsetLeft - tabsNode.offsetLeft - (tabsNode.clientWidth - activeTab.offsetWidth) / 2
+        const target = activeTab.getBoundingClientRect().left - tabsNode.getBoundingClientRect().left + tabsNode.scrollLeft - (tabsNode.clientWidth - activeTab.offsetWidth) / 2
         const left = Math.max(0, Math.min(target, tabsNode.scrollWidth - tabsNode.clientWidth))
-        tabsNode.scrollTo({ left, behavior: tabsOpened.current ? "smooth" : "auto" })
+        tabsNode.scrollTo({ left, behavior: centeredSection.current && centeredSection.current !== section ? "smooth" : "auto" })
       }
-      tabsOpened.current = true
+      centeredSection.current = section
       updateTabsOverflow(tabsNode)
     })
     return () => window.cancelAnimationFrame(raf)
-  }, [open, tabsNode, section, updateTabsOverflow])
+  }, [open, tabsNode, section, tabCount, tabsOverflow, updateTabsOverflow])
 
   return (
     <EditContext.Provider value={{ active, dirty, setActive, setDirty, request, close: () => { setDirty(false); closeSettings() } }}>

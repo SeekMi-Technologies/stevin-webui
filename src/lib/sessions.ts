@@ -4,6 +4,7 @@
 //   GET /api/sessions/{session_id}/messages?before_id&limit
 //   GET /api/sessions/search?q&since&limit
 
+import { useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/api"
 import { lang, tr } from "@/i18n"
 
@@ -817,6 +818,19 @@ export function readableSessionTitle(raw: string): string {
 
 export function getSessionTitle(sessionId: string, fallback: string): string {
   return titleOverrides.get(sessionId) ?? readableSessionTitle(fallback)
+}
+
+// Core cuts a session title short, so a background task's full name comes from the task itself.
+export function useSessionTitle(sessionId: string, fallback: string): string {
+  const taskId = /^\[Background task execution\]/i.test(fallback.trim()) ? sessionId.match(/:task:([\w-]+)$/)?.[1] : undefined
+  const task = useQuery({
+    queryKey: ["tasks", "detail", taskId],
+    queryFn: () => api<{ title?: string }>(`/api/tasks/${encodeURIComponent(taskId!)}`),
+    enabled: !!taskId,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  return getSessionTitle(sessionId, task.data?.title?.trim() || fallback)
 }
 
 export function togglePinSession(sessionId: string): boolean {
