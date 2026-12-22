@@ -32,12 +32,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { DAY_LABEL, type Freq, type Schedule } from "@/data"
-import { tr } from "@/i18n"
+import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText, type Me } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
 import { automationEventsPollInterval } from "@/lib/polling"
-import { buildRule, githubTriggerEvents, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type EventRow, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
-import { triggerText, triggersSummary } from "@/lib/trigger-copy"
+import { buildRule, githubTriggerEvents, localZone, nextRun, parseRule, readableGoal, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type EventRow, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { triggerText, triggersSummary, recurrenceText } from "@/lib/trigger-copy"
+import { useSlackUserName } from "@/lib/people"
 import { navigate } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { when, whenExact } from "@/lib/time"
@@ -715,6 +716,7 @@ const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").repla
 function LiveAutomation({ id }: { id: string }) {
   const queries = useQueryClient()
   const detail = useQuery(automationQuery(id))
+  const slackUserName = useSlackUserName()
   const events = useQuery({
     ...eventsQuery(id),
     refetchInterval: (q) => q.state.error && !q.state.data ? false : automationEventsPollInterval(q.state.data?.rows),
@@ -818,7 +820,7 @@ function LiveAutomation({ id }: { id: string }) {
         {a.stalled && <InfoPanel tone="warn" title={tr("暂无后续运行计划")} body={tr("如需继续运行，请检查定时设置。")} />}
         <div className="flex flex-col items-start gap-2">
           <div className="relative w-full max-w-3xl">
-            <Markdown text={a.goal} breaks className={longGoal && !showGoal ? "max-h-36 overflow-hidden" : undefined} />
+            <Markdown text={readableGoal(a.goal, slackUserName)} breaks className={longGoal && !showGoal ? "max-h-36 overflow-hidden" : undefined} />
             {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-background to-transparent" />}
           </div>
           {longGoal && <Button variant="secondary" size="sm" aria-expanded={showGoal} onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
@@ -1046,7 +1048,10 @@ function TriggerEditor({ t, githubEvents, onChange, onRemove }: { t: Draft; gith
       <div className="flex min-h-8 items-center gap-2 text-sm font-medium"><Icon className="size-4 text-muted-foreground" />{KIND_LABEL[t.type]}
         <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label={tr("移除这个触发")} onClick={onRemove}><X /></Button>
       </div>
-      {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
+      {t.type === "schedule" && (t.schedule ? <>
+        <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
+        <ScheduleSummary rrule={buildRule(t.schedule, t.tz)} />
+      </>
         : <Field>
           <FieldLabel htmlFor={`schedule-rule-${t.key}`}>{tr("自定义重复规则")}</FieldLabel>
           <Textarea id={`schedule-rule-${t.key}`} value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })}
@@ -1057,6 +1062,7 @@ function TriggerEditor({ t, githubEvents, onChange, onRemove }: { t: Draft; gith
           </div>
           <RuleCheck rrule={t.rrule} />
           <VisualBack rrule={t.rrule} onBack={(schedule, tz) => onChange({ schedule, tz })} />
+          <ScheduleSummary rrule={t.rrule} />
         </Field>)}
       {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
         <Field className="sm:col-span-2">
@@ -1136,9 +1142,29 @@ function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; o
       {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
         {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
       </div>}
-      <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} onClick={onRaw}>{tr("用 RRULE 编辑")}</Button>
+      <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} onClick={onRaw}>{tr("自定义规则")}</Button>
     </div>
   )
+}
+
+function ScheduleSummary({ rrule }: { rrule: string }) {
+  const text = recurrenceText(rrule)
+  if (!text) return null
+  const schedule = parseRule(rrule)
+  const tz = zoneOf(rrule)
+  const next = schedule && tz ? nextRun(schedule, tz) : null
+  const formatted = next && tz
+    ? new Intl.DateTimeFormat(lang === "en" ? "en-US" : "zh-CN", {
+      timeZone: tz,
+      month: "short",
+      day: "numeric",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(next)
+    : null
+  return <FieldDescription className="text-xs text-muted-foreground">{text}{formatted && <><br />{tr("下次：{0}", [formatted])}</>}</FieldDescription>
 }
 
 // A hand-written rule, checked by core's own parser (POST /api/automations/validate-schedule,

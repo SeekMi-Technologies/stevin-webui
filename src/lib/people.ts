@@ -39,3 +39,8 @@ export function usePersonName(): (id: string) => string {
   const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), staleTime: 60_000, retry: false })
   return (id) => view.data?.people.find((p) => p.id === id)?.name || (/^[0-9a-f]{32}$/.test(id) ? id.slice(0, 8) : id)
 }
+
+export function useSlackUserName(): (id: string) => string | undefined {
+  const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), staleTime: 60_000, retry: false })
+  return (id) => view.data?.people.find((p) => p.identities.some((identity) => identity.provider === "slack" && identity.id === id))?.name
+}

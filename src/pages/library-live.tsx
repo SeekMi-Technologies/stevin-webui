@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
-import { pathOf } from "@/lib/router"
 import { api, ApiError } from "@/lib/api"
 import { libraryListQuery } from "@/lib/page-queries"
 import { warm } from "@/session"
@@ -120,9 +119,7 @@ function LiveLibraryList() {
         )
       })()}
       {!list.data ? <ListSkeleton meta={null} /> : all.length === 0 ? (
-        <PageEmpty title={tr("还没有资料")} description={tr("让 Stevin 生成文档、报告或会议纪要。保存后，文件会显示在这里。")}>
-          <Button asChild><a href={pathOf("new")}>{tr("让 Stevin 写一份")}<ArrowRight /></a></Button>
-        </PageEmpty>
+        <PageEmpty title={tr("还没有资料")} description={tr("让 Stevin 生成文档、报告或会议纪要。保存后，文件会显示在这里。")} />
       ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
         <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
           description={types[0] === "file" ? tr("让 Stevin 生成文档、报告或会议纪要。保存后，文件会显示在这里。") : tr("已保存的逐字稿会显示在这里。")} />
