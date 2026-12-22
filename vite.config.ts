@@ -14,7 +14,9 @@ const toCore = { target: core, changeOrigin: !local, secure: true, ws: true }
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const demo = (process.env.VITE_AUTH_MODE ?? loadEnv(mode, import.meta.dirname).VITE_AUTH_MODE) === "demo"
+  // The same test as isLiveAuth (src/lib/auth-api.ts): anything but "live" runs the demo, so it
+  // must also carry the demo, or the console answers every request with the stub's error.
+  const demo = (process.env.VITE_AUTH_MODE ?? loadEnv(mode, import.meta.dirname).VITE_AUTH_MODE ?? "live") !== "live"
   return {
     plugins: [react(), tailwindcss()],
     resolve: {

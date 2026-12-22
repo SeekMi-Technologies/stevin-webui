@@ -22,4 +22,16 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
     },
   },
+  {
+    // A live build swaps @/demo and @/demo/en for stubs (vite.config.ts); any other path into
+    // src/demo would carry the demo's data into it.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/demo/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{
+        regex: '^(@/demo/(?!en$)|\\.{1,2}/(.*/)?demo(/|$))',
+        message: 'Import the demo only as @/demo or @/demo/en, which a live build replaces.',
+      }] }],
+    },
+  },
 ])
