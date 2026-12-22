@@ -91,21 +91,22 @@ function RenameForm({ a, onClose }: { a: Named; onClose: () => void }) {
   )
 }
 
-// `ids` is every version the page knows of: core deletes a file whole, so no version of it stays
-// listed. onDone leaves the item's own page before its data is dropped.
+// `ids` is every version the page knows of: the fallback for a core that does not say what it removed.
+// onDone leaves the item's own page before its data is dropped.
 export function DeleteLibraryDialog({ a, name, ids, open, onOpenChange, onDone }: { a: Named; name: string; ids: string[]; open: boolean; onOpenChange: (open: boolean) => void; onDone?: () => void }) {
   const queries = useQueryClient()
   const remove = useMutation({
-    mutationFn: () => api(path(a.id), { method: "DELETE" }),
-    onSuccess: () => {
+    // Core answers with the ids it removed (the item and its file versions, never the
+    // transcript a file was made from); an older core answers without them.
+    mutationFn: () => api<{ deleted: string; ids?: string[] }>(path(a.id), { method: "DELETE" }),
+    onSuccess: (done) => {
+      const gone = new Set(done?.ids ?? [a.id, ...ids])
       queries.setQueryData<{ artifacts: Named[]; total: number }>(libraryListQuery.queryKey, (list) => {
-        // A file's detail lists the transcript it was made from among its versions; core keeps
-        // that transcript, so only the item itself and its file versions leave the list.
-        const artifacts = list?.artifacts.filter((x) => !(x.id === a.id || (x.kind === "file" && ids.includes(x.id))))
+        const artifacts = list?.artifacts.filter((x) => done?.ids ? !gone.has(x.id) : !(x.id === a.id || (x.kind === "file" && gone.has(x.id))))
         return list && artifacts && { ...list, artifacts, total: list.total - (list.artifacts.length - artifacts.length) }
       })
       // Drop the cached pages too, so revisiting a deleted link never shows its content.
-      for (const id of new Set([a.id, ...ids])) {
+      for (const id of gone) {
         void queries.cancelQueries({ queryKey: ["library", id], exact: true })
         queries.removeQueries({ queryKey: ["library", id], exact: true })
       }
@@ -113,8 +114,9 @@ export function DeleteLibraryDialog({ a, name, ids, open, onOpenChange, onDone }
       onOpenChange(false)
       onDone?.()
     },
-    // A file can lose some of its older versions before core has to stop.
-    onError: (e) => { toast.error(errorText(e)); void queries.invalidateQueries({ queryKey: ["library"] }) },
+    // Core deletes the rows in one transaction (the stored bytes follow from its queue), so a
+    // failed delete changed nothing: the list stays as it is.
+    onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: libraryListQuery.queryKey, exact: true }),
   })
   return (
