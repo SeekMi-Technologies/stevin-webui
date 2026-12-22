@@ -112,7 +112,7 @@ export function TaskDetailDialog({
       }),
     onSuccess: (result, { task, ok }) => {
       onClose()
-      toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
+      toast.success(ok ? tr("已批准") : tr("已拒绝此操作"), { description: task.title })
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
@@ -126,7 +126,7 @@ export function TaskDetailDialog({
     }
     onDecideLocal?.(task, ok)
     onClose()
-    toast.success(ok ? tr("已批准 — 正在执行") : tr("已拒绝，未执行任何操作"), { description: task.title })
+    toast.success(ok ? tr("已批准") : tr("已拒绝此操作"), { description: task.title })
   }
 
   const mayCreate = can("tasks:write")
@@ -185,8 +185,10 @@ export function TaskDetailDialog({
                   {detailError}
                   {tab === "overview" && (
                     <>
-                      {taskOpen.approval && (
-                        <Part tone={taskOpen.destructive ? "destructive" : "warning"} title={<><Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{tr("等待你批准")} · {tr("删除后不可撤销")}</> : tr("等待你批准")}</>}>
+                      {taskOpen.approval && (() => {
+                        const approvalHeading = !live || taskOpen.canApprove ? tr("等待你批准") : tr("等待审批")
+                        return (
+                        <Part tone={taskOpen.destructive ? "destructive" : "warning"} title={<><Hand className={BESIDE_TEXT} aria-hidden="true" />{taskOpen.destructive ? <>{approvalHeading} · {tr("删除后不可撤销")}</> : approvalHeading}</>}>
                           <div className="flex flex-col gap-1.5 text-sm">
                             {taskOpen.approvalNote && <p className="whitespace-pre-wrap">{taskOpen.approvalNote}</p>}
                             <p className={cn("whitespace-pre-wrap", live ? "font-mono text-xs leading-relaxed text-muted-foreground" : !!taskOpen.approvalNote && "text-muted-foreground")}>{taskOpen.approval}</p>
@@ -204,7 +206,8 @@ export function TaskDetailDialog({
                             </div>
                           )}
                         </Part>
-                      )}
+                        )
+                      })()}
                       {live && openKey && detail.error && !detail.data && (
                         <Alert variant="destructive"><CircleAlert /><AlertTitle>{detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该任务") : tr("任务详情加载失败")}</AlertTitle></Alert>
                       )}

@@ -1,5 +1,7 @@
 // GET /api/people (core console/routers/people.py _people_view) and its row shape.
+import { useQuery } from "@tanstack/react-query"
 import type { Role } from "@/data"
+import { api } from "@/lib/api"
 
 export type CorePerson = {
   id: string
@@ -43,3 +45,15 @@ export type PeopleView = {
 export const PEOPLE_PAGE_SIZE = 20
 
 export type Invited = { id: string; email: string; email_sent: boolean; readdressed: boolean }
+
+// Other pages get a person id from core (a skill's owner, who installed an app). This turns it
+// into the member's name; without people access it falls back to a short id, never the full one.
+export function usePersonName(): (id: string) => string {
+  const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), staleTime: 60_000, retry: false })
+  return (id) => view.data?.people.find((p) => p.id === id)?.name || (/^[0-9a-f]{32}$/.test(id) ? id.slice(0, 8) : id)
+}
+
+export function useSlackUserName(): (id: string) => string | undefined {
+  const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), staleTime: 60_000, retry: false })
+  return (id) => view.data?.people.find((p) => p.identities.some((identity) => identity.provider === "slack" && identity.id === id))?.name
+}

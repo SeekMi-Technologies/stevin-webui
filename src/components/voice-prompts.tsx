@@ -23,7 +23,7 @@ import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { useSession } from "@/session"
 
-import { SettingRow, SETTING_BADGE, SETTING_BUTTON, SETTING_ICON_BUTTON, SETTING_ROWS, SETTING_TOKENS } from "@/components/settings"
+import { SettingRow, SETTING_BADGE, SETTING_BUTTON, SETTING_ICON_BUTTON, SETTING_ROWS } from "@/components/settings"
 import { FieldGroup } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
 
@@ -151,7 +151,7 @@ function PromptDialogContent({ title, description, children, actions, fillBody =
   return <DialogContent showCloseButton={false}
     // The field being edited takes the focus on open, else the text itself (not ✕, which would show its ring).
     onOpenAutoFocus={(e) => { e.preventDefault(); const box = e.currentTarget as HTMLElement; (box.querySelector<HTMLElement>("textarea, input") ?? box.querySelector<HTMLElement>("[data-prompt-body]") ?? box).focus() }}
-    className={cn("flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none", SETTING_TOKENS)}>
+    className="flex max-h-[min(80vh,40rem)] w-[calc(100%-2rem)] max-w-2xl! flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none">
     <div className="flex h-12 shrink-0 items-center gap-3 pr-3 pl-6">
       <DialogTitle className="shrink-0 text-base font-semibold">{title}</DialogTitle>
       <DialogDescription className="min-w-0 truncate text-xs text-muted-foreground max-sm:sr-only">{description}</DialogDescription>
@@ -345,7 +345,7 @@ function Preview({ audience, onReset, resetDisabled }: { audience: Audience; onR
         actions={<>
           <AlertDialog>
             <AlertDialogTrigger asChild><Button variant="ghost" disabled={resetDisabled}>{tr("恢复默认")}</Button></AlertDialogTrigger>
-            <AlertDialogContent className={SETTING_TOKENS}>
+            <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>{tr("将「{0}」的全部语音提示词恢复为平台默认？", [audienceLabel(audience)])}</AlertDialogTitle>
                 <AlertDialogDescription>{tr("恢复后对新通话生效。「{0}」不受影响。", [audienceLabel(audience === "internal" ? "external" : "internal")])}</AlertDialogDescription>

@@ -13,8 +13,30 @@ async function load(name) {
   return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
 }
 const { canManageConnection, connectRedirect, installedAppLabel, usesAppInstall } = await load("integrations")
-const { managedMcpPlugin, managedMcpUrlConflict, managedToolSelection, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
+const { managedMcpPlugin, managedMcpUrlConflict, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
 const { api, errorText } = await load("api")
+
+test("demo MCP permissions show fixture tools before connecting", async () => {
+  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
+  assert.match(source, /const toolGroups = groups\.map\(/)
+  assert.match(source, /tools: toolGroups\.flatMap\([^\n]+\), tool_groups: toolGroups/)
+})
+
+test("demo MCP confirmation and refresh settings belong to the installation", async () => {
+  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
+  assert.match(source, /onUpdateSettings=\{\(settings\) => setInstalled\(/)
+  assert.match(source, /item\.id === sub \? \{ \.\.\.item, \.\.\.settings \} : item/)
+  assert.match(source, /confirmation_mode: m\.confirmationMode[^\n]+refreshed_at: m\.refreshedAt/)
+  assert.match(source, /onUpdateSettings\(\{ refreshedAt: new Date\(\)\.toISOString\(\) \}\)/)
+  assert.match(source, /onUpdateSettings\(\{ confirmationMode: confirmation_mode \}\)/)
+})
+
+test("demo MCP changes persist to the installation list loaded after section navigation", async () => {
+  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
+  assert.match(source, /useState<DemoInstallation\[\]>\(\(\) => \[\.\.\.mcpInstalled\]\)/)
+  assert.match(source, /const setInstalled = [\s\S]*?const next = update\(mcpInstalled\)\s+mcpInstalled\.splice\(0, mcpInstalled\.length, \.\.\.next\)\s+setInstalledSnapshot\(next\)/)
+  assert.match(source, /setInstalled\(\(a\) => a\.filter\(\(x\) => x\.id !== removing!\.id\)\)/)
+})
 
 test("app installation is a card capability, not a change to legacy or channel connections", () => {
   const install = { private_connect: true, kind: "toolkit", link_mode: "click" }
@@ -99,11 +121,4 @@ test("custom MCP names normalize before matching the core identifier rule", () =
   assert.equal(normalizeMcpName(" Foo-2 "), "foo-2")
   for (const value of [" Foo-2 ", "1", "a".repeat(24)]) assert.match(normalizeMcpName(value), VALID_MCP_NAME)
   for (const value of ["-foo", "a".repeat(25), "a_b", "a b", ""]) assert.doesNotMatch(normalizeMcpName(value), VALID_MCP_NAME)
-})
-
-test("managed tool edits preserve drifted pins unless explicitly removed", () => {
-  const tools = [{ name: "drift", selected: true, changed: true }, { name: "not-selected", changed: true }]
-  assert.deepEqual(managedToolSelection(tools, new Set(["read"])), ["read", "drift"])
-  assert.deepEqual(managedToolSelection(tools, new Set(["read"]), ["drift"]), ["read"])
-  assert.deepEqual(managedToolSelection(tools, new Set(["read", "drift"])), ["read", "drift"])
 })

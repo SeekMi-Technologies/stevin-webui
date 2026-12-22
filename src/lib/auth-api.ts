@@ -19,9 +19,9 @@ export const AUTH_ENDPOINTS = {
   logout: "/auth/logout",
 } as const
 
-// A production build signs in for real; the dev server keeps the click-through demo. Either
-// can be forced with VITE_AUTH_MODE=live|demo.
-export const isLiveAuth = (import.meta.env.VITE_AUTH_MODE ?? (import.meta.env.DEV ? "demo" : "live")) === "live"
+// Both production and dev sign in against live core by default; pass VITE_AUTH_MODE=demo for
+// the click-through demo.
+export const isLiveAuth = (import.meta.env.VITE_AUTH_MODE ?? "live") === "live"
 
 export class AuthApiError extends Error {
   status: number
@@ -99,12 +99,36 @@ export async function refreshSession(body: { refresh_token?: string } = {}): Pro
 // refresh token is single-use, so two tabs rotating it at once would sign each other out.
 // Logout bumps a localStorage generation so a rotation queued in any tab stands down.
 const AUTH_LOCK = "hl-auth-cookie-writer"
-const LOGOUT_GENERATION = "hl-logout-generation"
+export const LOGOUT_GENERATION = "hl-logout-generation"
 let restoring: Promise<boolean> | null = null
 let signingOut = false
+const logoutListeners = new Set<() => void>()
+const logoutFailedListeners = new Set<() => void>()
 
-function logoutGeneration(): string {
+export function isSigningOut(): boolean {
+  return signingOut
+}
+
+export function logoutGeneration(): string {
   try { return localStorage.getItem(LOGOUT_GENERATION) ?? "" } catch { return "" }
+}
+
+export function onLogoutGenerationChange(listener: () => void): () => void {
+  logoutListeners.add(listener)
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === LOGOUT_GENERATION || event.key === null) listener()
+  }
+  if (typeof window !== "undefined") window.addEventListener("storage", onStorage)
+  return () => {
+    logoutListeners.delete(listener)
+    if (typeof window !== "undefined") window.removeEventListener("storage", onStorage)
+  }
+}
+
+// A sign-out core never confirmed leaves the cookies valid, so the session has to be read again.
+export function onLogoutFailed(listener: () => void): () => void {
+  logoutFailedListeners.add(listener)
+  return () => { logoutFailedListeners.delete(listener) }
 }
 
 // A deadline only for silent rotation; logout waits as long as it takes, because giving up
@@ -143,13 +167,19 @@ export function restoreSession(): Promise<boolean> {
 }
 
 export async function logout(): Promise<{ status: string }> {
+  try {
+    localStorage.removeItem("hl-me-cache-v1")
+    localStorage.removeItem("hl-sidebar-sessions-v1")
+  } catch { /* ignore */ }
   if (!isLiveAuth) return { status: "logged out" }
   signingOut = true
   try { localStorage.setItem(LOGOUT_GENERATION, crypto.randomUUID()) } catch { /* server-side revocation still applies */ }
+  for (const listener of logoutListeners) listener()
   try {
     return await withAuthLock((signal) => request(AUTH_ENDPOINTS.logout, "POST", undefined, signal))
   } catch (error) {
     signingOut = false
+    for (const listener of logoutFailedListeners) listener()
     throw error
   }
 }
