@@ -1,5 +1,7 @@
 export { cn } from "cn"
 
+export const TAP_TARGET = "relative max-sm:after:absolute max-sm:after:top-1/2 max-sm:after:left-1/2 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:h-[max(100%,2.5rem)] max-sm:after:w-[max(100%,2.5rem)] max-sm:after:content-['']"
+
 // Text that goes somewhere: the info blue, underlined.
 export const TEXT_LINK = "text-info underline decoration-info/35 underline-offset-4 hover:decoration-info"
 // The same with an arrow beside it: one line, the arrow at the text's size.
