@@ -21,7 +21,7 @@ export const editableName = (a: Named) => a.kind === "file" ? splitExtension(a.f
 
 export function nameError(name: string): string | undefined {
   const problem = nameProblem(name)
-  return problem === "empty" ? tr("请填写名称") : problem ? tr("名称不能包含 / 或 \\") : undefined
+  return problem === "empty" ? tr("请填写名称") : problem === "long" ? tr("名称最多 {0} 个字符", [NAME_MAX]) : problem ? tr("名称不能包含 / 或 \\") : undefined
 }
 
 export async function copyLibraryLink(id: string) {
@@ -99,9 +99,16 @@ export function DeleteLibraryDialog({ a, name, ids, open, onOpenChange, onDone }
     mutationFn: () => api(path(a.id), { method: "DELETE" }),
     onSuccess: () => {
       queries.setQueryData<{ artifacts: Named[]; total: number }>(libraryListQuery.queryKey, (list) => {
-        const artifacts = list?.artifacts.filter((x) => !ids.includes(x.id))
+        // A file's detail lists the transcript it was made from among its versions; core keeps
+        // that transcript, so only the item itself and its file versions leave the list.
+        const artifacts = list?.artifacts.filter((x) => !(x.id === a.id || (x.kind === "file" && ids.includes(x.id))))
         return list && artifacts && { ...list, artifacts, total: list.total - (list.artifacts.length - artifacts.length) }
       })
+      // Drop the cached pages too, so revisiting a deleted link never shows its content.
+      for (const id of new Set([a.id, ...ids])) {
+        void queries.cancelQueries({ queryKey: ["library", id], exact: true })
+        queries.removeQueries({ queryKey: ["library", id], exact: true })
+      }
       toast.success(tr("已删除 {0}", [name]))
       onOpenChange(false)
       onDone?.()

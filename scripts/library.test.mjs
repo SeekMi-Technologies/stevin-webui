@@ -24,3 +24,9 @@ test("a name core would refuse is caught before it is sent", () => {
   for (const name of ["a/b", "a\\b", "a\tb"]) assert.equal(lib.nameProblem(name), "characters")
   for (const name of ["周会", " v2.0 ", "a-b (1)"]) assert.equal(lib.nameProblem(name), null)
 })
+
+test("a name past core's length limit is caught", () => {
+  assert.equal(lib.nameProblem("x".repeat(200)), null)
+  assert.equal(lib.nameProblem("x".repeat(201)), "long")
+  assert.equal(lib.nameProblem("😀".repeat(200)), null)
+})

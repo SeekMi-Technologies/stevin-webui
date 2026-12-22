@@ -2428,6 +2428,7 @@ export const en: Record<string, string> = {
   "刷新运行记录": "Refresh runs",
   "请填写名称": "Enter a name",
   "名称不能包含 / 或 \\": "A name can’t contain / or \\",
+  "名称最多 {0} 个字符": "A name can be at most {0} characters",
   "输入新的名称": "Enter a new name",
   "文件和它的所有版本都会删除，无法恢复。指向它的链接会失效。": "The file and all its versions will be deleted. This can’t be undone, and links to it will stop working.",
   "逐字稿会被删除，无法恢复。指向它的链接会失效。": "The transcript will be deleted. This can’t be undone, and links to it will stop working.",
