@@ -114,6 +114,7 @@ import {
   fetchSessions,
   getDemoSessionsVersion,
   getSessionTitle,
+  useSessionTitle,
   isSessionPinned,
   parseSessionChannel,
   renameDemoSession,
@@ -140,6 +141,10 @@ const DEMO_MSG_LIMIT = 4
 
 type KindFilter = "all" | "dm" | "group" | "task"
 type SinceRange = "all" | "7d" | "30d" | "90d"
+
+function SessionTitle({ id, raw }: { id: string; raw: string }) {
+  return <>{useSessionTitle(id, raw)}</>
+}
 
 function safeDecode(value: string): string {
   try {
@@ -435,7 +440,6 @@ function SessionsList() {
               const channel = parseSessionChannel(hit.session_id)
               const speakerLabel =
                 hit.role === "assistant" ? "Stevin" : hit.speaker || tr("你")
-              const title = summary?.title || tr("无标题对话")
               return (
                 <ItemRow
                   key={`${hit.session_id}-${hit.message_id}`}
@@ -443,7 +447,7 @@ function SessionsList() {
                   media={<LogoTile>{kindIcon(summary?.kind ?? "dm")}</LogoTile>}
                   title={
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate">{title}</span>
+                      <span className="truncate"><SessionTitle id={hit.session_id} raw={summary?.title || tr("无标题对话")} /></span>
                       <Badge
                         variant="secondary"
                         className="shrink-0 font-normal"
@@ -547,7 +551,7 @@ function SessionsList() {
                         : undefined
                     }
                     media={<LogoTile>{kindIcon(s.kind)}</LogoTile>}
-                    title={s.title || tr("无标题对话")}
+                    title={<SessionTitle id={s.session_id} raw={s.title || tr("无标题对话")} />}
                     meta={
                       <span className="tabular-nums">
                         {sessionKindLabel(s.kind)}{" · "}
@@ -1067,6 +1071,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
     return fromSidebar?.sessions.find((s) => s.session_id === sessionId)
   }, [live, me.user.id, qc, sessionId])
 
+  const taskTitle = useSessionTitle(sessionId, cachedSummary?.title || liveInitial.data?.messages.find((m) => m.role === "user")?.text.slice(0, 120) || "")
   if (live && liveInitial.error && !liveInitial.data) {
     return (
       <div className="mx-auto w-full max-w-[740px] px-6 py-8">
@@ -1118,7 +1123,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const pinned = isSessionPinned(sessionId)
   const rawTitle =
     cachedSummary?.title || firstUserMsg?.text.slice(0, 120) || tr("无标题对话")
-  const title = getSessionTitle(sessionId, rawTitle)
+  const title = taskTitle || getSessionTitle(sessionId, rawTitle)
   const firstAt = cachedSummary?.first_at ?? messages[0]?.created ?? null
   const lastAt =
     cachedSummary?.last_at ?? messages[messages.length - 1]?.created ?? null

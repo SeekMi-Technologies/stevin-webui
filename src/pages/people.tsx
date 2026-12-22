@@ -280,7 +280,7 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
                 <PanelRow key={`${id}-${account}`} className={row}>
                   <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
                   <span className="flex min-w-0 items-center gap-1">
-                    <span className="truncate tabular-nums" title={account}>{account}</span>
+                    <span className="truncate tabular-nums" title={account}>{id === "slack" ? tr("已绑定") : account}</span>
                     <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0 text-muted-foreground hover:text-foreground" aria-label={tr("复制 {0} ID", [label])} onClick={() => { void navigator.clipboard?.writeText(account); toast.success(tr("已复制")) }}><Copy /></Button>
                   </span>
                 </PanelRow>
@@ -317,7 +317,7 @@ function ChannelIdentities({ person }: { person: Person }) {
                 <ChannelMark id={id} />
               </span>
             </TooltipTrigger>
-            <TooltipContent className="flex flex-col gap-0.5"><span className="font-medium">{label} · {tr("已绑定")}</span><span>{account}</span></TooltipContent>
+            <TooltipContent className="flex flex-col gap-0.5"><span className="font-medium">{label} · {tr("已绑定")}</span>{id !== "slack" && <span>{account}</span>}</TooltipContent>
           </Tooltip>
         )
       })}

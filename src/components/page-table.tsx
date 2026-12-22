@@ -178,7 +178,41 @@ function useLogoTone(src?: string | null) {
 // place only once it has arrived, so a tile is never blank while a far host answers. What a URL
 // came to is kept for the session: the list and the detail page ask once, a dead one is not asked
 // again.
+const BAD_LOGO_KEY = "stevin-logo-bad"
+const BAD_LOGO_TTL = 24 * 60 * 60 * 1000
+const BAD_LOGO_LIMIT = 200
+function readBadLogos(): Map<string, number> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BAD_LOGO_KEY) ?? "{}") as Record<string, unknown>
+    const now = Date.now()
+    const entries = Object.entries(saved)
+      .filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]) && entry[1] <= now && now - entry[1] < BAD_LOGO_TTL)
+      .sort((a, b) => a[1] - b[1])
+      .slice(-BAD_LOGO_LIMIT)
+    return new Map(entries)
+  } catch {
+    return new Map()
+  }
+}
+const badLogos = readBadLogos()
 const logoLoads = new Map<string, "ok" | "bad">()
+for (const url of badLogos.keys()) logoLoads.set(url, "bad")
+
+function recordBadLogo(url: string) {
+  const now = Date.now()
+  logoLoads.set(url, "bad")
+  badLogos.set(url, now)
+  for (const [savedUrl, at] of badLogos) {
+    if (now - at >= BAD_LOGO_TTL) badLogos.delete(savedUrl)
+  }
+  if (badLogos.size > BAD_LOGO_LIMIT) {
+    const oldest = [...badLogos.entries()].sort((a, b) => a[1] - b[1]).slice(0, badLogos.size - BAD_LOGO_LIMIT)
+    for (const [savedUrl] of oldest) badLogos.delete(savedUrl)
+  }
+  try {
+    localStorage.setItem(BAD_LOGO_KEY, JSON.stringify(Object.fromEntries(badLogos)))
+  } catch { /* ignore */ }
+}
 // How long an image may take before the fallback shows: one that is cached or near arrives first,
 // and its tile goes from empty to the logo without a letter flashing in between.
 const LOGO_GRACE = 250
@@ -191,7 +225,7 @@ function useLogoLoad(src?: string | null): "ok" | "bad" | "wait" | "slow" {
     const probe = new Image()
     probe.decoding = "async"
     probe.onload = () => { logoLoads.set(src, "ok"); if (live) bump() }
-    probe.onerror = () => { logoLoads.set(src, "bad"); if (live) bump() }
+    probe.onerror = () => { recordBadLogo(src); if (live) bump() }
     probe.src = src
     // Already in the browser's memory: there before the first paint.
     if (probe.complete && probe.naturalWidth) { logoLoads.set(src, "ok"); bump(); return }
@@ -209,7 +243,7 @@ export function LogoImg({ src, fallback, size = "default" }: { src?: string | nu
   const tone = useLogoTone(loaded ? src : undefined)
   if (load === "wait") return null
   if (!src || !loaded) return <>{fallback}</>
-  return <img data-logo="" src={src} alt="" decoding="async" className={cn(LOGO_SIZE[size], "object-contain", tone === "dark" && "dark:invert", tone === "light" && "invert dark:invert-0")} onError={() => { logoLoads.set(src, "bad"); setFailed(src) }} />
+  return <img data-logo="" src={src} alt="" decoding="async" className={cn(LOGO_SIZE[size], "object-contain", tone === "dark" && "dark:invert", tone === "light" && "invert dark:invert-0")} onError={() => { recordBadLogo(src); setFailed(src) }} />
 }
 
 // The name cell: an optional kind icon (16) or tile/avatar, the name (14 medium, primary, one

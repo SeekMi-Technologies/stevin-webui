@@ -335,7 +335,7 @@ export function AuditLogPage() {
           <TableHeader>
             <TableRow>
               <TableHead className={RUN_FIT}>{tr("类型")}</TableHead>
-              <TableHead className="w-[18%] max-w-[180px]">{tr("操作人")}</TableHead>
+              <TableHead className="w-[18%] max-w-[180px] max-sm:hidden">{tr("操作人")}</TableHead>
               <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
               <TableHead className={RUN_REST}>{tr("内容")}</TableHead>
             </TableRow>
@@ -348,22 +348,25 @@ export function AuditLogPage() {
                   <TableCell className={RUN_FIT}>
                     <StatusBadge tone={meta.tone} icon={meta.icon}>{meta.label}</StatusBadge>
                   </TableCell>
-                  <TableCell className="max-w-[180px]">
+                  <TableCell className="max-w-[180px] max-sm:hidden">
                     <span className="block truncate font-medium text-foreground" title={item.who}>{item.who}</span>
                   </TableCell>
                   <TableCell className={cn(RUN_FIT, "text-muted-foreground! tabular-nums max-sm:hidden")} title={item.at}>
                     {item.ts ? <When value={item.ts} exact /> : <Written text={item.at} exact />}
                   </TableCell>
                   <TableCell className={RUN_REST}>
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="min-w-0 truncate text-muted-foreground" title={item.what}>{item.what}</span>
+                    <div className="flex min-w-0 items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1 max-sm:py-2">
+                      <span className="min-w-0 truncate text-muted-foreground max-sm:line-clamp-2 max-sm:whitespace-normal" title={item.what}>{item.what}</span>
                       {item.to && (
-                        <Badge variant="outline" className="max-w-[50%] min-w-0 shrink justify-start font-normal" title={item.to}>
+                        <Badge variant="outline" className="max-w-[50%] min-w-0 shrink justify-start font-normal max-sm:max-w-full" title={item.to}>
                           <span className="truncate">{item.to}</span>
                         </Badge>
                       )}
                     </div>
-                    {item.ts && <When value={item.ts} exact className="block truncate text-xs text-muted-foreground tabular-nums sm:hidden" />}
+                    <div className="flex min-w-0 items-center gap-1 pb-2 text-xs text-muted-foreground sm:hidden">
+                      <span className="min-w-0 truncate">{item.who}</span>
+                      {item.ts && <><span>·</span><When value={item.ts} exact className="shrink-0 tabular-nums" /></>}
+                    </div>
                   </TableCell>
                 </TableRow>
               )

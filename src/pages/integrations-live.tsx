@@ -27,6 +27,7 @@ import { cn, ICON_LINK, TEXT_LINK } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
 import { navigate, urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
+import { usePersonName } from "@/lib/people"
 import { integrationQuery, integrationsListQuery } from "@/lib/customize-queries"
 import { integrationPollInterval } from "@/lib/polling"
 import { authorizationOf, canManageConnection, connectRedirect, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
@@ -130,7 +131,8 @@ const FIELD: Record<string, { label: string; placeholder?: string; secret?: bool
   pkg_allow_names: { label: tr("无需审批即可安装的包"), placeholder: tr("pandas、openpyxl、tabulate —— 只写包名；留空则每次安装都需要审批") },
 }
 const fieldOf = (key: string) => FIELD[key] ?? { label: key, secret: key.includes("secret") }
-const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码"), installation_id: tr("安装 ID"), repo_count: tr("仓库数") }
+const INFO_LABEL: Record<string, string> = { workspace: tr("Slack 工作区"), app_id: "App ID", host: "Host", mcp_server_id: "Server ID", public_key: "Public key", phone: tr("号码"), installation_id: tr("安装 ID"), repo_count: tr("仓库数"), repository_selection: tr("仓库范围"), installed_by: tr("安装人") }
+const INFO_VALUE: Record<string, Record<string, string>> = { repository_selection: { all: tr("全部仓库"), selected: tr("指定仓库") } }
 const BUILTIN_ICON: Record<string, LucideIcon> = { code_exec: Code, code_packages: Package, stevin_tools: Globe }
 const logoFallback = (p: Provider) => {
   const Icon = BUILTIN_ICON[p.id]
@@ -259,6 +261,7 @@ function LiveIntegrationList() {
 }
 
 function LiveIntegration({ id }: { id: string }) {
+  const personName = usePersonName()
   const { can, me } = useSession()
   const queries = useQueryClient()
   const [slackResult, setSlackResult] = useUrlState("slack_install", "")
@@ -467,7 +470,7 @@ function LiveIntegration({ id }: { id: string }) {
                       try { await navigator.clipboard.writeText(value); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) }
                     }}><Copy /></Button>
                   </div>
-                : <span className="min-w-0 break-all">{value}</span>}
+                : <span className="min-w-0 break-all">{key === "installed_by" ? personName(value) : INFO_VALUE[key]?.[value] ?? value}</span>}
             </PanelRow>
           ))}
         </ConnectionInfo>}
@@ -666,12 +669,13 @@ function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, si
   headMoreItems: React.ReactNode
   onPermissions: () => void
 }) {
+  const personName = usePersonName()
   const copyable = new Set(["app_id", "mcp_server_id", "public_key"])
   const rows: { key: string; label: string; value: React.ReactNode; copyValue?: string }[] =
     Object.entries(p.info).filter(([, value]) => !!value).map(([key, value]) => ({
       key,
       label: INFO_LABEL[key] ?? key,
-      value,
+      value: key === "installed_by" ? personName(value) : INFO_VALUE[key]?.[value] ?? value,
       copyValue: copyable.has(key) ? value : undefined,
     }))
   const permissions = p.permissions ?? []

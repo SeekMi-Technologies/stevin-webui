@@ -20,10 +20,12 @@ import { ORIGIN_LABEL, toTask, type CoreTaskRow, type TaskPage } from "@/lib/tas
 import { tasksPollInterval } from "@/lib/polling"
 import { brief, dayTime } from "@/lib/time"
 import { toast } from "@/lib/toast"
-import { cn } from "@/lib/utils"
+import { cn, TAP_TARGET } from "@/lib/utils"
 import { useSession } from "@/session"
 
 const RECENT_ACTIVITY_LIMIT = 8
+// Read more than is shown: an automation that ran twenty times in a row folds into one row.
+const RECENT_ACTIVITY_FETCH = 40
 const RECENT_ACTIVITY_OPEN_KEY = "stevin-recent-activity-open"
 const SOURCE_ICON: Record<string, typeof Zap> = {
   [ORIGIN_LABEL.agent]: MessageCircle,
@@ -49,7 +51,7 @@ function RecentActivitiesPreview({
   const [openKey, setOpenKey] = React.useState<string | null>(null)
   const query = useQuery({
     queryKey: ["tasks", "recent-preview"],
-    queryFn: () => api<TaskPage>(`/api/tasks/page?limit=${RECENT_ACTIVITY_LIMIT}`),
+    queryFn: () => api<TaskPage>(`/api/tasks/page?limit=${RECENT_ACTIVITY_FETCH}`),
     enabled: live,
     refetchInterval: (q) => {
       if (!expanded || (q.state.error && !q.state.data)) return false
@@ -58,10 +60,26 @@ function RecentActivitiesPreview({
     staleTime: 10_000,
   })
 
-  const items: Task[] = React.useMemo(() => {
+  const all: Task[] = React.useMemo(() => {
     if (!live) return demoItems
-    return (query.data?.tasks ?? []).slice(0, RECENT_ACTIVITY_LIMIT).map(toTask)
+    return (query.data?.tasks ?? []).map(toTask)
   }, [demoItems, live, query.data?.tasks])
+  const pageHasMore = live && query.data?.next_cursor != null
+  // The same fold as the Activity page: consecutive finished runs of one automation are one row.
+  const runs = React.useMemo(() => {
+    const counts = new Map<Task["id"], number>()
+    const lowerBounds = new Set<Task["id"]>()
+    const heads: Task[] = []
+    for (const [index, t] of all.entries()) {
+      const head = heads[heads.length - 1]
+      if (head && t.automation && t.status === "done" && head.status === "done" && head.automation === t.automation) {
+        counts.set(head.id, (counts.get(head.id) ?? 1) + 1)
+        if (pageHasMore && index === all.length - 1) lowerBounds.add(head.id)
+      } else heads.push(t)
+    }
+    return { items: heads.slice(0, RECENT_ACTIVITY_LIMIT), counts, lowerBounds }
+  }, [all, pageHasMore])
+  const items = runs.items
 
   const openIndex = openKey ? items.findIndex((t) => String(t.id) === openKey) : -1
   const openSummary = openIndex >= 0 ? items[openIndex] : null
@@ -84,7 +102,7 @@ function RecentActivitiesPreview({
           <CollapsibleTrigger asChild>
             <button
               type="button"
-              className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+              className={cn("-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
             >
               <ChevronDown className={cn("size-3.5 transition-transform", !expanded && "-rotate-90")} />
               <span>{tr("最近活动")}</span>
@@ -92,7 +110,7 @@ function RecentActivitiesPreview({
           </CollapsibleTrigger>
           <a
             href={pathOf("activity")}
-            className="rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+            className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
           >
             {tr("查看全部")}
           </a>
@@ -113,6 +131,7 @@ function RecentActivitiesPreview({
               {items.map((t) => {
                 const Icon = SOURCE_ICON[t.source] ?? MessageCircle
                 const highlightStatus = t.status === "review" || t.status === "failed" || t.status === "running"
+                const runCount = runs.counts.get(t.id) ?? 1
                 return (
                   <button
                     key={t.id}
@@ -135,6 +154,12 @@ function RecentActivitiesPreview({
                           >
                             {STATUS_LABEL[t.status]}
                           </span>
+                          <span>·</span>
+                        </>
+                      )}
+                      {runCount > 1 && (
+                        <>
+                          <span>{tr("连续 {0} 次运行", [`${runCount}${runs.lowerBounds.has(t.id) ? "+" : ""}`])}</span>
                           <span>·</span>
                         </>
                       )}
