@@ -309,6 +309,8 @@ export function PermissionsPage() {
       : e.action === "user.status" ? [tr("修改了 {0} 的账号状态", [whom]), change(e.before, e.after, (v) => STATUS[v] ?? v)]
       : e.action === "user.invite" ? [tr("邀请了 {0}", [whom]), ""]
       : e.action === "user.provision" ? [tr("给 {0} 开通了账号", [whom]), ""]
+      : e.action === "artifact.rename" ? [tr("重命名了资料"), change(e.before, e.after, (v) => v)]
+      : e.action === "artifact.delete" ? [tr("删除了资料 {0}", [e.before]), ""]
       : MODEL_USE[e.action] ? [tr("修改了{0}的默认模型", [MODEL_USE[e.action]]), change(e.before, e.after, modelName)]
       : e.action.startsWith("pkg_allow") ? [tr("修改了可安装的软件包"), listDiff(e.before, e.after)]
       : [tr("修改了设置"), change(e.before, e.after, (v) => v)]
