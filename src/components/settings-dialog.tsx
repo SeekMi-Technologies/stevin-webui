@@ -1,4 +1,4 @@
-import { NoMatch } from "@/components/page-table"
+import { NoMatch } from "@/components/list-states"
 // 设置: a dialog over the page, not a page of its own. Its title and ✕ in a
 // bar across the top; on the left a search and the sections in groups (a hairline between
 // groups), on the right the chosen section, scrolling on its own. A section is a heading and
@@ -35,6 +35,7 @@ import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { ME } from "@/demo"
 import { DEMO_WORKSPACE_ADDR } from "@/lib/workspace"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 import { Written } from "@/components/when"
@@ -110,7 +111,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
   const [canScrollTabsLeft, setCanScrollTabsLeft] = React.useState(false)
   const [canScrollTabsRight, setCanScrollTabsRight] = React.useState(false)
   const centeredSection = React.useRef<string | null>(null)
-  const [data, setData] = React.useState<SettingsData>(() => ({ name: tr("陈思远"), email: "siyuan.chen@seekmi.ai", org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
+  const [data, setData] = React.useState<SettingsData>(() => ({ name: ME.user.name ?? "", email: ME.user.id, org: "Kuei", addr: DEMO_WORKSPACE_ADDR, zone: DEFAULT_ZONE, orgZone: DEFAULT_ZONE, models: Object.fromEntries(MODEL_ROLES.map((m) => [m.id, m.v])), mic: "default" }))
   const [active, setActive] = React.useState<string | null>(null)
   const [dirty, setDirtyState] = React.useState(false)
   const { setDirty: setNavigationDirty } = useNavigationGuard()

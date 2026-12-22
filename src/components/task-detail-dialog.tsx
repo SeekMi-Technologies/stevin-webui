@@ -4,7 +4,7 @@ import { ArrowRight, CircleAlert, CircleX, Clock, Copy, Hand, X, Zap } from "luc
 
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
-import { LoadError } from "@/components/page-table"
+import { LoadError } from "@/components/list-states"
 import { ScrollBox } from "@/components/scroll-box"
 import { BESIDE_TEXT, TaskBadge } from "@/components/status"
 import { Alert, AlertTitle } from "@/components/ui/alert"
@@ -13,7 +13,8 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Written } from "@/components/when"
-import { automations, type Task } from "@/data"
+import { automations } from "@/demo"
+import type { Task } from "@/lib/domain-labels"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { toTask, type CoreTaskDetail, type Decision } from "@/lib/tasks"

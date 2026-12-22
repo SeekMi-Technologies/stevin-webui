@@ -9,33 +9,25 @@ import { ArrowRight, Check, ChevronRight, Copy, Download, Eye, FileAudio, FileTe
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
-import { ActiveFilters, byName, filterChips, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, byName, filterChips, ListFilterSort, ListIcons, ListSearch, ListToolbar, useListTools } from "@/components/list-toolbar"
+import { ItemList, ItemRow, MAIN_LIST_PAGE_SIZE, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { LogoTile } from "@/components/logo-tile"
+import { NoMatch, PageEmpty } from "@/components/list-states"
 import { SessionFindBar } from "@/components/session-elements"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
+import { isLiveAuth } from "@/lib/auth-api"
+import type { Artifact, Listed } from "@/lib/library"
 import { libraryListQuery } from "@/lib/page-queries"
 import { warm } from "@/session"
 import { whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { cn, ICON_LINK } from "@/lib/utils"
-import { ListSkeleton, LoadError } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
-
-export type Listed = {
-  id: string; kind: string; created: string | null; chars: number; person_id: string; person_name: string
-  title: string; duration_s: number; language: string; summary: string; published: boolean
-  filename: string; version: number; size_bytes: number
-}
-type Artifact = Omit<Listed, "person_name" | "filename" | "version" | "size_bytes"> & {
-  sections: { id: string; start_s: number; end_s: number; text: string }[]
-  body: string
-  filename?: string; mime?: string; version?: number; size_bytes?: number
-  versions?: { id: string; version: number; created: string | null }[]
-  download?: string
-}
 
 const isFile = (a: { kind: string }) => a.kind === "file"
 const clock = (s: number) => { const t = Math.round(s); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}` }
@@ -54,6 +46,14 @@ const turnsOf = (body: string) => {
 const LANGUAGES: Record<string, string> = { zho: "中文", cmn: "中文", zh: "中文", yue: "粤语", eng: "英语", en: "英语", jpn: "日语", ja: "日语", kor: "韩语", ko: "韩语", fra: "法语", fr: "法语", deu: "德语", de: "德语", spa: "西班牙语", es: "西班牙语" }
 const languageName = (code: string) => { const k = code.toLowerCase().split(/[-_]/)[0]; return LANGUAGES[k] ? tr(LANGUAGES[k]) : code }
 const speakerName = (who: string) => { const m = /^speaker[_ ]?(\d+)$/i.exec(who); return m ? tr("说话人 {0}", [Number(m[1]) + 1]) : who }
+
+// Core streams the file from its own address; the demo has none, so its file is in the
+// record: a note in place of an image or a workbook, named .txt so it opens.
+async function download(id: string) {
+  if (isLiveAuth) { window.location.assign(`/api/artifacts/${encodeURIComponent(id)}/download`); return }
+  const a = await api<Artifact>(`/api/artifacts/${encodeURIComponent(id)}`)
+  Object.assign(document.createElement("a"), { href: a.download, download: a.body ? a.filename : `${a.filename}.txt` }).click()
+}
 
 export function LiveLibraryPage({ sub }: { sub?: string }) {
   if (sub) return <LiveArtifact key={sub} id={sub} />
@@ -133,7 +133,7 @@ function LiveLibraryList() {
               meta={<span className="tabular-nums">{[typeOf(a), a.person_name].filter(Boolean).join(" · ")}{" · "}<When value={a.created} label={tr("创建时间")} className="" /></span>}
               menu={<RowMenu items={[
                 { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("library", a.id) },
-                ...(isFile(a) ? [{ label: tr("下载"), icon: Download, onSelect: () => { window.location.assign(`/api/artifacts/${encodeURIComponent(a.id)}/download`) } }] : []),
+                ...(isFile(a) ? [{ label: tr("下载"), icon: Download, onSelect: () => { void download(a.id) } }] : []),
               ]} />} />
           ))}
         </ItemList>

@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 
+import { ME } from "@/demo"
 import { openSettings } from "@/lib/settings-route"
 import { api, type Me } from "@/lib/api"
 import { ErrorPage } from "@/pages/status"
 import { isLiveAuth, isSigningOut, logoutGeneration, onLogoutFailed, onLogoutGenerationChange } from "@/lib/auth-api"
 import { clearCachedMe, readCachedMe, writeCachedMeIfFresh } from "@/lib/me-cache"
 import { clearCachedSidebarSessions } from "@/lib/sessions-cache"
-import { tr } from "@/i18n"
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,21 +26,6 @@ export const queryClient = new QueryClient({
 // has its answer and shows no skeleton. An answer under 15s old is not asked for again.
 export function warm(q: { queryKey: readonly unknown[]; queryFn: () => Promise<unknown> }) {
   void queryClient.prefetchQuery({ ...q, staleTime: 15_000 })
-}
-
-// The demo build's "you": the same shape /api/me returns, everything visible.
-const DEMO_ME: Me = {
-  user: { id: "demo", role: "owner", email: "siyuan@kuei.ai", name: tr("陈思远"), must_change_password: false, timezone: null },
-  auth_enabled: false,
-  scopes: {},
-  features: { live: true },
-  nav: [],
-  plan_name: "Pro",
-  org_name: "Kuei",
-  org_timezone: null,
-  default_timezone: "America/Los_Angeles",
-  lang: "zh",
-  build: "demo",
 }
 
 // Placeholder while a cold first visit has no cached /api/me yet: all permissions and nav are
@@ -123,7 +108,7 @@ function LiveSession({ children }: { children: React.ReactNode }) {
 }
 
 export function SessionGate({ children }: { children: React.ReactNode }) {
-  if (!isLiveAuth) return <Context.Provider value={sessionFor(DEMO_ME, false, true)}>{children}</Context.Provider>
+  if (!isLiveAuth) return <Context.Provider value={sessionFor(ME, false, true)}>{children}</Context.Provider>
   return <LiveSession>{children}</LiveSession>
 }
 

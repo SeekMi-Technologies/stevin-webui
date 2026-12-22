@@ -1,6 +1,6 @@
 // GET /api/people (core console/routers/people.py _people_view) and its row shape.
 import { useQuery } from "@tanstack/react-query"
-import type { Role } from "@/data"
+import type { Role } from "@/lib/domain-labels"
 import { api } from "@/lib/api"
 
 export type CorePerson = {

@@ -16,11 +16,15 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ActiveFilters, byName, filterChips, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
+import { ActiveFilters, byName, filterChips, ListFilterSort, ListIcons, ListSearch, ListToolbar, useListTools } from "@/components/list-toolbar"
+import { OpenableTableRow, PagerBar, pageItems, FillerRows, ListTable, NameCell, RowMenu, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
+import { LogoTile } from "@/components/logo-tile"
+import { NoMatch, PageEmpty } from "@/components/list-states"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
-import { automations, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
+import { automations, library, ME, people, tasks as seed } from "@/demo"
+import { STATUS_LABEL, type Task } from "@/lib/domain-labels"
 import { Spinner } from "@/components/ui/spinner"
 import { lang, tr } from "@/i18n"
 import { Written } from "@/components/when"
@@ -37,7 +41,7 @@ import { Markdown } from "@/components/markdown"
 import { ORIGIN_LABEL, toTask, type CoreTaskDetail, type Decision, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession, warm } from "@/session"
 import { typingTarget } from "@/lib/shortcuts"
-import { ListSkeleton, LoadError } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/list-states"
 
 const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
   { id: "all", label: tr("全部"), match: () => true },
@@ -48,7 +52,6 @@ const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] 
 ]
 const SOURCE_ICON: Record<string, typeof Zap> = { [ORIGIN_LABEL.agent]: MessageCircle, [tr("飞书")]: MessageCircle, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: Mic, [tr("GitHub")]: GitBranch }
 const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"].map((model) => ({ value: model, label: model }))]
-const currentUser = people.find((member) => member.role === "owner") ?? people[0]
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
 // The status column: as wide as the longest status in each language (已完成, Needs approval), so
@@ -334,10 +337,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [taskDraft, setTaskDraft] = useState(copiedDraft ?? { title: "", goal: "" })
   const [moreOpen, setMoreOpen] = useState(!!copiedDraft?.title)
   const [model, setModel] = useState("default")
-  const [runAs, setRunAs] = useState(currentUser.email)
+  const [runAs, setRunAs] = useState(ME.user.id)
   const [references, setReferences] = useState<string[]>([])
   const unsaved = !!(taskDraft.title.trim() || taskDraft.goal.trim()
-    || model !== "default" || runAs !== currentUser.email || references.length)
+    || model !== "default" || runAs !== ME.user.id || references.length)
   // A copy from task details is staged while Back returns to the list.
   const showCreate = creating && !sub
   const closeDraft = useCallback(() => setCreating(false), [setCreating])
@@ -347,7 +350,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
     setMoreOpen(!!source?.title)
     setModel("default")
-    setRunAs(currentUser.email)
+    setRunAs(ME.user.id)
     setReferences([])
     setCreating(true)
   }
@@ -363,7 +366,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       setTaskDraft({ title: "", goal: "" })
       setMoreOpen(false)
       setModel("default")
-      setRunAs(currentUser.email)
+      setRunAs(ME.user.id)
       setReferences([])
       setCreating(true)
     }
@@ -816,9 +819,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
               if (!goal) { setGoalMissing(true); return }
               const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
               if (live) { creation.mutate({ title: taskTitle, goal }); return }
-              const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
+              const requester = people.find((member) => member.email === runAs)?.name ?? ""
               // Into the demo's data too: the shell opens /activity/<id> only for a task it knows.
-              const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: dayTime(new Date().toISOString())?.time ?? "", duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
+              const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester, source: tr("控制台"), day: tr("今天"), time: dayTime(new Date().toISOString())?.time ?? "", duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
               seed.unshift(task)
               setItems((all) => all.includes(task) ? [...all] : [task, ...all])
               commit(() => setCreating(false))

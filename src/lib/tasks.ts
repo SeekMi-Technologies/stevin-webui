@@ -1,7 +1,7 @@
 // The activity ledger as core serves it (console/api.py: /api/tasks/page, /api/tasks/{id},
 // POST /api/tasks, POST /api/tasks/{id}/{approve|reject}; /api/onboarding), and the one
 // mapping from core's rows onto the page's Task shape.
-import type { Task, TaskStatus } from "@/data"
+import type { Task, TaskStatus } from "@/lib/domain-labels"
 import { tr } from "@/i18n"
 import { dayTime, stamp } from "@/lib/time"
 
