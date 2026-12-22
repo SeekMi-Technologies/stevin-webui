@@ -4,7 +4,7 @@ import { ArrowRight, CircleAlert, CircleX, Clock, Copy, Hand, X, Zap } from "luc
 
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
-import { LoadError } from "@/components/page-table"
+import { LoadError } from "@/components/list-states"
 import { ScrollBox } from "@/components/scroll-box"
 import { BESIDE_TEXT, TaskBadge } from "@/components/status"
 import { Alert, AlertTitle } from "@/components/ui/alert"

@@ -16,7 +16,7 @@ import { Slot } from "radix-ui"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Check, ChevronDown, ChevronUp, CircleCheck, Ellipsis, Info, TriangleAlert } from "lucide-react"
 
-import { LogoTile } from "@/components/page-table"
+import { LogoTile } from "@/components/logo-tile"
 import { StatusIcon, type Tone } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { Badge } from "@/components/ui/badge"

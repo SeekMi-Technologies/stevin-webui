@@ -4,7 +4,7 @@
 // Background preloads never trigger a page reload: failures are silently noted and retried on navigation.
 import * as React from "react"
 
-import { LoadError } from "@/components/page-table"
+import { LoadError } from "@/components/list-states"
 import {
   chunkResourceFromError,
   clearChunkReloadMarker,

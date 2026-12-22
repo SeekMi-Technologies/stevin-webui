@@ -1,4 +1,4 @@
-import { PageEmpty } from "@/components/page-table"
+import { PageEmpty } from "@/components/list-states"
 import { VoiceLens } from "@/components/voice-lens"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, Mic, Check, ChevronLeft, ChevronRight, Circle, Headphones, Phone } from "lucide-react"

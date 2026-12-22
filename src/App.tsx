@@ -40,7 +40,8 @@ import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, New
 import { useNavigationGuard } from "@/components/draft-guard"
 import { shouldHandleMuteKey } from "@/lib/live-call-media"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
-import { ListSkeleton, intent } from "@/components/page-table"
+import { ListSkeleton } from "@/components/list-states"
+import { intent } from "@/components/page-table"
 
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
