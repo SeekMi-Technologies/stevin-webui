@@ -2,10 +2,10 @@
 
 Stevin 控制台的前端，用**原生 shadcn/ui** 组件搭的。它有两种模式，同一份代码：
 
-- **线上（live）**：打包后的默认模式。作为 sidecar 跑在每个组织的 core 旁边（见 `Dockerfile`、`nginx.conf`），登录和数据都走 core 的同源接口（`/auth/*`、`/api/*`）。
-- **演示（demo）**：`npm run dev` 的默认模式。数据是写死的演示数据（`src/data.ts`），不发任何请求，用来看界面和做设计。
+- **线上（live）**：默认模式，打包和 `npm run dev` 都是。线上作为 sidecar 跑在每个组织的 core 旁边（见 `Dockerfile`、`nginx.conf`），登录和数据都走 core 的同源接口（`/auth/*`、`/api/*`）。
+- **演示（demo）**：用 `VITE_AUTH_MODE=demo` 打开。数据是写死的演示数据，不发任何请求，用来看界面和做设计。
 
-用 `VITE_AUTH_MODE=live|demo` 可以强制指定模式（见下面「登录模式与 API」）。这个仓库最初是给实现同事看「控制台用 shadcn 组件做出来应该长什么样」的参考实现，下面关于组件和定制的说明仍然适用。
+**注意**：`npm run dev` 默认把请求代理到 `https://stevinbeta.stevin.app`，登录后看到和改动的都是 stevinbeta 的真实数据。只想看界面就用演示模式（见下面「登录模式与 API」）。这个仓库最初是给实现同事看「控制台用 shadcn 组件做出来应该长什么样」的参考实现，下面关于组件和定制的说明仍然适用。
 
 设计以 Figma「Stevin Console — Design System」（`UTXG21oGFIwoX3GJb1IPMf`）为准。core 里原来的控制台在主仓库 `src/hidden_layer/console/`（Jinja + 原生 JS + `app.css`）。
 
@@ -13,7 +13,9 @@ Stevin 控制台的前端，用**原生 shadcn/ui** 组件搭的。它有两种�
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173（加 --port 指定端口）
+npm run dev        # http://localhost:5173（加 --port 指定端口），连 stevinbeta 的真实数据
+VITE_AUTH_MODE=demo npm run dev                 # 演示数据，不发请求
+HL_CORE_URL=http://localhost:8080 npm run dev   # 连本地或其他环境的 core
 npm run build      # 类型检查 + 打包
 npm run typecheck  # 只做类型检查
 npm run lint
@@ -124,9 +126,9 @@ node --test scripts/*.test.mjs
 
 ### 登录模式与 API
 
-登录页和 core 的 `login.html` 一样有密码和邮箱验证码两种方式：第一步只填邮箱，「继续」后进入第二步——邮箱卡片（可「更改」）下面是「密码 / 邮箱验证码」分段，默认密码，切到验证码后点「发送验证码」进入第三步；地址带 `?email=`（邀请链接）时直接从第二步开始。演示模式（`npm run dev` 的默认）不发送认证请求：密码任意非空（`wrong` 报错）即可登录；输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
+登录页和 core 的 `login.html` 一样有密码和邮箱验证码两种方式：第一步只填邮箱，「继续」后进入第二步——邮箱卡片（可「更改」）下面是「密码 / 邮箱验证码」分段，默认密码，切到验证码后点「发送验证码」进入第三步；地址带 `?email=`（邀请链接）时直接从第二步开始。演示模式（`VITE_AUTH_MODE=demo`）不发送认证请求：密码任意非空（`wrong` 报错）即可登录；输入邮箱后进入验证码屏；验证码 `000000` 报错，其他六位数字进入 `#activity`；SSO 只显示跳转提示。`/?email=you%40example.com#login` 只预填第一屏邮箱，不自动发送或跳转；`/?error=sso_tenant#login` 显示对应 SSO 错误。支持生产的八个 `sso_*` 错误码。
 
-打包（`npm run build`）默认就是真实登录；开发时用 `VITE_AUTH_MODE=live npm run dev` 启用，打包时用 `VITE_AUTH_MODE=demo npm run build` 可以打出演示版（Vite 构建时变量，见 `src/lib/auth-api.ts` 的 `isLiveAuth`）。`src/lib/auth-api.ts` 使用同源相对路径、JSON 和 `credentials: "include"`：
+`npm run dev` 和 `npm run build` 默认都是真实登录；开发时用 `VITE_AUTH_MODE=demo npm run dev` 看演示版，打包时用 `VITE_AUTH_MODE=demo npm run build` 可以打出演示版（Vite 构建时变量，见 `src/lib/auth-api.ts` 的 `isLiveAuth`）。`src/lib/auth-api.ts` 使用同源相对路径、JSON 和 `credentials: "include"`：
 
 - `POST /auth/login`：`{ email, password }`（错误密码 401，限流 429）
 - `POST /auth/email/start`：`{ email }`
@@ -134,7 +136,7 @@ node --test scripts/*.test.mjs
 - `GET /auth/me`；`POST /auth/refresh`：`{ refresh_token? }`（默认 `{}`，用 Cookie）；`POST /auth/logout`
 - SSO：`/auth/sso/{feishu|google|slack}/start?next=...`，Lark 仍用 `feishu` provider。
 
-密码登录和验证码验证成功都返回 `{ access_token, refresh_token, token_type, user: { id, email, role, must_change_password } }`。浏览器依赖后端 HttpOnly Cookie，不保存返回的 token；跳转到安全的同源 `next`（默认 `/`），需要修改密码时到 `/account`。Live 模式下各页面也读 core 的 `/api/*`（`src/session.tsx` 先读 `/api/me`，页面各自的 `*-live.tsx` 或 live 分支读自己的数据）。Live 模式需要同源后端或反向代理提供这些端点；Vite / Python 静态服务器本身不提供认证后端。InputOTP 使用 radix-nova 注册表组件及 `input-otp` 依赖；未新增 API 代理。
+密码登录和验证码验证成功都返回 `{ access_token, refresh_token, token_type, user: { id, email, role, must_change_password } }`。浏览器依赖后端 HttpOnly Cookie，不保存返回的 token；跳转到安全的同源 `next`（默认 `/`），需要修改密码时到 `/account`。Live 模式下各页面也读 core 的 `/api/*`（`src/session.tsx` 先读 `/api/me`，页面各自的 `*-live.tsx` 或 live 分支读自己的数据）。Live 模式需要同源后端或反向代理提供这些端点：开发服务器按 `vite.config.ts` 代理到 `HL_CORE_URL`，不设时是 `https://stevinbeta.stevin.app`；静态服务器本身不提供认证后端。InputOTP 使用 radix-nova 注册表组件及 `input-otp` 依赖。
 
 认证契约测试：`node --test scripts/auth-api.test.mjs`。
 
