@@ -1,9 +1,10 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { ActiveFilters, filterChips, IconTip, InlineEmpty, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
+import { ActiveFilters, filterChips, IconTip, InlineEmpty, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty, PagerBar, pageItems } from "@/components/page-table"
 import { Check, ChevronDown, ChevronRight, CircleHelp, History, ListFilter, Lock, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Input } from "@/components/ui/input"
 import { toast } from "@/lib/toast"
 
 import { Badge } from "@/components/ui/badge"
@@ -25,7 +26,7 @@ import { CircleAlert, RotateCw } from "lucide-react"
 import { api, ApiError } from "@/lib/api"
 import { whenExact } from "@/lib/time"
 import { When, Written } from "@/components/when"
-import type { AuditEntry as CoreAudit, PermissionsView } from "@/lib/permissions"
+import { AUDIT_PAGE_SIZE, AUDIT_TYPES, type AuditPage, type PermissionsView } from "@/lib/permissions"
 import { useSession } from "@/session"
 import { ScrollBox } from "@/components/scroll-box"
 
@@ -60,6 +61,11 @@ const savedPermissions: Partial<Record<"demo", Record<GroupId, Row[]>>> = {}
 
 // What the table draws, from the demo's snapshot or from core: the groups and their rows (each
 // row's v the values in effect), each cell's default, and the words for roles and values.
+// The change log as core pages it: this page's entries, and the controls that ask for another.
+type AuditLog = {
+  entries: AuditEntry[]; total: number; page: number; pages: number; q: string; type: string; loading: boolean
+  setQ: (q: string) => void; setType: (type: string) => void; setPage: (page: number) => void
+}
 type Headcount = { byRole: Partial<Record<Role, number>>; total: number }
 type Model = {
   groups: Group[]
@@ -266,13 +272,29 @@ export function PermissionsPage() {
   const { live } = useSession()
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["permissions", lang], queryFn: () => api<PermissionsView>(`/api/permissions?lang=${lang}`), enabled: live })
-  const audit = useQuery({ queryKey: ["permissions", "audit"], queryFn: () => api<{ entries: CoreAudit[] }>("/api/permissions/audit?limit=50"), enabled: live })
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
+  // The change log is core's to page, search and filter: every change is reachable, not the last 50.
+  const [auditAsk, setAuditAsk] = useState({ q: "", type: "", page: 1 })
+  const [auditTerm, setAuditTerm] = useState("")
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAuditTerm(auditAsk.q.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [auditAsk.q])
+  const auditParams = new URLSearchParams({ limit: String(AUDIT_PAGE_SIZE), page: String(auditAsk.page) })
+  if (auditTerm) auditParams.set("q", auditTerm)
+  if (auditAsk.type) auditParams.set("type", auditAsk.type)
+  const audit = useQuery({
+    queryKey: ["permissions", "audit", auditParams.toString()],
+    queryFn: () => api<AuditPage>(`/api/permissions/audit?${auditParams}`),
+    enabled: live,
+    placeholderData: keepPreviousData,
+  })
+  // Headcounts only: one row, with what each role holds across the whole workspace.
+  const people = useQuery({ queryKey: ["people", "headcount"], queryFn: () => api<PeopleView>("/api/people?limit=1"), enabled: live })
   const model = useMemo(() => view.data ? liveModel(view.data) : null, [view.data])
   // Who holds each role, for the column heads and the save bar.
   const count = (rows: { role: string }[]) => rows.reduce<Partial<Record<Role, number>>>((n, p) => ({ ...n, [p.role]: (n[p.role as Role] ?? 0) + 1 }), {})
   const headcount: Headcount = live
-    ? { byRole: count(people.data?.people ?? []), total: people.data?.counts.all ?? 0 }
+    ? { byRole: people.data?.facets?.roles ?? {}, total: people.data?.counts.all ?? 0 }
     : { byRole: count(demoPeople), total: demoPeople.length }
   if (!live) return <PermissionsTable model={demoModel} headcount={headcount} />
   if (view.error) return (
@@ -286,8 +308,6 @@ export function PermissionsPage() {
   if (!model) return <PermissionsSkeleton />
   const permLabel = (id: string) => model.groups.flatMap((g) => g.rows).find((row) => row.id === id)
   // Core's audit names people by id and actions by key: said here as who did what to whom.
-  const folk = people.data?.people ?? []
-  const person = (ref: string) => { const p = folk.find((x) => x.id === ref || x.open_id === ref || x.email === ref); return p ? p.name || p.email || tr("成员") : "" }
   const short = (ref: string) => ref.includes("@") ? ref : tr("已移除的成员")
   const roleName = (v: string) => model.roleLabel[v as Role] ?? v
   const modelName = (v: string) => v === "deployment-default" ? tr("跟随默认") : v
@@ -302,7 +322,7 @@ export function PermissionsPage() {
     const row = permLabel(e.permission)
     const role = model.roleLabel[e.target as Role]
     const value = (v: string) => row ? model.valueLabel(row, v as Value) : v
-    const whom = person(e.target) || short(e.target)
+    const whom = e.target_name || short(e.target)
     const [what, to] =
       row && role ? [tr("修改了 {0} · {1}", [role, row.label]), change(e.before, e.after, value)]
       : e.action === "user.role" ? [tr("修改了 {0} 的角色", [whom]), change(e.before, e.after, roleName)]
@@ -313,7 +333,7 @@ export function PermissionsPage() {
       : e.action.startsWith("pkg_allow") ? [tr("修改了可安装的软件包"), listDiff(e.before, e.after)]
       : [tr("修改了设置"), change(e.before, e.after, (v) => v)]
     return {
-      who: person(e.actor) || short(e.actor),
+      who: e.actor_name || short(e.actor),
       what, to,
       at: whenExact(e.ts, e.ts),
       ts: e.ts,
@@ -330,10 +350,19 @@ export function PermissionsPage() {
     void queries.invalidateQueries({ queryKey: ["me"] })
     return failed
   }
-  return <PermissionsTable model={model} liveAudit={entries} onSave={save} headcount={headcount} />
+  const auditPages = Math.max(1, Math.ceil((audit.data?.total ?? 0) / AUDIT_PAGE_SIZE))
+  const auditLog: AuditLog = {
+    entries, total: audit.data?.total ?? 0, page: Math.min(auditAsk.page, auditPages), pages: auditPages,
+    q: auditAsk.q, type: auditAsk.type, loading: !audit.data,
+    // A new search or type starts again at the first page.
+    setQ: (q) => setAuditAsk((ask) => ({ ...ask, q, page: 1 })),
+    setType: (type) => setAuditAsk((ask) => ({ ...ask, type, page: 1 })),
+    setPage: (page) => setAuditAsk((ask) => ({ ...ask, page })),
+  }
+  return <PermissionsTable model={model} liveAudit={auditLog} onSave={save} headcount={headcount} />
 }
 
-function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Model; liveAudit?: AuditEntry[]; onSave?: (role: Role, cells: { id: string; value: Value }[]) => Promise<string[]>; headcount: Headcount }) {
+function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Model; liveAudit?: AuditLog; onSave?: (role: Role, cells: { id: string; value: Value }[]) => Promise<string[]>; headcount: Headcount }) {
   const GROUPS = model.groups
   const ROLE_LABEL = model.roleLabel
   const changed = isChanged(model)
@@ -353,7 +382,8 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
   // What is saved; perms differs from it while there are unsaved cells.
   const [before, setBefore] = useState(perms)
   const [demoAudit, setAudit] = useState(() => savedAudits["demo"] ?? [])
-  const audit = liveAudit ?? demoAudit
+  const audit = liveAudit?.entries ?? demoAudit
+  const AUDIT_TYPE_LABEL: Record<string, string> = { grant: tr("权限"), member: tr("成员"), setting: tr("设置") }
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [hover, setHover] = useState<Role | null>(null)
@@ -476,11 +506,20 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
           <div className="overflow-hidden rounded-xl border border-border bg-transparent">
             <div className="flex h-10 items-center px-4 text-sm font-medium">
               {tr("最近的改动")}
-              <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [audit.length])}</span>
+              {liveAudit && <div className="ml-4 flex min-w-0 items-center gap-1 font-normal">
+                <div className="relative min-w-0">
+                  <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input value={liveAudit.q} onChange={(e) => liveAudit.setQ(e.target.value)} aria-label={tr("搜索改动")} placeholder={tr("搜索操作人或内容")} className="h-7 w-48 pl-7 text-xs max-sm:w-28" />
+                </div>
+                {[["", tr("全部")], ...AUDIT_TYPES.map((t) => [t, AUDIT_TYPE_LABEL[t]])].map(([value, label]) => (
+                  <Button key={value} variant="ghost" size="sm" aria-pressed={liveAudit.type === value} onClick={() => liveAudit.setType(value)} className="h-7 px-2 text-xs text-muted-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground max-sm:hidden">{label}</Button>
+                ))}
+              </div>}
+              <span className="ml-auto shrink-0 pl-2 text-xs font-normal text-muted-foreground tabular-nums">{tr("{0} 条", [liveAudit ? liveAudit.total : audit.length])}</span>
             </div>
             <ScrollBox className="max-h-[25rem] border-t">
             <ul className="divide-y">
-              {!audit.length && <li><InlineEmpty embedded>{tr("尚无权限变更记录。")}</InlineEmpty></li>}
+              {!audit.length && !liveAudit?.loading && <li><InlineEmpty embedded>{liveAudit && (liveAudit.q.trim() || liveAudit.type) ? tr("没有符合条件的改动。") : tr("尚无权限变更记录。")}</InlineEmpty></li>}
               {audit.map((a, i) => (
                 // One line: who did what, what it became, and when at the right.
                 <li key={i} className="flex h-10 items-center gap-2 px-4 text-sm">
@@ -493,6 +532,11 @@ function PermissionsTable({ model, liveAudit, onSave, headcount }: { model: Mode
               ))}
             </ul>
             </ScrollBox>
+            {liveAudit && liveAudit.pages > 1 && <div className="border-t px-4 py-2">
+              <PagerBar label={tr("第 {0} 页，共 {1} 条", [liveAudit.page, liveAudit.total])} pages={pageItems(liveAudit.page, liveAudit.pages, liveAudit.setPage)}
+                previous={liveAudit.page > 1 ? () => liveAudit.setPage(liveAudit.page - 1) : undefined}
+                next={liveAudit.page < liveAudit.pages ? () => liveAudit.setPage(liveAudit.page + 1) : undefined} />
+            </div>}
           </div>
         </CollapsibleContent>
       </Collapsible>

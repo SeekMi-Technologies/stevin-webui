@@ -14,7 +14,10 @@ export type CorePerson = {
   email_verified?: boolean
   account?: "none" | "active" | "disabled"
   created?: string
+  // Only on a page core sectioned (?limit=): which of the list's sections the row is in.
+  section?: PeopleSection
 }
+export type PeopleSection = "invited" | "active" | "none" | "disabled" | "all"
 
 export type PeopleView = {
   people: CorePerson[]
@@ -27,6 +30,16 @@ export type PeopleView = {
   can_edit: boolean
   can_sync: boolean
   roles: Role[]
+  // With ?limit=: one page, in section order, and what each filter choice would show.
+  total?: number
+  page?: number
+  limit?: number
+  facets?: {
+    roles: Partial<Record<Role, number>>
+    channels: { linked: number; unlinked: number }
+    sections: Partial<Record<PeopleSection, number>>
+  }
 }
+export const PEOPLE_PAGE_SIZE = 20
 
 export type Invited = { id: string; email: string; email_sent: boolean; readdressed: boolean }

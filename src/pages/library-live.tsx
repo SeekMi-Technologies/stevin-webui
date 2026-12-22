@@ -4,19 +4,19 @@
 // text), a file downloads (GET /api/artifacts/{id}/download), each version its own row.
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Check, ChevronRight, Copy, Download, Eye, FileAudio, FileText, History, Link2, Search, WrapText } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
-import { ActiveFilters, byName, filterChips, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, PageEmpty, RowMenu, TablePager, useListTools, usePaged } from "@/components/page-table"
+import { ActiveFilters, filterChips, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, TablePager, useListQuery, usePageWithin, useServerPaged } from "@/components/page-table"
 import { SessionFindBar } from "@/components/session-elements"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
-import { libraryListQuery } from "@/lib/page-queries"
+import { LIBRARY_PAGE_SIZE, libraryPageQuery } from "@/lib/page-queries"
 import { warm } from "@/session"
 import { whenExact } from "@/lib/time"
 import { When } from "@/components/when"
@@ -60,44 +60,55 @@ export function LiveLibraryPage({ sub }: { sub?: string }) {
   return <LiveLibraryList />
 }
 
+// Core's orders for the library; the address keeps the names the list has always used.
+const LIBRARY_SORTS = [
+  { value: "recent", label: tr("最近"), core: "newest" },
+  { value: "name", label: tr("名称"), core: "name" },
+]
+const KINDS = ["transcript", "file"]
 function LiveLibraryList() {
-  const list = useQuery(libraryListQuery)
-  const all = list.data?.artifacts ?? []
-  React.useEffect(() => { if (list.data) noteFiles(list.data.artifacts.filter(isFile).map((a) => a.id)) }, [list.data])
   const [kindParam, setKindParam] = useUrlState("kind", "")
   const [ownerParam, setOwnerParam] = useUrlState("owner", "")
-  // Keyed by person, labelled by name: two people may share a name.
-  const owners = [...new Map(all.filter((a) => a.person_id).map((a) => [a.person_id, a.person_name || a.person_id])).entries()]
-  const ownerIds = owners.map(([id]) => id)
-  const types = parseUrlList(kindParam, ["transcript", "file"], {
+  const types = parseUrlList(kindParam, KINDS, {
     "逐字稿": "transcript", Transcript: "transcript", "文件": "file", File: "file",
   })
-  const selectedOwners = parseUrlList(ownerParam, ownerIds)
-  const setTypes = (values: string[]) => setKindParam(serializeUrlList(values, ["transcript", "file"]))
-  const setOwners = (values: string[]) => setOwnerParam(serializeUrlList(values, ownerIds))
+  // An owner in the address is core's to check: it only ever answers with rows this person may read.
+  const selectedOwners = [...new Set(ownerParam.split(",").map((id) => id.trim()).filter(Boolean))]
+  const tools = useListQuery(LIBRARY_SORTS)
+  const pager = useServerPaged(`${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`, LIBRARY_PAGE_SIZE)
+  const list = useQuery({
+    ...libraryPageQuery({
+      page: pager.page, limit: pager.size, q: tools.term,
+      sort: LIBRARY_SORTS.find((o) => o.value === tools.sort)!.core,
+      kind: types.join(","), owner: selectedOwners.join(","),
+    }),
+    placeholderData: keepPreviousData,
+  })
+  const rows = list.data?.artifacts ?? []
+  const facets = list.data?.facets
+  React.useEffect(() => { if (list.data) noteFiles(list.data.artifacts.filter(isFile).map((a) => a.id)) }, [list.data])
+  usePageWithin(pager.page, list.isPlaceholderData ? undefined : list.data?.total, pager.size, pager.setPage)
+  const paged = pager.of(list.data?.total, rows.length)
+  // Keyed by person, labelled by name: two people may share a name.
+  const owners = facets?.owners ?? []
+  const setTypes = (values: string[]) => setKindParam(serializeUrlList(values, KINDS))
+  const setOwners = (values: string[]) => setOwnerParam([...new Set(values)].join(","))
   const kindOptions = [
-    { value: "transcript", label: tr("逐字稿"), ...(!list.data ? {} : { count: all.filter((a) => !isFile(a)).length }) },
-    { value: "file", label: tr("文件"), ...(!list.data ? {} : { count: all.filter(isFile).length }) },
+    { value: "transcript", label: tr("逐字稿"), ...(facets ? { count: facets.kinds.transcript } : {}) },
+    { value: "file", label: tr("文件"), ...(facets ? { count: facets.kinds.file } : {}) },
   ]
-  const ownerOptions = [
-    ...owners.map(([value, name]) => ({
-      value,
-      label: name,
-      ...(!list.data ? {} : { count: all.filter((a) => a.person_id === value).length }),
-    })),
-  ]
+  const ownerOptions = owners.map((o) => ({ value: o.id, label: o.name || o.id, count: o.count }))
   const clearLibraryFilters = () => { setKindParam(""); setOwnerParam("") }
-  const rows = all.filter((a) => (types.length === 0 || types.includes(isFile(a) ? "file" : "transcript"))
-    && (selectedOwners.length === 0 || selectedOwners.includes(a.person_id ?? "")))
-  const tools = useListTools(rows, (a) => `${nameOf(a)} ${a.summary}`, byName((a: Listed) => nameOf(a)))
-  const paged = usePaged(tools.rows, `${types.join(",")}|${selectedOwners.join(",")}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
-  useListed("library", tools.rows.map((a) => `/library/${a.id}`))
+  const chosen = tools.searching || selectedOwners.length > 0 || types.length > 0
+  // Nothing chosen and nothing found: the library itself is empty.
+  const empty = !!list.data && !list.isPlaceholderData && !chosen && list.data.total === 0
+  useListed("library", rows.map((a) => `/library/${a.id}`))
   if (list.error && !list.data) return (
     <LoadError title={tr("资料加载失败")} error={list.error} retry={() => void list.refetch()} />
   )
   return (
     <div className="flex flex-col gap-4">
-      {(!list.data || all.length > 0) && (() => {
+      {!empty && (() => {
         const libMenus = [
           ...(owners.length > 1 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0 }] : []),
           { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
@@ -108,7 +119,7 @@ function LiveLibraryList() {
               <ListIcons>
                 <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
                 <ListFilterSort
-                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: Listed) => nameOf(a)), onValueChange: tools.setSort }}
+                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: LIBRARY_SORTS, onValueChange: tools.setSort }}
                   menus={libMenus}
                   onClear={clearLibraryFilters}
                 />
@@ -118,14 +129,14 @@ function LiveLibraryList() {
           </>
         )
       })()}
-      {!list.data ? <ListSkeleton meta={null} /> : all.length === 0 ? (
+      {!list.data ? <ListSkeleton meta={null} /> : empty ? (
         <PageEmpty title={tr("还没有资料")} description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
       ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
         <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
           description={tr("在任意对话中让 Stevin 生成文档、报告或会议纪要，产物将自动归档至此。")} />
-      ) : tools.rows.length ? (
+      ) : rows.length ? (
         <ItemList filler={paged.filler}>
-          {paged.rows.map((a) => (
+          {rows.map((a) => (
             <ItemRow key={a.id} onOpen={() => openDetail("library", a.id)} onIntent={() => warm(artifactQuery(a.id))}
               media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>}
               title={nameOf(a)}
@@ -165,7 +176,8 @@ function LiveArtifact({ id }: { id: string }) {
   const one = useQuery(artifactQuery(id))
   // What the list already said this is, if the list was read (else what this browser remembers):
   // a file's page has no tabs, and its skeleton draws none.
-  const listed = useQueryClient().getQueryData<{ artifacts: Listed[] }>(libraryListQuery.queryKey)?.artifacts.find((x) => x.id === id)
+  const listed = useQueryClient().getQueriesData<{ artifacts: Listed[] }>({ queryKey: ["library", "list"] })
+    .flatMap(([, page]) => page?.artifacts ?? []).find((x) => x.id === id)
   const [active, setActive] = React.useState<string | null>(null)
   const [tab, setTab] = React.useState<"overview" | "text">("overview")
   const [copiedBody, setCopiedBody] = React.useState(false)
