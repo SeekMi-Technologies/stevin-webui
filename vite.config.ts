@@ -28,7 +28,7 @@ export default defineConfig({
     proxy: {
       "^/(api|auth|webhook|static|docs)(/|$)": toCore,
       "^/(openapi\\.json|healthz|readyz|version)$": toCore,
-      "^/mcps/(oauth/callback|[^/]+/authorize)$": toCore,
+      "^/mcps/(oauth/callback|[^/]+/authorize)($|\\?)": toCore,
     },
   },
 })
