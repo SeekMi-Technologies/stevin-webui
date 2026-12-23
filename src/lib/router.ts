@@ -1,11 +1,11 @@
 // Path routing for the console. The webui runs as a sidecar on the org's host, so its
 // addresses are the same paths core's own pages use (/automations, /login?next=…): a redirect core
 // sends (401 → /login, Stripe → /usage, MCP OAuth → /mcps/{id}) lands on the right page here.
-// A route is the path without its leading slash; "/" is the activity page.
+// A route is the path without its leading slash; "/" is the new chat page.
 //
-// 自定义 is the exception: 插件, 技能 and MCP share /customize, the list in ?tab= and an open
-// record in &details= (/customize?tab=mcps&details=41). Their routes stay integrations/<id>,
-// skills/<publisher>/<name>, mcps/<id>; the old paths (/plugins, /skills, /mcps) rewrite here.
+// 插件 (Plugins) is the exception: 插件, 技能 and MCP share /plugins, the list in ?tab= and an open
+// record in &details= (/plugins?tab=mcps&details=41). Their routes stay integrations/<id>,
+// skills/<publisher>/<name>, mcps/<id>; old paths (/explore, /customize, /integrations, /skills, /mcps) rewrite here.
 
 // Paths Traefik sends to core, never to this app. A link to one is a full page load.
 const CORE_PATH = /^\/(api|auth|webhook|static|docs)(\/|$)|^\/(openapi\.json|healthz|readyz|version)$|^\/mcps\/(oauth\/callback|[^/]+\/authorize)$|^\/live\/manifest\.webmanifest$/
@@ -22,7 +22,11 @@ export function isCorePath(pathname: string): boolean {
 const PAGE_PATHS: Record<string, string> = { people: "members" }
 
 function cleanRoute(route: string): string {
-  return route.replace(/^[#/]+/, "").replace(/^plugins(?=\/|$)/, "integrations").replace(/^members(?=\/|$)/, "people")
+  return route
+    .replace(/^[#/]+/, "")
+    .replace(/^(?:customize|explore)(?=\/|$)/, "plugins")
+    .replace(/^plugins\//, "integrations/")
+    .replace(/^members(?=\/|$)/, "people")
 }
 
 function searchParams(search: string): URLSearchParams {
@@ -35,7 +39,7 @@ function withSearch(path: string, search: string): string {
 }
 
 function plainPath(route: string): string {
-  if (route === "activity" || route === "") return "/"
+  if (route === "new" || route === "") return "/"
   const [page, ...rest] = route.split("/")
   return `/${[PAGE_PATHS[page] ?? page, ...rest].join("/")}`
 }
@@ -43,25 +47,26 @@ function plainPath(route: string): string {
 // The route a URL shows. A legacy hash address (#people, /automations#/41) still opens its page.
 export function routeOf(pathname: string, hash = "", search = ""): string {
   const path = cleanRoute(pathname.replace(/^\/+|\/+$/g, ""))
-  if (path === "customize") {
+  if (path === "plugins") {
     const params = searchParams(search)
-    const tab = params.get("tab")
-    if (!tab || !Object.prototype.hasOwnProperty.call(CUSTOMIZE_PAGES, tab)) return "customize"
+    const legacyDetails = /^#\/(.+)$/.exec(hash)?.[1]
+    const tab = params.get("tab") ?? (legacyDetails ? "plugins" : null)
+    if (!tab || !Object.prototype.hasOwnProperty.call(CUSTOMIZE_PAGES, tab)) return "plugins"
     const page = CUSTOMIZE_PAGES[tab as keyof typeof CUSTOMIZE_PAGES]
-    const details = params.get("details")
+    const details = params.get("details") || legacyDetails
     return details ? `${page}/${details}` : page
   }
   const legacy = cleanRoute(hash.replace(/^#\/?/, ""))
   if (legacy && !path) return legacy
   // Core's own pages address a record as /<page>#/<id> (the agent still links that way).
   if (/^#\//.test(hash) && legacy && !path.includes("/")) return `${path}/${legacy}`
-  return path || "activity"
+  return path || "new"
 }
 
 // Full address for a route, retaining non-routing query state supplied by the caller.
 export function urlOf(route: string, search = ""): string {
   const clean = cleanRoute(route)
-  if (clean === "customize") return withSearch("/customize", search)
+  if (clean === "plugins") return withSearch("/plugins", search)
 
   const [page, ...rest] = clean.split("/")
   const tab = Object.prototype.hasOwnProperty.call(CUSTOMIZE_TABS, page)
@@ -75,7 +80,7 @@ export function urlOf(route: string, search = ""): string {
     const details = rest.join("/")
     if (details) query.push(`details=${encodeURIComponent(details).replace(/%2F/g, "/")}`)
     const remaining = params.toString()
-    return `/customize?${query.join("&")}${remaining ? `&${remaining}` : ""}`
+    return `/plugins?${query.join("&")}${remaining ? `&${remaining}` : ""}`
   }
   return withSearch(plainPath(clean), search)
 }
@@ -83,7 +88,7 @@ export function urlOf(route: string, search = ""): string {
 export function pathOf(route: string): string {
   const clean = cleanRoute(route)
   const page = clean.split("/")[0]
-  if (clean === "customize" || Object.prototype.hasOwnProperty.call(CUSTOMIZE_TABS, page)) return urlOf(clean)
+  if (clean === "plugins" || Object.prototype.hasOwnProperty.call(CUSTOMIZE_TABS, page)) return urlOf(clean)
   return plainPath(clean)
 }
 
@@ -127,7 +132,11 @@ export function canonicalUrl(pathname: string, search: string, hash: string): st
 
 function canonicalPage(pathname: string, search: string, hash: string): string | null {
   const path = pathname.replace(/^\/+|\/+$/g, "")
-  if (path === "customize") return null
+  if (path === "plugins") {
+    const route = routeOf(pathname, hash, search)
+    return /^#\/.+/.test(hash) && route !== "plugins" ? urlOf(route, search) : null
+  }
+  if (path === "explore" || path === "customize") return urlOf(routeOf(pathname, hash, search), search) + hash
 
   const legacyHash = !!hash.replace(/^#\/?/, "") &&
     (!path || (/^#\//.test(hash) && !path.includes("/")))
@@ -148,6 +157,8 @@ function canonicalPage(pathname: string, search: string, hash: string): string |
 // record opened from it returns to the list as it was. Kept for the tab.
 const LEFT = "stevin-left:"
 function rememberSearch() {
+  // 插件 keeps an open record in the same address: only the list itself is worth going back to.
+  if (searchParams(location.search).has("details")) return
   try { sessionStorage.setItem(LEFT + location.pathname, location.search) } catch { /* private mode */ }
 }
 export function returnPath(path: string): string {

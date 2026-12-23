@@ -7,73 +7,76 @@
 import { parseUrlList, serializeUrlList, useUrlState } from "@/lib/url-state"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarClock, ChevronRight, Copy, Eye, GitBranch, KeyRound, MessageCircle, Pencil, Play, Plus, RotateCw, Server, Table2, Trash2, Webhook, X, Zap } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { ChevronRight, Copy, Eye, KeyRound, Pencil, Play, Plus, Server, Trash2, Zap } from "lucide-react"
 import { toast } from "@/lib/toast"
-
-import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
-import { useDraftGuard } from "@/components/draft-guard"
+import { DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
-import { MenuSelect } from "@/components/menu-select"
 import { RunStrip, RunStripHelp } from "@/components/run-strip"
-import { byName, FillerRows, InlineEmpty, ItemFacts, ItemList, ItemRow, ListFilterSort, ListIcons, ListSearch, ListToolbar, LogoTile, MAIN_LIST_PAGE_SIZE, NoMatch, SegmentEmpty, PageEmpty, RowMenu, RUN_FIT, RUN_REST, TablePager, useListTools, usePaged, RUN_TABLE, ListTable } from "@/components/page-table"
+import { ActiveFilters, byName, filterChips, ListFilterSort, ListIcons, ListSearch, ListToolbar, useListTools } from "@/components/list-toolbar"
+import { ItemFacts, ItemList, ItemRow, MAIN_LIST_PAGE_SIZE, RowMenu, TablePager, usePaged } from "@/components/page-table"
+import { InlineEmpty, NoMatch, SegmentEmpty, PageEmpty } from "@/components/list-states"
+import { LogoTile } from "@/components/logo-tile"
 import { StatusBadge } from "@/components/status"
-import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { DAY_LABEL, type Freq, type Schedule } from "@/data"
 import { tr } from "@/i18n"
-import { api, ApiError, errorText, type Me } from "@/lib/api"
+import { api, ApiError, errorText } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
-import { buildRule, localZone, parseRule, zoneOf, type AutomationDetail, type BuiltinOption, type CoreAutomation, type CoreTrigger, type Events, type McpOption, type ModelAccess } from "@/lib/automations"
+import { automationEventsPollInterval } from "@/lib/polling"
+import { readableGoal, zoneOf, type CoreAutomation, type CoreTrigger } from "@/lib/automations"
 import { triggerText, triggersSummary } from "@/lib/trigger-copy"
+import { useSlackUserName } from "@/lib/people"
 import { navigate } from "@/lib/router"
-import { cn } from "@/lib/utils"
+import { lazyPage } from "@/lib/lazy-page"
 import { when, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { useSession, warm } from "@/session"
-import { zoneLabel } from "@/lib/timezones"
-import { ListSkeleton, LoadError } from "@/components/page-table"
+import { zoneLabel, zoneName } from "@/lib/timezones"
+import { ListSkeleton, LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
-
-const path = (id: string) => `/api/automations/${encodeURIComponent(id)}`
-const automationQuery = (id: string) => ({ queryKey: ["automations", "one", id], queryFn: () => api<AutomationDetail>(path(id)) })
-const eventsQuery = (id: string) => ({ queryKey: ["automations", "events", id], queryFn: () => api<Events>(`${path(id)}/events`) })
-const KIND_ICON: Record<string, typeof Zap> = { schedule: CalendarClock, github: GitBranch, custom: Webhook, feishu_base: Table2 }
-const KIND_LABEL: Record<string, string> = { schedule: tr("按时间"), github: "GitHub", custom: "Webhook", feishu_base: tr("多维表格") }
-const kindOf = (a: { triggers: CoreTrigger[] }) => a.triggers[0]?.type ?? "custom"
-const count = (d: Record<string, string | number>, k: string) => Number(d[k]) || 0
-// core's daily counts as the strip reads them; a delivery it turned away counts as skipped.
-const stripDays = (days?: Record<string, string | number>[]) => days?.map((d) => ({ key: String(d.day), ok: count(d, "succeeded"), failed: count(d, "failed"), skipped: count(d, "skipped") + count(d, "rejected") }))
-const eventDriven = (a: { triggers: CoreTrigger[] }) => a.triggers.some((t) => t.type !== "schedule")
-// core stores the cap as {"max_runs": n, "window_minutes": 60}; "{}" is uncapped.
-const maxRuns = (raw?: string) => { try { return (JSON.parse(raw || "{}") as { max_runs?: number }).max_runs || undefined } catch { return undefined } }
+import { AutomationForm } from "@/components/automation-form"
+import { type AggregatedRun, AutomationRunsBoard, LiveAutomationRuns } from "@/components/automation-runs"
+import { automationQuery, builtinLabel, count, eventDriven, eventsQuery, KIND_ICON, KIND_LABEL, kindOf, maxRuns, path, stripDays, zoneFor } from "@/components/automation-shared"
 
 export function LiveAutomationsPage({ sub }: { sub?: string }) {
   if (sub === "new") return <AutomationForm />
   if (sub?.endsWith("/edit")) return <EditAutomation id={sub.slice(0, -5)} />
   if (sub) return <LiveAutomation key={sub} id={sub} />
-  return <LiveAutomationList />
+  return <LiveAutomationsHome />
 }
 
-// The tools an automation may narrow, in the person's words; a name this page does not know shows as itself.
-function builtinLabel(name: string) {
-  return name === "search_web" ? tr("搜索网页") : name === "fetch_web" ? tr("读取网页") : name
+function LiveAutomationsHome() {
+  const [viewTab, setViewTab] = useUrlState<"list" | "runs">("tab", "list", ["list", "runs"])
+  return (
+    <div className="flex flex-col">
+      <DetailTabs
+        value={viewTab}
+        onValueChange={setViewTab}
+        label={tr("自动化")}
+        variant="plain"
+        tabs={[
+          { id: "list", label: tr("列表") },
+          { id: "runs", label: tr("运行记录") },
+        ]}
+      />
+      {viewTab === "runs" ? <LiveAutomationRuns /> : <LiveAutomationList />}
+    </div>
+  )
 }
 
 function LiveAutomationList() {
-  const { can } = useSession()
-  const list = useQuery({ ...automationsListQuery, refetchInterval: 15_000 })
+  const { me, can } = useSession()
+  const viewerZone = zoneFor(me)
+  const list = useQuery({
+    ...automationsListQuery,
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : 60_000,
+  })
   const items = list.data?.automations ?? []
   const [kindParam, setKindParam] = useUrlState("kind", "")
   const kinds = parseUrlList(kindParam, ["schedule", "event"])
@@ -97,26 +100,32 @@ function LiveAutomationList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      {(!list.data || items.length > 0) && (
-        <ListToolbar loading={!list.data}>
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
-            <ListFilterSort
-              sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
-              menus={[{
-                label: tr("触发方式"),
-                values: kinds,
-                options: filterOptions,
-                onValuesChange: setKinds,
-                isDefault: kinds.length === 0,
-              }]}
-              onClear={() => setKinds([])}
-            />
-            <RunStripHelp />
-          </ListIcons>
-          {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
-        </ListToolbar>
-      )}
+      {(!list.data || items.length > 0) && (() => {
+        const autoMenus = [{
+          label: tr("触发方式"),
+          values: kinds,
+          options: filterOptions,
+          onValuesChange: setKinds,
+          isDefault: kinds.length === 0,
+        }]
+        return (
+          <>
+            <ListToolbar loading={!list.data}>
+              <ListIcons>
+                <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索自动化")} />
+                <ListFilterSort
+                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((a: CoreAutomation) => a.title), onValueChange: tools.setSort }}
+                  menus={autoMenus}
+                  onClear={() => setKinds([])}
+                />
+                <RunStripHelp />
+              </ListIcons>
+              {write && <Button aria-label={tr("新建自动化")} onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("新建|自动化")}</span></Button>}
+            </ListToolbar>
+            <ActiveFilters items={filterChips(autoMenus)} onClearAll={() => setKinds([])} />
+          </>
+        )
+      })()}
       {!list.data ? <ListSkeleton meta="w-32" /> : items.length === 0 ? (
         <PageEmpty title={tr("还没有自动化")} description={tr("让 Stevin 按计划时间或外部事件自动执行任务。你可以在此创建，或在对话中直接让 Stevin 配置。")}>
           {write && <Button variant="secondary" onClick={() => navigate("automations/new")}><Plus data-icon="inline-start" />{tr("新建自动化")}</Button>}
@@ -129,14 +138,19 @@ function LiveAutomationList() {
             const Icon = KIND_ICON[kindOf(a)] ?? Zap
             // When it last ran is in the automation itself. The list only says so when it has stopped
             // firing or missed a run.
-            const warning = a.stalled ? tr("已停止触发") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
+            const warning = a.stalled ? tr("暂无后续运行计划") : a.missed_at ? tr("错过 {0}", [when(a.missed_at)]) : undefined
+            const first = a.triggers[0]
+            const scheduleZone = first?.type === "schedule" ? zoneOf(String((first as { rrule?: string }).rrule ?? "")) : null
+            const otherZone = scheduleZone && scheduleZone !== viewerZone ? scheduleZone : null
+            const summary = a.triggers.length ? triggersSummary(a.triggers) : undefined
+            const meta = summary && otherZone ? <span title={zoneLabel(otherZone)}>{summary} · {zoneName(otherZone)}</span> : summary
             return (
               <ItemRow key={a.id} onOpen={() => openDetail("automations", a.id)} onIntent={() => { warm(automationQuery(a.id)); warm(eventsQuery(a.id)) }}
-                media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning}
-                meta={a.triggers.length ? triggersSummary(a.triggers) : undefined}
+                media={<LogoTile><Icon /></LogoTile>} title={a.title} mobileMeta={warning ?? meta}
+                meta={meta}
                 // No column heads: the strip says what it is on hover.
                 status={<ItemFacts>
-                  <span className="w-44 max-md:hidden" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
+                  <span className="w-44 max-sm:w-9" title={tr("近 30 天")}><RunStrip days={stripDays(a.spark)} /></span>
                   {warning && <span className="max-sm:hidden" title={a.missed_at && !a.stalled ? whenExact(a.missed_at) : undefined}><StatusBadge tone="warn">{warning}</StatusBadge></span>}
                 </ItemFacts>}
                 menu={<RowMenu items={[
@@ -166,7 +180,7 @@ function RunDialog({ a, onOpenChange }: { a: { id: string; title: string; trigge
   const [context, setContext] = React.useState("")
   const run = useMutation({
     mutationFn: () => api(`${path(a!.id)}/run`, { method: "POST", body: context.trim() ? { context: context.trim() } : {} }),
-    onSuccess: () => { toast.success(tr("已开始运行"), { description: a!.title }); setContext(""); onOpenChange(false) },
+    onSuccess: () => { toast.success(tr("已提交运行请求"), { description: a!.title }); setContext(""); onOpenChange(false) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
@@ -217,35 +231,22 @@ function CancelDialog({ a, onOpenChange, onDone }: { a: { id: string; title: str
   )
 }
 
-const OUTCOME: Record<string, { tone: "ok" | "info" | "warn" | "bad" | "idle" | "running"; label: string }> = {
-  delivered: { tone: "ok", label: tr("已送达") },
-  silent: { tone: "idle", label: tr("无需汇报") },
-  failed: { tone: "bad", label: tr("失败") },
-  skipped: { tone: "idle", label: tr("已跳过") },
-  stopped: { tone: "warn", label: tr("已停止") },
-  running: { tone: "running", label: tr("进行中") },
-  rejected: { tone: "warn", label: tr("已拒收") },
-}
-
-const runsConfig = {
-  ok: { label: tr("完成|结果"), color: "var(--chart-2)" },
-  failed: { label: tr("失败"), color: "var(--destructive)" },
-  skipped: { label: tr("跳过|结果"), color: "var(--chart-3)" },
-} satisfies ChartConfig
-// A run's summary on one line: Markdown's marks off, a link down to its words.
-const plain = (md: string) => md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/^\s*(#{1,6}|[-*>])\s+/gm, "").replace(/\s+/g, " ").trim()
+const RunsChart = lazyPage(() => import("@/components/runs-chart").then((m) => m.RunsChart))
 
 function LiveAutomation({ id }: { id: string }) {
   const queries = useQueryClient()
   const detail = useQuery(automationQuery(id))
-  const events = useQuery({ ...eventsQuery(id), refetchInterval: 10_000 })
+  const slackUserName = useSlackUserName()
+  const events = useQuery({
+    ...eventsQuery(id),
+    refetchInterval: (q) => q.state.error && !q.state.data ? false : automationEventsPollInterval(q.state.data?.rows),
+  })
   const [running, setRunning] = React.useState(false)
   const [cancelling, setCancelling] = React.useState(false)
   const [rotating, setRotating] = React.useState(false)
   const [showKey, setShowKey] = React.useState(false)
   const [showGoal, setShowGoal] = React.useState(false)
   const [tab, setTab] = React.useState<"overview" | "runs">("overview")
-  const paged = usePaged(events.data?.rows ?? [])
   const act = useMutation({
     mutationFn: ({ verb }: { verb: string; done?: string }) => api<{ secret?: string }>(`${path(id)}/${verb}`, { method: "POST" }),
     onSuccess: (r, { done }) => { if (done) toast.success(done); if (r?.secret) setShowKey(true) },
@@ -253,13 +254,27 @@ function LiveAutomation({ id }: { id: string }) {
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
   })
   const a = detail.data
+  const detailRuns = React.useMemo<AggregatedRun[]>(() => {
+    if (!a) return []
+    return (events.data?.rows ?? [])
+      .map((row, rIdx) => {
+        const parsed = Date.parse(row.at)
+        return {
+          key: `${a.id}-${row.task_id || rIdx}-${row.at}`,
+          automationId: a.id,
+          automationTitle: a.title,
+          row,
+          atMs: Number.isNaN(parsed) ? 0 : parsed,
+        }
+      })
+      .sort((x, y) => y.atMs - x.atMs)
+  }, [a, events.data?.rows])
   if (detail.error && !a) return (
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该自动化") : tr("自动化加载失败")} error={detail.error} />
   )
   if (!a) return <DetailSkeleton />
   const Icon = KIND_ICON[kindOf(a)] ?? Zap
   const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast.success(tr("已复制")) } catch { toast.error(tr("复制失败，请重试")) } }
-  const rows = paged.rows
   const limit = maxRuns(a.rate_limit)
   const stats = events.data?.stats
   const days = (events.data?.daily ?? []).map((d) => ({ date: String(d.day).slice(5).replace("-", "/"), ok: count(d, "succeeded"), failed: count(d, "failed"), skipped: count(d, "skipped") + count(d, "rejected") }))
@@ -270,7 +285,7 @@ function LiveAutomation({ id }: { id: string }) {
         media={<Icon className="size-5" />}
         title={a.title}
         meta={<><span>{KIND_LABEL[kindOf(a)] ?? tr("自动化")}</span><span title={a.last_run_at ? whenExact(a.last_run_at) : undefined}>{a.last_run_at ? tr("上次运行 {0}", [when(a.last_run_at)]) : tr("尚未运行")}</span></>}
-        status={a.stalled ? { tone: "warn", label: tr("已停止触发") } : { tone: "ok", label: tr("运行中") }}
+        status={a.stalled ? { tone: "warn", label: tr("暂无后续运行计划") } : { tone: "ok", label: tr("运行中") }}
         actions={a.can_write ? (
           <HeadMore>
             <DropdownMenuItem onSelect={() => setRunning(true)}><Play />{tr("立即运行")}</DropdownMenuItem>
@@ -285,45 +300,24 @@ function LiveAutomation({ id }: { id: string }) {
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={setTab} label={tr("自动化")}
         tabs={[{ id: "overview", label: tr("概况") }, { id: "runs", label: tr("运行记录") }]} />
       {tab === "runs" ? (
-        <div className="flex flex-col gap-3">
-          {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p>
-            : !events.data ? <div role="status" aria-busy="true" aria-label={tr("加载中")} className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
-            : paged.total === 0 ? <InlineEmpty>{a.can_write ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。") : tr("尚未运行。")}</InlineEmpty> : (
-              // Pulled up by a row's own padding: the first run's words sit as far under the tabs as the overview's.
-              <div className="-mt-3"><ListTable bare className={RUN_TABLE}>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className={RUN_FIT}>{tr("结果")}</TableHead>
-                    <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
-                    <TableHead className={RUN_REST}>{tr("摘要")}</TableHead>
-                    <TableHead className="w-12"><span className="sr-only">{tr("操作")}</span></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((r, i) => {
-                    const o = OUTCOME[r.outcome] ?? { tone: "idle" as const, label: r.outcome }
-                    const what = plain(r.what)
-                    return (
-                      <TableRow key={`${r.at}-${paged.start + i}`}>
-                        <TableCell className={RUN_FIT}><StatusBadge tone={o.tone}>{o.label}{r.n > 1 ? ` ×${r.n}` : ""}</StatusBadge></TableCell>
-                        {/* When it ran follows how it went, to the minute on every day: a log is read by time. */}
-                        <TableCell className={cn(RUN_FIT, "text-muted-foreground! tabular-nums max-sm:hidden")} title={[whenExact(r.at), r.seconds !== null && tr("用时 {0}", [`${r.seconds}s`])].filter(Boolean).join(" · ")}>{whenExact(r.at)}</TableCell>
-                        {/* On a phone the time goes under the summary, which then has the row's width. */}
-                        <TableCell className={cn(RUN_REST, "text-muted-foreground!")} title={what}><span className="block truncate">{what || "—"}</span><When value={r.at} exact className="block truncate text-xs tabular-nums sm:hidden" /></TableCell>
-                        {/* An event that was skipped can be run again; any other run opens its conversation. */}
-                        <TableCell className="py-0!">
-                          <RowMenu items={r.retryable && a.can_write ? [{ label: tr("重试"), icon: RotateCw, disabled: act.isPending, onSelect: () => act.mutate({ verb: `runs/${encodeURIComponent(r.task_id)}/retry`, done: tr("已重新运行这次事件") }) }]
-                            : r.task_id ? [{ label: tr("查看对话"), icon: MessageCircle, href: `/activity/${r.task_id}` }] : []} />
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                  <FillerRows paged={paged} cols={4} />
-                </TableBody>
-              </ListTable></div>
-            )}
-          {paged.pages > 1 && <TablePager paged={paged} />}
-        </div>
+        events.error && !events.data ? (
+          <p className="text-sm text-destructive">{errorText(events.error)}</p>
+        ) : (
+          <AutomationRunsBoard
+            runs={detailRuns}
+            canWrite={a.can_write}
+            isInitialLoading={!events.data}
+            isRefreshing={events.isFetching}
+            onRefresh={() => void events.refetch()}
+            empty={
+              <InlineEmpty>
+                {a.can_write
+                  ? tr("到了触发时间会自动运行；想先看看效果，点「立即运行」。")
+                  : tr("尚未运行。")}
+              </InlineEmpty>
+            }
+          />
+        )
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
           <Prop label={tr("上次触发")}><When value={a.last_run_at} none={tr("尚未运行")} /></Prop>
@@ -343,10 +337,10 @@ function LiveAutomation({ id }: { id: string }) {
         </Facts>
       }>
         {a.missed_at && <InfoPanel tone="warn" title={tr("错过了一次运行")} body={tr("{0} 本该运行，但当时服务没有在线。错过的不会补跑；需要的话可以立即运行一次。", [whenExact(a.missed_at)])} />}
-        {a.stalled && <InfoPanel tone="warn" title={tr("已停止触发")} body={tr("它的触发源已经不再送达事件。检查一下插件或 Webhook 的配置。")} />}
+        {a.stalled && <InfoPanel tone="warn" title={tr("暂无后续运行计划")} body={tr("如需继续运行，请检查定时设置。")} />}
         <div className="flex flex-col items-start gap-2">
           <div className="relative w-full max-w-3xl">
-            <Markdown text={a.goal} breaks className={longGoal && !showGoal ? "max-h-36 overflow-hidden" : undefined} />
+            <Markdown text={readableGoal(a.goal, slackUserName)} breaks className={longGoal && !showGoal ? "max-h-36 overflow-hidden" : undefined} />
             {longGoal && !showGoal && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-background to-transparent" />}
           </div>
           {longGoal && <Button variant="secondary" size="sm" aria-expanded={showGoal} onClick={() => setShowGoal((v) => !v)}>{showGoal ? tr("收起") : tr("展开全部")}</Button>}
@@ -376,21 +370,10 @@ function LiveAutomation({ id }: { id: string }) {
           </Section>
         )}
         <Section title={tr("运行情况")} hint={!events.data ? tr("加载中") : [tr("近 {0} 天", [events.data.window_days]), stats?.fires ? stats.success_rate !== null ? tr("{0} 次 · 成功率 {1}%", [stats.fires.toLocaleString(), stats.success_rate]) : tr("{0} 次", [stats.fires.toLocaleString()]) : tr("尚未运行")].join(" · ")}
-          action={paged.total > 0 ? <Button variant="ghost" size="sm" className="-mr-2 text-muted-foreground" onClick={() => setTab("runs")}>{tr("运行记录")}<ChevronRight data-icon="inline-end" /></Button> : undefined}>
+          action={detailRuns.length > 0 ? <Button variant="ghost" size="sm" className="-mr-2 text-muted-foreground" onClick={() => setTab("runs")}>{tr("运行记录")}<ChevronRight data-icon="inline-end" /></Button> : undefined}>
           <Panel className="py-4">
             {events.error && !events.data ? <p className="text-sm text-destructive">{errorText(events.error)}</p> : !events.data ? <Skeleton className="h-36 w-full" /> : (
-              <ChartContainer config={runsConfig} className="aspect-auto h-36 w-full">
-                <BarChart data={days} margin={{ left: -8, right: 4 }}>
-                  <CartesianGrid vertical={false} />
-                  <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-                  <YAxis domain={[0, (dataMax: number) => Math.max(2, dataMax)]} allowDecimals={false} tickLine={false} axisLine={false} width={40} />
-                  <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-                  <Bar dataKey="ok" stackId="r" fill="var(--color-ok)" maxBarSize={18} />
-                  <Bar dataKey="failed" stackId="r" fill="var(--color-failed)" maxBarSize={18} />
-                  <Bar dataKey="skipped" stackId="r" fill="var(--color-skipped)" radius={[2, 2, 0, 0]} maxBarSize={18} />
-                  <ChartLegend itemSorter={null} content={<ChartLegendContent />} />
-                </BarChart>
-              </ChartContainer>
+              <React.Suspense fallback={<Skeleton className="h-36 w-full" />}><RunsChart days={days} /></React.Suspense>
             )}
           </Panel>
         </Section>
@@ -418,263 +401,4 @@ function EditAutomation({ id }: { id: string }) {
   if (detail.error) return <LoadError title={tr("自动化加载失败")} error={detail.error} />
   if (!detail.data) return <DetailSkeleton />
   return <AutomationForm initial={detail.data} />
-}
-
-// One trigger in the form: a schedule as fields (or its rule verbatim when the fields cannot say
-// it), a GitHub repository and event, a Feishu Base table and field, or a webhook of its own.
-type Draft =
-  | { key: number; type: "schedule"; schedule: Schedule | null; rrule: string; tz: string }
-  | { key: number; type: "github"; repo: string; event: string; action: string }
-  | { key: number; type: "custom" }
-  | { key: number; type: "feishu_base"; base: string; table: string; watched_field: string; extra: Record<string, unknown> }
-let draftKey = 1
-const draftOf = (t: CoreTrigger, zone: string): Draft => {
-  const key = draftKey++
-  if (t.type === "schedule") { const rrule = String((t as { rrule: string }).rrule); return { key, type: "schedule", schedule: parseRule(rrule), rrule, tz: zoneOf(rrule) ?? zone } }
-  if (t.type === "github") { const g = t as { repo: string; event: string; action?: string }; return { key, type: "github", repo: g.repo, event: g.event, action: g.action ?? "" } }
-  if (t.type === "feishu_base") { const { base, table, watched_field, ...extra } = t as { base: string; table: string; watched_field: string }; return { key, type: "feishu_base", base, table, watched_field, extra } }
-  return { key, type: "custom" }
-}
-// A new schedule runs on the zone core reads the person's clock in: their own, else the org's.
-const zoneFor = (me: Me) => me.user.timezone || me.org_timezone || me.default_timezone || localZone()
-const blankSchedule = (zone: string): Draft => ({ key: draftKey++, type: "schedule", schedule: { freq: "weekdays", days: [1], date: 1, time: "09:00" }, rrule: "", tz: zone })
-const toCore = (d: Draft): CoreTrigger =>
-  d.type === "schedule" ? { type: "schedule", rrule: d.schedule ? buildRule(d.schedule, d.tz) : d.rrule.trim() }
-    : d.type === "github" ? { type: "github", repo: d.repo.trim(), event: d.event.trim(), ...(d.action.trim() ? { action: d.action.trim() } : {}) }
-    : d.type === "feishu_base" ? { ...d.extra, type: "feishu_base", base: d.base.trim(), table: d.table.trim(), watched_field: d.watched_field.trim() }
-    : { type: "custom" }
-const GITHUB_EVENTS = ["push", "pull_request", "issues", "issue_comment", "release", "workflow_run"]
-const DEFAULT_MODEL = "__default__"
-
-function AutomationForm({ initial }: { initial?: AutomationDetail }) {
-  const queries = useQueryClient()
-  const zone = zoneFor(useSession().me)
-  const access = useQuery({ ...automationsListQuery, enabled: !initial })
-  const models: ModelAccess | undefined = initial ?? access.data
-  const mcps = useQuery({ queryKey: ["automations", "mcp-options"], queryFn: () => api<{ resources: McpOption[]; builtin_tools?: BuiltinOption[] }>("/api/automations/mcp-options") })
-  const [title, setTitle] = React.useState(initial?.title ?? "")
-  const [goal, setGoal] = React.useState(initial?.goal ?? "")
-  const [triggers, setTriggers] = React.useState<Draft[]>(() => initial ? initial.triggers.map((t) => draftOf(t, zone)) : [blankSchedule(zone)])
-  const [model, setModel] = React.useState(initial?.model_override ?? DEFAULT_MODEL)
-  const [scope, setScope] = React.useState<string[] | null>(initial ? initial.mcp_scope : null)
-  const [builtins, setBuiltins] = React.useState<string[] | null>(initial?.builtin_scope ?? null)
-  const [filter, setFilter] = React.useState(initial?.webhook_filter ?? "")
-  const [maxPerHour, setMaxPerHour] = React.useState(() => String(maxRuns(initial?.rate_limit) ?? ""))
-  const [tried, setTried] = React.useState(false)
-  // Every field the save sends, so changing only a trigger, the model or the scope is guarded too.
-  const snapshot = () => JSON.stringify({ title, goal, t: triggers.map(toCore), model, scope, builtins, filter, maxPerHour })
-  const [start] = React.useState(snapshot)
-  const guard = useDraftGuard(snapshot() !== start)
-  const reason = !title.trim() ? tr("请输入自动化名称") : !goal.trim() ? tr("请描述需要完成的工作") : !triggers.length ? tr("至少添加一个触发条件")
-    : triggers.some((t) => t.type === "schedule" && !t.schedule && !t.rrule.trim()) ? tr("时间规则不能为空")
-    : triggers.some((t) => t.type === "schedule" && t.schedule?.freq === "weekly" && !t.schedule.days.length) ? tr("每周的触发至少选一天")
-    : triggers.some((t) => t.type === "github" && (!/^[^/\s]+\/[^/\s]+$/.test(t.repo.trim()) || !t.event.trim())) ? tr("GitHub 触发需要 owner/name 和事件")
-    : triggers.some((t) => t.type === "feishu_base" && (!t.base.trim() || !t.table.trim() || !t.watched_field.trim())) ? tr("多维表格触发需要链接、数据表和字段") : undefined
-  const save = useMutation({
-    mutationFn: () => {
-      const body: Record<string, unknown> = { title: title.trim(), instructions: goal.trim(), triggers: triggers.map(toCore), mcp_scope: scope, webhook_filter: filter.trim(), max_runs_per_hour: Number(maxPerHour) || 0 }
-      // Sent only when the core offers the choice, so an older core is not handed a field it does not know.
-      if (builtinOptions.length) body.builtin_scope = builtins
-      if (models?.can_choose_model) body.model = model === DEFAULT_MODEL ? null : model
-      return initial ? api<{ id: string }>(path(initial.id), { method: "PATCH", body }) : api<{ id: string }>("/api/automations", { method: "POST", body })
-    },
-    onSuccess: (r) => guard.commit(() => { toast.success(initial ? tr("已保存") : tr("自动化已创建"), { description: title.trim() }); navigate(`automations/${r.id}`) }),
-    onError: (e) => toast.error(errorText(e)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
-  })
-  const set = (key: number, patch: Partial<Draft>) => setTriggers((all) => all.map((t) => t.key === key ? { ...t, ...patch } as Draft : t))
-  const hasCustom = triggers.some((t) => t.type === "custom")
-  const options = mcps.data?.resources ?? []
-  const builtinOptions = mcps.data?.builtin_tools ?? []
-  return (
-    <div className="flex flex-col gap-6">
-      <TopBar slot="actions"><EditActions saveLabel={initial ? tr("保存") : tr("创建")} onCancel={() => guard.discard(() => navigate(initial ? `automations/${initial.id}` : "automations"))} onSave={() => save.mutate()} onBlocked={() => setTried(true)} reason={reason ?? (save.isPending ? tr("保存中…") : undefined)} /></TopBar>
-      {/* The same page as the automation's own: what it does and its triggers on the page, each
-          trigger a pale block; its settings at the right, each field labelled as on the left. */}
-      <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
-        <Facts>
-          {models?.can_choose_model && <Field>
-            <FieldLabel>{tr("模型")}</FieldLabel>
-            <MenuSelect value={model} onValueChange={setModel} label={tr("模型")} className="w-full" options={[
-              { value: DEFAULT_MODEL, label: tr("跟随默认（{0}）", [models.automation_default_model_display_name]) },
-              ...models.automation_models.map((m) => ({ value: m.id, label: m.display_name })),
-              ...(initial?.model_override && !models.automation_models.some((m) => m.id === initial.model_override) ? [{ value: initial.model_override, label: tr("{0}（不可用）", [initial.model_display_name]) }] : []),
-            ]} />
-          </Field>}
-          <Field>
-            <FieldLabel>{tr("允许使用的 MCP")}</FieldLabel>
-            <MenuSelect value={scope === null ? "all" : "some"} onValueChange={(v) => setScope(v === "all" ? null : scope ?? [])} label={tr("允许使用的 MCP")} className="w-full" options={[{ value: "all", label: tr("所有已接入的") }, { value: "some", label: tr("只用选中的") }]} />
-            {scope !== null && <div className="flex flex-col gap-2 pt-1">
-              {options.length ? options.map((o) => <label key={o.resource_id} className="flex items-center gap-2 text-sm">
-                <Checkbox checked={scope.includes(o.resource_id)} onCheckedChange={(v) => setScope(v ? [...scope, o.resource_id] : scope.filter((x) => x !== o.resource_id))} />{o.title}
-              </label>) : <span className="text-xs text-muted-foreground">{tr("还没接入任何 MCP。")}</span>}
-            </div>}
-          </Field>
-          {builtinOptions.length > 0 && <Field>
-            <FieldLabel>{tr("允许使用的 Stevin Tools")}</FieldLabel>
-            <MenuSelect value={builtins === null ? "all" : "some"} onValueChange={(v) => setBuiltins(v === "all" ? null : builtins ?? [])} label={tr("允许使用的 Stevin Tools")} className="w-full" options={[{ value: "all", label: tr("跟随工作区配置") }, { value: "some", label: tr("只用选中的") }]} />
-            {builtins !== null && <div className="flex flex-col gap-2 pt-1">
-              {builtinOptions.map((o) => <label key={o.name} className="flex items-center gap-2 text-sm">
-                <Checkbox checked={builtins.includes(o.name)} onCheckedChange={(v) => setBuiltins(v ? [...builtins, o.name] : builtins.filter((x) => x !== o.name))} />{builtinLabel(o.name)}
-              </label>)}
-              <span className="text-xs text-muted-foreground">{tr("工作区级别已停用的工具，即使在此勾选也不会生效。")}</span>
-            </div>}
-          </Field>}
-          <Field>
-            <FieldLabel htmlFor="a-max">{tr("每小时最多运行")}</FieldLabel>
-            <Input id="a-max" inputMode="numeric" value={maxPerHour} onChange={(e) => setMaxPerHour(e.target.value.replace(/\D/g, ""))} placeholder={tr("不限")} />
-            <FieldDescription className="text-xs">{tr("超出频率上限的触发事件将被自动跳过。")}</FieldDescription>
-          </Field>
-        </Facts>
-      }>
-        {/* The name heads the main column, level with 模型 at the right. */}
-        <DetailHead title={title || tr("新建自动化")}
-          editTitle={{ value: title, onChange: setTitle, label: tr("自动化名称"), showLabel: true, placeholder: tr("输入自动化名称"), invalid: tried && !title.trim(), field: true }} />
-        <Field data-invalid={tried && !goal.trim() || undefined}>
-          <FieldLabel htmlFor="a-goal">{tr("执行指令")}</FieldLabel>
-          <Textarea id="a-goal" value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={tried && !goal.trim() || undefined} className="max-h-96 min-h-32" placeholder={tr("例如：汇总昨天新开的 issue，按模块分组发给我。")} />
-          {tried && !goal.trim() ? <FieldError>{tr("请描述需要完成的工作")}</FieldError> : <FieldDescription>{tr("每次触发时 Stevin 按这段说明去做，结果发给你。")}</FieldDescription>}
-        </Field>
-        <Section title={tr("触发条件")} hint={triggers.length > 1 ? tr("满足任意一个就运行") : undefined} action={
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><Plus data-icon="inline-start" />{tr("添加触发")}</Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, blankSchedule(zone)])}><CalendarClock />{tr("按时间")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "github", repo: "", event: "issues", action: "" }])}><GitBranch />GitHub</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "feishu_base", base: "", table: "", watched_field: "", extra: {} }])}><Table2 />{tr("多维表格")}</DropdownMenuItem>
-                {!hasCustom && <DropdownMenuItem onSelect={() => setTriggers((t) => [...t, { key: draftKey++, type: "custom" }])}><Webhook />Webhook</DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          }>
-          {triggers.map((t) => <TriggerEditor key={t.key} t={t} onChange={(patch) => set(t.key, patch)} onRemove={() => setTriggers((all) => all.filter((x) => x.key !== t.key))} />)}
-          {!triggers.length && <Panel className="py-6 text-center text-muted-foreground">{tr("还没有触发条件。")}</Panel>}
-        </Section>
-        {hasCustom && <Field>
-          <FieldLabel htmlFor="a-filter">{tr("Webhook 过滤")}</FieldLabel>
-          <Input id="a-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="font-mono text-sm" placeholder={'"status":\\s*"failed"'} />
-          <FieldDescription>{tr("只处理请求体匹配这个正则的事件；留空则全部处理。")}</FieldDescription>
-        </Field>}
-      </DetailGrid>
-    </div>
-  )
-}
-
-function TriggerEditor({ t, onChange, onRemove }: { t: Draft; onChange: (patch: Partial<Draft>) => void; onRemove: () => void }) {
-  const Icon = KIND_ICON[t.type] ?? Zap
-  const repos = useQuery({ queryKey: ["automations", "github-repos"], queryFn: () => api<{ repos: string[] | { full_name: string }[]; error?: string }>("/api/automations/github-repos"), enabled: t.type === "github", staleTime: 300_000 })
-  const repoNames = (repos.data?.repos ?? []).map((r) => typeof r === "string" ? r : r.full_name)
-  return (
-    <Panel className="flex flex-col gap-3 pt-2 pb-4">
-      <div className="flex min-h-8 items-center gap-2 text-sm font-medium"><Icon className="size-4 text-muted-foreground" />{KIND_LABEL[t.type]}
-        <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label={tr("移除这个触发")} onClick={onRemove}><X /></Button>
-      </div>
-      {t.type === "schedule" && (t.schedule ? <ScheduleFields s={t.schedule} tz={t.tz} onChange={(schedule) => onChange({ schedule })} onRaw={() => onChange({ schedule: null, rrule: buildRule(t.schedule!, t.tz) })} />
-        : <Field>
-          <FieldLabel htmlFor={`schedule-rule-${t.key}`}>{tr("自定义重复规则")}</FieldLabel>
-          <Textarea id={`schedule-rule-${t.key}`} value={t.rrule} onChange={(e) => onChange({ rrule: e.target.value })}
-            aria-describedby={`schedule-example-${t.key}`} spellCheck={false} className="min-h-20 font-mono text-xs md:text-xs" />
-          <div id={`schedule-example-${t.key}`} className="grid gap-1.5">
-            <FieldDescription className="text-xs">{tr("示例：每天上午 9:00（{0}）运行。", [t.tz])}</FieldDescription>
-            <pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">{buildRule({ freq: "daily", days: [], date: 1, time: "09:00" }, t.tz)}</pre>
-          </div>
-          <RuleCheck rrule={t.rrule} />
-          <VisualBack rrule={t.rrule} onBack={(schedule, tz) => onChange({ schedule, tz })} />
-        </Field>)}
-      {t.type === "github" && <FieldGroup className="grid gap-3 sm:grid-cols-3">
-        <Field className="sm:col-span-2">
-          <FieldLabel htmlFor={`g-repo-${t.key}`}>{tr("仓库")}</FieldLabel>
-          <Input id={`g-repo-${t.key}`} list={`g-repos-${t.key}`} value={t.repo} onChange={(e) => onChange({ repo: e.target.value })} placeholder="owner/name" className="font-mono text-sm" />
-          <datalist id={`g-repos-${t.key}`}>{repoNames.map((n) => <option key={n} value={n} />)}</datalist>
-          {repos.data?.error && <FieldDescription className="text-xs">{repos.data.error}</FieldDescription>}
-        </Field>
-        <Field>
-          <FieldLabel>{tr("事件")}</FieldLabel>
-          <MenuSelect value={t.event} onValueChange={(event) => onChange({ event })} label={tr("事件")} className="w-full" options={[...new Set([...GITHUB_EVENTS, t.event].filter(Boolean))].map((e) => ({ value: e, label: e }))} />
-        </Field>
-        <Field className="sm:col-span-3">
-          <FieldLabel htmlFor={`g-act-${t.key}`}>{tr("动作")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
-          <Input id={`g-act-${t.key}`} value={t.action} onChange={(e) => onChange({ action: e.target.value })} placeholder="opened" className="font-mono text-sm" />
-        </Field>
-      </FieldGroup>}
-      {t.type === "feishu_base" && <FieldGroup className="gap-3">
-        <Field><FieldLabel htmlFor={`b-base-${t.key}`}>{tr("多维表格链接")}</FieldLabel><Input id={`b-base-${t.key}`} value={t.base} onChange={(e) => onChange({ base: e.target.value })} placeholder="https://….feishu.cn/base/…" /></Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field><FieldLabel htmlFor={`b-table-${t.key}`}>{tr("数据表")}</FieldLabel><Input id={`b-table-${t.key}`} value={t.table} onChange={(e) => onChange({ table: e.target.value })} /></Field>
-          <Field><FieldLabel htmlFor={`b-field-${t.key}`}>{tr("监听字段")}</FieldLabel><Input id={`b-field-${t.key}`} value={t.watched_field} onChange={(e) => onChange({ watched_field: e.target.value })} /></Field>
-        </div>
-        <FieldDescription className="text-xs">{tr("这个字段有了值就运行一次。")}</FieldDescription>
-      </FieldGroup>}
-      {t.type === "custom" && <p className="text-xs text-muted-foreground">{tr("创建后会有自己的地址和密钥，显示在自动化页面上。")}</p>}
-    </Panel>
-  )
-}
-
-const FREQS: { value: Freq; label: string }[] = [{ value: "daily", label: tr("每天") }, { value: "weekdays", label: tr("工作日") }, { value: "weekly", label: tr("每周") }, { value: "monthly", label: tr("每月") }]
-const two = (n: number) => String(n).padStart(2, "0")
-const HOURS = Array.from({ length: 24 }, (_, i) => two(i))
-const MINUTES = Array.from({ length: 60 }, (_, i) => two(i))
-const DATES = Array.from({ length: 31 }, (_, i) => String(i + 1))
-
-// One number out of a short run of them (an hour, a minute, a day of the month), as the shared Select.
-function NumberSelect({ value, values, label, onChange, format }: { value: string; values: string[]; label: string; onChange: (v: string) => void; format?: (v: string) => string }) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="w-full min-w-18 font-normal tabular-nums"><SelectValue /></SelectTrigger>
-      <SelectContent position="popper" className="max-h-64 min-w-(--radix-select-trigger-width)">
-        <SelectGroup>{values.map((v) => <SelectItem key={v} value={v} className="tabular-nums">{format ? format(v) : v}</SelectItem>)}</SelectGroup>
-      </SelectContent>
-    </Select>
-  )
-}
-
-const MODE_BUTTON = "-ml-2 w-fit px-2 font-normal text-muted-foreground"
-
-// Back from the rule to frequency and time, only when the rule is one of those.
-function VisualBack({ rrule, onBack }: { rrule: string; onBack: (s: Schedule, tz: string) => void }) {
-  const parsed = parseRule(rrule)
-  return (
-    <div className="flex flex-wrap items-center gap-x-3">
-      <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} disabled={!parsed} onClick={() => parsed && onBack(parsed, zoneOf(rrule) ?? localZone())}>{tr("切回可视化")}</Button>
-      {!parsed && <FieldDescription className="text-xs">{tr("只有每天、工作日、每周、每月这类规则能切回可视化。")}</FieldDescription>}
-    </div>
-  )
-}
-
-function ScheduleFields({ s, tz, onChange, onRaw }: { s: Schedule; tz: string; onChange: (s: Schedule) => void; onRaw: () => void }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field className="w-32"><FieldLabel>{tr("频率")}</FieldLabel><MenuSelect value={s.freq} onValueChange={(v) => onChange({ ...s, freq: v as Freq })} label={tr("频率")} className="w-full" options={FREQS} /></Field>
-        {s.freq === "monthly" && <Field className="w-24"><FieldLabel>{tr("日期")}</FieldLabel><NumberSelect value={String(s.date)} values={DATES} label={tr("日期")} onChange={(v) => onChange({ ...s, date: Number(v) })} format={(v) => tr("{0} 日", [v])} /></Field>}
-        <Field className="w-auto"><FieldLabel>{tr("时间")}</FieldLabel>
-          <div className="flex items-center gap-1.5">
-            <NumberSelect value={s.time.slice(0, 2)} values={HOURS} label={tr("小时")} onChange={(h) => onChange({ ...s, time: `${h}:${s.time.slice(3, 5)}` })} />
-            <span className="text-muted-foreground">:</span>
-            <NumberSelect value={s.time.slice(3, 5)} values={MINUTES} label={tr("分钟")} onChange={(m) => onChange({ ...s, time: `${s.time.slice(0, 2)}:${m}` })} />
-          </div>
-        </Field>
-        <span className="pb-2 text-xs text-muted-foreground">{zoneLabel(tz)}</span>
-      </div>
-      {s.freq === "weekly" && <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("星期")}>
-        {DAY_LABEL.map((d, i) => { const on = s.days.includes(i + 1); return <Button key={d} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="w-9" onClick={() => onChange({ ...s, days: on ? s.days.filter((x) => x !== i + 1) : [...s.days, i + 1] })}>{d}</Button> })}
-      </div>}
-      <Button type="button" variant="ghost" size="sm" className={MODE_BUTTON} onClick={onRaw}>{tr("用 RRULE 编辑")}</Button>
-    </div>
-  )
-}
-
-// A hand-written rule, checked by core's own parser (POST /api/automations/validate-schedule,
-// which provisions nothing) a moment after typing stops, so a bad one is known before saving.
-function RuleCheck({ rrule }: { rrule: string }) {
-  const [settled, setSettled] = React.useState(rrule.trim())
-  React.useEffect(() => { const t = setTimeout(() => setSettled(rrule.trim()), 500); return () => clearTimeout(t) }, [rrule])
-  const check = useQuery({
-    queryKey: ["automations", "validate-schedule", settled],
-    queryFn: () => api("/api/automations/validate-schedule", { method: "POST", body: { rrule: settled } }).then(() => true, (e) => { if (e instanceof ApiError && e.status === 400) return false; throw e }),
-    enabled: !!settled, staleTime: Infinity, retry: false,
-  })
-  if (!settled || settled !== rrule.trim() || check.data === undefined) return null
-  return check.data
-    ? <FieldDescription className="text-success">{tr("规则有效")}</FieldDescription>
-    : <FieldDescription className="text-destructive">{tr("这条规则无法识别，保存会失败。")}</FieldDescription>
 }

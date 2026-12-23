@@ -45,6 +45,15 @@ jobs:
       - run: npm run lint
       - run: node --test scripts/*.test.mjs
       - run: npm run build
+      - run: node scripts/check-live-build.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
 
   image:
     if: github.event_name == 'push' && !github.event.deleted && github.event.ref == 'refs/heads/main'

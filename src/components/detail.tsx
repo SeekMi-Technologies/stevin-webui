@@ -16,7 +16,7 @@ import { Slot } from "radix-ui"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { Check, ChevronDown, ChevronUp, CircleCheck, Ellipsis, Info, TriangleAlert } from "lucide-react"
 
-import { LogoTile } from "@/components/page-table"
+import { LogoTile } from "@/components/logo-tile"
 import { StatusIcon, type Tone } from "@/components/status"
 import { TopBar } from "@/components/top-bar"
 import { Badge } from "@/components/ui/badge"
@@ -147,11 +147,11 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
               // As a form field (a new record): the same grey box as the fields under it.
               className={editTitle.field ? undefined : cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-info-border md:text-xl")} />
           ) : (
-            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-2xl leading-8 font-medium" : "font-semibold text-xl")}>{title}</h1>
+            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-[22px] leading-7 font-semibold tracking-[-0.015em] max-sm:line-clamp-2 max-sm:whitespace-normal" : "text-xl font-semibold tracking-[-0.01em]")}>{title}</h1>
           )}
           {badge}
         </div>
-        {meta && <Meta truncateLast={!!media} className={media ? "mt-0.5 text-sm leading-5" : undefined}>{meta}</Meta>}
+        {meta && <Meta truncateLast={!!media} className={media ? "mt-0.5 text-[13px] leading-5" : undefined}>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
       {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
@@ -166,7 +166,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
 
 function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
   return (
-    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-sm text-text-secondary">
+    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 text-[13px] font-medium text-text-secondary">
       {tone === "ok" ? <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" /> : <StatusIcon tone={tone} className="size-3.5" />}
       {label}
     </span>
@@ -178,7 +178,8 @@ function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
 function metaParts(children: React.ReactNode): React.ReactNode[] {
   return React.Children.toArray(children).flatMap((child) => {
     if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) return metaParts(child.props.children)
-    return [child]
+    // `value && <span/>` leaves "" behind when the value is empty; it is not a part.
+    return typeof child === "string" && !child.trim() ? [] : [child]
   })
 }
 
@@ -285,8 +286,8 @@ export function Block({ title, hint, action, children }: { title: string; hint?:
 export function Section({ title, hint, action, children }: { title: React.ReactNode; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="flex shrink-0 items-center gap-2 text-base font-semibold">{title}</h2>
+      <div className="flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h2 className="flex shrink-0 items-center gap-2 text-sm leading-5 font-semibold text-foreground">{title}</h2>
         {hint && <span className="min-w-0 text-xs text-muted-foreground tabular-nums">{hint}</span>}
         {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
       </div>
@@ -306,37 +307,46 @@ export function PanelRow({ className, asChild, ...props }: React.ComponentProps<
   return <Comp className={cn("flex min-h-12 min-w-0 items-center gap-3 border-t py-2 first:border-t-0", className)} {...props} />
 }
 
-export const CONNECTION_ROW = "grid min-h-0 grid-cols-[8rem_minmax(0,1fr)] gap-4 border-t-0 py-[3px] max-sm:grid-cols-[6rem_minmax(0,1fr)]"
+export const CONNECTION_ROW = "grid min-h-0 grid-cols-[8.5rem_minmax(0,1fr)] gap-4 border-t-0 py-1.5 text-[13px] leading-5 max-sm:grid-cols-[6.5rem_minmax(0,1fr)]"
 
-export function ConnectionInfo({ name, status, actions, hint, hasRows, children }: {
+export function ConnectionInfo({ name, status, note, actions, hint, hasRows, children }: {
   name: React.ReactNode
   status: { tone: Tone; label: React.ReactNode }
+  // What the status means and what to do about it, under the name.
+  note?: React.ReactNode
   actions?: React.ReactNode
   hint?: React.ReactNode
   hasRows: boolean
   children?: React.ReactNode
 }) {
   const [open, setOpen] = React.useState(true)
+  const attention = status.tone === "warn" ? "warning" : status.tone === "bad" ? "destructive" : null
   return (
     <Section title={tr("连接信息")} hint={hint}>
       <Collapsible open={open} onOpenChange={setOpen}>
         <Panel>
-          <PanelRow data-connection-info-header="" className="gap-3 py-3">
-            <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+          <PanelRow data-connection-info-header="" className="min-h-11 gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-sm font-medium">{name}</span>
+                {attention && <Badge variant={attention}>{status.label}</Badge>}
+              </div>
+              {note && <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{note}</p>}
+            </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                {status.tone === "ok" && <Check className="size-4" />}
+              {!attention && <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                {status.tone === "ok" && <Check className="size-3.5 text-success" />}
                 {status.label}
-              </span>
+              </span>}
               {actions}
               {hasRows && <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="icon" className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open}>
-                  {open ? <ChevronUp /> : <ChevronDown />}
+                <Button variant="ghost" size="icon" className="size-7 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open}>
+                  {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                 </Button>
               </CollapsibleTrigger>}
             </div>
           </PanelRow>
-          {hasRows && <CollapsibleContent><div data-connection-info-rows="" className="-mt-[9px] pb-2">{children}</div></CollapsibleContent>}
+          {hasRows && <CollapsibleContent><div data-connection-info-rows="" className="border-t border-border/60 py-2.5">{children}</div></CollapsibleContent>}
         </Panel>
       </Collapsible>
     </Section>
@@ -375,24 +385,30 @@ const NOTE_ICON = {
   warn: <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />,
   bad: <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />,
 }
-export function InfoPanel({ section, tone = "info", title, body, actions, children }: {
+export function InfoPanel({ section, tone = "info", title, body, actions, stacked = false, children }: {
   section?: string
   tone?: keyof typeof NOTE_ICON
   title: React.ReactNode
   body?: React.ReactNode
   actions?: React.ReactNode
+  // The actions under the text instead of at its right: for the one thing the panel asks for.
+  stacked?: boolean
   children?: React.ReactNode
 }) {
+  const inlineActions = !!actions && !children && !stacked
   const panel = (
-    <Panel role={tone === "bad" ? "alert" : undefined}>
-      <PanelRow className="items-start gap-4 py-3">
-        {NOTE_ICON[tone]}
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{title}</p>
-          {body != null && body !== "" && <p className="mt-1 text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">{body}</p>}
-          {children && <div className="mt-3 flex flex-col gap-3">{children}</div>}
-          {actions && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{actions}</div>}
+    <Panel role={tone === "bad" ? "alert" : undefined} className={tone === "warn" ? "border-warning/25 bg-warning-soft/50" : undefined}>
+      <PanelRow className={cn("gap-3.5 py-3", inlineActions ? "items-center max-sm:flex-col max-sm:items-start" : "items-start")}>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          {NOTE_ICON[tone]}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm leading-5 font-medium">{title}</p>
+            {body != null && body !== "" && <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{body}</p>}
+            {children && <div className="mt-3 flex flex-col gap-3">{children}</div>}
+            {actions && !inlineActions && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">{actions}</div>}
+          </div>
         </div>
+        {inlineActions && <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:pl-7">{actions}</div>}
       </PanelRow>
     </Panel>
   )
@@ -402,7 +418,7 @@ export function InfoPanel({ section, tone = "info", title, body, actions, childr
 // The side of a second-level page: its facts straight on the page, each a small label over its
 // value. Under the main column on a narrow window, in two columns.
 export function Facts({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col gap-6 text-sm max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2", className)}>{children}</div>
+  return <div className={cn("flex flex-col gap-5 text-[13px] leading-5 max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2", className)}>{children}</div>
 }
 // A word in a fact's value (a category, a permission): a small grey tag.
 export function FactTag({ className, ...props }: React.ComponentProps<typeof Badge>) {
@@ -414,31 +430,51 @@ export function SidePanel({ children, className }: { children: React.ReactNode; 
 }
 export function Prop({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-xs text-muted-foreground">{label}</h3>
-      <div className="flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]">{children}</div>
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
+      <div className="flex min-w-0 flex-col gap-1.5 [overflow-wrap:anywhere]">{children}</div>
     </section>
   )
 }
 
-// The parts of a second-level page (or of the task dialog) as tabs: shadcn's Tabs in its line
-// variant, on a hairline as wide as the page, the chosen one underlined on that line. No counts.
-export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className }: {
+// Plain top-level tabs include the spacing before page content.
+export function DetailTabs<T extends string>({ value, onValueChange, tabs, label, className, variant = "divided", activationMode, end }: {
   value: T
   onValueChange: (value: T) => void
-  tabs: { id: T; label: string }[]
+  tabs: readonly { id: T; label: string }[]
   label: string
   className?: string
+  variant?: "divided" | "plain"
+  activationMode?: React.ComponentProps<typeof Tabs>["activationMode"]
+  end?: React.ReactNode
 }) {
+  const plain = variant === "plain"
   return (
-    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} className={cn("min-w-0 gap-0 border-b", className)}>
-      <TabsList variant="line" aria-label={label} className="max-w-full justify-start gap-5 overflow-x-auto overflow-y-clip p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-10 [&::-webkit-scrollbar]:hidden">
+    <Tabs value={value} onValueChange={(v) => onValueChange(v as T)} activationMode={activationMode} className={cn("min-w-0 gap-0", end && "data-horizontal:flex-row items-center justify-between gap-3", plain ? "mb-3 shrink-0" : "border-b", className)}>
+      <TabsList
+        variant="line"
+        aria-label={label}
+        className={cn(
+          "max-w-full justify-start overflow-x-auto overflow-y-clip p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-10 [&::-webkit-scrollbar]:hidden",
+          // Offset the trigger's inline padding and 1px border to align its label with the page.
+          plain ? "-ms-[calc(var(--spacing)+1px)] gap-4" : "gap-5",
+        )}
+      >
         {tabs.map((t) => (
-          <TabsTrigger key={t.id} value={t.id} aria-controls={undefined} className="h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium">
+          <TabsTrigger
+            key={t.id}
+            value={t.id}
+            aria-controls={undefined}
+            className={cn(
+              "h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium",
+              plain && "group-data-horizontal/tabs:after:inset-x-1 data-[state=inactive]:hover:after:opacity-25",
+            )}
+          >
             {t.label}
           </TabsTrigger>
         ))}
       </TabsList>
+      {end && <div className="flex shrink-0 items-center gap-1">{end}</div>}
     </Tabs>
   )
 }
@@ -551,6 +587,59 @@ export function BlockSkeleton({ blocks = 3 }: { blocks?: number }) {
       {Array.from({ length: blocks }, (_, i) => (
         <div key={i} className="flex flex-col gap-3"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-64 max-w-full" /><Skeleton className="h-16 w-full rounded-xl" /></div>
       ))}
+    </SkeletonGroup>
+  )
+}
+// What stands in for a conversation or voice-call transcript while core answers:
+// centered single-column message stream (max-w-[740px] on the caller) with alternating
+// right-aligned user bubbles and left-aligned assistant paragraphs.
+export function ConversationSkeleton() {
+  return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-6 py-4">
+      <div className="flex justify-end">
+        <Skeleton className="h-10 w-52 max-w-[75%] rounded-2xl" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-3/4" />
+      </div>
+      <div className="flex justify-end">
+        <Skeleton className="h-10 w-64 max-w-[75%] rounded-2xl" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    </SkeletonGroup>
+  )
+}
+
+// What stands in for the New chat page while its chunk arrives: matches the 640px centered
+// StevinLogo + composer + recent activity rows without flashing on fast loads.
+export function NewChatSkeleton() {
+  return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-1 flex-col items-center px-6 pt-16 pb-16 sm:pt-24">
+      <div className="w-full max-w-[640px]">
+        <div className="mb-3.5 pl-1">
+          <Skeleton className="h-5 w-24 rounded-md" />
+        </div>
+        <Skeleton className="h-[116px] w-full rounded-2xl" />
+      </div>
+      <div className="mt-10 flex w-full max-w-[640px] flex-col gap-1 pt-4">
+        <div className="flex items-center justify-between px-2.5 pb-1">
+          <Skeleton className="h-3.5 w-16" />
+          <Skeleton className="h-3.5 w-12" />
+        </div>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex h-9 w-full items-center gap-2.5 px-2.5">
+            <Skeleton className="size-3.5 shrink-0 rounded-full" />
+            <Skeleton className={cn("h-3.5 max-w-full", i === 0 ? "w-56" : i === 1 ? "w-44" : i === 2 ? "w-64" : "w-48")} />
+            <Skeleton className="ml-auto h-3 w-16 shrink-0" />
+          </div>
+        ))}
+      </div>
     </SkeletonGroup>
   )
 }

@@ -1,7 +1,8 @@
 // The activity ledger as core serves it (console/api.py: /api/tasks/page, /api/tasks/{id},
 // POST /api/tasks, POST /api/tasks/{id}/{approve|reject}; /api/onboarding), and the one
 // mapping from core's rows onto the page's Task shape.
-import type { Task, TaskStatus } from "@/data"
+import type { QueryClient } from "@tanstack/react-query"
+import type { Task, TaskStatus } from "@/lib/domain-labels"
 import { tr } from "@/i18n"
 import { dayTime, stamp } from "@/lib/time"
 
@@ -22,13 +23,16 @@ export type CoreTaskRow = {
 
 export type TaskPage = {
   tasks: CoreTaskRow[]
-  counts: Record<TaskFilter, number>
+  // Both are left out (null) of a later page asked for with counts=false.
+  counts: Record<TaskFilter, number> | null
+  // Rows matching the filter and the search, across every page.
+  total?: number | null
   anchor: string | null
   next_cursor: string | null
   has_newer: boolean
 }
 
-export type PendingCall = { tool: string; arguments?: string; display?: string; target?: string }
+export type PendingCall = { tool: string; arguments?: string; display?: string; target?: string; definition_confirmation?: boolean }
 
 export type CoreTaskDetail = CoreTaskRow & {
   goal: string
@@ -72,6 +76,9 @@ function took(started: string | null | undefined, finished: string | null | unde
 // The same in a sentence, for the calls this page knows how to name; the exact text stays under it.
 const MCP_TARGET = /^mcp:[^:]+:(.+)$/
 export function pendingNote(calls: PendingCall[] = []): string | undefined {
+  if (calls.some((call) => call.definition_confirmation)) {
+    return tr("工具首次调用或定义更新后，会在对话或任务中要求确认。")
+  }
   const notes = calls.map((call) => {
     const name = call.target?.match(MCP_TARGET)?.[1]
     if (call.tool === "connect_mcp" && name) return tr("Stevin 想连接 MCP「{0}」并使用它的工具。", [name])
@@ -138,4 +145,11 @@ export const STEP_LABEL: Record<string, string> = {
   roster: tr("同步通讯录"),
   identity: tr("关联你的聊天账号"),
   password: tr("设置登录密码"),
+}
+
+// After a task changed: every list reads again. Activity's later chunks are read only as a page
+// asks for them, so invalidating would leave their old rows; they start over instead.
+export async function refreshTasks(queries: QueryClient) {
+  await queries.resetQueries({ predicate: ({ queryKey: key }) => key[0] === "tasks" && key[1] === "page" && key[5] === "after" })
+  await queries.invalidateQueries({ queryKey: ["tasks"] })
 }

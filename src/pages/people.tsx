@@ -1,9 +1,11 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, NameCell, NoMatch, OpenableTableRow, PageEmpty, useListTools, RowMenu } from "@/components/page-table"
+import { byName, ListFilterSort, ListIcons, ListSearch, ListToolbar, useListQuery } from "@/components/list-toolbar"
+import { LIST_SECTION_HEADER, LIST_SECTION_TOGGLE, ListTable, NameCell, OpenableTableRow, RowMenu, TablePager, usePageWithin, useServerPaged } from "@/components/page-table"
+import { NoMatch, PageEmpty } from "@/components/list-states"
 import { useEffect, useRef, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ChevronRight, Copy, Fingerprint, KeyRound, Mail, MessageCircle, Phone, Plus, RefreshCw, Unlink, UserCheck, UserPlus, UserX, X, Eye, UserCog } from "lucide-react"
 import { toast } from "@/lib/toast"
 
@@ -25,19 +27,20 @@ import { stamp, whenExact } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
-import { people as seed, ROLE_LABEL, ROLES, type Role } from "@/data"
+import { people as seed } from "@/demo"
+import { ROLE_LABEL, ROLES, type Role } from "@/lib/domain-labels"
 import { api, errorText } from "@/lib/api"
 import { integrationsListQuery } from "@/lib/customize-queries"
-import type { CorePerson, Invited, PeopleView } from "@/lib/people"
+import { PEOPLE_PAGE_SIZE, type CorePerson, type Invited, type PeopleSection, type PeopleView } from "@/lib/people"
 import { useSession } from "@/session"
-import { tr } from "@/i18n"
-import { LoadError } from "@/components/page-table"
+import { lang, tr } from "@/i18n"
+import { LoadError } from "@/components/list-states"
 import { Panel, PanelRow } from "@/components/detail"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { StatusBadge } from "@/components/status"
 
 // A live row also carries core's id (what every write addresses) and whether it is you.
-type Person = (typeof seed)[number] & { id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string; wa?: string[] }
+type Person = (typeof seed)[number] & { section?: PeopleSection; id?: string; openId?: string | null; self?: boolean; verified?: boolean; created?: string; wa?: string[] }
 // The chat channels core binds a person on (channels/: feishu, slack, whatsapp; phone for calls).
 const CHANNEL_LABEL: Record<string, string> = { feishu: tr("飞书"), slack: "Slack", whatsapp: tr("WhatsApp"), phone: tr("电话") }
 const CHANNEL_ORDER = ["feishu", "slack", "whatsapp", "phone"]
@@ -64,15 +67,9 @@ function toPerson(p: CorePerson, ownId: string | null): Person {
   ]
   // A bound WhatsApp number shows beside the other channels, so the menu's 解绑 has a visible subject.
   const channels = [...linked, ...(linked.some((c) => c.id === "whatsapp") ? [] : (p.wa ?? []).map((n) => ({ id: "whatsapp", account: n })))]
-  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: PLACEHOLDER.test(p.email ?? "") ? "" : p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels }
+  return { id: p.id, openId: p.open_id, self: p.id === ownId, name: p.name, email: PLACEHOLDER.test(p.email ?? "") ? "" : p.email ?? "", dept: "", role: (p.owner ? "owner" : p.role) as Role, account, verified: p.email_verified, created: p.created, wa: p.wa, ids: channels.length, channels, section: p.section }
 }
 const ACCOUNT = { active: { tone: "ok", label: tr("已激活") }, disabled: { tone: "bad", label: tr("已停用|成员") }, none: { tone: "idle", label: tr("仅聊天") }, invited: { tone: "info", label: tr("已邀请") } } as const
-const AVATAR_TONE: Record<Person["account"], string> = {
-  invited: "bg-background text-info ring-1 ring-inset ring-info/35",
-  active: "bg-background text-success ring-1 ring-inset ring-success/35",
-  none: "bg-background text-violet ring-1 ring-inset ring-violet/35",
-  disabled: "bg-muted text-muted-foreground",
-}
 // The demo's join dates, so the column reads as it will live: hours to months ago, by row.
 const DEMO_JOINED = [400, 390, 380, 120, 95, 60, 0.05, 30, 21, 200, 9, 1.2, 0.002, 3, 150, 140, 130, 110, 100, 90, 80, 70, 50, 40, 20, 12, 6, 2, 0.5, 0.3]
 const demoCreated = (i: number) => new Date(Date.now() - (DEMO_JOINED[i] ?? 100) * 86400000).toISOString()
@@ -98,7 +95,7 @@ const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
 // with the same ⌄ as MCP's tool groups) and starts folded, so the list comes first; 邀请 and
 // the rows show once it is open.
 // The invite form, opened by 邀请成员 at the toolbar's right and unfolding under it.
-function InviteCard({ open, members, onInvite, onClose }: { open: boolean; members: Person[]; onInvite: (list: Invite[]) => void; onClose: () => void }) {
+function InviteCard({ open, taken, onInvite, onClose }: { open: boolean; taken: () => Promise<string[]>; onInvite: (list: Invite[]) => void; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null)
   const [portalContainer] = useState<HTMLElement | null>(() => typeof document === "undefined" ? null : document.querySelector("main"))
   // Opening puts the caret in the first address, so Esc folds it straight away.
@@ -149,14 +146,24 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
   const filled = rows.filter((r) => r.email.trim())
   // Addresses typed and not sent yet: leaving the page asks first.
   useDraftGuard(filled.length > 0)
-  const invite = () => {
+  const checking = useRef(false)
+  // Folding the card or leaving the page while the addresses are checked calls the batch off.
+  const opening = useRef(0)
+  useEffect(() => () => { opening.current += 1 }, [open])
+  const invite = async () => {
     if (!filled.length) { toast.warning(tr("至少填写一个邮箱地址。")); return }
+    if (checking.current) return
+    checking.current = true
+    const from = opening.current
+    const members = new Set((await taken()).map((email) => email.toLowerCase()))
+    checking.current = false
+    if (from !== opening.current) return
     const seen = new Set<string>()
     const errs: Record<number, string> = {}
     for (const r of filled) {
       const e = r.email.trim().toLowerCase()
       if (!EMAIL.test(e)) errs[r.key] = tr("请输入有效的邮箱地址。")
-      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("此人已是工作区成员。")
+      else if (members.has(e)) errs[r.key] = tr("此人已是工作区成员。")
       else if (seen.has(e)) errs[r.key] = tr("此邮箱已在邀请列表中。")
       seen.add(e)
     }
@@ -201,7 +208,7 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
                     const merged = r.email.slice(0, el.selectionStart ?? r.email.length) + text + r.email.slice(el.selectionEnd ?? r.email.length)
                     splitIntoRows(r.key, merged, r.role, true)
                   }}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) invite() }} />
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) void invite() }} />
                 {rows.length > 1 && (
                   <InputGroupAddon align="inline-end">
                     <InputGroupButton size="icon-xs" aria-label={tr("移除这一行")} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}><X /></InputGroupButton>
@@ -224,7 +231,7 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
         </Button>
         <div className="ml-auto flex items-center gap-1.5">
           <Button variant="ghost" size="sm" onClick={onClose}>{tr("取消")}</Button>
-          <Button size="sm" disabled={!filled.length} onClick={invite}>
+          <Button size="sm" disabled={!filled.length} onClick={() => void invite()}>
             {filled.length > 1 ? tr("发送 {0} 封邀请", [filled.length]) : tr("发送邀请")}
           </Button>
         </div>
@@ -247,9 +254,9 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
       <DialogContent className="gap-4 rounded-2xl p-5 sm:max-w-md">
         {m && <>
           <DialogHeader className="flex-row items-center gap-3">
-            {pending
-              ? <Avatar className="size-10"><AvatarFallback className={AVATAR_TONE.invited}>{m.email.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-              : <Avatar className={cn("size-10", m.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[m.account]}>{m.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
+            <Avatar size="lg">
+              <AvatarFallback>{(pending ? m.email : m.name).slice(0, 1).toUpperCase()}</AvatarFallback>
+            </Avatar>
             <div className="flex min-w-0 flex-col gap-0.5 pr-8">
               <DialogTitle className="flex min-w-0 items-center gap-1.5 leading-snug"><span className="truncate">{pending ? m.email : m.name}</span>{m.self && <Badge variant="outline">{tr("你")}</Badge>}</DialogTitle>
               <DialogDescription className="truncate text-xs">{pending ? tr("已邀请，尚未登录") : m.email || tr("没有邮箱")}</DialogDescription>
@@ -286,7 +293,7 @@ function MemberDialog({ open, person: m, pending, withAccounts, actions, onRole,
                 <PanelRow key={`${id}-${account}`} className={row}>
                   <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
                   <span className="flex min-w-0 items-center gap-1">
-                    <span className="truncate tabular-nums" title={account}>{account}</span>
+                    <span className="truncate tabular-nums" title={account}>{id === "slack" ? tr("已绑定") : account}</span>
                     <Button variant="ghost" size="icon-sm" className="-mr-1.5 shrink-0 text-muted-foreground hover:text-foreground" aria-label={tr("复制 {0} ID", [label])} onClick={() => { void navigator.clipboard?.writeText(account); toast.success(tr("已复制")) }}><Copy /></Button>
                   </span>
                 </PanelRow>
@@ -323,7 +330,7 @@ function ChannelIdentities({ person }: { person: Person }) {
                 <ChannelMark id={id} />
               </span>
             </TooltipTrigger>
-            <TooltipContent className="flex flex-col gap-0.5"><span className="font-medium">{label} · {tr("已绑定")}</span><span>{account}</span></TooltipContent>
+            <TooltipContent className="flex flex-col gap-0.5"><span className="font-medium">{label} · {tr("已绑定")}</span>{id !== "slack" && <span>{account}</span>}</TooltipContent>
           </Tooltip>
         )
       })}
@@ -334,6 +341,7 @@ function ChannelIdentities({ person }: { person: Person }) {
 function MemberSkeleton() {
   return (
     <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
+      <div className={LIST_SECTION_HEADER}><Skeleton className="h-3.5 w-16" /><Skeleton className="h-3 w-3" /></div>
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="-mx-2 flex h-[60px] items-center px-2 sm:pr-0">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -356,22 +364,66 @@ export function PeoplePage() {
   // A first login: the workspace has only you, its owner.
   const { live } = useSession()
   const queries = useQueryClient()
-  const view = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
-  const integrationsQuery = useQuery({ ...integrationsListQuery, enabled: live })
+  const [roleParam, setRoleParam] = useUrlState("role", "all")
+  const [channelParam, setChannelParam] = useUrlState("channel", "all")
+  const CHANNEL_FILTERS = [{ value: "linked", label: tr("已绑定") }, { value: "unlinked", label: tr("未绑定") }]
+  const role = readFilterValues(roleParam, ROLES)
+  const chan = readFilterValues(channelParam, ["linked", "unlinked"])
+  const roleKey = role.join(",")
+  const channelKey = chan.join(",")
+  const setRole = (values: string[]) => setRoleParam(writeFilterValues(values, ROLES))
+  const setChan = (values: string[]) => setChannelParam(writeFilterValues(values, ["linked", "unlinked"]))
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const rawRole = params.get("role") ?? ""
+    const rawChannel = params.get("channel") ?? ""
+    if (rawRole !== roleKey) setRoleParam(roleKey || "all")
+    if (rawChannel !== channelKey) setChannelParam(channelKey || "all")
+  }, [channelKey, roleKey, setChannelParam, setRoleParam])
+  // Default order: owner, admins, members, guests, each by name; the sort menu offers names too.
+  // You are the first row in every order, then the invitations that are still out.
+  const SORTS = [
+    { value: "role", label: tr("按角色"), compare: (a: Person, b: Person) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name, "zh-Hans-CN") },
+    // Live, core orders the page: by role or by name, within the list's sections.
+    ...byName((p: Person) => p.name).filter((o) => !live || o.value === "name"),
+  ]
+  const tools = useListQuery(SORTS)
+  const filterKey = `${roleKey}|${channelKey}|${tools.key}`
+  const pager = useServerPaged(live ? filterKey : "", PEOPLE_PAGE_SIZE)
+  const ask = new URLSearchParams({ limit: String(pager.size), page: String(pager.page), sort: tools.sort === "name" ? "name" : "role" })
+  if (tools.term) ask.set("q", tools.term)
+  if (roleKey) ask.set("role", roleKey)
+  if (channelKey) ask.set("channel", channelKey)
+  const view = useQuery({
+    queryKey: ["people", "list", ask.toString()],
+    queryFn: () => api<PeopleView>(`/api/people?${ask}`),
+    enabled: live,
+    placeholderData: keepPreviousData,
+  })
+  usePageWithin(pager.page, !live || view.isPlaceholderData ? undefined : view.data?.total, pager.size, pager.setPage)
+  const integrationsQuery = useQuery({ ...integrationsListQuery(lang), enabled: live })
   const integrations = integrationsQuery.data?.integrations
-  const hasFeishuOrLark = integrations ? integrations.some((p) => (p.id === "feishu" || p.id === "lark") && p.connected) : true
+  const hasFeishu = !!integrations?.some((p) => p.id === "feishu" && p.connected)
+  const hasLark = !!integrations?.some((p) => p.id === "lark" && p.connected)
+  const hasFeishuOrLark = integrations ? (hasFeishu || hasLark) : true
   const hasSlack = !!integrations?.some((p) => p.id === "slack" && p.connected)
   const showSync = live && !!view.data?.can_sync && hasFeishuOrLark
   const showClaim = live && !!view.data?.can_claim && hasFeishuOrLark
-  const disableDescription = !live || !integrations
+  const disableDescription = !live
     ? tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")
-    : hasFeishuOrLark && hasSlack
-      ? tr("立即退出控制台；在 Slack 中发消息会被忽略，飞书里仍可与 Stevin 对话；随时可再启用。")
-      : hasSlack
-        ? tr("立即退出控制台，在 Slack 中发消息也会被忽略；随时可再启用。")
-        : hasFeishuOrLark
-          ? tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")
-          : tr("立即退出控制台；随时可再启用。")
+    : !integrations
+      ? tr("立即退出控制台；随时可再启用。")
+      : hasLark && !hasFeishu
+        ? hasSlack
+          ? tr("此成员将立即退出控制台。Stevin 将忽略此成员在 Slack 中的消息。此成员仍可在 Lark 中与 Stevin 对话。你可以随时重新启用此账号。")
+          : tr("此成员将立即退出控制台，仍可在 Lark 中与 Stevin 对话。你可以随时重新启用此账号。")
+        : hasFeishu && hasSlack
+          ? tr("立即退出控制台；在 Slack 中发消息会被忽略，飞书里仍可与 Stevin 对话；随时可再启用。")
+          : hasSlack
+            ? tr("立即退出控制台，在 Slack 中发消息也会被忽略；随时可再启用。")
+            : hasFeishu
+              ? tr("立即退出控制台，飞书里仍可与 Stevin 对话；随时可再启用。")
+              : tr("立即退出控制台；随时可再启用。")
   const [inviting, setInviting] = useState(false)
   const inviteButton = useRef<HTMLButtonElement>(null)
   const [demoItems, setItems] = useState<Person[]>(() => seed.map((p, i) => ({ ...p, created: demoCreated(i), self: p.role === "owner" })))
@@ -387,9 +439,9 @@ export function PeoplePage() {
     onSuccess: (result, { done, detail }) => {
       if (result && result.email_sent === false) {
         const description = detail
-          ? tr("{0} 可以在登录页用邮箱验证码登录", [detail])
-          : tr("对方可以在登录页用邮箱验证码登录")
-        toast.warning(tr("已保存，但邮件没有发出去"), { description })
+          ? tr("{0} 可使用邮箱验证码登录。", [detail])
+          : tr("对方可使用邮箱验证码登录。")
+        toast.warning(tr("邀请已保存，邮件发送失败。"), { description })
       }
       // A pairing code is DM'd, never shown here: say who got it (core's delivered / owner_notified).
       else if (result && "owner_notified" in result) {
@@ -407,22 +459,6 @@ export function PeoplePage() {
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["people"] }),
   })
-  const [roleParam, setRoleParam] = useUrlState("role", "all")
-  const [channelParam, setChannelParam] = useUrlState("channel", "all")
-  const CHANNEL_FILTERS = [{ value: "linked", label: tr("已绑定") }, { value: "unlinked", label: tr("未绑定") }]
-  const role = readFilterValues(roleParam, ROLES)
-  const chan = readFilterValues(channelParam, ["linked", "unlinked"])
-  const roleKey = role.join(",")
-  const channelKey = chan.join(",")
-  const setRole = (values: string[]) => setRoleParam(writeFilterValues(values, ROLES))
-  const setChan = (values: string[]) => setChannelParam(writeFilterValues(values, ["linked", "unlinked"]))
-  useEffect(() => {
-    const params = new URLSearchParams(location.search)
-    const rawRole = params.get("role") ?? ""
-    const rawChannel = params.get("channel") ?? ""
-    if (rawRole !== roleKey) setRoleParam(roleKey || "all")
-    if (rawChannel !== channelKey) setChannelParam(channelKey || "all")
-  }, [channelKey, roleKey, setChannelParam, setRoleParam])
   const [disabling, setDisabling] = useState<Person | null>(null)
   // A new role is asked about first, from ⋯ and from the member dialog alike.
   const [roling, setRoling] = useState<{ person: Person; next: Role } | null>(null)
@@ -442,46 +478,62 @@ export function PeoplePage() {
   // or password sign-in never verifies the address. So live it is an account that has a mailbox,
   // unverified, and no channel bound: someone the workspace knows only by the address it wrote to.
   // (demo: 已邀请.) They lead the list, in whatever order, and count like everyone else.
-  const PENDING = (p: Person) => live ? p.account === "active" && p.verified === false && !p.self && !!p.email && !p.openId && p.ids === 0 : p.account === "invited"
+  const PENDING = (p: Person) => p.section ? p.section === "invited" : live ? p.account === "active" && p.verified === false && !p.self && !!p.email && !p.openId && p.ids === 0 : p.account === "invited"
   const filtersLoading = live && !view.data
+  const facets = view.data?.facets
+  // Anyone at all in the workspace, whatever is chosen or searched for now.
+  const anyone = live ? (view.data?.counts.all ?? 0) > 0 : items.length > 0
   const roleOptions = ROLES.map((r) => ({
     value: r,
     label: ROLE_LABEL[r],
-    ...(!filtersLoading ? { count: items.filter((p) => p.role === r).length } : {}),
+    ...(!filtersLoading ? { count: live ? facets?.roles[r] ?? 0 : items.filter((p) => p.role === r).length } : {}),
   }))
   const channelOptions = CHANNEL_FILTERS.map((option) => ({
     ...option,
     ...(!filtersLoading ? {
-      count: items.filter((p) => option.value === "linked" ? (p.channels?.length ?? 0) > 0 : (p.channels?.length ?? 0) === 0).length,
+      count: live ? facets?.channels[option.value as "linked" | "unlinked"] ?? 0 : items.filter((p) => option.value === "linked" ? (p.channels?.length ?? 0) > 0 : (p.channels?.length ?? 0) === 0).length,
     } : {}),
   }))
-  const rows = items.filter(
-    (p) =>
-      (!role.length || role.includes(p.role)) &&
-      (!chan.length || chan.some((value) => value === "linked" ? (p.channels?.length ?? 0) > 0 : (p.channels?.length ?? 0) === 0))
-  )
-  // Default order: owner, admins, members, guests, each by name; the sort menu offers names too.
-  const SORTS = [
-    { value: "role", label: tr("按角色"), compare: (a: Person, b: Person) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name, "zh-Hans-CN") },
-    ...byName((p: Person) => p.name),
-  // You are the first row in every order, then the invitations that are still out.
-  ].map((o) => ({ ...o, compare: (a: Person, b: Person) => Number(!!b.self) - Number(!!a.self) || Number(PENDING(b)) - Number(PENDING(a)) || (o.compare?.(a, b) ?? 0) }))
-  const tools = useListTools(rows, (p) => `${p.name} ${p.email} ${p.dept}`, SORTS)
+  const sample = () => {
+    const found = items.filter(
+      (p) =>
+        (!role.length || role.includes(p.role)) &&
+        (!chan.length || chan.some((value) => value === "linked" ? (p.channels?.length ?? 0) > 0 : (p.channels?.length ?? 0) === 0)) &&
+        (!needle || `${p.name} ${p.email} ${p.dept}`.toLowerCase().includes(needle))
+    )
+    const compare = SORTS.find((o) => o.value === tools.sort)?.compare
+    return [...found].sort((a, b) => Number(!!b.self) - Number(!!a.self) || Number(PENDING(b)) - Number(PENDING(a)) || (compare?.(a, b) ?? 0))
+  }
+  const needle = tools.q.trim().toLowerCase()
+  // Live, the page is core's: filtered, searched and ordered there, sections in order.
+  const rows = live ? items : sample()
+  const paged = pager.of(live ? view.data?.total : undefined, rows.length)
   const filterActive = role.length > 0 || chan.length > 0
   const clearMemberFilters = () => { setRole([]); setChan([]) }
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({ disabled: true })
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(live ? {} : { disabled: true })
   const [expandedAll, setExpandedAll] = useState<Record<string, boolean>>({})
   const toggleSection = (id: string) => setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }))
   const toggleShowAll = (id: string) => setExpandedAll((prev) => ({ ...prev, [id]: !prev[id] }))
   const searching = tools.q.trim().length > 0 || filterActive
-  const sections = withAccounts
+  const SECTION_TITLE: Record<PeopleSection, string> = {
+    invited: ACCOUNT.invited.label, active: ACCOUNT.active.label, none: ACCOUNT.none.label,
+    disabled: ACCOUNT.disabled.label, all: tr("成员"),
+  }
+  type Section = { id: string; title: string; rows: Person[]; limit: number; count: number }
+  // A page's rows arrive section by section; a section's count is of every page, not this one.
+  // Below people:accounts core sends no section (it would reveal account state): such rows are "all".
+  const liveSections = (): Section[] => (Object.keys(SECTION_TITLE) as PeopleSection[])
+    .map((id) => ({ id, title: SECTION_TITLE[id], rows: rows.filter((p) => (p.section ?? "all") === id), limit: Infinity, count: facets?.sections[id] ?? 0 }))
+    .filter((s) => s.rows.length > 0)
+  const sampleSections = (): Section[] => (withAccounts
     ? ([
-        { id: "invited", title: ACCOUNT.invited.label, rows: tools.rows.filter((p) => PENDING(p)), limit: 5 },
-        { id: "active", title: ACCOUNT.active.label, rows: tools.rows.filter((p) => !PENDING(p) && p.account === "active"), limit: 8 },
-        { id: "none", title: ACCOUNT.none.label, rows: tools.rows.filter((p) => !PENDING(p) && p.account === "none"), limit: 8 },
-        { id: "disabled", title: ACCOUNT.disabled.label, rows: tools.rows.filter((p) => !PENDING(p) && p.account === "disabled"), limit: 8 },
+        { id: "invited", title: ACCOUNT.invited.label, rows: rows.filter((p) => PENDING(p)), limit: 5 },
+        { id: "active", title: ACCOUNT.active.label, rows: rows.filter((p) => !PENDING(p) && p.account === "active"), limit: 8 },
+        { id: "none", title: ACCOUNT.none.label, rows: rows.filter((p) => !PENDING(p) && p.account === "none"), limit: 8 },
+        { id: "disabled", title: ACCOUNT.disabled.label, rows: rows.filter((p) => !PENDING(p) && p.account === "disabled"), limit: 8 },
       ]).filter((s) => s.rows.length > 0)
-    : [{ id: "all", title: tr("成员"), rows: tools.rows, limit: 10 }]
+    : [{ id: "all", title: tr("成员"), rows, limit: 10 }]).map((s) => ({ ...s, count: s.rows.length }))
+  const sections = live ? liveSections() : sampleSections()
   const clearNoMatch = () => { clearMemberFilters(); tools.setQ("") }
   const update = (email: string, patch: Partial<Person>) => setItems((all) => all.map((p) => (p.email === email ? { ...p, ...patch } : p)))
   const setRoleOf = (p: Person, next: Role) => {
@@ -548,6 +600,16 @@ export function PeoplePage() {
     ]
   }
 
+  // The list holds one page of members, so a batch is checked against the whole roster. Without an
+  // answer it goes by the page shown; core refuses a duplicate either way.
+  const takenEmails = async () => {
+    const shown = items.map((m) => m.email)
+    if (!live) return shown
+    try {
+      const all = await queries.fetchQuery({ queryKey: ["people", "emails"], queryFn: () => api<PeopleView>("/api/people") })
+      return all.people.flatMap((person) => person.email ? [person.email] : [])
+    } catch { return shown }
+  }
   const invite = (list: Invite[]) => {
     if (live) {
       // One request per address; core mails each its own sign-in link.
@@ -557,7 +619,7 @@ export function PeoplePage() {
         const unsent = results.flatMap((r, i) => r.status === "fulfilled" && r.value.email_sent === false ? [list[i].email] : [])
         const sent = results.length - failed.length - unsent.length
         if (sent) toast.success(tr("已发出 {0} 封邀请", [sent]))
-        if (unsent.length) toast.warning(tr("已保存，但邮件没有发出去"), { description: tr("{0} 可以在登录页用邮箱验证码登录", [unsent.join("、")]) })
+        if (unsent.length) toast.warning(tr("邀请已保存，邮件发送失败。"), { description: tr("{0} 可使用邮箱验证码登录。", [unsent.join("、")]) })
         if (failed.length) toast.error(tr("有 {0} 个邀请没有成功", [failed.length]), { description: failed.join("、") })
         void queries.invalidateQueries({ queryKey: ["people"] })
       })
@@ -571,10 +633,10 @@ export function PeoplePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {((live && !view.data) || items.length > 0 || showSync) && (
+      {((live && !view.data) || anyone || showSync) && (
         <ListToolbar loading={live && !view.data}>
           <ListIcons>
-            {((live && !view.data) || items.length > 0) && <>
+            {((live && !view.data) || anyone) && <>
               <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索成员")} />
               <ListFilterSort
                 sort={{ label: tr("排序|成员列表"), value: tools.sort, options: SORTS, onValueChange: tools.setSort }}
@@ -604,12 +666,12 @@ export function PeoplePage() {
             </Tooltip>}
           </ListIcons>
           {/* 邀请成员 sits after the list's icons; the form unfolds under the toolbar. */}
-          {canEdit && ((live && !view.data) || items.length > 0) && <Button ref={inviteButton} aria-label={tr("邀请成员")} aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
+          {canEdit && ((live && !view.data) || anyone) && <Button ref={inviteButton} aria-label={tr("邀请成员")} aria-expanded={inviting} onClick={() => setInviting((v) => !v)} className="group/inv aria-expanded:bg-primary aria-expanded:text-primary-foreground">
             <Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:hidden">{tr("邀请|成员")}</span><ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/inv:rotate-180 max-sm:hidden" />
           </Button>}
         </ListToolbar>
       )}
-      <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} onClose={() => { setInviting(false); inviteButton.current?.focus() }} />
+      <InviteCard open={inviting} taken={takenEmails} onInvite={(list) => { invite(list); setInviting(false) }} onClose={() => { setInviting(false); inviteButton.current?.focus() }} />
       {filterActive && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {role.map((r) => (
@@ -636,7 +698,8 @@ export function PeoplePage() {
       )}
       {live && view.error && !view.data ? (
         <LoadError title={tr("成员列表加载失败")} error={view.error} retry={() => void view.refetch()} />
-      ) : live && !view.data ? <MemberSkeleton /> : tools.rows.length ? (
+      ) : live && !view.data ? <MemberSkeleton /> : rows.length ? (
+          <div className="flex flex-col gap-4">
           <div className="flex flex-col">
             {sections.map((sec, secIdx) => {
               const isCollapsed = !searching && !!collapsed[sec.id]
@@ -645,16 +708,16 @@ export function PeoplePage() {
               const isLast = secIdx === sections.length - 1
               return (
                 <section key={sec.id} className={cn("min-w-0", !isCollapsed && !isLast && "pb-5")}>
-                  <header className={cn("flex min-h-12 items-center gap-3", isCollapsed && !isLast && "border-b")}>
+                  <header className={cn(LIST_SECTION_HEADER, isCollapsed && "mb-0", isCollapsed && !isLast && "border-b")}>
                     <Button
                       variant="ghost"
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleSection(sec.id)}
-                      className="-ml-1 h-auto min-h-9 w-auto min-w-0 justify-start gap-2 px-1 text-left text-base font-semibold text-foreground aria-expanded:bg-transparent hover:bg-foreground/[0.04]"
+                      className={LIST_SECTION_TOGGLE}
                     >
-                      <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
                       <span>{sec.title}</span>
-                      <span className="text-sm font-normal tabular-nums text-muted-foreground">{sec.rows.length}</span>
+                      <span className="text-xs font-normal tabular-nums text-muted-foreground">{sec.count}</span>
+                      <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
                     </Button>
                     {!isCollapsed && !searching && sec.rows.length > sec.limit && (
                       <Button variant="ghost" size="sm" className="ml-auto" onClick={() => toggleShowAll(sec.id)}>
@@ -676,7 +739,7 @@ export function PeoplePage() {
                           {visibleRows.map((p) => PENDING(p) ? (
                             <OpenableTableRow key={`invite-${p.id ?? p.email}`} className="group/row" onOpen={() => openMember(p)}>
                               <TableCell className="max-w-0">
-                                <NameCell media={<Avatar><AvatarFallback className={AVATAR_TONE.invited}>{p.email.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
+                                <NameCell media={<Avatar><AvatarFallback>{p.email.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
                                   title={p.email} subTitle={p.email} sub={tr("已邀请，尚未登录")} />
                               </TableCell>
                               <TableCell className="hidden text-center sm:table-cell"><span className="text-sm">{ROLE_LABEL[p.role]}</span></TableCell>
@@ -687,7 +750,7 @@ export function PeoplePage() {
                             <OpenableTableRow key={p.id ?? p.email} className="group/row" onOpen={() => openMember(p)}>
                               <TableCell className="max-w-0">
                                 <NameCell
-                                  media={<Avatar className={cn(p.account === "disabled" && "opacity-60")}><AvatarFallback className={AVATAR_TONE[p.account]}>{p.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
+                                  media={<Avatar><AvatarFallback>{p.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>}
                                   title={<span className={cn(p.account === "disabled" && "text-muted-foreground")}>{p.name}</span>}
                                   badge={<>{p.role === "owner" && <Badge variant="secondary" className="sm:hidden">{tr("所有者")}</Badge>}{p.self && <Badge variant="outline">{tr("你")}</Badge>}</>}
                                   sub={p.email || undefined} subTitle={p.email || undefined} />
@@ -705,6 +768,8 @@ export function PeoplePage() {
                 </section>
               )
             })}
+          </div>
+          {live && <TablePager paged={paged} />}
           </div>
         ) : tools.searching || filterActive ? (
           <NoMatch className="flex flex-col items-center gap-3">

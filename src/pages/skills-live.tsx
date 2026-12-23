@@ -4,35 +4,53 @@
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, ArrowUpRight, Blocks, Calendar, ChevronRight, Code, Code2, CirclePause, CirclePlay, Eye, FileText, Globe, History, Lightbulb, Mail, MessageSquare, Plus, Power, Presentation, RefreshCw, RotateCw, Share2, ShieldCheck, Sparkles, Table2, Trash2, Upload, Users } from "lucide-react"
+import { ArrowUpRight, Blocks, Calendar, Check, ChevronRight, Code, Code2, Copy, CirclePause, CirclePlay, Eye, FileText, Globe, History, Lightbulb, Mail, MessageSquare, Plus, Power, Presentation, RotateCw, Share2, ShieldCheck, Sparkles, Table2, Trash2, Upload, Users, X } from "lucide-react"
 import { toast } from "@/lib/toast"
 
-import { CustomizeAdd } from "@/components/customize-add"
-import { LiveCustomMcpDialog } from "@/pages/mcps-live"
-import { CustomizeNav, scrollToAvailableWhenReady, useCustomizeCounts } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
-import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { useDraftGuard } from "@/components/draft-guard"
-import { byName, IconTip, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
+import { IconTip } from "@/components/list-toolbar"
+import { flagged, ItemRow, RowMenu } from "@/components/page-table"
+import { LogoTile } from "@/components/logo-tile"
+import { SETTING_ICON_BUTTON } from "@/components/settings"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Textarea } from "@/components/ui/textarea"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
-import { skillsListQuery } from "@/lib/customize-queries"
+import { usePersonName } from "@/lib/people"
+import { integrationsListQuery, skillsListQuery } from "@/lib/customize-queries"
 import { navigate, urlOf } from "@/lib/router"
-import { skillApi, skillDisplayTitle, skillIconKind, skillPath, type SkillDetail, type SkillIconKind, type SkillRow } from "@/lib/skills"
+import {
+  mergeUploadedRefs,
+  normalizeSkillRefPath,
+  skillApi,
+  skillDisplayTitle,
+  skillIconKind,
+  skillIssue,
+  skillPath,
+  skillReadableMain,
+  validateSkillRefs,
+  type SkillDetail,
+  type SkillIconKind,
+  type SkillIssue,
+  type SkillRefIssue,
+  type SkillRefValidation,
+  type SkillRow,
+} from "@/lib/skills"
 import { When } from "@/components/when"
-import { brand, cn, ICON_LINK, MUTED_LINK, WRAP_LINK } from "@/lib/utils"
+import { brand, cn, WRAP_LINK } from "@/lib/utils"
+import type { PluginEntry, PluginSource } from "@/lib/plugin-entries"
 import { useSession, warm } from "@/session"
-import { LoadError, SectionedListSkeleton } from "@/components/page-table"
+import { LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
 
@@ -70,9 +88,14 @@ const githubSource = (url: string) => {
 // in every member's sandbox): ask, then send it again with confirm_code.
 function useConsent() {
   const [ask, setAsk] = React.useState<{ detail: string; retry: () => void } | null>(null)
+  const [pending, setPending] = React.useState(false)
   const guard = <T,>(run: (confirm: boolean) => Promise<T>, done: (r: T) => void) => {
-    run(false).then(done, (e) => {
-      if (e instanceof ApiError && e.status === 428) setAsk({ detail: typeof e.detail === "string" ? e.detail : "", retry: () => run(true).then(done, (e2) => toast.error(errorText(e2))) })
+    const send = (confirm: boolean, failed: (e: unknown) => void) => {
+      setPending(true)
+      void run(confirm).then(done, failed).finally(() => setPending(false))
+    }
+    send(false, (e) => {
+      if (e instanceof ApiError && e.status === 428) setAsk({ detail: typeof e.detail === "string" ? e.detail : "", retry: () => send(true, (e2) => toast.error(errorText(e2))) })
       else toast.error(errorText(e))
     })
   }
@@ -90,23 +113,64 @@ function useConsent() {
       </AlertDialogContent>
     </AlertDialog>
   )
-  return { guard, dialog }
+  return { guard, dialog, pending }
+}
+
+function RemoveSkillDialog<S extends { name: string; required_by: string[] }>({ skill, onClose, onConfirm }: { skill: S | null; onClose: () => void; onConfirm: (skill: S) => void }) {
+  if (!skill) return null
+  return (
+    <AlertDialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tr("移除 {0}？", [skill.name])}</AlertDialogTitle>
+          <AlertDialogDescription>{skill.required_by.length ? tr("有自动化或插件依赖它：{0}。", [skill.required_by.join("、")]) : tr("Stevin 之后不会再用它。")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={() => { onClose(); onConfirm(skill) }}>{tr("移除")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+function stateOfSkill(s: { enabled: boolean }, issue: SkillIssue | null): { tone: "ok" | "idle" | "warn" | "bad"; label: string } {
+  if (issue?.kind === "invalid") return { tone: "bad", label: tr("无法使用") }
+  if (issue?.kind === "disconnected") return { tone: "warn", label: tr("{0} 连接已断开", [issue.provider.title]) }
+  if (issue) return { tone: "warn", label: tr("需要重新授权") }
+  return s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }
+}
+
+function issueAction(issue: SkillIssue, onFiles: () => void) {
+  if (issue.kind === "invalid") return { label: tr("查看"), onClick: onFiles }
+  return { label: issue.kind === "disconnected" ? tr("重新连接") : tr("去授权"), onClick: () => navigate(`integrations/${issue.provider.id}`) }
+}
+
+function SkillIssuePanel({ issue, onFiles }: { issue: SkillIssue; onFiles: () => void }) {
+  const state = stateOfSkill({ enabled: true }, issue)
+  const action = issueAction(issue, onFiles)
+  const actions = <Button size="sm" onClick={action.onClick}>{action.label}</Button>
+  if (issue.kind === "invalid") return <InfoPanel stacked tone="bad" title={state.label} body={tr("技能文件有问题，检查并修正后即可继续使用。")} actions={actions} />
+  const { title } = issue.provider
+  return (
+    <InfoPanel stacked tone="warn" title={state.label}
+      body={issue.kind === "disconnected" ? tr("这个技能需要 {0}，重新连接后即可继续使用。", [title]) : tr("{0} 缺少这个技能需要的权限，授权后即可继续使用。", [title])}
+      actions={actions} />
+  )
 }
 
 export function LiveSkillsPage({ sub }: { sub?: string }) {
-  if (sub === "new") return <LiveNewSkill />
-  if (sub) {
-    const [publisher, name, edit] = sub.split("/")
-    if (publisher && name) return <LiveSkill key={sub} publisher={publisher} name={decodeURIComponent(name)} startEditing={edit === "edit"} />
-  }
-  return <LiveSkillList />
+  const [publisher, name, edit] = sub?.split("/") ?? []
+  if (publisher && name) return <LiveSkill key={sub} publisher={publisher} name={decodeURIComponent(name)} startEditing={edit === "edit"} />
+  return null
 }
 
-function LiveSkillList() {
-  const [customMcp, setCustomMcp] = React.useState(false)
+export function useSkillEntries(enabled: boolean): PluginSource & { repo: string; sync?: { pending: boolean; run: () => void } } {
+  const personName = usePersonName()
   const { can, me } = useSession()
   const queries = useQueryClient()
-  const list = useQuery(skillsListQuery(lang))
+  const list = useQuery({ ...skillsListQuery(lang), enabled })
+  const plugins = useQuery({ ...integrationsListQuery(lang), enabled: enabled && can("integrations:read") })
   const data = list.data
   const admin = me.scopes["skills:write"] === "all"
   // A row keeps the section it came from: two people may each have a personal skill of one name.
@@ -114,13 +178,16 @@ function LiveSkillList() {
   type Row = SkillRow & { section: Section }
   const inSection = (rows: SkillRow[] | undefined, section: Section): Row[] => (rows ?? []).map((s) => ({ ...s, section }))
   const allRows = [...inSection(data?.team, "team"), ...inSection(data?.mine, "mine"), ...inSection(data?.others, "others")]
-  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${s.section === "others" ? s.owner : ""}`, byName((s: Row) => s.title || s.name))
-  const sectionRows = (section: Section) => tools.rows.filter((s) => s.section === section)
-  const [expanded, setExpanded] = React.useState({ team: false, mine: false, others: false })
-  const counts = useCustomizeCounts()
   const toggle = useMutation({
     mutationFn: (s: SkillRow) => api(`${skillApi(s)}/enabled`, { method: "PUT", body: { enabled: !s.enabled } }),
     onSuccess: (_, s) => toast.success(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
+  })
+  const [removing, setRemoving] = React.useState<Row | null>(null)
+  const remove = useMutation({
+    mutationFn: (s: SkillRow) => api(skillApi(s), { method: "DELETE" }),
+    onSuccess: (_, s) => toast.success(tr("已移除 {0}", [s.name])),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["skills"] }),
   })
@@ -132,89 +199,79 @@ function LiveSkillList() {
   })
   const isOther = (s: Row) => s.section === "others"
   const urlForSkill = (s: Row) => urlOf(`skills/${skillPath(s)}`, isOther(s) ? `?owner=${encodeURIComponent(s.owner)}` : "")
-  useListed("skills", tools.rows.map(urlForSkill))
   const open = (s: Row) => navigate(`skills/${skillPath(s)}`, { search: isOther(s) ? `?owner=${encodeURIComponent(s.owner)}` : "" })
   // Who may switch a row (core _may_write): `all` writes anything, `own` only their own
   // personal skill.
   const mayWrite = (s: Row) =>
     admin || (s.section === "mine" && me.scopes["skills:write"] === "own" && s.publisher === "person")
-  const renderSection = (section: Section, title: string, rows = sectionRows(section)) => rows.length > 0 && (
-    <ListSection id={section} title={title} count={rows.length} action={rows.length > 8 && !tools.searching
-      ? <Button variant="ghost" size="sm" onClick={() => setExpanded((state) => ({ ...state, [section]: !state[section] }))}>{expanded[section] ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
-      {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
-        const blurb = brand(s.blurb)
-        const displayTitle = skillDisplayTitle(s.title, s.name)
-        const meta = displayTitle !== s.name ? `${s.name} · ${blurb}` : blurb
-        const Icon = SKILL_ICON[skillIconKind(s.name, section)]
-        return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
-          {...stated(s.enabled ? { tone: "ok", label: tr("已启用") } : { tone: "idle", label: tr("已停用") }, section === "others" ? `${s.owner} · ${meta}` : meta)}
-          onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={[
-            { label: tr("查看详情"), icon: Eye, onSelect: () => open(s) },
-            ...(section !== "others" && mayWrite(s) ? [{ label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) }] : []),
-          ]} />} />
-      })}
-    </ListSection>
-  )
-
-  if (list.error && !data) return (
-    <LoadError title={tr("技能加载失败")} error={list.error} retry={() => void list.refetch()} />
-  )
-  return (
-    <div className="flex flex-col gap-4">
-      <ListToolbar loading={!list.data} primary={<CustomizeNav current="skills" counts={counts.counts} loading={counts.loading} />}>
-        <ListIcons>
-          {(!data || allRows.length > 0) && <>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
-            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: Row) => s.title || s.name)} />
-          </>}
-          {admin && (
-            <IconTip label={tr("同步仓库")}>
-              <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} disabled={sync.isPending} onClick={() => sync.mutate()}>
-                {sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}
-              </Button>
-            </IconTip>
-          )}
-        </ListIcons>
-        <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
-      </ListToolbar>
-      {!data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
-        <PageEmpty title={tr("还没有技能")} description={tr("创建技能，定义 Stevin 处理特定任务的标准流程与规范。")}>
-          {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
-        </PageEmpty>
-      ) : tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
-        <div className="flex flex-col gap-6">
-          {renderSection("team", tr("团队技能|分组"))}
-          {sectionRows("mine").length ? renderSection("mine", tr("我的技能")) : !tools.searching && (
-            <ListSection id="mine" title={tr("我的技能")} count={0}>
-              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} {can("skills:write") && <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowRight /></button>}</p>
-            </ListSection>
-          )}
-          {renderSection("others", tr("成员的技能"))}
-          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", MUTED_LINK)} href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
-        </div>
-      )}
-      <LiveCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} navigateOnSuccess={false} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} />
-    </div>
-  )
+  const row = (s: Row, issue: SkillIssue | null, typed: boolean) => {
+    const blurb = brand(s.blurb)
+    const displayTitle = skillDisplayTitle(s.title, s.name)
+    const meta = [typed && tr("技能|类型"), isOther(s) && personName(s.owner), displayTitle !== s.name && s.name, blurb].filter(Boolean).join(" · ")
+    const Icon = SKILL_ICON[skillIconKind(s.name, s.section)]
+    return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
+      {...flagged(stateOfSkill(s, issue), meta)}
+      action={issue ? issueAction(issue, () => open(s)) : undefined}
+      onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={isOther(s) || !mayWrite(s) ? [{ label: tr("查看详情"), icon: Eye, onSelect: () => open(s) }] : [
+        { label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) },
+        { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(s) },
+      ]} />} />
+  }
+  const GROUP = { team: "team", mine: "yours", others: "others" } as const
+  return {
+    entries: (enabled ? allRows : []).map((s): PluginEntry => {
+      const issue = skillIssue(s, plugins.data?.integrations)
+      return {
+        key: `skills:${s.section}:${s.owner}:${s.resource_id}`, base: "skills", group: GROUP[s.section], title: s.title || s.name, url: urlForSkill(s), attention: !!issue,
+        text: `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${isOther(s) ? `${s.owner} ${personName(s.owner)}` : ""}`,
+        render: (typed) => row(s, issue, typed),
+      }
+    }),
+    ready: !enabled || !!data,
+    error: data ? null : list.error,
+    retry: () => void list.refetch(),
+    repo: data?.team.length ? data.repo ?? "" : "",
+    sync: admin ? { pending: sync.isPending, run: () => sync.mutate() } : undefined,
+    dialogs: <RemoveSkillDialog skill={removing} onClose={() => setRemoving(null)} onConfirm={(s) => remove.mutate(s)} />,
+  }
 }
 
 const REVISIONS_SHOWN = 5
 
+function refValidationReason(validation: SkillRefValidation): string | undefined {
+  if (validation.ok) return undefined
+  const first = validation.issues[0]
+  if (!first) return undefined
+  return first.kind === "empty"
+    ? tr("请填写所有参考文件的路径")
+    : tr("存在重复的参考文件路径：{0}", [first.path])
+}
+
+function refIssueMessage(issue: SkillRefIssue): string {
+  return issue.kind === "empty"
+    ? tr("请填写文件路径，或移除此未命名文件。")
+    : tr("路径「{0}」与另一个参考文件重复，请修改路径或移除重复文件。", [issue.path])
+}
+
 function LiveSkill({ publisher, name, startEditing }: { publisher: string; name: string; startEditing: boolean }) {
   const queries = useQueryClient()
   const owner = ownerParam()
+  const personName = usePersonName()
   const id = { publisher, name }
   const detail = useQuery(skillQuery(id, owner))
   const skillsIndex = useQuery(skillsListQuery(lang))
   const refresh = () => queries.invalidateQueries({ queryKey: ["skills"] })
   const consent = useConsent()
   const [edit, setEdit] = React.useState<{ content: string; refs: { key: number; name: string; text: string }[] } | null>(null)
+  const [focusRef, setFocusRef] = React.useState<{ key: number; tick: number } | null>(null)
   const [removing, setRemoving] = React.useState(false)
   const [allRevisions, setAllRevisions] = React.useState(false)
   const [tab, setTab] = React.useState<"overview" | "files">(startEditing ? "files" : "overview")
   // Which reference file the 文件 tab opens on: the one whose row was chosen in 概况.
   const [opened, setOpened] = React.useState<string>()
   const s = detail.data
+  const { can } = useSession()
+  const plugins = useQuery({ ...integrationsListQuery(lang), enabled: can("integrations:read") })
   // The files as they are saved, in the editor's shape; `edit` is that with the member's changes.
   const saved = React.useMemo(() => ({ content: s?.content ?? "", refs: (s?.ref_files ?? []).map((f, i) => ({ key: i, name: f.name, text: f.text })) }), [s])
   const draft = edit ?? saved
@@ -236,6 +293,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该技能") : tr("技能加载失败")} error={detail.error} />
   )
   if (!s) return <DetailSkeleton />
+  const issue = skillIssue(s, plugins.data?.integrations)
   const personal = s.publisher === "person"
   const personalOwner = s.owner || owner
   const current = s.revisions.find((r) => r.active)
@@ -246,11 +304,25 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
   // administrator, but its switch, rollback, unpin and delete only address the caller's own —
   // offering them here would act on the administrator's skill of the same name.
   const foreign = !!owner
+  const refCheck = validateSkillRefs(draft.refs)
+  const saveReason = refValidationReason(refCheck)
+  const focusFirstIssue = () => {
+    const first = refCheck.issues[0]
+    if (first) setFocusRef((prev) => ({ key: first.key, tick: (prev?.tick ?? 0) + 1 }))
+    if (saveReason) toast.error(saveReason)
+  }
   const save = () => {
     if (!edit) return
-    const refs = Object.fromEntries(edit.refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
+    const check = validateSkillRefs(edit.refs)
+    if (!check.ok) {
+      const first = check.issues[0]
+      if (first) setFocusRef((prev) => ({ key: first.key, tick: (prev?.tick ?? 0) + 1 }))
+      const msg = refValidationReason(check)
+      if (msg) toast.error(msg)
+      return
+    }
     consent.guard(
-      (confirm) => api<SkillRow>(skillApi(s, owner), { method: "PUT", body: { content: edit.content, refs, confirm_code: confirm } }),
+      (confirm) => api<SkillRow>(skillApi(s, owner), { method: "PUT", body: { content: edit.content, refs: check.files, confirm_code: confirm } }),
       () => { guard.commit(() => setEdit(null)); toast.success(tr("已保存"), { description: tr("已存为新版本并立即生效。") }); void refresh() },
     )
   }
@@ -264,8 +336,8 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
       <DetailHead
         media={<Lightbulb className="size-5" />}
         title={s.title || s.name}
-        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [s.owner]) : tr("个人技能") : tr("团队技能")}</span><span>{brand(s.blurb)}</span></>}
-        status={{ tone: s.enabled ? "ok" : "idle", label: tr(s.enabled ? "已启用" : "已停用") }}
+        meta={<><span>{personal ? s.owner ? tr("{0} 的个人技能", [personName(s.owner)]) : tr("个人技能") : tr("团队技能")}</span><span>{brand(s.blurb)}</span></>}
+        status={issue ? undefined : stateOfSkill(s, issue)}
         actions={s.writable ? <>
           <HeadMore>
             {personal && s.can_team && <DropdownMenuItem onSelect={publish}><Share2 />{tr("发布为团队技能")}</DropdownMenuItem>}
@@ -276,23 +348,24 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
           </HeadMore>
         </> : undefined}
       />
+      {issue && <SkillIssuePanel issue={issue} onFiles={() => { setOpened(undefined); setTab("files") }} />}
       {!s.enabled && <InfoPanel title={tr("本工作区已停用")} body={tr("具有技能管理权限的成员启用后，Stevin 才会使用此技能。")} />}
       {/* 概况 is what the skill is and what it may touch; 文件 is what Stevin reads, and where it is edited: no separate edit state. */}
       <DetailTabs className="-mt-3 -mb-2" value={tab} onValueChange={(t) => { setOpened(undefined); setTab(t) }} label={tr("技能")} tabs={[{ id: "overview", label: tr("概况") }, { id: "files", label: tr("文件") }]} />
       {tab === "files" ? (
         s.writable && s.content ? (
           <div className="flex flex-col gap-3">
-            {dirty && <TopBar slot="actions"><EditActions saveLabel={tr("保存")} onCancel={() => guard.discard(() => setEdit(null))} onSave={save} /></TopBar>}
-            <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} />
+            {dirty && <TopBar slot="actions"><EditActions saveLabel={tr("保存")} onCancel={() => guard.discard(() => setEdit(null))} onSave={save} onBlocked={focusFirstIssue} reason={saveReason} /></TopBar>}
+            <FilesEditor key={opened ?? ""} main={draft.content} onMain={(content) => setEdit({ ...draft, content })} mainLabel="SKILL.md" refs={draft.refs} onRefs={(refs) => setEdit({ ...draft, refs })} open={opened} startReading={!startEditing} focusRef={focusRef} />
           </div>
         ) : <div className="flex flex-col gap-3">
-          <p className="text-xs text-muted-foreground">{tr("这里还不能编辑：需要更新服务端。")}</p>
-          <FilesEditor key={opened ?? ""} main={s.content ?? s.body} mainLabel="SKILL.md" refs={saved.refs} open={opened} startReading />
+          <p className="text-xs text-muted-foreground">{!s.writable ? tr("你只能查看此技能的文件。") : tr("暂时无法编辑此技能的文件。")}</p>
+          <FilesEditor key={opened ?? ""} main={skillReadableMain(s)} mainLabel="SKILL.md" refs={saved.refs} open={opened} startReading />
         </div>
       ) : <DetailGrid className="gap-x-12 gap-y-8" aside={
         <Facts>
           <Prop label={tr("来源")}>{personal
-            ? personalOwner ? <span>{tr("{0} 的个人技能", [personalOwner])}</span> : <span>{tr("本工作区")}</span>
+            ? personalOwner ? <span>{tr("{0} 的个人技能", [personName(personalOwner)])}</span> : <span>{tr("本工作区")}</span>
             : repositoryUrl && repo
               ? <a className={WRAP_LINK} href={repositoryUrl} target="_blank" rel="noopener"><span>github.com/{repo.slice(0, repo.lastIndexOf("/") + 1)}</span><span className="whitespace-nowrap">{repo.slice(repo.lastIndexOf("/") + 1)}<ArrowUpRight /></span></a>
               : <span>{tr("本工作区")}</span>}
@@ -331,18 +404,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
             {s.revisions.length > REVISIONS_SHOWN && <Button variant="secondary" size="sm" className="self-start" aria-expanded={allRevisions} onClick={() => setAllRevisions((v) => !v)}>{allRevisions ? tr("收起") : tr("显示全部 {0} 个", [s.revisions.length])}</Button>}
           </Section>}
       </DetailGrid>}
-      <AlertDialog open={removing} onOpenChange={setRemoving}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr("移除 {0}？", [s.name])}</AlertDialogTitle>
-            <AlertDialogDescription>{s.required_by.length ? tr("有自动化或插件依赖它：{0}。", [s.required_by.join("、")]) : tr("Stevin 之后不会再用它。")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => act.mutate({ path: skillApi(s), method: "DELETE", done: tr("已移除 {0}", [s.name]) }, { onSuccess: () => navigate("skills") })}>{tr("移除")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RemoveSkillDialog skill={removing ? s : null} onClose={() => setRemoving(false)} onConfirm={() => act.mutate({ path: skillApi(s), method: "DELETE", done: tr("已移除 {0}", [s.name]) }, { onSuccess: () => navigate("skills") })} />
       {consent.dialog}
     </div>
   )
@@ -373,31 +435,56 @@ function useFill(min = 384, bottomOffset = 0) {
 // The skill's files in one frame: the list at the left (SKILL.md first, then the reference
 // files: a path inside the skill and its text; uploads are read as text; .py files become
 // helpers in the sandbox), the chosen file at the right, as text or, for Markdown, as it
-// reads. Without onMain/onRefs it only shows them. On a phone the list goes over the file.
-export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0, bleed = true }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number; bleed?: boolean }) {
+// reads. Without onMain/onRefs it only shows them. With fit it fills the column it is in (a dialog). On a phone the list goes over the file.
+export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, startReading = false, bottomOffset = 0, bleed = true, fit = false, focusRef = null }: { main: string; onMain?: (text: string) => void; mainLabel: string; refs: Ref[]; onRefs?: (refs: Ref[]) => void; open?: string; startReading?: boolean; bottomOffset?: number; bleed?: boolean; fit?: boolean; focusRef?: { key: number; tick: number } | null }) {
   const upload = React.useRef<HTMLInputElement>(null)
   const [frame, fill] = useFill(384, bottomOffset)
-  const [at, setAt] = React.useState<number | null>(() => refs.find((r) => r.name === open)?.key ?? null)
+  const [atState, setAtState] = React.useState<{ key: number | null; focusTick: number }>(() => ({
+    key: refs.find((r) => r.name === open)?.key ?? null,
+    focusTick: focusRef?.tick ?? 0,
+  }))
+  const at = focusRef && focusRef.tick > atState.focusTick ? focusRef.key : atState.key
+  const setAt = (key: number | null) => setAtState({ key, focusTick: focusRef?.tick ?? atState.focusTick })
   const [reading, setReading] = React.useState(startReading)
+  const [copiedFile, setCopiedFile] = React.useState(false)
+  const [pendingUpload, setPendingUpload] = React.useState<{
+    incoming: { name: string; text: string }[]
+    conflicts: string[]
+  } | null>(null)
   const next = () => Math.max(0, ...refs.map((r) => r.key)) + 1
   const file = refs.find((r) => r.key === at)
   const text = file ? file.text : main
   const set = (patch: Partial<Ref>) => onRefs?.(refs.map((r) => r.key === file!.key ? { ...r, ...patch } : r))
+  const validation = React.useMemo(() => (onRefs ? validateSkillRefs(refs) : null), [onRefs, refs])
+  const currentIssue = file && validation ? validation.issuesByKey[file.key] : undefined
   const markdown = !file || /\.(md|markdown)$/i.test(file.name)
   const row = (chosen: boolean) => cn("flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left font-mono text-xs outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-info-border max-md:w-auto max-md:shrink-0", chosen && "bg-muted")
+  const resolveUpload = (mode: "rename" | "replace") => {
+    if (!pendingUpload || !onRefs) return
+    let seq = next()
+    const { refs: merged, focusKey } = mergeUploadedRefs(refs, pendingUpload.incoming, mode, () => seq++)
+    onRefs(merged)
+    if (focusKey !== null) setAt(focusKey)
+    setPendingUpload(null)
+  }
   return (
-    // -mb-12: the page's own 72 under its last block would leave the frame short of the foot. With
-    // the save bar up the 48 comes off the height instead: under the margin the bar covers the last lines.
-    <div ref={frame} style={fill} className={cn("flex min-w-0 overflow-hidden rounded-xl border max-md:flex-col", bottomOffset ? "md:h-[calc(var(--fill)-3rem)]" : bleed ? "md:-mb-12 md:h-(--fill)" : "md:h-(--fill)")}>
+    <>
+    {/* -mb-12: the page's own 72 under its last block would leave the frame short of the foot. With
+        the save bar up the 48 comes off the height instead: under the margin the bar covers the last lines. */}
+    <div ref={frame} style={fill} className={cn("flex min-w-0 overflow-hidden rounded-xl border max-md:flex-col", fit ? "min-h-0 flex-1" : bottomOffset ? "md:h-[calc(var(--fill)-3rem)]" : bleed ? "md:-mb-12 md:h-(--fill)" : "md:h-(--fill)")}>
       <div className="flex shrink-0 flex-col md:w-60 md:border-r max-md:border-b">
         <ScrollBox className="min-h-0 md:flex-1">
           <div role="tablist" aria-label={tr("文件")} aria-orientation="vertical" className="flex flex-col gap-0.5 p-2 max-md:flex-row max-md:overflow-x-auto">
             <button type="button" role="tab" aria-selected={!file} className={row(!file)} onClick={() => setAt(null)}><FileText className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">SKILL.md</span></button>
-            {refs.map((r) => (
-              <button key={r.key} type="button" role="tab" aria-selected={r.key === at} title={r.name || undefined} className={row(r.key === at)} onClick={() => setAt(r.key)}>
-                <FileText className="size-4 shrink-0 text-muted-foreground" /><span className={cn("truncate", !r.name && "font-sans text-muted-foreground")}>{r.name || tr("未命名")}</span>
-              </button>
-            ))}
+            {refs.map((r) => {
+              const issue = validation?.issuesByKey[r.key]
+              return (
+                <button key={r.key} type="button" role="tab" aria-selected={r.key === at} title={r.name || undefined} className={cn(row(r.key === at), issue && "text-destructive")} onClick={() => setAt(r.key)}>
+                  <FileText className={cn("size-4 shrink-0", issue ? "text-destructive" : "text-muted-foreground")} />
+                  <span className={cn("truncate", !r.name && "font-sans", !r.name && !issue && "text-muted-foreground")}>{r.name || tr("未命名")}</span>
+                </button>
+              )
+            })}
           </div>
         </ScrollBox>
         {onRefs && <div className="flex items-center gap-1 border-t p-2">
@@ -407,17 +494,56 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
             const files = [...(e.target.files ?? [])]
             e.target.value = ""
             if (!files.length) return
-            const read = await Promise.all(files.map(async (f, i) => ({ key: next() + i, name: `references/${f.name}`, text: await f.text() })))
-            onRefs([...refs, ...read]); setAt(read[0].key)
+            const incoming = await Promise.all(files.map(async (f) => ({ name: `references/${f.name}`, text: await f.text() })))
+            const existingPaths = new Set(refs.map((r) => normalizeSkillRefPath(r.name)).filter(Boolean))
+            const seenIncoming = new Set<string>()
+            const conflicts: string[] = []
+            for (const item of incoming) {
+              const p = normalizeSkillRefPath(item.name)
+              if ((existingPaths.has(p) || seenIncoming.has(p)) && !conflicts.includes(p)) {
+                conflicts.push(p)
+              }
+              seenIncoming.add(p)
+            }
+            if (conflicts.length > 0) {
+              setPendingUpload({ incoming, conflicts })
+              return
+            }
+            let seq = next()
+            const added = incoming.map((item) => ({ key: seq++, name: item.name, text: item.text }))
+            onRefs([...refs, ...added]); setAt(added[0].key)
           }} />
         </div>}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
-          {file && onRefs ? <Input key={file.key} value={file.name} onChange={(e) => set({ name: e.target.value })} placeholder="references/notes.md" aria-label={tr("文件名")} autoFocus={!file.name} className="h-8 max-w-sm min-w-0 font-mono text-xs md:text-xs" />
+          {file && onRefs ? <Input key={file.key} value={file.name} onChange={(e) => set({ name: e.target.value })} placeholder="references/notes.md" aria-label={tr("文件名")} aria-invalid={!!currentIssue || undefined} autoFocus={!file.name} className="h-8 max-w-sm min-w-0 font-mono text-xs md:text-xs" />
             : <span className="truncate font-mono text-xs text-muted-foreground">{file ? file.name : mainLabel}</span>}
           {file?.name.endsWith(".py") && <FactTag>{tr("沙箱脚本")}</FactTag>}
           <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums"><span className="max-sm:hidden">{tr("{0} 行", [text.split("\n").length])}</span></span>
+          <IconTip label={copiedFile ? tr("已复制") : tr("复制")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={tr("复制")}
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    await navigator.clipboard.writeText(text)
+                    setCopiedFile(true)
+                    toast.success(tr("已复制"))
+                    window.setTimeout(() => setCopiedFile(false), 1800)
+                  } catch {
+                    toast.error(tr("复制失败，请重试"))
+                  }
+                })()
+              }}
+            >
+              {copiedFile ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            </Button>
+          </IconTip>
           {markdown && (
             <ToggleGroup type="single" size="sm" spacing={0.5} value={reading ? "read" : "edit"} onValueChange={(v) => { if (v) setReading(v === "read") }} aria-label={tr("显示方式")} className="shrink-0 rounded-lg bg-muted p-0.5">
               {([{ value: "read", label: tr("预览"), icon: Eye }, { value: "edit", label: onMain ? tr("编辑") : tr("源文件"), icon: Code }] as const).map(({ value, label, icon: Icon }) => (
@@ -427,9 +553,14 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
           )}
           {file && onRefs && <IconTip label={tr("移除 {0}", [file.name || tr("这个文件")])}><Button variant="ghost" size="icon-sm" aria-label={tr("移除 {0}", [file.name || tr("这个文件")])} className="text-muted-foreground hover:text-destructive" onClick={() => { onRefs(refs.filter((r) => r.key !== file.key)); setAt(null) }}><Trash2 /></Button></IconTip>}
         </div>
+        {currentIssue && (
+          <p role="alert" className="border-y border-destructive/20 bg-destructive/5 px-4 py-1.5 text-xs text-destructive">
+            {refIssueMessage(currentIssue)}
+          </p>
+        )}
         {markdown && reading
-          ? <ScrollBox className="min-h-0 flex-1 max-md:flex-none max-md:h-(--mobile-fill)"><Markdown text={text.replace(/^---\n[\s\S]*?\n---\n?/, "")} className="px-4 pb-4" /></ScrollBox>
-          : <ScrollBox className="min-h-0 flex-1 max-md:flex-none max-md:h-(--mobile-fill)">
+          ? <ScrollBox className={cn("min-h-0 flex-1", !fit && "max-md:flex-none max-md:h-(--mobile-fill)")}><Markdown text={text.replace(/^---\n[\s\S]*?\n---\n?/, "")} className="px-4 pb-4" /></ScrollBox>
+          : <ScrollBox className={cn("min-h-0 flex-1", !fit && "max-md:flex-none max-md:h-(--mobile-fill)")}>
             <div className="relative min-h-full min-w-0">
               <div aria-hidden="true" className="grid grid-cols-[2.5rem_minmax(0,1fr)] font-mono text-xs leading-relaxed">
                 {text.split("\n").map((line, index) => {
@@ -451,15 +582,33 @@ export function FilesEditor({ main, onMain, mainLabel, refs, onRefs, open, start
           </ScrollBox>}
       </div>
     </div>
+    <AlertDialog open={!!pendingUpload} onOpenChange={(open) => { if (!open) setPendingUpload(null) }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tr("已有同名参考文件")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {tr("以下路径已存在：{0}。请选择改名保留两份，或替换现有文件内容。", [pendingUpload?.conflicts.join("、") ?? ""])}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
+          <Button variant="outline" onClick={() => resolveUpload("rename")}>{tr("改名保留两份")}</Button>
+          <AlertDialogAction onClick={() => resolveUpload("replace")}>{tr("替换现有文件")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   )
 }
 
 const NAME = /^[a-z0-9-]{1,64}$/
 const TEMPLATE_BODY = tr("# 我的技能\n\n## 何时使用\n用户提到……的时候。\n\n## 步骤\n1. \n2. \n")
 
-// 新建技能: the name and 做什么 become the SKILL.md frontmatter, then the instructions; personal
-// unless an administrator makes it a team skill.
-function LiveNewSkill() {
+const dialogInput = "h-8 w-full rounded-lg border-transparent bg-secondary px-2.5 text-sm font-normal text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0"
+
+// 新建技能, in a dialog over the list (/skills/new): the name and 功能说明 become the SKILL.md
+// frontmatter, then the instructions; personal unless an administrator makes it a team skill.
+export function NewSkillDialog() {
   const { me } = useSession()
   const admin = me.scopes["skills:write"] === "all"
   const [name, setName] = React.useState("")
@@ -467,64 +616,84 @@ function LiveNewSkill() {
   const [body, setBody] = React.useState(TEMPLATE_BODY)
   const [team, setTeam] = React.useState(false)
   const [refs, setRefs] = React.useState<Ref[]>([])
+  const [focusRef, setFocusRef] = React.useState<{ key: number; tick: number } | null>(null)
   const [tried, setTried] = React.useState(false)
   const guard = useDraftGuard(!!name || !!what || body !== TEMPLATE_BODY || team || refs.length > 0)
   const consent = useConsent()
   const n = name.trim()
-  const reason = !n ? tr("请输入技能名称") : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -。") : !what.trim() ? tr("请描述该技能的用途") : undefined
+  const refCheck = validateSkillRefs(refs)
+  const refReason = refValidationReason(refCheck)
+  const reason = !n ? tr("请输入技能名称") : !NAME.test(n) ? tr("名称只能用小写字母、数字和 -。") : !what.trim() ? tr("请描述该技能的用途") : refReason
+  const handleBlocked = () => {
+    setTried(true)
+    if (!refCheck.ok && refCheck.issues[0]) {
+      setFocusRef((prev) => ({ key: refCheck.issues[0].key, tick: (prev?.tick ?? 0) + 1 }))
+      if (refReason) toast.error(refReason)
+    }
+  }
   const create = () => {
-    if (reason) return
+    if (reason || consent.pending) return
+    if (!refCheck.ok) {
+      handleBlocked()
+      return
+    }
     // JSON's quoted string is a valid YAML double-quoted scalar: a ":" or "#" stays text.
     const content = `---\nname: ${n}\ndescription: ${JSON.stringify(what.trim().replace(/\s*\n+\s*/g, " "))}\n---\n${body}`
-    const files = Object.fromEntries(refs.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.text]))
     consent.guard(
-      (confirm) => api<SkillRow>("/api/skills", { method: "POST", body: { content, refs: files, team, confirm_code: confirm } }),
-      (row) => guard.commit(() => { toast.success(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`) }),
+      (confirm) => api<SkillRow>("/api/skills", { method: "POST", body: { content, refs: refCheck.files, team, confirm_code: confirm } }),
+      (row) => guard.commit(() => { toast.success(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`, { replace: true }) }),
     )
   }
   const nameInvalid = (tried || !!n) && !NAME.test(n)
+  const whatInvalid = tried && !what.trim()
+  const close = () => guard.discard(() => navigate("skills", { replace: true, search: location.search }))
   return (
-    <div className="flex flex-col gap-6">
-      <TopBar slot="actions"><EditActions saveLabel={tr("创建")} onCancel={() => guard.discard(() => navigate("skills"))} onSave={create} onBlocked={() => setTried(true)} reason={reason} /></TopBar>
-      <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
-        <Facts>
-          {admin ? (
-            <Field>
-              <FieldLabel>{tr("可见范围")}</FieldLabel>
-              <MenuSelect
-                value={team ? "team" : "mine"}
-                onValueChange={(v) => setTeam(v === "team")}
-                label={tr("可见范围")}
-                className="w-full"
-                options={[
-                  { value: "mine", label: tr("个人技能") },
-                  { value: "team", label: tr("团队技能") },
-                ]}
-              />
-              <FieldDescription className="text-xs">
-                {team ? tr("工作区所有成员均可使用。") : tr("仅你自己可使用。")}
-              </FieldDescription>
-            </Field>
-          ) : (
-            <Prop label={tr("可见范围")}>{tr("个人技能")}</Prop>
+    <Dialog open onOpenChange={(open) => { if (!open) close() }}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[min(88vh,760px)] w-[calc(100%-2rem)] max-w-5xl! flex-col gap-0 overflow-hidden rounded-2xl p-0 max-sm:h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none"
+      >
+        <div className="flex shrink-0 items-center justify-between px-6 pt-5 pb-3 max-sm:px-4">
+          <DialogTitle className="text-base font-semibold">{tr("新建技能")}</DialogTitle>
+          <DialogDescription className="sr-only">{tr("创建技能，定义 Stevin 处理特定任务的标准流程与规范。")}</DialogDescription>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon-sm" className={cn(SETTING_ICON_BUTTON, "-mr-1.5")} aria-label={tr("关闭")}><X /></Button>
+          </DialogClose>
+        </div>
+        <div className="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-4 px-6 pb-4 max-sm:grid-cols-1 max-sm:px-4">
+          <Field className="min-w-0 gap-1.5" data-invalid={nameInvalid || undefined}>
+            <FieldLabel htmlFor="k-name">{tr("技能名称")}</FieldLabel>
+            <Input id="k-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="deal-desk-helper" spellCheck={false} autoComplete="off" aria-invalid={nameInvalid || undefined} aria-describedby={nameInvalid ? "k-name-error" : undefined} className={dialogInput} />
+            {nameInvalid && <FieldError id="k-name-error" className="text-xs">{n ? tr("名称只能用小写字母、数字和 -。") : tr("请输入技能名称")}</FieldError>}
+          </Field>
+          <Field className="min-w-0 gap-1.5" data-invalid={whatInvalid || undefined}>
+            <FieldLabel htmlFor="k-what">{tr("功能说明")}</FieldLabel>
+            <Textarea id="k-what" rows={1} value={what} onChange={(e) => setWhat(e.target.value)} placeholder={tr("这个技能能帮你做什么")} aria-invalid={whatInvalid || undefined} aria-describedby={whatInvalid ? "k-what-error" : undefined} className={cn(dialogInput, "max-h-24 min-h-8 resize-none py-[5px] leading-5 md:text-sm")} />
+            {whatInvalid && <FieldError id="k-what-error" className="text-xs">{tr("请描述该技能的用途")}</FieldError>}
+          </Field>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col px-6 max-sm:px-4">
+          <FilesEditor fit main={body} onMain={setBody} mainLabel={`${n || "deal-desk-helper"}/SKILL.md`} refs={refs} onRefs={setRefs} focusRef={focusRef} />
+        </div>
+        <div className="flex shrink-0 items-center gap-2 px-6 pt-4 pb-5 max-sm:flex-wrap max-sm:px-4">
+          {admin && (
+            <MenuSelect
+              value={team ? "team" : "mine"}
+              onValueChange={(v) => setTeam(v === "team")}
+              label={tr("可见范围")}
+              className={cn(dialogInput, "w-36 hover:bg-secondary/80")}
+              options={[
+                { value: "mine", label: tr("个人技能") },
+                { value: "team", label: tr("团队技能") },
+              ]}
+            />
           )}
-        </Facts>
-      }>
-        <DetailHead
-          title={n || tr("新建技能")}
-          editTitle={{ value: name, onChange: setName, label: tr("技能名称"), showLabel: true, placeholder: "my-skill", invalid: nameInvalid, field: true }}
-          meta={<span>{tr("小写字母、数字和 -")}</span>}
-        />
-        <Field className="min-w-0" data-invalid={tried && !what.trim() || undefined}>
-          <FieldLabel htmlFor="k-what">{tr("功能说明")}</FieldLabel>
-          <Textarea id="k-what" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} aria-invalid={tried && !what.trim() || undefined} placeholder={tr("例如：用户要整理会议录音或逐字稿时，提取决定和待办。")} className="max-h-96 min-h-24" />
-          {tried && !what.trim() ? <FieldError>{tr("请描述该技能的用途")}</FieldError> : <FieldDescription>{tr("描述技能的适用场景，Stevin 会据此判断何时使用。")}</FieldDescription>}
-        </Field>
-        <Section title={tr("文件")}>
-          <FilesEditor main={body} onMain={setBody} mainLabel={tr("完整说明")} refs={refs} onRefs={setRefs} bleed={false} />
-        </Section>
-      </DetailGrid>
-      {consent.dialog}
-    </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <EditActions saveLabel={tr("创建")} disabled={consent.pending} onCancel={close} onSave={create} onBlocked={handleBlocked} reason={reason} />
+          </div>
+        </div>
+        {consent.dialog}
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -1,37 +1,40 @@
 // The MCP page on core's data. The list is what is installed (GET /api/resources, names and
 // summaries from the directory) and what can be (GET /api/resources/catalog); a server's own
 // page reads GET /api/resources/{id} and drives install, connect (OAuth link or typed key),
-// test, the tool review (an EXACT approved set, PUT .../tools), enable/disable and uninstall.
+// refresh, tool settings, enable/disable and uninstall.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, ArrowUpRight, ChevronDown, Eye, Info, Plug, PlugZap, Power, RefreshCw, Server, Trash2 } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Ban, ChevronDown, ChevronRight, CircleCheck, CirclePause, CirclePlay, Ellipsis, Eye, Plug, RefreshCw, Server, Trash2, X } from "lucide-react"
 import { toast } from "@/lib/toast"
 
-import { CustomizeAdd } from "@/components/customize-add"
-import { CustomizeNav, scrollToAvailable, useCustomizeCounts } from "@/components/customize"
-import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, FactTag, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
-import { McpListEmpty } from "@/components/mcp-list-empty"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane } from "@/components/detail"
+import { HelpTip } from "@/components/help-tip"
 import { MenuSelect } from "@/components/menu-select"
-import { byName, IconTip, InlineEmpty, ItemCard, ItemGrid, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { SETTING_ICON_BUTTON, SETTING_MENU } from "@/components/settings"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { IconTip } from "@/components/list-toolbar"
+import { InlineEmpty } from "@/components/list-states"
+import { ItemCard, flagged, ItemRow, RowMenu } from "@/components/page-table"
+import { LogoImg, LogoTile } from "@/components/logo-tile"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
-import { ACCESS, mcpNameFromUrl, mcpNote, mcpState, SOURCE_LABEL, type CatalogEntry, type CatalogPage, type McpDetail, type McpSession } from "@/lib/mcps"
+import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, mcpExpired, mcpNameFromUrl, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type ConfirmationMode, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
+import type { PluginEntry, PluginSource } from "@/lib/plugin-entries"
 import { useSession, warm } from "@/session"
-import { LoadError, SectionedListSkeleton } from "@/components/page-table"
+import { LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
@@ -42,65 +45,61 @@ function Logo({ src, title, size }: { src?: string; title: string; size?: "defau
 }
 
 export function LiveMcpsPage({ sub }: { sub?: string }) {
-  if (sub) return <LiveMcp key={sub} id={sub} />
-  return <LiveMcpList />
+  return sub ? <LiveMcp key={sub} id={sub} /> : null
 }
 
-function LiveMcpList() {
+// `keyword` is what the page's search holds: core searches the directory, past what it lists.
+export function useMcpEntries(enabled: boolean, keyword: string): PluginSource & { searching: boolean; catalogFailed: boolean; retryCatalog: () => void } {
   const { can } = useSession()
   const write = can("resources:write")
   const queries = useQueryClient()
-  const [expanded, setExpanded] = React.useState({ installed: false, available: false })
-  const [custom, setCustom] = React.useState(false)
   const [q, setQ] = React.useState("")
-  const installed = useQuery(mcpsInstalledQuery)
+  const installed = useQuery({ ...mcpsInstalledQuery, enabled })
   // The directory searches server-side; installed rows take their summary and logo from it.
-  const catalog = useQuery(mcpsCatalogQuery("curated"))
+  const catalog = useQuery({ ...mcpsCatalogQuery("curated"), enabled })
   const search = useQuery({
     queryKey: ["mcps", "catalog", "curated", q],
     queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`),
-    enabled: !!q,
+    enabled: enabled && !!q,
   })
   // Custom registrations nobody holds installed (an undone install): offered beside the
   // directory, where they can be installed again or forgotten for good.
-  const registered = useQuery(mcpsCatalogQuery("custom"))
-  const counts = useCustomizeCounts()
+  const registered = useQuery({ ...mcpsCatalogQuery("custom"), enabled })
   const known = new Map([...(catalog.data?.entries ?? []), ...(registered.data?.entries ?? [])].map((e) => [e.resource_id, e]))
-  type Row = { id: string; title: string; summary: string; source: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
-  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true }))
+  type Row = { id: string; title: string; summary: string; source: string; managedBy?: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean; expired?: boolean }
+  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, managedBy: r.managed_by, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true, expired: mcpExpired(r) }))
   const ids = new Set(mine.map((r) => r.id))
   const available = (entries: Iterable<CatalogEntry>): Row[] => [...entries]
     .filter((e) => !ids.has(e.resource_id) && e.status === "not_installed")
     .map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, homepage: e.homepage, status: e.status, connected: false, installed: false }))
-  const offered = available(known.values())
-  const matches = q ? available([...(search.data?.entries ?? []), ...(registered.data?.entries ?? [])]) : offered
-  const rows = [...mine, ...matches]
-  const tools = useListTools<Row>(rows, (r) => `${r.title} ${r.summary}`, byName((r: Row) => r.title))
-  const installedRows = tools.rows.filter((r) => r.installed)
-  const availableRows = tools.rows.filter((r) => !r.installed)
-  const keyword = tools.q.trim()
+  // What the search finds joins what is listed: the page's own filter also knows a row by its kind.
+  const matches = available(new Map([...known, ...(q ? search.data?.entries ?? [] : []).map((e) => [e.resource_id, e] as const)]).values())
   React.useEffect(() => {
     const timer = setTimeout(() => setQ(keyword), 250)
     return () => clearTimeout(timer)
   }, [keyword])
-  useListed("mcps", tools.rows.map((r) => urlOf(`mcps/${r.id}`)))
   const currentCatalog = keyword ? search : catalog
-  const catalogLoading = catalog.isPending || registered.isPending
-  const searchLoading = keyword !== q || (!!keyword && search.isPending)
+  const catalogLoading = enabled && (catalog.isPending || registered.isPending)
+  const searching = enabled && (keyword !== q || (!!keyword && search.isPending))
   const catalogFailed = !!(currentCatalog.error || registered.error ||
     currentCatalog.data?.errors.length || registered.data?.errors.length)
   const retryCatalog = () => {
     void currentCatalog.refetch()
     void registered.refetch()
   }
-  const showCatalogError = !availableRows.length && catalogFailed && !tools.searching
   const install = useMutation({
     mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
-    onSuccess: (_, r) => { toast.success(tr("已安装 {0}", [r.title]), { description: tr("连接账号并审核工具后才会开放。") }); openDetail("mcps", r.id) },
+    onSuccess: (_, r) => { toast.success(tr("已安装 {0}", [r.title]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }); openDetail("mcps", r.id) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
   const [removing, setRemoving] = React.useState<Row | null>(null)
+  const toggle = useMutation({
+    mutationFn: ({ r, verb }: { r: Row; verb: "enable" | "disable" }) => api(`${path(r.id)}/${verb}`, { method: "POST" }),
+    onSuccess: (_, { r, verb }) => toast.success(verb === "enable" ? tr("已启用 {0}", [r.title]) : tr("已停用 {0}", [r.title])),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
+  })
   const uninstall = useUninstall()
   const [forgetting, setForgetting] = React.useState<Row | null>(null)
   const forget = useMutation({
@@ -110,63 +109,49 @@ function LiveMcpList() {
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
 
-  if (installed.error && !installed.data) return (
-    <LoadError title={tr("MCP 加载失败")} error={installed.error} retry={() => void installed.refetch()} />
+  const row = (r: Row) => {
+    const s = mcpState(r.status, r.connected, r.expired)
+    const issue = s.tone === "bad" && r.detail
+    const source = SOURCE_LABEL[r.source] ?? r.source
+    const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
+    const from = r.managedBy ? managedMcpLabel(r.managedBy) : r.source === "custom" && host ? `${source} · ${host}` : source
+    const meta = `MCP · ${from}`
+    return { attention: s.tone === "warn" || s.tone === "bad", node: <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} {...flagged(s, meta, issue)}
+      action={(s.tone === "warn" || s.tone === "bad") && write && !r.managedBy ? { label: r.status === "pending_auth" ? tr("连接") : s.tone === "bad" ? tr("查看") : tr("重新连接"), onClick: () => openDetail("mcps", r.id) } : undefined}
+      onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
+      menu={<RowMenu items={write && !r.managedBy ? [
+        r.status === "disabled"
+          ? { label: tr("启用"), icon: CirclePlay, onSelect: () => toggle.mutate({ r, verb: "enable" }) }
+          : { label: tr("停用"), icon: CirclePause, onSelect: () => toggle.mutate({ r, verb: "disable" }) },
+        { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) },
+      ] : [{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) }]} />} /> }
+  }
+  const card = (r: Row) => (
+    <ItemCard key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} desc={r.summary}
+      meta={`MCP · ${SOURCE_LABEL[r.source] ?? r.source}`} onOpen={() => openDetail("mcps", r.id)}
+      action={write ? { label: tr("安装 {0}", [r.title]), pending: install.isPending, onClick: () => install.mutate(r) } : undefined}
+      menu={write && r.source === "custom" ? <RowMenu items={[
+        { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
+        "separator" as const,
+        { label: tr("删除注册"), icon: Trash2, destructive: true, onSelect: () => setForgetting(r) },
+      ]} /> : undefined} />
   )
-  return (
-    <div className="flex flex-col gap-4">
-      <ListToolbar loading={!installed.data || catalogLoading} primary={<CustomizeNav current="mcps" counts={counts.counts} loading={counts.loading} />}>
-        {(!installed.data || catalogLoading || installedRows.length > 0 || availableRows.length > 0 || tools.searching) && (
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
-          </ListIcons>
-        )}
-        <CustomizeAdd canAddMcp={write} canAddSkill={can("skills:write")} onAddMcp={() => setCustom(true)} />
-      </ListToolbar>
-      {catalogFailed && !showCatalogError && (
-        <p className="text-xs text-muted-foreground">{tr("部分 MCP 目录暂时无法加载。")}</p>
-      )}
-      {!installed.data || (!mine.length && catalogLoading) || searchLoading ? <SectionedListSkeleton rows={3} />
-        : showCatalogError && !installedRows.length ? (
-        <PageEmpty title={tr("MCP 目录加载失败")} description={tr("请重试加载可接入的 MCP。")}>
-          <Button variant="secondary" onClick={retryCatalog}><RefreshCw data-icon="inline-start" />{tr("重试")}</Button>
-        </PageEmpty>
-      ) : !installedRows.length && !availableRows.length && !tools.searching ? (
-        <McpListEmpty discover={offered.length > 0} onDiscover={offered.length ? () => scrollToAvailable() : undefined} onAdd={write ? () => setCustom(true) : undefined} />
-      ) : !installedRows.length && !availableRows.length ? <NoMatch>{tr("没有与「{0}」匹配的 MCP", [tools.q.trim()])}</NoMatch> : (
-        <div className="flex flex-col gap-6">
-          {installedRows.length > 0 && <ListSection title={tr("已接入")} count={installedRows.length} action={installedRows.length > 8 && !tools.searching
-            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, installed: !v.installed }))}>{expanded.installed ? tr("收起") : tr("显示全部 {0} 个", [installedRows.length])}</Button> : undefined}>
-            {installedRows.slice(0, tools.searching || expanded.installed ? installedRows.length : 8).map((r) => {
-              const s = mcpState(r.status, r.connected)
-              const issue = (s.tone === "bad" || s.tone === "warn") && (r.detail || s.label)
-              const source = SOURCE_LABEL[r.source] ?? r.source
-              const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
-              const meta = r.source === "custom" && host ? `${source} · ${host}` : source
-              return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} {...stated(s, meta, issue)}
-                onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
-                menu={<RowMenu items={[
-                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
-                  ...(write ? ["separator" as const, { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : []),
-                ]} />} />
-            })}
-          </ListSection>}
-          {availableRows.length > 0 && <ListSection id="available" title={tr("可接入")} count={availableRows.length} action={availableRows.length > 8 && !tools.searching
-            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [availableRows.length])}</Button> : undefined}>
-            <ItemGrid>{availableRows.slice(0, tools.searching || expanded.available ? availableRows.length : 8).map((r) => (
-              <ItemCard key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} desc={r.summary}
-                meta={SOURCE_LABEL[r.source] ?? r.source} onOpen={() => openDetail("mcps", r.id)}
-                action={write ? { label: tr("安装 {0}", [r.title]), pending: install.isPending, onClick: () => install.mutate(r) } : undefined}
-                menu={write && r.source === "custom" ? <RowMenu items={[
-                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
-                  "separator" as const,
-                  { label: tr("删除注册"), icon: Trash2, destructive: true, onSelect: () => setForgetting(r) },
-                ]} /> : undefined} />
-            ))}</ItemGrid>
-          </ListSection>}
-        </div>
-      )}
+  const entry = (r: Row) => ({ key: `mcps:${r.id}`, base: "mcps" as const, title: r.title, text: `${r.title} ${r.summary} MCP`, url: urlOf(`mcps/${r.id}`) })
+  return {
+    entries: !enabled ? [] : [
+      ...mine.map((r): PluginEntry => {
+        const { attention, node } = row(r)
+        return { ...entry(r), group: "team", attention, managedBy: r.managedBy, render: () => node }
+      }),
+      ...matches.map((r): PluginEntry => ({ ...entry(r), group: "available", render: () => card(r) })),
+    ],
+    ready: !enabled || (!!installed.data && !catalogLoading),
+    error: installed.data ? null : installed.error,
+    retry: () => void installed.refetch(),
+    searching,
+    catalogFailed,
+    retryCatalog,
+    dialogs: <>
       <UninstallDialog title={removing?.title} open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} onConfirm={() => { uninstall.mutate(removing!.id); setRemoving(null) }} />
       <AlertDialog open={!!forgetting} onOpenChange={(o) => !o && setForgetting(null)}>
         <AlertDialogContent>
@@ -180,9 +165,8 @@ function LiveMcpList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <LiveCustomMcpDialog open={custom} onOpenChange={setCustom} />
-    </div>
-  )
+    </>,
+  }
 }
 
 function useUninstall() {
@@ -213,84 +197,190 @@ function UninstallDialog({ title, open, onOpenChange, onConfirm }: { title?: str
 }
 
 // 添加自定义 MCP: registered and installed in one act (POST /api/resources/custom).
-const IDENT = /^[a-z0-9-]{1,24}$/
-export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = true, onBrowseAvailable }: { open: boolean; onOpenChange: (v: boolean) => void; navigateOnSuccess?: boolean; onBrowseAvailable?: () => void }) {
+export function LiveCustomMcpDialog({ open, onOpenChange, onBrowseAvailable }: { open: boolean; onOpenChange: (v: boolean) => void; onBrowseAvailable: () => void }) {
   const queries = useQueryClient()
   const [id, setId] = React.useState("")
   const [manualName, setManualName] = React.useState(false)
   const [desc, setDesc] = React.useState("")
   const [url, setUrl] = React.useState("")
   const [auth, setAuth] = React.useState("auto")
-  const i = (manualName ? id : mcpNameFromUrl(url)).trim(), u = url.trim()
-  const idBad = !!i && !IDENT.test(i)
-  const urlBad = !!u && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(u)
+  const nameInput = manualName ? id : mcpNameFromUrl(url)
+  const i = normalizeMcpName(nameInput), u = url.trim()
+  const idBad = !!i && !VALID_MCP_NAME.test(i)
+  const urlBad = !!u && !/^https:\/\//i.test(u)
   const ready = !!i && !idBad && !!u && !urlBad
+  const [managedConflict, setManagedConflict] = React.useState<ReturnType<typeof managedMcpUrlConflict>>(null)
   // Closing with something written asks first, as leaving an automation's editor does.
   const guard = useNavigationGuard()
-  const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto") } onOpenChange(v) }
-  const close = (toAvailable = false) => {
+  const reset = (v: boolean) => { if (!v) { guard.clearDirty(); setId(""); setManualName(false); setDesc(""); setUrl(""); setAuth("auto"); setManagedConflict(null) } onOpenChange(v) }
+  const close = (afterClose?: () => void) => {
     guard.setDirty(!!(i || u || desc.trim() || auth !== "auto"))
-    guard.request(() => { reset(false); if (toAvailable) (onBrowseAvailable ?? scrollToAvailable)() })
+    guard.request(() => { reset(false); afterClose?.() })
   }
   const register = useMutation({
-    mutationFn: () => api<{ resource_id: string }>("/api/resources/custom", { method: "POST", body: { name: i, url: u, summary: desc.trim(), auth } }),
-    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("连接账号并审核工具后才会开放。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
-    onError: (e) => toast.error(errorText(e)),
+    mutationFn: (allowManagedUrl: boolean) => api<{ resource_id: string }>("/api/resources/custom", {
+      method: "POST",
+      body: { name: i, url: u, summary: desc.trim(), auth, ...(allowManagedUrl && { allow_managed_url: true }) },
+    }),
+    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }); navigate(`mcps/${r.resource_id}`) },
+    onError: (e) => {
+      const conflict = e instanceof ApiError ? managedMcpUrlConflict(e.status, e.detail) : null
+      if (conflict) setManagedConflict(conflict)
+      else toast.error(errorText(e))
+    },
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
+  const fieldInput = "h-8 w-full rounded-lg border-transparent bg-secondary px-2.5 text-sm font-normal text-foreground focus-visible:border-info-border focus-visible:bg-background focus-visible:ring-0"
   return (
     <Dialog open={open} onOpenChange={(v) => v ? reset(v) : close()}>
-      <DialogContent className="gap-5 sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{tr("添加自定义 MCP")}</DialogTitle>
-            <DialogDescription>
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[min(85vh,680px)] w-[calc(100%-2rem)] max-w-xl! flex-col gap-0 overflow-hidden rounded-2xl p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none"
+      >
+        <div className="flex shrink-0 items-center justify-between px-6 pt-5 pb-1.5">
+          <DialogTitle className="text-base font-semibold">{tr("添加自定义 MCP")}</DialogTitle>
+          <DialogDescription className="sr-only">{tr("输入远程 MCP 服务器的网址进行连接。")}</DialogDescription>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon-sm" className={cn(SETTING_ICON_BUTTON, "-mr-1.5")} aria-label={tr("关闭")}>
+              <X />
+            </Button>
+          </DialogClose>
+        </div>
+        <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-scrollbar]]:my-1">
+          <form
+            id="add-custom-mcp"
+            noValidate
+            className="flex flex-col gap-4 px-6 pt-1 pb-2 max-sm:px-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (ready && !register.isPending) register.mutate(!!managedConflict)
+            }}
+          >
+            <p className="text-[13px] leading-5 text-muted-foreground">
               {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
-            <button type="button" className={cn(ICON_LINK, "mx-1 rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => close(true)}>{tr("可接入")}<ArrowRight /></button>
-            {tr("里安装。")}
-          </DialogDescription>
-        </DialogHeader>
-        <FieldGroup className="gap-5 [&_[data-slot=field-description]]:text-xs">
-          <Field data-invalid={urlBad || undefined}>
-            <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
-            <Input id="m-url" autoFocus type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" spellCheck={false} aria-invalid={urlBad || undefined} aria-describedby={urlBad ? "m-url-error" : undefined} className="font-mono" />
-            {urlBad ? <FieldError id="m-url-error" className="text-xs">{tr("要以 https:// 开头的完整地址。")}</FieldError> : <FieldDescription>{tr("HTTPS 地址，例如 https://mcp.example.com/mcp。")}</FieldDescription>}
-          </Field>
-          <Field data-invalid={idBad || undefined}>
-            <FieldLabel htmlFor="m-id">{tr("名称")}</FieldLabel>
-            <Input id="m-id" value={i} onChange={(e) => { const value = e.target.value; setId(value); setManualName(!!value) }} placeholder="linear" maxLength={24} spellCheck={false} aria-invalid={idBad || undefined} aria-describedby={idBad ? "m-id-error" : undefined} className="font-mono" />
-            <div className="flex items-baseline justify-between gap-3">
-              {idBad ? <FieldError id="m-id-error" className="text-xs">{tr("只能用小写字母、数字和 -。")}</FieldError> : <FieldDescription>{tr("按地址自动填好，可以改。显示在 MCP 列表里，也是每个工具名的前缀；小写字母、数字和 -。")}</FieldDescription>}
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{i.length}/24</span>
+              <button
+                type="button"
+                className="mx-0.5 cursor-pointer rounded-sm text-[13px] text-foreground underline decoration-muted-foreground/50 underline-offset-3 transition-colors hover:decoration-foreground outline-none focus-visible:outline-1 focus-visible:outline-info-border"
+                onClick={() => close(onBrowseAvailable)}
+              >{tr("可接入")}</button>
+              {tr("里安装。")}
+            </p>
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 max-sm:grid-cols-1">
+                <FieldLabel htmlFor="m-url">{tr("服务器地址")}</FieldLabel>
+                <Input
+                  id="m-url"
+                  autoFocus
+                  type="url"
+                  value={url}
+                  onChange={(e) => { setUrl(e.target.value); setManagedConflict(null) }}
+                  disabled={register.isPending}
+                  placeholder="https://mcp.example.com/mcp"
+                  spellCheck={false}
+                  aria-invalid={urlBad || !!managedConflict || undefined}
+                  aria-describedby={urlBad || managedConflict ? "m-url-error" : undefined}
+                  className={fieldInput}
+                />
+                {urlBad && <FieldError id="m-url-error" className="col-start-2 text-xs max-sm:col-start-1">{tr("要以 https:// 开头的完整地址。")}</FieldError>}
+              </div>
+              {managedConflict && (
+                <div id="m-url-error">
+                  <InfoPanel
+                    tone="warn"
+                    title={managedConflict.message}
+                    body={tr("如需独立凭据，可点击下方「单独添加」。")}
+                    actions={
+                      <Button size="sm" variant="outline" asChild>
+                        <a href={urlOf(managedConflict.route)} onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                          e.preventDefault()
+                          close(() => navigate(managedConflict.route))
+                        }}>{tr("前往插件页")}<ArrowRight data-icon="inline-end" /></a>
+                      </Button>
+                    }
+                  />
+                </div>
+              )}
+              <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 max-sm:grid-cols-1">
+                <div className="flex items-center gap-1">
+                  <FieldLabel htmlFor="m-id">{tr("名称")}</FieldLabel>
+                  <HelpTip label={tr("名称")} size="icon-xs" side="top" align="start" className="size-5 text-muted-foreground" contentClassName="w-max max-w-72 px-3 py-2 text-left text-xs leading-5 whitespace-normal">
+                    {tr("按地址自动填好，可以改。显示在 MCP 列表里，也是每个工具名的前缀；小写字母、数字和 -。")}
+                  </HelpTip>
+                </div>
+                <InputGroup className="h-8 w-full rounded-lg border-transparent bg-secondary shadow-none has-[[data-slot=input-group-control]:focus-visible]:border-info-border has-[[data-slot=input-group-control]:focus-visible]:bg-background has-[[data-slot=input-group-control]:focus-visible]:ring-0">
+                  <InputGroupInput
+                    id="m-id"
+                    value={nameInput}
+                    onChange={(e) => { const value = e.target.value; setId(value); setManualName(!!value) }}
+                    placeholder={tr("例如 my-mcp")}
+                    spellCheck={false}
+                    aria-invalid={idBad || undefined}
+                    aria-describedby={idBad ? "m-id-error" : undefined}
+                    className="px-2.5 text-sm font-normal"
+                  />
+                  <InputGroupAddon align="inline-end" className="pr-2.5 text-xs text-muted-foreground tabular-nums">
+                    {i.length}/24
+                  </InputGroupAddon>
+                </InputGroup>
+                {idBad && <FieldError id="m-id-error" className="col-start-2 text-xs max-sm:col-start-1">{tr("名称需为 1–24 个字母、数字或连字符，并以字母或数字开头。")}</FieldError>}
+              </div>
+              <Collapsible className="flex flex-col gap-3 pt-0.5">
+                <CollapsibleTrigger className="group/adv flex w-fit items-center gap-1.5 rounded-md py-0.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-info-border">
+                  <span>{tr("高级选项")}</span>
+                  <ChevronDown className="size-3.5 transition-transform group-data-[state=closed]/adv:-rotate-90" />
+                </CollapsibleTrigger>
+                <CollapsibleContent className="flex flex-col gap-3">
+                  <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 max-sm:grid-cols-1">
+                    <div className="flex items-center gap-1">
+                      <FieldLabel htmlFor="m-desc">{tr("描述")}</FieldLabel>
+                      <HelpTip label={tr("描述")} size="icon-xs" side="top" align="start" className="size-5 text-muted-foreground" contentClassName="w-max max-w-72 px-3 py-2 text-left text-xs leading-5 whitespace-normal">
+                        {tr("同一个服务装了不止一个时，Stevin 靠它区分。")}
+                      </HelpTip>
+                    </div>
+                    <Input
+                      id="m-desc"
+                      value={desc}
+                      onChange={(e) => setDesc(e.target.value)}
+                      placeholder={tr("公司 GitHub，acme 组织下的仓库")}
+                      className={fieldInput}
+                    />
+                  </div>
+                  <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 max-sm:grid-cols-1">
+                    <div className="flex items-center gap-1">
+                      <FieldLabel>{tr("认证方式")}</FieldLabel>
+                      <HelpTip label={tr("认证方式")} size="icon-xs" side="top" align="start" className="size-5 text-muted-foreground" contentClassName="w-max max-w-72 px-3 py-2 text-left text-xs leading-5 whitespace-normal">
+                        {tr("额外的请求头在连接时再填。")}
+                      </HelpTip>
+                    </div>
+                    <MenuSelect
+                      value={auth}
+                      onValueChange={setAuth}
+                      label={tr("认证方式")}
+                      className="h-8 w-full rounded-lg border-transparent bg-secondary px-2.5 text-sm font-normal text-foreground hover:bg-secondary/80 dark:bg-secondary"
+                      contentClassName={SETTING_MENU}
+                      options={[
+                        { value: "auto", label: tr("自动（第一次连接时由服务器决定）") },
+                        { value: "none", label: tr("不需要") },
+                        { value: "bearer", label: "Bearer token" },
+                        { value: "oauth", label: "OAuth" },
+                      ]}
+                    />
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
             </div>
-          </Field>
-          <Collapsible>
-            <div className="flex items-center justify-between gap-3">
-              <CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="gap-2"><ChevronDown />{tr("高级选项")}</Button></CollapsibleTrigger>
-              <span className="text-xs text-muted-foreground">{tr("描述、认证方式")}</span>
-            </div>
-            <CollapsibleContent className="pt-3">
-              <FieldGroup className="gap-4 [&_[data-slot=field-description]]:text-xs">
-                <Field>
-                  <FieldLabel htmlFor="m-desc">{tr("描述")}<span className="font-normal text-muted-foreground">{tr("（选填）")}</span></FieldLabel>
-                  <Input id="m-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("公司 GitHub，acme 组织下的仓库")} />
-                  <FieldDescription>{tr("同一个服务装了不止一个时，Stevin 靠它区分。")}</FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel>{tr("认证方式")}</FieldLabel>
-                  <MenuSelect value={auth} onValueChange={setAuth} label={tr("认证方式")} className="w-full" options={[
-                    { value: "auto", label: tr("自动（第一次连接时由服务器决定）") }, { value: "none", label: tr("不需要") }, { value: "bearer", label: "Bearer token" }, { value: "oauth", label: "OAuth" },
-                  ]} />
-                  <FieldDescription>{tr("额外的请求头在连接时再填。")}</FieldDescription>
-                </Field>
-              </FieldGroup>
-            </CollapsibleContent>
-          </Collapsible>
-        </FieldGroup>
-        <Alert><Info /><AlertDescription>{tr("请仅接入受信任的第三方服务器。Stevin 无法控制其提供的工具范围，也无法保证这些工具不会变更。")}</AlertDescription></Alert>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => close()}>{tr("取消")}</Button>
-          <Button disabled={!ready || register.isPending} onClick={() => register.mutate()}>{tr("注册并安装")}</Button>
-        </DialogFooter>
+            <p className="text-xs leading-5 text-muted-foreground">
+              {tr("请仅接入受信任的第三方服务器。Stevin 无法控制其提供的工具范围，也无法保证这些工具不会变更。")}
+            </p>
+          </form>
+        </ScrollArea>
+        <div className="flex shrink-0 items-center justify-end gap-2 px-6 pt-3 pb-5">
+          <Button type="button" variant="secondary" onClick={() => close()}>{tr("取消")}</Button>
+          <Button type="submit" form="add-custom-mcp" disabled={!ready || register.isPending}>
+            {managedConflict ? tr("单独添加") : tr("注册并安装")}
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   )
@@ -305,11 +395,16 @@ function LiveMcp({ id }: { id: string }) {
   const refresh = () => queries.invalidateQueries({ queryKey: ["mcps"] })
   const act = useMutation({
     mutationFn: ({ verb, method = "POST", body }: { verb: string; method?: "POST" | "DELETE"; body?: unknown; done?: string }) => api<{ status?: string; detail?: string }>(verb ? `${path(id)}/${verb}` : "/api/resources", { method, body }),
-    onSuccess: (r, { done, verb }) => {
+    onSuccess: (r, { done }) => {
       if (r?.status === "failed" || r?.status === "invalid") toast.error(r.detail || tr("连接失败"))
-      else if (done && verb === "test") toast(done, { description: r?.detail || undefined })
       else if (done) toast.success(done, { description: r?.detail || undefined })
     },
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: refresh,
+  })
+  const retry = useMutation({
+    mutationFn: () => api<{ detail: string; changes: unknown }>(`${path(id)}/test`, { method: "POST" }),
+    onSuccess: ({ detail, changes }) => { if (changes) toast.success(tr("已连接")); else toast.error(detail || tr("连接失败")) },
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
   })
@@ -354,24 +449,105 @@ function LiveMcp({ id }: { id: string }) {
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该 MCP") : tr("MCP 加载失败")} error={detail.error} />
   )
   if (!m) return <DetailSkeleton />
-  const s = mcpState(m.status, m.connected)
+  const expired = mcpExpired(m)
+  const s = mcpState(m.status, m.connected, expired)
+  const plugin = managedMcpPlugin(m.managed_by)
+  const groups = m.tool_groups.length ? m.tool_groups : m.tools.length ? [{ access: "data:read", tools: m.tools }] : []
+  const listSeparator = lang === "zh" ? "、" : ", "
+  if (m.managed_by && plugin) {
+    const managedTone = s.tone === "bad" ? "bad" : s.tone === "warn" ? "warn" : "info"
+    const managedRows: React.ReactNode[] = groups.map((group, index) => {
+      const key = `${group.access}-${index}`
+      const expanded = expandedToolGroups[key] ?? false
+      return (
+        <PanelRow key={`managed-tools-${key}`} className={cn(CONNECTION_ROW, "items-start")}>
+          <span className="text-muted-foreground">{tr("{0}工具", [ACCESS[group.access]?.label ?? group.access])}</span>
+          <div className="min-w-0">
+            <MeasuredClamp clampClassName="line-clamp-3" expanded={expanded} after={(truncated) => expanded
+              ? <button type="button" className={cn("mt-1 rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setExpandedToolGroups((current) => ({ ...current, [key]: false }))}>{tr("收起")}</button>
+              : truncated && <button type="button" className={cn("mt-1 rounded-sm text-left text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={() => setExpandedToolGroups((current) => ({ ...current, [key]: true }))}>{tr("显示全部 {0} 个", [group.tools.length])}</button>}>
+              {group.tools.map((tool) => tool.label).join(listSeparator)}
+            </MeasuredClamp>
+          </div>
+        </PanelRow>
+      )
+    })
+    managedRows.push(
+      <PanelRow key="managed-auth" className={cn(CONNECTION_ROW, "items-start")}>
+        <span className="text-muted-foreground">{tr("授权方式")}</span>
+        <span className="min-w-0">{tr("工作区应用安装")}</span>
+      </PanelRow>,
+    )
+    return (
+      <div className="flex flex-col gap-8">
+        <DetailHead
+          media={<LogoImg src={m.logo} size="lg" fallback={<Server />} />}
+          title={m.title}
+          meta={<><span>{SOURCE_LABEL[m.source] ?? m.source}</span><span>{managedMcpLabel(m.managed_by)}</span></>}
+          status={{ tone: s.tone, label: s.label }}
+          actions={<Button asChild><a href={urlOf(plugin.route)} onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+            e.preventDefault()
+            navigate(plugin.route)
+          }}>{plugin.label}<ArrowRight data-icon="inline-end" /></a></Button>}
+        />
+        <DetailTabs className="-mt-3 -mb-2" value="overview" onValueChange={() => {}} label="MCP"
+          tabs={[{ id: "overview" as const, label: tr("概况") }]} />
+        <DetailGrid className="gap-x-12 gap-y-8" contentClassName="gap-8" aside={
+          <Facts>
+            <Prop label={tr("来源")}>{SOURCE_LABEL[m.source] ?? m.source}</Prop>
+            <Prop label={tr("授权")}>{tr("工作区应用安装")}</Prop>
+            <Prop label={tr("托管来源")}>
+              <a href={urlOf(plugin.route)} className={cn("w-fit rounded-sm text-sm outline-none focus-visible:outline-1 focus-visible:outline-info-border", TEXT_LINK)} onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                e.preventDefault()
+                navigate(plugin.route)
+              }}>{plugin.label}</a>
+            </Prop>
+            {m.tools.length > 0 && <Prop label={tr("工具")}>
+              <span className="text-sm tabular-nums">{tr("已启用 {0} / {1}", [m.enabled_count, m.tools.length])}</span>
+            </Prop>}
+          </Facts>
+        }>
+          {m.summary && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.summary}</p>}
+          <InfoPanel
+            section={tr("托管说明")}
+            tone={managedTone}
+            title={managedMcpLabel(m.managed_by)}
+            body={s.tone === "bad" && m.detail ? m.detail : tr("连接与权限均在插件页统一管理。")}
+            actions={<Button size="sm" variant="outline" asChild><a href={urlOf(plugin.route)} onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+              e.preventDefault()
+              navigate(plugin.route)
+            }}>{tr("前往插件页")}<ArrowRight data-icon="inline-end" /></a></Button>}
+          />
+          <ConnectionInfo name={m.title} status={{ tone: s.tone, label: s.label }} hasRows={managedRows.length > 0}>
+            {managedRows}
+          </ConnectionInfo>
+        </DetailGrid>
+      </div>
+    )
+  }
   const enabled = m.status !== "disabled"
   const install = () => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })
   const headMoreItems = write && m.installed ? <>
     {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => { setTab("overview"); if (typed) setSwitching(true); else void connect({ force: true }) }}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
-    <DropdownMenuItem onSelect={() => act.mutate({ verb: "test", done: tr("{0} 连接正常", [m.title]) })}><PlugZap />{tr("测试连接")}</DropdownMenuItem>
-    {!enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "enable", done: tr("已启用 {0}", [m.title]) })}><Power />{tr("启用")}</DropdownMenuItem>}
-    <DropdownMenuSeparator />
+    {!enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "enable", done: tr("已启用 {0}", [m.title]) })}><CirclePlay />{tr("启用")}</DropdownMenuItem>}
+    {enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "disable", done: tr("已停用 {0}", [m.title]) })}><CirclePause />{tr("停用")}</DropdownMenuItem>}
     <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("移除")}</DropdownMenuItem>
   </> : null
-  const connectFormVisible = write && (!m.connected || m.status === "pending_auth" || switching)
+  const failed = m.status === "failed" || m.status === "invalid"
+  const connectFormVisible = write && (!m.connected || m.status === "pending_auth" || switching || (expired && typed))
   const scrollToConnect = () => {
     const section = document.getElementById("connect")
     section?.scrollIntoView({ behavior: "smooth", block: "center" })
     requestAnimationFrame(() => section?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)")?.focus())
   }
-  const groups = m.tool_groups.length ? m.tool_groups : m.tools.length ? [{ access: "data:read", tools: m.tools }] : []
-  const listSeparator = lang === "zh" ? "、" : ", "
+  const reconnect = () => {
+    setTab("overview")
+    if (!typed) return void connect({ force: true })
+    requestAnimationFrame(scrollToConnect)
+  }
   const authFields = (m.auth?.fields ?? []).filter((field) => field.stage !== "header")
   const authorization = !m.auth || !m.needs_credential
     ? tr("不需要")
@@ -393,19 +569,23 @@ function LiveMcp({ id }: { id: string }) {
     : session?.state === "pending" ? { tone: "warn" as const, label: tr("待授权") }
     : session?.state === "error" ? { tone: "bad" as const, label: tr("连接失败") }
     : s
-  const cardConnected = m.connected && m.status !== "pending_auth"
-  const installPermissionReason = tr("只有有 MCP 管理权限的人才能添加。")
+  const cardConnected = m.connected && m.status !== "pending_auth" && !expired
+  const installPermissionReason = tr("添加此服务器需要 MCP 管理权限。")
   const connectionAction = !m.installed
     ? write
       ? <Button variant="secondary" disabled={act.isPending} onClick={install}>{tr("连接")}</Button>
       : <IconTip label={installPermissionReason}><Button type="button" variant="secondary" aria-label={tr("连接")} aria-disabled="true" data-disabled="">{tr("连接")}</Button></IconTip>
+    : expired && write && !connecting
+      ? <Button variant="secondary" onClick={reconnect}>{tr("重新连接")}</Button>
+    : failed && write && !connecting && !connectFormVisible
+      ? <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>{tr("重试")}</Button>
     : cardConnected
       ? headMoreItems && <HeadMore>{headMoreItems}</HeadMore>
       : connectFormVisible
         ? <Button variant="secondary" disabled={connecting} onClick={scrollToConnect}>{tr("连接")}</Button>
         : null
   const connectionRows: React.ReactNode[] = []
-  if (m.connected) connectionRows.push(<PanelRow key="account" className={cn(CONNECTION_ROW, "items-start")}>
+  if (m.connected && m.credential) connectionRows.push(<PanelRow key="account" className={cn(CONNECTION_ROW, "items-start")}>
     <span className="text-muted-foreground">{tr("账号")}</span><span className="min-w-0 break-all">{m.credential}</span>
   </PanelRow>)
   groups.forEach((group, index) => {
@@ -433,33 +613,33 @@ function LiveMcp({ id }: { id: string }) {
         media={<LogoImg src={m.logo} size="lg" fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
         title={m.title}
         meta={<><span>{SOURCE_LABEL[m.source] ?? m.source}</span>{m.summary && <span>{m.summary}</span>}</>}
-        status={m.installed ? { tone: s.tone, label: s.label } : undefined}
+        status={m.installed && !(expired && write) ? { tone: s.tone, label: s.label } : undefined}
         actions={m.installed
-          ? write && headMoreItems && <HeadMore>{headMoreItems}</HeadMore>
+          ? write && headMoreItems && <div className="flex items-center gap-2">
+              <HeadMore>{headMoreItems}</HeadMore>
+              {expired && <Button disabled={connecting} onClick={reconnect}>{tr("重新连接")}</Button>}
+            </div>
           : write
             ? <Button disabled={act.isPending} onClick={install}>{tr("添加")}</Button>
             : <IconTip label={installPermissionReason}><Button type="button" aria-label={tr("添加")} aria-disabled="true" data-disabled="">{tr("添加")}</Button></IconTip>}
       />
       <DetailTabs className="-mt-3 -mb-2" value={m.installed ? tab : "overview"} onValueChange={setTab} label="MCP"
         tabs={m.installed ? [{ id: "overview" as const, label: tr("概况") }, { id: "permissions" as const, label: tr("权限") }] : [{ id: "overview" as const, label: tr("概况") }]} />
-      {m.installed && <TabPane active={tab === "permissions"}><ToolReview m={m} editable={policy} onSaved={refresh} /></TabPane>}
+      {m.installed && <TabPane active={tab === "permissions"}><McpToolsPanel m={m} editable={policy} onSaved={refresh} /></TabPane>}
       <TabPane active={!m.installed || tab === "overview"}>
         <DetailGrid className="gap-x-12 gap-y-8" aside={
           <Facts>
-            <Prop label={tr("来源")}><FactTag className="w-fit">{SOURCE_LABEL[m.source] ?? m.source}</FactTag></Prop>
+            <Prop label={tr("来源")}>{SOURCE_LABEL[m.source] ?? m.source}</Prop>
             <Prop label={tr("授权")}>{authorization}</Prop>
             {moreInfo}
           </Facts>
         }>
           {m.summary && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.summary}</p>}
           {m.installed && <>
-            {(m.status === "failed" || m.status === "invalid") && m.detail && <InfoPanel section={tr("连接状态")} tone="bad" title={mcpNote(m.detail)?.title ?? tr("连接失败")} body={mcpNote(m.detail)?.text ?? m.detail} />}
             <ConnectSessionNote session={session} />
-            {connectFormVisible && <div id="connect"><ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching }); setSwitching(false) }} /></div>}
-            {m.unreviewed && m.tools.length > 0 && <InfoPanel section={tr("待审核")} tone="warn" title={tr("工具还没审核")} body={tr("到「权限」页逐个允许 Stevin 可以使用的工具。")}
-              actions={<Button size="sm" variant="outline" onClick={() => setTab("permissions")}>{tr("去审核工具")}</Button>} />}
+            {connectFormVisible && <div id="connect"><ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching || expired }); setSwitching(false) }} /></div>}
           </>}
-          <ConnectionInfo name={m.title} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!m.installed ? tr("添加只是记录选择：连接账号、逐个审核工具之前，Stevin 用不到它的任何工具。") : undefined}>
+          <ConnectionInfo name={m.title} status={connectionStatus} note={expired && connectionStatus === s ? tr("Stevin 已失去访问权限，重新连接后即可继续使用。") : (failed && connectionStatus === s && m.detail) || undefined} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!m.installed ? tr("添加后，如有登录提示，请先完成登录。") : undefined}>
             {connectionRows}
           </ConnectionInfo>
         </DetailGrid>
@@ -510,76 +690,220 @@ function ConnectForm({ m, busy, onConnect }: { m: McpDetail; busy: boolean; onCo
   )
 }
 
-// The review approves an EXACT set of tools: every change saves the whole set, optimistic, and
-// is put back if core refuses it.
-function ToolReview({ m, editable, onSaved }: { m: McpDetail; editable: boolean; onSaved: () => void }) {
-  const [filter, setFilter] = React.useState("all")
-  const [allowed, setAllowed] = React.useState(() => new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name)))
-  const [seen, setSeen] = React.useState(m)
-  if (seen !== m) { setSeen(m); setAllowed(new Set(m.tools.filter((t) => t.reviewed).map((t) => t.name))) }
-  const save = useMutation({
-    mutationFn: (next: Set<string>) => api<{ status: string; detail: string }>(`${path(m.resource_id)}/tools`, { method: "PUT", body: { tools: [...next] } }),
-    onError: (e, _next, before) => { setAllowed(before as Set<string>); toast.error(errorText(e)) },
-    onMutate: () => allowed,
+type ToolSettings = { tools?: Record<string, boolean>; confirmation_mode?: ConfirmationMode }
+
+export function McpToolsPanel({ m, editable, onSaved, managedPath }: {
+  m: McpDetail
+  editable: boolean
+  onSaved: () => void
+  managedPath?: string
+}) {
+  const { can } = useSession()
+  const resourcePath = managedPath ?? path(m.resource_id)
+  const refresh = useMutation({
+    mutationFn: () => api<{ detail: string; changes: { added: number; changed: number; removed: number } | null }>(
+      `${resourcePath}/test`,
+      { method: "POST" },
+    ),
+    onSuccess: ({ detail, changes }) => {
+      if (!changes) toast.error(detail || tr("连接失败"))
+      else toast.success(tr("新增 {0}，变更 {1}，移除 {2}", [changes.added, changes.changed, changes.removed]))
+    },
+    onError: (e) => toast.error(errorText(e)),
     onSettled: onSaved,
   })
-  const apply = (next: Set<string>) => { setAllowed(next); save.mutate(next) }
-  if (!m.tools.length) return <InlineEmpty>{m.connected ? tr("这个服务器还没有报告任何工具。测试一下连接再看。") : tr("连接账号后，审核并启用需要的工具。")}</InlineEmpty>
-  // tools and tool_groups are separate copies in core's answer: match them by name.
-  const shown = new Set(m.tools.filter((t) => filter === "all" || (filter === "on") === allowed.has(t.name)).map((t) => t.name))
+  const save = useMutation({
+    mutationFn: (body: ToolSettings) =>
+      api(`${resourcePath}/tools`, { method: "PATCH", body }),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: onSaved,
+  })
+  return <McpToolControls m={m} editable={editable} saving={save.isPending} refreshing={refresh.isPending}
+    onRefresh={can("resources:write") && m.status !== "disabled" ? () => refresh.mutate() : undefined}
+    showRefresh={can("resources:write")} onSave={save.mutate} />
+}
+
+export function McpToolControls({ m, editable, saving, refreshing, showRefresh, onRefresh, onSave }: {
+  m: Pick<McpDetail, "installed" | "connected" | "confirmation_mode" | "refreshed_at" | "tools" | "tool_groups">
+  editable: boolean
+  saving?: boolean
+  refreshing?: boolean
+  showRefresh: boolean
+  onRefresh?: () => void
+  onSave: (body: ToolSettings) => void
+}) {
+  const [expandedTools, setExpandedTools] = React.useState<Record<string, boolean>>({})
+  const modes: { value: ConfirmationMode; label: string }[] = [
+    { value: "always", label: tr("每次都确认") },
+    { value: "writes", label: tr("写入和删除时确认") },
+    { value: "deletes", label: tr("仅删除时确认") },
+  ]
   const groups = m.tool_groups.length ? m.tool_groups : [{ access: "data:read", tools: m.tools }]
-  const firstGroup = groups.find((g) => g.tools.some((t) => shown.has(t.name)))?.access
+  const firstGroup = groups.find((g) => g.tools.length > 0)?.access
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Tabs value={filter} onValueChange={setFilter}>
-        <TabsList>
-          <TabsTrigger value="all" aria-controls={undefined} className="gap-1.5 px-3">{tr("全部")}<span className="text-muted-foreground tabular-nums">{m.tools.length}</span></TabsTrigger>
-          <TabsTrigger value="on" aria-controls={undefined} className="gap-1.5 px-3">{tr("已允许")}<span className="text-muted-foreground tabular-nums">{allowed.size}</span></TabsTrigger>
-          <TabsTrigger value="off" aria-controls={undefined} className="gap-1.5 px-3">{tr("未允许")}<span className="text-muted-foreground tabular-nums">{m.tools.length - allowed.size}</span></TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {m.unreviewed && <p className="min-w-0 text-xs text-muted-foreground">{tr("还没审核过：在下面逐个允许 Stevin 使用的工具。")}</p>}
-      </div>
+    <div className="flex flex-col gap-6">
+      {m.installed && (
+        <Panel>
+          <PanelRow className="gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm leading-5 font-medium text-foreground">{tr("执行确认")}</p>
+              <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
+                {tr("工具首次调用或定义更新后，会在对话或任务中要求确认。")}
+              </p>
+            </div>
+            <MenuSelect
+              size="sm"
+              align="end"
+              label={tr("执行确认")}
+              value={m.confirmation_mode}
+              options={modes}
+              disabled={!editable || saving}
+              className="shrink-0 bg-background text-[13px] dark:bg-background"
+              onValueChange={(value) => {
+                const mode = modes.find((mode) => mode.value === value)
+                if (mode) onSave({ confirmation_mode: mode.value })
+              }}
+            />
+          </PanelRow>
+          {(showRefresh || m.refreshed_at) && (
+            <PanelRow className="gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm leading-5 font-medium text-foreground">{tr("工具同步")}</p>
+                <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground tabular-nums">
+                  {m.refreshed_at
+                    ? <time dateTime={m.refreshed_at}>{tr("上次刷新：{0}", [new Date(m.refreshed_at).toLocaleString(lang)])}</time>
+                    : tr("从服务器获取最新的工具列表和参数定义。")}
+                </p>
+              </div>
+              {showRefresh && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 bg-background text-[13px] dark:bg-background"
+                  disabled={refreshing || !onRefresh}
+                  onClick={onRefresh}
+                >
+                  <RefreshCw data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
+                  {tr("刷新工具")}
+                </Button>
+              )}
+            </PanelRow>
+          )}
+        </Panel>
+      )}
+      {!m.tools.length && <InlineEmpty>{m.connected ? tr("这个服务器还没有报告任何工具。") : tr("连接账号后可查看工具。")}</InlineEmpty>}
       <div className="flex flex-col gap-6">
         {groups.map((g) => {
           const meta = ACCESS[g.access] ?? { label: g.access, hint: "" }
-          const rows = g.tools.filter((t) => shown.has(t.name))
+          const rows = g.tools
           if (!rows.length) return null
-          const n = g.tools.filter((t) => allowed.has(t.name)).length
+          const n = g.tools.filter((t) => t.enabled).length
           const mode = n === g.tools.length ? "allow" : n === 0 ? "deny" : "custom"
-          const setMode = (v: string) => apply(v === "allow" ? new Set([...allowed, ...g.tools.map((t) => t.name)]) : new Set([...allowed].filter((x) => !g.tools.some((t) => t.name === x))))
+          const setMode = (v: string) => {
+            if (v === "allow" || v === "deny") {
+              onSave({ tools: Object.fromEntries(rows.map((t) => [t.name, v === "allow"])) })
+            }
+          }
           return (
             <Collapsible key={g.access} defaultOpen={g.access === firstGroup} className="flex min-w-0 flex-col gap-2">
-              <div className="flex min-h-10 items-center gap-3">
-                <CollapsibleTrigger className="group/tg flex min-w-0 flex-1 items-center gap-2 text-left text-base font-medium">
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
-                  <span>{meta.label}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">{n}/{g.tools.length}</span>
-                </CollapsibleTrigger>
+              <div className="flex min-h-8 items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-1">
+                  <CollapsibleTrigger className="group/tg flex min-w-0 items-center gap-1.5 text-left text-sm leading-5 font-semibold text-foreground">
+                    <span>{meta.label}</span>
+                    <span className="text-xs font-normal text-muted-foreground tabular-nums">{n}/{g.tools.length}</span>
+                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/tg:-rotate-90" />
+                  </CollapsibleTrigger>
+                  {meta.hint && <HelpTip size="icon-xs" label={meta.label}>{meta.hint}</HelpTip>}
+                </div>
                 {editable && g.access !== "data:delete" && (
-                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} label={tr("{0}工具", [meta.label])} className="w-28 bg-background dark:bg-background" disabled={save.isPending}
-                    options={[{ value: "allow", label: tr("全部允许") }, { value: "deny", label: tr("全部拒绝") }, { value: "custom", label: tr("自定义"), disabled: true }]} />
+                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} disabled={saving} label={tr("{0}工具", [meta.label])} className="min-w-28 bg-background text-[13px] dark:bg-background"
+                    options={[
+                      {
+                        value: "allow",
+                        label: tr("全部允许"),
+                        icon: <CircleCheck className="size-3.5 text-muted-foreground" />,
+                        selected: <span className="flex items-center gap-1.5"><CircleCheck className="size-3.5 text-muted-foreground" /><span>{tr("全部允许")}</span></span>,
+                      },
+                      {
+                        value: "deny",
+                        label: tr("全部拒绝"),
+                        icon: <Ban className="size-3.5 text-muted-foreground" />,
+                        selected: <span className="flex items-center gap-1.5"><Ban className="size-3.5 text-muted-foreground" /><span>{tr("全部拒绝")}</span></span>,
+                      },
+                      {
+                        value: "custom",
+                        label: tr("自定义"),
+                        icon: <Ellipsis className="size-3.5 text-muted-foreground" />,
+                        selected: <span className="flex items-center gap-1.5"><Ellipsis className="size-3.5 text-muted-foreground" /><span>{tr("自定义")}</span></span>,
+                        disabled: true,
+                      },
+                    ]} />
                 )}
               </div>
-              {meta.hint && <p className="text-sm text-muted-foreground">{meta.hint}</p>}
               <CollapsibleContent>
-                <Panel>
-                {rows.map((t) => (
-                  <div key={t.name} className="grid min-h-12 min-w-0 grid-cols-[12rem_minmax(0,1fr)_auto] items-center gap-4 border-t py-2.5 first:border-t-0 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1">
-                    <span className="w-48 shrink-0 truncate max-sm:col-start-1 max-sm:row-start-1 max-sm:w-auto" title={t.name}>{t.label}</span>
-                    <span className="min-w-0 truncate text-muted-foreground max-sm:col-start-1 max-sm:row-start-2 max-sm:w-full">{t.description}</span>
-                    <Switch className="max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" checked={allowed.has(t.name)} disabled={!editable || save.isPending} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
-                      onCheckedChange={(v) => { const next = new Set(allowed); if (v) next.add(t.name); else next.delete(t.name); apply(next) }} />
-                  </div>
-                ))}
+                <Panel className="px-0">
+                {rows.map((t) => {
+                  const isOpen = !!expandedTools[t.name]
+                  const toggleOpen = () => setExpandedTools((current) => ({ ...current, [t.name]: !current[t.name] }))
+                  return (
+                    <div
+                      key={t.name}
+                      className={cn(
+                        "border-t border-border/70 px-4 py-2 transition-colors first:border-t-0",
+                        isOpen ? "bg-muted/35" : "hover:bg-muted/50",
+                      )}
+                    >
+                      <div className="grid min-w-0 grid-cols-[14rem_minmax(0,1fr)_auto] items-start gap-x-5 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1">
+                        <button
+                          type="button"
+                          onClick={toggleOpen}
+                          className="w-56 shrink-0 truncate text-left text-[13.5px] leading-6 font-normal text-foreground max-sm:col-start-1 max-sm:row-start-1 max-sm:w-auto"
+                          title={t.name}
+                        >
+                          {t.label}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={toggleOpen}
+                          className={cn("flex min-w-0 text-left max-sm:col-start-1 max-sm:row-start-2 max-sm:w-full", isOpen ? "flex-col items-start gap-1" : "items-center gap-2")}
+                        >
+                          <span className={cn("min-w-0 text-[13px] leading-6 text-muted-foreground", isOpen ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "truncate")}>
+                            {t.description}
+                          </span>
+                        </button>
+                        <div className="flex h-6 shrink-0 items-center gap-1.5 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
+                          <Switch checked={t.enabled} disabled={!editable || saving} aria-label={tr("允许 Stevin 使用 {0}", [t.label])}
+                            onCheckedChange={(v) => onSave({ tools: { [t.name]: v } })} />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="size-6 shrink-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                            aria-expanded={isOpen}
+                            aria-label={isOpen ? tr("收起") : tr("展开")}
+                            onClick={toggleOpen}
+                          >
+                            <ChevronRight className={cn("size-3.5 transition-transform", isOpen && "rotate-90")} />
+                          </Button>
+                        </div>
+                      </div>
+                      {isOpen && (
+                        <div className="mt-2 pb-1 grid grid-cols-[14rem_minmax(0,1fr)] items-baseline gap-x-5 gap-y-1 text-[13px] leading-5 max-sm:grid-cols-1">
+                          <span className="text-muted-foreground">{tr("工具名称")}</span>
+                          <code className="font-mono text-xs text-foreground [overflow-wrap:anywhere]">{t.name}</code>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
                 </Panel>
               </CollapsibleContent>
             </Collapsible>
           )
         })}
       </div>
-      {!editable && <p className="text-xs text-muted-foreground">{tr("审核工具需要「资源策略」权限。")}</p>}
+      {!editable && <p className="text-xs text-muted-foreground">{tr("管理工具需要「资源策略」权限。")}</p>}
     </div>
   )
 }

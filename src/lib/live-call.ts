@@ -10,6 +10,13 @@
 import * as React from "react"
 
 import { restoreSession } from "@/lib/auth-api"
+import {
+  applyCallMute,
+  attachCallTrack,
+  releaseCallAll,
+  releaseCallMedia,
+  type CallResources,
+} from "@/lib/live-call-media"
 import { DEFAULT_MIC, micConstraints, pickMic, savedMic } from "@/lib/mic"
 
 export type CallState = "idle" | "connecting" | "live" | "ending"
@@ -54,22 +61,12 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
   // current call: a call cancelled mid-startup (the page left while the admission, the
   // microphone prompt or ICE was pending) releases what it got and goes no further, and an
   // old socket can never tear down a newer call.
-  type Call = { ws?: WebSocket; pc?: RTCPeerConnection; ctx?: AudioContext; mic?: MediaStream; out?: MediaStream; track?: MediaStreamTrack; audio?: HTMLAudioElement; ending?: boolean }
+  type Call = CallResources
   const r = React.useRef<Call>({})
   const alive = React.useRef(true)
 
   const release = React.useCallback((c: Call) => {
-    if (c.ws) {
-      c.ws.onopen = c.ws.onmessage = c.ws.onerror = c.ws.onclose = null
-      if (c.ws.readyState === WebSocket.CONNECTING || c.ws.readyState === WebSocket.OPEN) {
-        try { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ event: "stop" })); c.ws.close(1000) } catch { /* gone */ }
-      }
-    }
-    try { c.pc?.close() } catch { /* gone */ }
-    if (c.audio) { c.audio.pause(); c.audio.srcObject = null }
-    c.out?.getTracks().forEach((t) => t.stop())
-    c.mic?.getTracks().forEach((t) => t.stop())
-    c.ctx?.close().catch(() => {})
+    releaseCallAll(c)
   }, [])
 
   const teardown = React.useCallback((c: Call = r.current) => {
@@ -165,12 +162,13 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
 
   const start = React.useCallback(async () => {
     release(r.current)
-    const c: Call = {}
+    const c: Call = { muted: false }
     r.current = c
     const gone = () => r.current !== c || !alive.current
     setError(null)
     setLines([])
     setJobs([])
+    setMutedState(false)
     setUnstable(false)
     setState("connecting")
     // The microphone first: a refused one never asks core for a call it cannot use.
@@ -207,8 +205,8 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     try {
       const pc = new RTCPeerConnection()
       c.pc = pc
-      c.track = c.out!.getAudioTracks()[0]
-      pc.addTrack(c.track, c.out!)
+      const track = c.out!.getAudioTracks()[0]
+      if (track) attachCallTrack(c, pc, track, c.out!)
       pc.createDataChannel("oai-events")
       c.audio = new Audio()
       c.audio.autoplay = true
@@ -261,13 +259,18 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     const c = r.current
     const ws = c.ws
     c.ending = true
-    setState("ending")
-    if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ event: "stop" })); ws.close(1000) }
-    else { teardown(c); setState("idle") }
+    releaseCallMedia(c)
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      setState("ending")
+      try { ws.send(JSON.stringify({ event: "stop" })); ws.close(1000) } catch { teardown(c); setState("idle") }
+    } else {
+      teardown(c)
+      setState("idle")
+    }
   }, [teardown])
 
   const setMuted = React.useCallback((on: boolean) => {
-    if (r.current.track) r.current.track.enabled = !on
+    applyCallMute(r.current, on)
     setMutedState(on)
   }, [])
 

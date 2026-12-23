@@ -2,7 +2,8 @@
 // session is core's httpOnly cookie, and errors come back FastAPI-style as {detail}.
 
 import { tr } from "@/i18n"
-import { AuthApiError, restoreSession } from "@/lib/auth-api"
+import { demoApi } from "@/demo"
+import { AuthApiError, isLiveAuth, restoreSession } from "@/lib/auth-api"
 
 export class ApiError extends Error {
   status: number
@@ -25,6 +26,7 @@ export function loginUrl(): string {
 }
 
 export async function api<T>(path: string, { method = "GET", body, redirectOn401 = true }: { method?: Method; body?: unknown; redirectOn401?: boolean } = {}): Promise<T> {
+  if (!isLiveAuth) return await demoApi(method, path, body) as T
   const send = () => fetch(path, {
     method,
     credentials: "include",
@@ -42,7 +44,13 @@ export async function api<T>(path: string, { method = "GET", body, redirectOn401
       throw e instanceof AuthApiError ? new ApiError(e.status, e.message) : e
     }
     if (restored) response = await send()
-    if (response.status === 401) window.location.assign(loginUrl())
+    if (response.status === 401) {
+      try {
+        localStorage.removeItem("hl-me-cache-v1")
+        localStorage.removeItem("hl-sidebar-sessions-v1")
+      } catch { /* ignore */ }
+      window.location.assign(loginUrl())
+    }
   }
   const text = await response.text()
   let data: unknown = null
@@ -83,10 +91,11 @@ export type LoginOptions = {
 
 // What a failed request says on the page: core's own sentence where it wrote one for the reader
 // (a 4xx), ours where the answer is a server fault or never came.
-export function errorText(e: unknown): string {
+export function errorText(e: unknown, { preferDetail = false }: { preferDetail?: boolean } = {}): string {
   if (!(e instanceof ApiError)) return tr("无法连接服务器，请检查网络后重试。")
   if (e.status >= 500) return tr("服务暂时不可用（错误 {0}），请稍后重试。", [e.status])
+  if (preferDetail && [403, 404, 409].includes(e.status) && typeof e.detail === "string" && e.detail.trim()) return e.detail
   if (e.status === 404) return tr("未找到该内容，可能已被删除或链接有误。")
   if (e.status === 403) return tr("你没有权限访问此内容。")
-  return typeof e.detail === "string" ? e.detail : tr("请求失败，请重试")
+  return typeof e.detail === "string" && e.detail.trim() ? e.detail : tr("请求失败，请重试")
 }
