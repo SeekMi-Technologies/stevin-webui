@@ -478,7 +478,8 @@ function LiveMcp({ id }: { id: string }) {
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该 MCP") : tr("MCP 加载失败")} error={detail.error} />
   )
   if (!m) return <DetailSkeleton />
-  const expired = mcpExpired(m)
+  const enabled = m.status !== "disabled"
+  const expired = enabled && mcpExpired(m)
   const s = mcpState(m.status, m.connected, expired)
   const plugin = managedMcpPlugin(m.managed_by)
   const groups = m.tool_groups.length ? m.tool_groups : m.tools.length ? [{ access: "data:read", tools: m.tools }] : []
@@ -557,16 +558,15 @@ function LiveMcp({ id }: { id: string }) {
       </div>
     )
   }
-  const enabled = m.status !== "disabled"
   const install = () => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })
   const headMoreItems = write && m.installed ? <>
-    {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => { setTab("overview"); if (typed) setSwitching(true); else void connect({ force: true }) }}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
+    {enabled && m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => { setTab("overview"); if (typed) setSwitching(true); else void connect({ force: true }) }}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
     {!enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "enable", done: tr("已启用 {0}", [m.title]) })}><CirclePlay />{tr("启用")}</DropdownMenuItem>}
     {enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "disable", done: tr("已停用 {0}", [m.title]) })}><CirclePause />{tr("停用")}</DropdownMenuItem>}
     <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("移除")}</DropdownMenuItem>
   </> : null
   const failed = m.status === "failed" || m.status === "invalid"
-  const connectFormVisible = write && (!m.connected || m.status === "pending_auth" || switching || (expired && typed))
+  const connectFormVisible = write && enabled && (!m.connected || m.status === "pending_auth" || switching || (expired && typed))
   const scrollToConnect = () => {
     const section = document.getElementById("connect")
     section?.scrollIntoView({ behavior: "smooth", block: "center" })
@@ -594,6 +594,7 @@ function LiveMcp({ id }: { id: string }) {
     return links.length ? <Prop label={tr("更多信息")}>{links}</Prop> : null
   })()
   const connectionStatus = !m.installed ? { tone: "idle" as const, label: tr("未连接") }
+    : !enabled ? s
     : connecting ? { tone: "running" as const, label: tr("连接中…") }
     : session?.state === "pending" ? { tone: "warn" as const, label: tr("待授权") }
     : session?.state === "error" ? { tone: "bad" as const, label: tr("连接失败") }
@@ -665,7 +666,7 @@ function LiveMcp({ id }: { id: string }) {
         }>
           {m.summary && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.summary}</p>}
           {m.installed && <>
-            <ConnectSessionNote session={session} />
+            {enabled && <ConnectSessionNote session={session} />}
             {connectFormVisible && <div id="connect"><ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching || expired }); setSwitching(false) }} /></div>}
           </>}
           <ConnectionInfo name={m.title} status={connectionStatus} note={expired && connectionStatus === s ? tr("Stevin 已失去访问权限，重新连接后即可继续使用。") : (failed && connectionStatus === s && m.detail) || undefined} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!m.installed ? tr("添加后，如有登录提示，请先完成登录。") : undefined}>

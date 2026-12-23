@@ -235,9 +235,6 @@ function LiveSkillList({ creating }: { creating: boolean }) {
     </ListSection>
   )
 
-  if (list.error && !data) return (
-    <LoadError title={tr("技能加载失败")} error={list.error} retry={() => void list.refetch()} />
-  )
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar>
@@ -256,7 +253,8 @@ function LiveSkillList({ creating }: { creating: boolean }) {
         </ListIcons>
         <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
       </ListToolbar>
-      {!data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
+      {list.error && !data ? <LoadError title={tr("技能加载失败")} error={list.error} retry={() => void list.refetch()} />
+        : !data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
         <PageEmpty title={tr("还没有技能")} description={tr("创建技能，定义 Stevin 处理特定任务的标准流程与规范。")}>
           {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
         </PageEmpty>
