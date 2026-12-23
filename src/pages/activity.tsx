@@ -23,6 +23,7 @@ import { NoMatch, PageEmpty } from "@/components/list-states"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
+import { FilterMenu, LibraryNew, LibraryTools } from "@/components/library-tools"
 import { automations, library, ME, people, tasks as seed } from "@/demo"
 import { STATUS_LABEL, type Task } from "@/lib/domain-labels"
 import { Spinner } from "@/components/ui/spinner"
@@ -310,7 +311,7 @@ function ErrorLogBlock({ error, hasNote }: { error: string; hasNote: boolean }) 
   )
 }
 
-export function ActivityPage({ sub }: { sub?: string }) {
+export function ActivityPage({ sub, library: inLibrary = false }: { sub?: string; library?: boolean }) {
   const { live, can, visible } = useSession()
   const queries = useQueryClient()
   const [items, setItems] = useState(live ? [] : seed)
@@ -507,10 +508,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
     : [...items, ...seed].find((t) => String(t.id) === openKey) ?? null
 
   const tab = part && part.of === openKey && (part.tab !== "steps" || taskOpen?.steps.length) && (part.tab !== "goal" || taskOpen?.goal) ? part.tab : "overview"
-  const closeTask = () => {
+  // A copy stays in Activity, where its draft form opens.
+  const closeTask = (copy = false) => {
     setTurned(null); setShowAllAffected(false)
     if (!sub) return
-    if (opened.current) history.back()
+    if (opened.current || (history.state?.fromLibrary && !copy)) history.back()
     else navigate("activity", { search: location.search })
   }
   const decision = useMutation({
@@ -559,6 +561,15 @@ export function ActivityPage({ sub }: { sub?: string }) {
             checked: automationsOnly,
             onCheckedChange: setAutomationsOnly,
           }]
+          if (inLibrary) return (
+            <LibraryTools>
+              <FilterMenu label={tr("自动化|筛选")} value={automationsOnly ? "automations" : "all"} onValueChange={(v) => setAutomationsOnly(v === "automations")}
+                options={[{ value: "all", label: tr("全部"), short: tr("类型") }, { value: "automations", label: tr("自动化") }]} />
+              <FilterMenu label={tr("状态|筛选")} value={statuses.length === 1 ? statuses[0] : "all"} onValueChange={(v) => setStatuses(v === "all" ? [] : [v])}
+                options={[{ value: "all", label: tr("全部"), short: tr("状态") }, ...filterOptions.map((o) => ({ value: o.value, label: o.label }))]} />
+              <LibraryNew />
+            </LibraryTools>
+          )
           return (
             <>
               <ListToolbar loading={live && !feed.data}>
@@ -596,7 +607,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
         {live && feed.error && !feed.data ? (
           <LoadError title={tr("任务列表加载失败")} error={feed.error} retry={feed.retry} />
         ) : live && !feed.data ? (
-          <ListSkeleton media="status" meta="w-14" />
+          <ListSkeleton media={inLibrary ? "none" : "status"} meta="w-14" />
         ) : total === 0 ? (
           <PageEmpty title={tr("创建第一个任务")} description={tr("告诉 Stevin 要做什么，在这里查看进度、审批和结果。")}>
           <div className="flex flex-wrap justify-center gap-2">
@@ -605,7 +616,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
           </div>
         </PageEmpty>
         ) : live && feed.pending ? (
-          <ListSkeleton media="status" meta="w-14" />
+          <ListSkeleton media={inLibrary ? "none" : "status"} meta="w-14" />
         ) : !rows.length ? (tools.searching ? (
           <NoMatch className="flex flex-col items-center gap-3">
             <span>{tr("没有与「{0}」匹配的任务", [tools.q.trim()])}</span>
@@ -635,7 +646,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               const Icon = SOURCE_ICON[t.source] ?? Monitor
                 return (
                   <OpenableTableRow key={t.id} data-task={String(t.id)} className={cn(nested && NESTED)} onOpen={() => { setShowAllAffected(false); setOpen(t) }} onIntent={live ? () => warm(taskQuery(String(t.id))) : undefined}>
-                    <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! tabular-nums" title={`${t.day} ${t.time}`}>{brief(`${t.day} ${t.time}`)}<span className={cn("sm:hidden", t.status === "review" && "text-warning")}> · {STATUS_LABEL[t.status]}</span></span>} /></TableCell>
+                    <TableCell className="max-w-0"><NameCell media={inLibrary ? null : <><LogoTile className="max-sm:hidden"><Icon /></LogoTile><TaskStatusIcon status={t.status} className="hidden size-4 max-sm:block" /></>} title={t.title} sub={<span className="text-muted-foreground! tabular-nums" title={`${t.day} ${t.time}`}>{brief(`${t.day} ${t.time}`)}<span className={cn("sm:hidden", t.status === "review" && "text-warning")}> · {STATUS_LABEL[t.status]}</span></span>} /></TableCell>
                     <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status={t.status} /></TableCell>
                     <TableCell>
                       <RowMenu items={[
@@ -656,7 +667,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 return (
                   <Fragment key={key}>
                     <OpenableTableRow onOpen={toggle}>
-                      <TableCell className="max-w-0"><NameCell media={<><LogoTile className="max-sm:hidden"><Zap /></LogoTile><TaskStatusIcon status="done" className="hidden size-4 max-sm:block" /></>} title={head.title} sub={<span className="text-muted-foreground!">{tr("连续 {0} 次运行", [g.length])}<span className="tabular-nums" title={`${head.day} ${head.time}`}> · {brief(`${head.day} ${head.time}`)}</span></span>} /></TableCell>
+                      <TableCell className="max-w-0"><NameCell media={inLibrary ? null : <><LogoTile className="max-sm:hidden"><Zap /></LogoTile><TaskStatusIcon status="done" className="hidden size-4 max-sm:block" /></>} title={head.title} sub={<span className="text-muted-foreground!">{tr("连续 {0} 次运行", [g.length])}<span className="tabular-nums" title={`${head.day} ${head.time}`}> · {brief(`${head.day} ${head.time}`)}</span></span>} /></TableCell>
                       {/* How many runs it folds is in the line under its title. */}
                       <TableCell className="hidden pl-0 sm:table-cell"><TaskBadge status="done" /></TableCell>
                       <TableCell><div className="flex justify-end"><Button variant="ghost" size="icon-sm" className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open} onClick={toggle}><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", !open && "-rotate-90")} /></Button></div></TableCell>
@@ -849,7 +860,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
               ) : (
                 <>
                   {taskOpen.result && <Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast.success(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  {mayCreate && <Button variant="secondary" onClick={() => { closeTask(); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
+                  {mayCreate && <Button variant="secondary" onClick={() => { closeTask(true); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
                 </>
               )}
             </div>

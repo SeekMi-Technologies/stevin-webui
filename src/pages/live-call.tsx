@@ -2,12 +2,10 @@
 // the voice in the middle with the latest line under it and the call pill below, or the whole
 // record; what Stevin started shows as work items, and one waiting on you can be answered here
 // as well as by voice. GET /api/live/config names the assistant and the phone line.
-import { ListSearch } from "@/components/list-toolbar"
 import { PageEmpty } from "@/components/list-states"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { AudioLines, FileText, Mic, Phone, SlidersHorizontal, TriangleAlert, X } from "lucide-react"
-import { DetailTabs } from "@/components/detail"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { SETTING_CONTROL, SETTING_ICON_BUTTON, SETTING_MENU, SETTING_ROWS, SettingRow } from "@/components/settings"
@@ -42,7 +40,7 @@ import { navigate } from "@/lib/router"
 import { useSession } from "@/session"
 import { toast } from "@/lib/toast"
 import { brand, cn } from "@/lib/utils"
-import { CallDetailView, CallHistoryList, type CallRow, type LiveTab, mmss, RecentCallsPreview } from "@/components/live-history"
+import { CallDetailView, type CallRow, type LiveTab, mmss, RecentCallsPreview } from "@/components/live-history"
 import { ApprovalCard, WorkItem } from "@/components/live-jobs"
 
 export type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
@@ -162,6 +160,7 @@ function LiveConfigDialog({
 }
 
 export function LiveCallPage({ sub }: { sub?: string }) {
+  const { visible } = useSession()
   const qc = useQueryClient()
   const config = useQuery(liveConfigQuery)
   const callsQuery = useQuery(liveCallsQuery)
@@ -175,7 +174,6 @@ export function LiveCallPage({ sub }: { sub?: string }) {
   const setHifi = (on: boolean) => { setHifiState(on); try { localStorage.setItem(HIFI_KEY, on ? "1" : "0") } catch { /* private window */ } }
   const call = useLiveCall({ hifi })
   const [view, setView] = React.useState<LiveTab>("voice")
-  const [search, setSearch] = React.useState("")
   const [configOpen, setConfigOpen] = React.useState(false)
   const [secs, setSecs] = React.useState(0)
   const [ended, setEnded] = React.useState<number | null>(null)
@@ -228,15 +226,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
   const inCall = live || call.state === "ending"
   const activeView: LiveTab = inCall
     ? (view === "transcript" ? "transcript" : "voice")
-    : (view === "history" ? "history" : "voice")
-  const tabs = React.useMemo(
-    () =>
-      [
-        { id: "voice" as const, label: tr("语音") },
-        { id: "history" as const, label: tr("通话记录") },
-      ] as const,
-    [],
-  )
+    : "voice"
   const activeRunning = running[running.length - 1]
   const activeStep = activeRunning?.steps[activeRunning.steps.length - 1]?.text
   const thinkingText = (activeStep && activeStep !== "…" ? activeStep : "") || tr("正在思考…")
@@ -297,7 +287,6 @@ export function LiveCallPage({ sub }: { sub?: string }) {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <TopBar slot="actions">
-        {!inCall && activeView === "history" && <ListSearch value={search} onChange={setSearch} label={tr("搜索通话记录")} />}
         {inCall && (
           <Button
             variant={activeView === "transcript" ? "secondary" : "ghost"}
@@ -319,29 +308,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
           {tr("配置")}
         </Button>
       </TopBar>
-      {!inCall && (
-        <div className="mx-auto w-full max-w-[970px] shrink-0 px-6 pt-[3px]">
-          <DetailTabs
-            value={activeView}
-            onValueChange={(v) => setView(v)}
-            tabs={tabs}
-            label={tr("实时对话")}
-            variant="plain"
-          />
-        </div>
-      )}
-      {activeView === "history" ? (
-        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
-          <CallHistoryList
-            calls={recentCalls}
-            query={search}
-            loading={callsQuery.isLoading}
-            error={callsQuery.isError}
-            onRetry={() => void callsQuery.refetch()}
-            onOpen={openCall}
-          />
-        </div>
-      ) : activeView === "voice" ? (
+      {activeView === "voice" ? (
       <div className={cn("mx-auto flex min-h-0 w-full max-w-[688px] flex-1 flex-col justify-center gap-3 overflow-hidden px-6 pb-4", !inCall && !callsPending && !recentCalls.length && "pb-[min(12svh,6rem)]")}>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-4 pb-2 text-center">
             {/* The stage: the voice, what it is doing, the latest words, and what it is working on. */}
@@ -427,7 +394,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
                 </div>
               )}
             </div>
-            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsPending} onOpen={openCall} onViewAll={() => setView("history")} />}
+            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsPending} onOpen={openCall} onViewAll={visible("library") ? () => navigate("library", { search: "?tab=voice" }) : undefined} />}
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
             {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-2">{errorNote && <div className="w-full max-w-[34rem]">{errorNote}</div>}{controls}</div>}
           </div>

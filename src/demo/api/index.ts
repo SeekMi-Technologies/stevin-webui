@@ -1,7 +1,8 @@
 // The demo's core: api() (lib/api.ts) asks this instead of the network, and gets the shapes core
 // returns. Writes change the lists kept here until the page reloads.
 import type { Handler, Method } from "./http"
-import { notFound } from "./http"
+import { earlierTranscript, transcript } from "../data"
+import { at, notFound } from "./http"
 import { automationsApi } from "./automations"
 import { integrationsApi } from "./integrations"
 import { libraryApi } from "./library"
@@ -9,7 +10,26 @@ import { mcpsApi } from "./mcps"
 import { peopleApi } from "./people"
 import { skillsApi } from "./skills"
 
-const HANDLERS: Handler[] = [automationsApi, libraryApi, mcpsApi, peopleApi, skillsApi, integrationsApi]
+const callsApi: Handler = (method, [area, resource, sid]) => {
+  if (method !== "GET" || area !== "live" || resource !== "calls") return
+  const calls = [transcript, earlierTranscript].map((lines, index) => {
+    const started = at(index + 1, lines[0].at.slice(0, 5))
+    const items = lines.filter((line) => line.who !== "work").map((line) => ({
+      who: line.who === "you" ? "you" : "stevin",
+      text: line.text,
+      at: started.slice(0, 11) + line.at + "Z",
+    }))
+    return {
+      call_sid: "demo-" + index, first_words: lines[0].text, started_at: items[0].at,
+      duration_s: (Date.parse(items[items.length - 1].at) - Date.parse(items[0].at)) / 1000,
+      turns: items.filter((line) => line.who === "you").length, end_reason: "", items,
+    }
+  })
+  if (sid) return calls.find((call) => call.call_sid === sid) ?? notFound()
+  return { calls }
+}
+
+const HANDLERS: Handler[] = [callsApi, automationsApi, libraryApi, mcpsApi, peopleApi, skillsApi, integrationsApi]
 
 export async function demoApi(method: Method, path: string, body: unknown): Promise<unknown> {
   const url = new URL(path, "http://demo")

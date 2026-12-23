@@ -125,14 +125,14 @@ export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; 
 // rules that flashed, at places the real rows' rules then did not keep.
 export function ListSkeleton({ rows = 6, media = "tile", meta = "w-24" }: {
   rows?: number
-  media?: "tile" | "status"
+  media?: "tile" | "status" | "none"
   meta?: string | null
 }) {
   return (
     <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="-mx-2 flex min-h-[60px] items-center gap-3 px-2 py-2.5">
-          {media === "status" ? (
+          {media === "none" ? null : media === "status" ? (
             <>
               <Skeleton className="size-9 shrink-0 rounded-lg max-sm:hidden" />
               <Skeleton className="hidden size-4 shrink-0 rounded-full max-sm:block" />
