@@ -7,17 +7,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, ArrowUpRight, Ban, ChevronDown, ChevronRight, CircleCheck, CirclePause, CirclePlay, Ellipsis, Eye, Plug, RefreshCw, Server, Trash2, X } from "lucide-react"
 import { toast } from "@/lib/toast"
 
-import { CustomizeAdd } from "@/components/customize-add"
-import { scrollToAvailable } from "@/components/customize"
-import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, MeasuredClamp, openDetail, Panel, PanelRow, Prop, Section, TabPane } from "@/components/detail"
 import { HelpTip } from "@/components/help-tip"
-import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
 import { SETTING_ICON_BUTTON, SETTING_MENU } from "@/components/settings"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { byName, IconTip, ListIcons, ListSearch, ListSort, ListToolbar, useListTools } from "@/components/list-toolbar"
-import { InlineEmpty, NoMatch, PageEmpty } from "@/components/list-states"
-import { ItemCard, ItemGrid, flagged, ItemRow, ListSection, RowMenu } from "@/components/page-table"
+import { IconTip } from "@/components/list-toolbar"
+import { InlineEmpty } from "@/components/list-states"
+import { ItemCard, flagged, ItemRow, RowMenu } from "@/components/page-table"
 import { LogoImg, LogoTile } from "@/components/logo-tile"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
@@ -35,8 +32,9 @@ import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, mcpEx
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
+import type { PluginEntry, PluginSource } from "@/lib/plugin-entries"
 import { useSession, warm } from "@/session"
-import { LoadError, SectionedListSkeleton } from "@/components/list-states"
+import { LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
@@ -47,28 +45,26 @@ function Logo({ src, title, size }: { src?: string; title: string; size?: "defau
 }
 
 export function LiveMcpsPage({ sub }: { sub?: string }) {
-  if (sub) return <LiveMcp key={sub} id={sub} />
-  return <LiveMcpList />
+  return sub ? <LiveMcp key={sub} id={sub} /> : null
 }
 
-function LiveMcpList() {
+// `keyword` is what the page's search holds: core searches the directory, past what it lists.
+export function useMcpEntries(enabled: boolean, keyword: string): PluginSource & { searching: boolean; catalogFailed: boolean; retryCatalog: () => void } {
   const { can } = useSession()
   const write = can("resources:write")
   const queries = useQueryClient()
-  const [expanded, setExpanded] = React.useState({ installed: false, available: false })
-  const [custom, setCustom] = React.useState(false)
   const [q, setQ] = React.useState("")
-  const installed = useQuery(mcpsInstalledQuery)
+  const installed = useQuery({ ...mcpsInstalledQuery, enabled })
   // The directory searches server-side; installed rows take their summary and logo from it.
-  const catalog = useQuery(mcpsCatalogQuery("curated"))
+  const catalog = useQuery({ ...mcpsCatalogQuery("curated"), enabled })
   const search = useQuery({
     queryKey: ["mcps", "catalog", "curated", q],
     queryFn: () => api<CatalogPage>(`/api/resources/catalog?source=curated&q=${encodeURIComponent(q)}`),
-    enabled: !!q,
+    enabled: enabled && !!q,
   })
   // Custom registrations nobody holds installed (an undone install): offered beside the
   // directory, where they can be installed again or forgotten for good.
-  const registered = useQuery(mcpsCatalogQuery("custom"))
+  const registered = useQuery({ ...mcpsCatalogQuery("custom"), enabled })
   const known = new Map([...(catalog.data?.entries ?? []), ...(registered.data?.entries ?? [])].map((e) => [e.resource_id, e]))
   type Row = { id: string; title: string; summary: string; source: string; managedBy?: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean; expired?: boolean }
   const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, managedBy: r.managed_by, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true, expired: mcpExpired(r) }))
@@ -76,28 +72,21 @@ function LiveMcpList() {
   const available = (entries: Iterable<CatalogEntry>): Row[] => [...entries]
     .filter((e) => !ids.has(e.resource_id) && e.status === "not_installed")
     .map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, homepage: e.homepage, status: e.status, connected: false, installed: false }))
-  const offered = available(known.values())
-  const matches = q ? available([...(search.data?.entries ?? []), ...(registered.data?.entries ?? [])]) : offered
-  const rows = [...mine, ...matches]
-  const tools = useListTools<Row>(rows, (r) => `${r.title} ${r.summary}`, byName((r: Row) => r.title))
-  const installedRows = tools.rows.filter((r) => r.installed)
-  const availableRows = tools.rows.filter((r) => !r.installed)
-  const keyword = tools.q.trim()
+  // What the search finds joins what is listed: the page's own filter also knows a row by its kind.
+  const matches = available(new Map([...known, ...(q ? search.data?.entries ?? [] : []).map((e) => [e.resource_id, e] as const)]).values())
   React.useEffect(() => {
     const timer = setTimeout(() => setQ(keyword), 250)
     return () => clearTimeout(timer)
   }, [keyword])
-  useListed("mcps", tools.rows.map((r) => urlOf(`mcps/${r.id}`)))
   const currentCatalog = keyword ? search : catalog
-  const catalogLoading = catalog.isPending || registered.isPending
-  const searchLoading = keyword !== q || (!!keyword && search.isPending)
+  const catalogLoading = enabled && (catalog.isPending || registered.isPending)
+  const searching = enabled && (keyword !== q || (!!keyword && search.isPending))
   const catalogFailed = !!(currentCatalog.error || registered.error ||
     currentCatalog.data?.errors.length || registered.data?.errors.length)
   const retryCatalog = () => {
     void currentCatalog.refetch()
     void registered.refetch()
   }
-  const showCatalogError = !availableRows.length && catalogFailed && !tools.searching
   const install = useMutation({
     mutationFn: (r: Row) => api(`/api/resources`, { method: "POST", body: { resource_id: r.id } }),
     onSuccess: (_, r) => { toast.success(tr("已安装 {0}", [r.title]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }); openDetail("mcps", r.id) },
@@ -120,66 +109,49 @@ function LiveMcpList() {
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
 
-  if (installed.error && !installed.data) return (
-    <LoadError title={tr("MCP 加载失败")} error={installed.error} retry={() => void installed.refetch()} />
+  const row = (r: Row) => {
+    const s = mcpState(r.status, r.connected, r.expired)
+    const issue = s.tone === "bad" && r.detail
+    const source = SOURCE_LABEL[r.source] ?? r.source
+    const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
+    const from = r.managedBy ? managedMcpLabel(r.managedBy) : r.source === "custom" && host ? `${source} · ${host}` : source
+    const meta = `MCP · ${from}`
+    return { attention: s.tone === "warn" || s.tone === "bad", node: <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} {...flagged(s, meta, issue)}
+      action={(s.tone === "warn" || s.tone === "bad") && write && !r.managedBy ? { label: r.status === "pending_auth" ? tr("连接") : s.tone === "bad" ? tr("查看") : tr("重新连接"), onClick: () => openDetail("mcps", r.id) } : undefined}
+      onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
+      menu={<RowMenu items={write && !r.managedBy ? [
+        r.status === "disabled"
+          ? { label: tr("启用"), icon: CirclePlay, onSelect: () => toggle.mutate({ r, verb: "enable" }) }
+          : { label: tr("停用"), icon: CirclePause, onSelect: () => toggle.mutate({ r, verb: "disable" }) },
+        { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) },
+      ] : [{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) }]} />} /> }
+  }
+  const card = (r: Row) => (
+    <ItemCard key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} desc={r.summary}
+      meta={`MCP · ${SOURCE_LABEL[r.source] ?? r.source}`} onOpen={() => openDetail("mcps", r.id)}
+      action={write ? { label: tr("安装 {0}", [r.title]), pending: install.isPending, onClick: () => install.mutate(r) } : undefined}
+      menu={write && r.source === "custom" ? <RowMenu items={[
+        { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
+        "separator" as const,
+        { label: tr("删除注册"), icon: Trash2, destructive: true, onSelect: () => setForgetting(r) },
+      ]} /> : undefined} />
   )
-  return (
-    <div className="flex flex-col gap-4">
-      <ListToolbar>
-        {(!installed.data || catalogLoading || installedRows.length > 0 || availableRows.length > 0 || tools.searching) && (
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索 MCP")} />
-            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((r: Row) => r.title)} />
-          </ListIcons>
-        )}
-        <CustomizeAdd canAddMcp={write} canAddSkill={can("skills:write")} onAddMcp={() => setCustom(true)} />
-      </ListToolbar>
-      {catalogFailed && !showCatalogError && (
-        <p className="text-xs text-muted-foreground">{tr("部分 MCP 目录暂时无法加载。")}</p>
-      )}
-      {!installed.data || (!mine.length && catalogLoading) || searchLoading ? <SectionedListSkeleton rows={3} />
-        : showCatalogError && !installedRows.length ? (
-        <PageEmpty title={tr("MCP 目录加载失败")} description={tr("请重试加载可接入的 MCP。")}>
-          <Button variant="secondary" onClick={retryCatalog}><RefreshCw data-icon="inline-start" />{tr("重试")}</Button>
-        </PageEmpty>
-      ) : !installedRows.length && !availableRows.length && !tools.searching ? (
-        <McpListEmpty discover={offered.length > 0} onDiscover={offered.length ? () => scrollToAvailable() : undefined} onAdd={write ? () => setCustom(true) : undefined} />
-      ) : !installedRows.length && !availableRows.length ? <NoMatch>{tr("没有与「{0}」匹配的 MCP", [tools.q.trim()])}</NoMatch> : (
-        <div className="flex flex-col gap-6">
-          {installedRows.length > 0 && <ListSection title={tr("已接入")} count={installedRows.length} action={installedRows.length > 8 && !tools.searching
-            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, installed: !v.installed }))}>{expanded.installed ? tr("收起") : tr("显示全部 {0} 个", [installedRows.length])}</Button> : undefined}>
-            {installedRows.slice(0, tools.searching || expanded.installed ? installedRows.length : 8).map((r) => {
-              const s = mcpState(r.status, r.connected, r.expired)
-              const issue = s.tone === "bad" && r.detail
-              const source = SOURCE_LABEL[r.source] ?? r.source
-              const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
-              const meta = r.managedBy ? managedMcpLabel(r.managedBy) : r.source === "custom" && host ? `${source} · ${host}` : source
-              return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} {...flagged(s, meta, issue)}
-                action={(s.tone === "warn" || s.tone === "bad") && write && !r.managedBy ? { label: r.status === "pending_auth" ? tr("连接") : s.tone === "bad" ? tr("查看") : tr("重新连接"), onClick: () => openDetail("mcps", r.id) } : undefined}
-                onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
-                menu={<RowMenu items={write && !r.managedBy ? [
-                  r.status === "disabled"
-                    ? { label: tr("启用"), icon: CirclePlay, onSelect: () => toggle.mutate({ r, verb: "enable" }) }
-                    : { label: tr("停用"), icon: CirclePause, onSelect: () => toggle.mutate({ r, verb: "disable" }) },
-                  { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) },
-                ] : [{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) }]} />} />
-            })}
-          </ListSection>}
-          {availableRows.length > 0 && <ListSection id="available" title={tr("可接入")} count={availableRows.length} action={availableRows.length > 8 && !tools.searching
-            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [availableRows.length])}</Button> : undefined}>
-            <ItemGrid>{availableRows.slice(0, tools.searching || expanded.available ? availableRows.length : 8).map((r) => (
-              <ItemCard key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} desc={r.summary}
-                meta={SOURCE_LABEL[r.source] ?? r.source} onOpen={() => openDetail("mcps", r.id)}
-                action={write ? { label: tr("安装 {0}", [r.title]), pending: install.isPending, onClick: () => install.mutate(r) } : undefined}
-                menu={write && r.source === "custom" ? <RowMenu items={[
-                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
-                  "separator" as const,
-                  { label: tr("删除注册"), icon: Trash2, destructive: true, onSelect: () => setForgetting(r) },
-                ]} /> : undefined} />
-            ))}</ItemGrid>
-          </ListSection>}
-        </div>
-      )}
+  const entry = (r: Row) => ({ key: `mcps:${r.id}`, base: "mcps" as const, title: r.title, text: `${r.title} ${r.summary} MCP`, url: urlOf(`mcps/${r.id}`) })
+  return {
+    entries: !enabled ? [] : [
+      ...mine.map((r): PluginEntry => {
+        const { attention, node } = row(r)
+        return { ...entry(r), group: "team", attention, managedBy: r.managedBy, render: () => node }
+      }),
+      ...matches.map((r): PluginEntry => ({ ...entry(r), group: "available", render: () => card(r) })),
+    ],
+    ready: !enabled || (!!installed.data && !catalogLoading),
+    error: installed.data ? null : installed.error,
+    retry: () => void installed.refetch(),
+    searching,
+    catalogFailed,
+    retryCatalog,
+    dialogs: <>
       <UninstallDialog title={removing?.title} open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} onConfirm={() => { uninstall.mutate(removing!.id); setRemoving(null) }} />
       <AlertDialog open={!!forgetting} onOpenChange={(o) => !o && setForgetting(null)}>
         <AlertDialogContent>
@@ -193,9 +165,8 @@ function LiveMcpList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <LiveCustomMcpDialog open={custom} onOpenChange={setCustom} />
-    </div>
-  )
+    </>,
+  }
 }
 
 function useUninstall() {
@@ -226,7 +197,7 @@ function UninstallDialog({ title, open, onOpenChange, onConfirm }: { title?: str
 }
 
 // 添加自定义 MCP: registered and installed in one act (POST /api/resources/custom).
-export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = true, onBrowseAvailable }: { open: boolean; onOpenChange: (v: boolean) => void; navigateOnSuccess?: boolean; onBrowseAvailable?: () => void }) {
+export function LiveCustomMcpDialog({ open, onOpenChange, onBrowseAvailable }: { open: boolean; onOpenChange: (v: boolean) => void; onBrowseAvailable: () => void }) {
   const queries = useQueryClient()
   const [id, setId] = React.useState("")
   const [manualName, setManualName] = React.useState(false)
@@ -251,7 +222,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
       method: "POST",
       body: { name: i, url: u, summary: desc.trim(), auth, ...(allowManagedUrl && { allow_managed_url: true }) },
     }),
-    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }); if (navigateOnSuccess) navigate(`mcps/${r.resource_id}`) },
+    onSuccess: (r) => { reset(false); toast.success(tr("已注册并安装 {0}", [i]), { description: tr("请在「权限」中管理工具。如需登录，请按提示操作。") }); navigate(`mcps/${r.resource_id}`) },
     onError: (e) => {
       const conflict = e instanceof ApiError ? managedMcpUrlConflict(e.status, e.detail) : null
       if (conflict) setManagedConflict(conflict)
@@ -290,7 +261,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
               <button
                 type="button"
                 className="mx-0.5 cursor-pointer rounded-sm text-[13px] text-foreground underline decoration-muted-foreground/50 underline-offset-3 transition-colors hover:decoration-foreground outline-none focus-visible:outline-1 focus-visible:outline-info-border"
-                onClick={() => close(onBrowseAvailable ?? scrollToAvailable)}
+                onClick={() => close(onBrowseAvailable)}
               >{tr("可接入")}</button>
               {tr("里安装。")}
             </p>
