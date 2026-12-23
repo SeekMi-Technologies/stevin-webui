@@ -166,6 +166,9 @@ function useListedRows(live: boolean, userId: string, tab: TabId, shown: (kind: 
   }
 }
 
+// Enter on a focused control must not also open the selected row.
+const keepEnter = (e: React.KeyboardEvent) => { if (e.key === "Enter") e.stopPropagation() }
+
 type Owner = { id: string; name: string }
 type Since = { days: number; label: string }
 const SINCE: Since[] = [
@@ -191,7 +194,7 @@ function useFilteredRows(live: boolean, q: string, owner: Owner | undefined, sin
     queryFn: () => api<TaskPage>(`/api/tasks/page?filter=all&limit=${TAB_ROWS}&sort=newest&q=${encodeURIComponent(q)}`),
     enabled: on && !owner && shown("tasks"),
   })
-  const sessions = useQuery({ queryKey: ["sessions", "palette"], queryFn: () => fetchSessions(null, TAB_ROWS), enabled: on && !owner && !q && shown("sessions") })
+  const sessions = useQuery({ queryKey: ["sessions", "palette"], queryFn: () => fetchSessions(null, TAB_ROWS), enabled: on && !owner && shown("sessions") })
   const sessionRow = (s: { session_id: string; title: string }): Row => ({ key: `sessions:${s.session_id}`, kind: "sessions", label: getSessionTitle(s.session_id, s.title), route: `sessions/${encodeURIComponent(s.session_id)}` })
   const asked = [library, tasks, sessions]
   let rows: Row[] = []
@@ -201,7 +204,8 @@ function useFilteredRows(live: boolean, q: string, owner: Owner | undefined, sin
       tasks: owner ? [] : (tasks.data?.tasks ?? []).filter((t) => inRange(t.created, since)),
       sessions: owner || !q ? [] : (hits?.groups.sessions ?? []).filter((s) => inRange(s.created, since)),
     })
-    if (!owner && !q) rows.push(...(sessions.data?.sessions ?? []).filter((s) => inRange(s.last_at, since)).map(sessionRow))
+    // Message hits do not cover titles, so the recent sessions are matched by title here.
+    if (!owner) rows.unshift(...(sessions.data?.sessions ?? []).filter((s) => inRange(s.last_at, since)).map(sessionRow).filter((row) => matches(q, row.label)))
   } else {
     for (const l of demoLibrary) if ((!owner || l.owner === owner.id) && demoInRange(l.created, since)) rows.push({ key: `library:${l.id}`, kind: "library", label: l.name, hint: l.owner, route: `library/${l.id}` })
     if (!owner) {
@@ -406,14 +410,13 @@ function PaletteSearch({ pages, close, text, setText, compose }: { pages: Palett
           {chips.map((c) => (
             <Badge key={c.key} variant="secondary" className="max-w-32 shrink-0 gap-1 pr-1">
               <span className="truncate">{c.label}</span>
-              <button type="button" aria-label={tr("移除筛选")} onClick={() => { c.clear(); input.current?.focus() }} className="rounded-full hover:text-foreground"><X className="size-3" /></button>
+              <button type="button" aria-label={tr("移除筛选")} onKeyDown={keepEnter} onClick={() => { c.clear(); input.current?.focus() }} className="rounded-full hover:text-foreground"><X className="size-3" /></button>
             </Badge>
           ))}
           <CommandInput autoFocus ref={input} value={text} onValueChange={setText} onKeyDown={onKeyDown} placeholder={picking ? tr("选择筛选条件…") : tr("搜索页面、对话、自动化、资料…")} wrapperClassName="min-w-0 flex-1 p-0" />
-          <DialogClose asChild><Button variant="ghost" size="icon-sm" aria-label={tr("关闭")}><X /></Button></DialogClose>
+          <DialogClose asChild><Button variant="ghost" size="icon-sm" onKeyDown={keepEnter} aria-label={tr("关闭")}><X /></Button></DialogClose>
         </div>
-        {/* Enter on a focused tab must not also open the selected row. */}
-        <Tabs value={tab} onValueChange={(id) => choose(id as TabId)} onKeyDown={(e) => { if (e.key === "Enter") e.stopPropagation() }} className="mt-2 min-w-0">
+        <Tabs value={tab} onValueChange={(id) => choose(id as TabId)} onKeyDown={keepEnter} className="mt-2 min-w-0">
           <TabsList variant="line" aria-label={tr("类型")} className="max-w-full justify-start overflow-x-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (
               <TabsTrigger key={t.id} value={t.id} aria-controls={undefined} className="h-7 flex-none rounded-lg px-2.5 after:hidden group-data-[variant=line]/tabs-list:data-active:bg-muted dark:group-data-[variant=line]/tabs-list:data-active:bg-muted">{t.label}</TabsTrigger>

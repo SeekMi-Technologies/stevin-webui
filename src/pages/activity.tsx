@@ -497,7 +497,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
   })
   const taskOpen: Task | null = !openKey ? null
     : live ? (detail.data ? toTask(detail.data) : rows.find((t) => String(t.id) === openKey) ?? null)
-    : items.find((t) => String(t.id) === openKey) ?? null
+    : [...items, ...seed].find((t) => String(t.id) === openKey) ?? null
 
   const tab = part && part.of === openKey && (part.tab !== "steps" || taskOpen?.steps.length) && (part.tab !== "goal" || taskOpen?.goal) ? part.tab : "overview"
   const closeTask = () => {
