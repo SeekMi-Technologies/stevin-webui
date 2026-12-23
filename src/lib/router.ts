@@ -157,6 +157,8 @@ function canonicalPage(pathname: string, search: string, hash: string): string |
 // record opened from it returns to the list as it was. Kept for the tab.
 const LEFT = "stevin-left:"
 function rememberSearch() {
+  // 插件 keeps an open record in the same address: only the list itself is worth going back to.
+  if (searchParams(location.search).has("details")) return
   try { sessionStorage.setItem(LEFT + location.pathname, location.search) } catch { /* private mode */ }
 }
 export function returnPath(path: string): string {

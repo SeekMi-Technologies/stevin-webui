@@ -7,28 +7,26 @@ import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Copy, Eye, RefreshCw, Trash2, Unplug } from "lucide-react"
 import { toast } from "@/lib/toast"
-import { CustomizeAdd } from "@/components/customize-add"
-import { LiveCustomMcpDialog, McpToolsPanel } from "@/pages/mcps-live"
-import { scrollToAvailableWhenReady } from "@/components/customize"
-import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, PanelRow, Prop, Section, TabPane, useListed } from "@/components/detail"
-import { byName, IconTip, ListIcons, ListSearch, ListSort, ListToolbar, useListTools } from "@/components/list-toolbar"
-import { ItemCard, ItemGrid, flagged, ItemRow, ListSection, RowMenu } from "@/components/page-table"
-import { NoMatch, PageEmpty } from "@/components/list-states"
+import { McpToolsPanel } from "@/pages/mcps-live"
+import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Facts, HeadMore, InfoPanel, MeasuredClamp, Meta, openDetail, PanelRow, Prop, Section, TabPane } from "@/components/detail"
+import { IconTip } from "@/components/list-toolbar"
+import { ItemCard, flagged, ItemRow, RowMenu } from "@/components/page-table"
 import { LogoImg, LogoTile } from "@/components/logo-tile"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { cn, TEXT_LINK } from "@/lib/utils"
 import { lang, tr } from "@/i18n"
-import { navigate, urlOf } from "@/lib/router"
+import { urlOf } from "@/lib/router"
 import { api, ApiError, errorText } from "@/lib/api"
 import { usePersonName } from "@/lib/people"
 import { integrationQuery, integrationsListQuery } from "@/lib/customize-queries"
 import { integrationPollInterval } from "@/lib/polling"
 import { authorizationOf, canManageConnection, connectRedirect, slackLostAccess, stateOf, usesAppInstall, type ConnectSession, type Provider } from "@/lib/integrations"
 import { mcpExpired, mcpState } from "@/lib/mcps"
+import type { PluginEntry, PluginSource } from "@/lib/plugin-entries"
 import { useSession, warm } from "@/session"
-import { LoadError, SectionedListSkeleton } from "@/components/list-states"
+import { LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 import { PluginDescription } from "@/components/plugin-description"
 import { blockedReasonFor, BUILTIN_ICON, BUILTIN_SHORT, fieldOf, INFO_LABEL, INFO_VALUE, kindOf, LIST_SEPARATOR, logoFallback, logoSrc, SHORT } from "@/components/integration-shared"
@@ -121,8 +119,7 @@ function metaOf(p: Provider): string {
 }
 
 export function LiveIntegrationsPage({ sub }: { sub?: string }) {
-  if (sub) return <LiveIntegration id={sub} />
-  return <LiveIntegrationList />
+  return sub ? <LiveIntegration id={sub} /> : null
 }
 
 
@@ -155,7 +152,7 @@ function RemovalDialog({ removal, onClose, onConfirm }: { removal: Removal | nul
   )
 }
 
-function LiveIntegrationList() {
+export function usePluginEntries(enabled: boolean): PluginSource {
   const queries = useQueryClient()
   const [removal, setRemoval] = React.useState<Removal | null>(null)
   const remove = useMutation({
@@ -164,95 +161,73 @@ function LiveIntegrationList() {
     onError: (e) => toast.error(errorText(e, { preferDetail: true })),
     onSettled: () => queries.invalidateQueries({ queryKey: ["integrations"] }),
   })
-  const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
   const list = useQuery({
     ...integrationsListQuery(lang),
+    enabled,
     refetchOnWindowFocus: true,
     refetchInterval: (q) => q.state.error && !q.state.data ? false : integrationPollInterval(q.state.data?.integrations ?? []),
   })
   const connect = useConnect()
-  const items = list.data?.integrations ?? []
-  const tools = useListTools(items, (p) => `${p.title} ${p.description} ${p.info?.account ?? ""} ${p.info?.workspace ?? ""}`, byName((p: Provider) => p.title))
-  const connected = tools.rows.filter(yours)
-  const available = tools.rows.filter((p) => !yours(p))
-  const [expanded, setExpanded] = React.useState({ connected: false, available: false })
-  useListed("integrations", tools.rows.map((p) => urlOf(`integrations/${p.id}`)))
-
-  if (list.error && !list.data) return (
-    <LoadError title={tr("插件加载失败")} error={list.error} retry={() => void list.refetch()} />
-  )
-  return (
-    <div className="flex flex-col gap-4">
-      <ListToolbar>
-        {(!list.data || connected.length > 0 || available.length > 0 || tools.searching) && (
-          <ListIcons>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
-            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((p: Provider) => p.title)} />
-          </ListIcons>
-        )}
-        <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
-      </ListToolbar>
-      {!list.data ? <SectionedListSkeleton /> : !connected.length && !available.length && !tools.searching ? (
-        <PageEmpty title={tr("连接团队工具")} description={tr("连接飞书、Lark 或 Slack，在聊天中使用 Stevin。")} />
-      ) : !connected.length && !available.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch> : (
-        <div className="flex flex-col gap-6">
-          {connected.length > 0 && <ListSection title={tr("已接入")} count={connected.length} action={connected.length > 8 && !tools.searching
-            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, connected: !v.connected }))}>{expanded.connected ? tr("收起") : tr("显示全部 {0} 个", [connected.length])}</Button> : undefined}>
-            {connected.slice(0, tools.searching || expanded.connected ? connected.length : 8).map((p) => {
-              const manage = canManageConnection(p, can, me.user.role)
-              const state = stateOf(p, label)
-              const s = state.tone === "bad" || state.tone === "warn" ? state
-                : p.reauthorize ? { tone: "warn", label: tr("需要重新授权") }
-                : p.sso?.error || p.publish?.error ? { tone: "warn", label: label("需要处理") } : state
-              const issue = slackLostAccess(p) ? undefined : p.session?.state === "error"
-                ? p.id === "slack" ? slackNote(p.session.detail, "")?.title : p.session.detail
-                : p.sso?.error || p.publish?.error
-              const meta = [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
-              return <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} {...flagged(s, meta, issue)}
-                action={(s.tone === "warn" || s.tone === "bad") && p.connectable && !p.blocked_by && manage ? {
-                  label: s.label === label("需要处理") && !p.session ? tr("查看") : tr("重新连接"),
-                  pending: connect.isPending && connect.variables.provider.id === p.id,
-                  onClick: p.form?.length || p.link_mode === "copy" || (!p.session && !p.reauthorize && !(p.mcp && mcpExpired(p.mcp))) || (slackLostAccess(p) && !!slackNote(p.session?.detail, "")?.uninstall)
-                    ? () => openDetail("integrations", p.id)
-                    : () => connect.mutate({ provider: p, restart: true }),
-                } : undefined}
-                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id, lang))}
-                menu={<RowMenu items={manage && (canDisconnect(p) || p.can_forget_installation) ? [
-                  ...(canDisconnect(p) ? [{ label: p.id === "slack" ? tr("移除") : tr("断开连接"), icon: p.id === "slack" ? Trash2 : Unplug, destructive: p.id === "slack", onSelect: () => setRemoval({ p, kind: "disconnect" }) }] : []),
-                  ...(p.can_forget_installation ? [{ label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoval({ p, kind: "forget" }) }] : []),
-                ] : [{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} />} />
-            })}
-          </ListSection>}
-          {available.length > 0 && <ListSection id="available" title={tr("可接入")} count={available.length} action={available.length > 8 && !tools.searching
-            ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, available: !v.available }))}>{expanded.available ? tr("收起") : tr("显示全部 {0} 个", [available.length])}</Button> : undefined}>
-            <ItemGrid>{available.slice(0, tools.searching || expanded.available ? available.length : 8).map((p) => {
-              const canAdd = p.connectable && canManageConnection(p, can, me.user.role)
-              const installApp = usesAppInstall(p)
-              const actionLabel = installApp ? tr("连接 {0} App", [p.title]) : tr("连接 {0}", [p.title])
-              const disabledReason = p.blocked_by ? blockedReasonFor(p) : undefined
-              const cardMeta = [
-                BUILTIN_SHORT[p.id] ? tr("内置") : (p.id !== "slack" && SHORT[p.id]) ? "" : metaOf(p),
-                p.blocked_by ? tr("与{0}互斥", [p.blocked_by]) : "",
-              ].filter(Boolean).join(" · ") || undefined
-              return <ItemCard key={p.id}
-                media={<span className={cn(p.blocked_by && "opacity-60")}><Logo p={p} /></span>}
-                title={p.title}
-                meta={cardMeta}
-                desc={BUILTIN_SHORT[p.id] ? tr(BUILTIN_SHORT[p.id]) : SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
-                onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id, lang))}
-                action={canAdd ? { label: actionLabel, pending: installApp && connect.isPending && connect.variables.provider.id === p.id,
-                  onClick: p.blocked_by ? () => {} : installApp
-                    ? () => connect.mutate({ provider: p, restart: p.session?.state === "pending" })
-                    : () => openDetail("integrations", p.id), disabledReason } : undefined} />
-            })}</ItemGrid>
-          </ListSection>}
-        </div>
-      )}
-      <RemovalDialog removal={removal} onClose={() => setRemoval(null)} onConfirm={(to) => { if (removal) remove.mutate({ id: removal.p.id, ...to }) }} />
-      <LiveCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} navigateOnSuccess={false} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} />
-    </div>
-  )
+  const row = (p: Provider) => {
+    const manage = canManageConnection(p, can, me.user.role)
+    const state = stateOf(p, label)
+    const s = state.tone === "bad" || state.tone === "warn" ? state
+      : p.reauthorize ? { tone: "warn", label: tr("需要重新授权") }
+      : p.sso?.error || p.publish?.error ? { tone: "warn", label: label("需要处理") } : state
+    const issue = slackLostAccess(p) ? undefined : p.session?.state === "error"
+      ? p.id === "slack" ? slackNote(p.session.detail, "")?.title : p.session.detail
+      : p.sso?.error || p.publish?.error
+    const meta = [p.info?.account || p.info?.workspace, metaOf(p)].filter(Boolean).join(" · ")
+    return { attention: s.tone === "warn" || s.tone === "bad", node: <ItemRow key={p.id} media={<Logo p={p} />} title={p.title} {...flagged(s, meta, issue)}
+      action={(s.tone === "warn" || s.tone === "bad") && p.connectable && !p.blocked_by && manage ? {
+        label: s.label === label("需要处理") && !p.session ? tr("查看") : tr("重新连接"),
+        pending: connect.isPending && connect.variables.provider.id === p.id,
+        onClick: p.form?.length || p.link_mode === "copy" || (!p.session && !p.reauthorize && !(p.mcp && mcpExpired(p.mcp))) || (slackLostAccess(p) && !!slackNote(p.session?.detail, "")?.uninstall)
+          ? () => openDetail("integrations", p.id)
+          : () => connect.mutate({ provider: p, restart: true }),
+      } : undefined}
+      onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id, lang))}
+      menu={<RowMenu items={manage && (canDisconnect(p) || p.can_forget_installation) ? [
+        ...(canDisconnect(p) ? [{ label: p.id === "slack" ? tr("移除") : tr("断开连接"), icon: p.id === "slack" ? Trash2 : Unplug, destructive: p.id === "slack", onSelect: () => setRemoval({ p, kind: "disconnect" }) }] : []),
+        ...(p.can_forget_installation ? [{ label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoval({ p, kind: "forget" }) }] : []),
+      ] : [{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("integrations", p.id) }]} />} /> }
+  }
+  const card = (p: Provider) => {
+    const canAdd = p.connectable && canManageConnection(p, can, me.user.role)
+    const installApp = usesAppInstall(p)
+    const actionLabel = installApp ? tr("连接 {0} App", [p.title]) : tr("连接 {0}", [p.title])
+    const disabledReason = p.blocked_by ? blockedReasonFor(p) : undefined
+    const cardMeta = [
+      BUILTIN_SHORT[p.id] ? tr("内置") : (p.id !== "slack" && SHORT[p.id]) ? "" : metaOf(p),
+      p.blocked_by ? tr("与{0}互斥", [p.blocked_by]) : "",
+    ].filter(Boolean).join(" · ") || undefined
+    return <ItemCard key={p.id}
+      media={<span className={cn(p.blocked_by && "opacity-60")}><Logo p={p} /></span>}
+      title={p.title}
+      meta={cardMeta}
+      desc={BUILTIN_SHORT[p.id] ? tr(BUILTIN_SHORT[p.id]) : SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
+      onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id, lang))}
+      action={canAdd ? { label: actionLabel, pending: installApp && connect.isPending && connect.variables.provider.id === p.id,
+        onClick: p.blocked_by ? () => {} : installApp
+          ? () => connect.mutate({ provider: p, restart: p.session?.state === "pending" })
+          : () => openDetail("integrations", p.id), disabledReason } : undefined} />
+  }
+  // Another list may have read them already: a list that is off still shows none.
+  const entries = (enabled ? list.data?.integrations ?? [] : []).map((p): PluginEntry => {
+    const base = { key: `integrations:${p.id}`, base: "integrations" as const, title: p.title, url: urlOf(`integrations/${p.id}`),
+      text: `${p.title} ${p.description} ${p.info?.account ?? ""} ${p.info?.workspace ?? ""}` }
+    if (!yours(p)) return { ...base, group: "available", render: () => card(p) }
+    const { attention, node } = row(p)
+    return { ...base, group: "team", attention, render: () => node }
+  })
+  return {
+    entries,
+    ready: !enabled || !!list.data,
+    error: list.data ? null : list.error,
+    retry: () => void list.refetch(),
+    dialogs: <RemovalDialog removal={removal} onClose={() => setRemoval(null)} onConfirm={(to) => { if (removal) remove.mutate({ id: removal.p.id, ...to }) }} />,
+  }
 }
 
 function LiveIntegration({ id }: { id: string }) {
