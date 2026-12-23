@@ -197,12 +197,21 @@ test("connection details step between integrations and MCPs in list order", asyn
 
 for (const direct of [false, true]) {
   test(`removing a personal skill returns to Yours (${direct ? "direct link" : "from list"})`, async ({ page }) => {
-    await open(page, direct ? "plugins?tab=skills&details=person/travel-brief" : "plugins?view=mine", "en")
-    if (!direct) await page.getByRole("button", { name: "Travel prep", exact: true }).click()
+    if (direct) {
+      await open(page, "plugins?view=available&q=no-such-plugin", "en")
+      await page.getByRole("link", { name: "Library", exact: true }).click()
+      await expect(page).toHaveURL(/\/library$/)
+      await page.goto("/plugins?tab=skills&details=person/travel-brief")
+    } else {
+      await open(page, "plugins?view=mine&q=travel", "en")
+      await page.getByRole("button", { name: "Travel prep", exact: true }).click()
+    }
     await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Remove", exact: true }).click()
     await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click()
     await expect(page.getByRole("tab", { name: "Yours" })).toHaveAttribute("aria-selected", "true")
+    if (direct) await expect(page).not.toHaveURL(/[?&]q=/)
+    else await expect(page).toHaveURL(/[?&]q=travel/)
     await expect(page.getByRole("button", { name: "Travel prep", exact: true })).toHaveCount(0)
   })
 }

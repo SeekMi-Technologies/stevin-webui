@@ -52,7 +52,11 @@ function stepOf() {
   if (at < 0 || urls.length < 2) return null
   const to = (url?: string) => url ? () => {
     const next = new URL(url, location.origin)
-    navigate(routeOf(next.pathname, next.hash, next.search), { search: next.search })
+    const listSearch = history.state?.listSearch
+    navigate(routeOf(next.pathname, next.hash, next.search), {
+      search: next.search,
+      state: typeof listSearch === "string" ? { listSearch } : null,
+    })
   } : undefined
   return { previous: to(urls[at - 1]), next: to(urls[at + 1]) }
 }
