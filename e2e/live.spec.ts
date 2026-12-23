@@ -32,3 +32,36 @@ for (const path of PAGES) {
     expect(crashes).toEqual([])
   })
 }
+
+test("cancelling while invited addresses are checked sends nothing", async ({ page }) => {
+  const invited: string[] = []
+  let answer = () => {}
+  const asked = new Promise<void>((resolve) => {
+    void page.route(/\/(api|auth)\//, async (route) => {
+      const url = new URL(route.request().url())
+      const people = {
+        people: [], with_accounts: true, can_wa: false, owner_reachable: true, own_id: "u1", can_claim: false,
+        counts: { all: 0, account: 0, roster: 0 }, can_edit: true, can_sync: false, roles: ["owner", "admin", "member", "viewer"],
+        total: 0, page: 1, limit: 20, facets: { roles: {}, channels: { linked: 0, unlinked: 0 }, sections: {} },
+      }
+      if (url.pathname === "/api/me") return route.fulfill({ json: ME })
+      if (url.pathname === "/api/people/invite") { invited.push(url.pathname); return route.fulfill({ status: 500, json: {} }) }
+      if (url.pathname !== "/api/people") return route.fulfill({ status: 404, json: { detail: "Not found" } })
+      // The whole roster, asked for by 发送邀请: held until the card is folded.
+      if (!url.search) { const held = new Promise<void>((done) => { answer = done }); resolve(); await held }
+      return route.fulfill({ json: people })
+    })
+  })
+  await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
+  await page.goto(`${LIVE_URL}/people`)
+  await page.getByRole("button", { name: /^Invite/ }).first().click()
+  await page.getByPlaceholder("jane@example.com").fill("new@example.com")
+  await page.getByRole("button", { name: /^Send/ }).click()
+  await asked
+  await page.getByRole("button", { name: "Cancel" }).click()
+  const answered = page.waitForResponse((r) => r.url().endsWith("/api/people"))
+  answer()
+  await answered
+  await page.waitForTimeout(300)
+  expect(invited).toEqual([])
+})

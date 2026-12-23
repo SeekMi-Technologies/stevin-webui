@@ -1,12 +1,13 @@
 // One conversation (/sessions/<id>).
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, ChevronUp, Copy, Info, ListChecks, Pin, Search, Share } from "lucide-react"
+import { ChevronDown, ChevronUp, Copy, Info, ListChecks, Pin, Search, Share, X } from "lucide-react"
 import { ConversationSkeleton } from "@/components/detail"
 import {
   applyEarlierPage,
   commitReconciled,
   createMessageWindow,
+  mergeMessagesById,
   reconcileLatestWithGapFill,
   type MessageWindow,
 } from "@/lib/session-messages-window"
@@ -60,21 +61,20 @@ import { copyText } from "@/lib/copy-text"
 export const MSG_LIMIT = 50
 const DEMO_MSG_LIMIT = 4
 
-export function SessionDetail({ sessionId }: { sessionId: string }) {
+export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: string }) {
   const { live, me } = useSession()
   const qc = useQueryClient()
   const highlightId = React.useMemo(() => {
-    const raw = new URLSearchParams(window.location.search).get("msg")
-    const num = raw ? Number(raw) : NaN
-    return Number.isFinite(num) ? num : null
-  }, [])
+    const num = msg ? Number(msg) : NaN
+    return Number.isInteger(num) && num > 0 ? num : null
+  }, [msg])
   const [activeHighlight, setActiveHighlight] = React.useState<number | null>(
     highlightId
   )
   const msgRefs = React.useRef<Record<number, HTMLDivElement | null>>({})
 
   const [demoPages, setDemoPages] = React.useState(() => {
-    const initial = demoSessionMessages(sessionId, null, DEMO_MSG_LIMIT)
+    const initial = demoSessionMessages(sessionId, null, DEMO_MSG_LIMIT, highlightId)
     return initial ? [initial] : []
   })
   const [liveDraft, setLiveDraft] = React.useState<SessionMessage | null>(null)
@@ -277,12 +277,33 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
   )
 
   const liveInitial = useQuery({
-    queryKey: ["sessions", "messages", sessionId],
-    queryFn: () => fetchSessionMessages(sessionId, null, MSG_LIMIT),
+    // A link to one message opens on the page around it; a plain open reads the newest
+    // page under the key the list rows prewarm.
+    queryKey:
+      highlightId != null
+        ? ["sessions", "messages", sessionId, "around", highlightId]
+        : ["sessions", "messages", sessionId],
+    queryFn: () =>
+      fetchSessionMessages(
+        sessionId,
+        highlightId != null ? { aroundId: highlightId } : null,
+        MSG_LIMIT
+      ),
     enabled: live,
     refetchOnWindowFocus: true,
-    refetchInterval: (q) => q.state.error && !q.state.data ? false : sessionMessagesPollInterval(q.state.data?.messages),
+    // The page around a linked message is history: only the newest page polls.
+    refetchInterval: (q) =>
+      highlightId != null || (q.state.error && !q.state.data)
+        ? false
+        : sessionMessagesPollInterval(q.state.data?.messages),
   })
+  const [laterLivePages, setLaterLivePages] = React.useState<
+    SessionMessage[][]
+  >([])
+  const [liveLaterCursor, setLiveLaterCursor] = React.useState<
+    number | null | undefined
+  >(undefined)
+  const [loadingLater, setLoadingLater] = React.useState(false)
   const [liveWindowState, setLiveWindowState] = React.useState<{
     sessionId: string
     window: MessageWindow<SessionMessage>
@@ -334,15 +355,23 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
       ? liveWindow.earlierCursor
       : (liveInitial.data?.earlier_before_id ?? null)
     : (demoPages[0]?.earlier_before_id ?? null)
+  const laterCursor = live
+    ? liveLaterCursor !== undefined
+      ? liveLaterCursor
+      : (liveInitial.data?.later_after_id ?? null)
+    : null
 
   const messages: SessionMessage[] = React.useMemo(() => {
     if (live) {
-      if (liveWindow.initialized) return liveWindow.messages
-      return liveInitial.data?.messages ?? []
+      const base = liveWindow.initialized
+        ? liveWindow.messages
+        : (liveInitial.data?.messages ?? [])
+      const later = laterLivePages.flat()
+      return later.length ? mergeMessagesById(base, later) : base
     }
     const base = demoPages.flatMap((p) => p.messages)
     return liveDraft ? [...base, liveDraft] : base
-  }, [live, liveWindow, liveInitial.data, demoPages, liveDraft])
+  }, [live, liveWindow, liveInitial.data, laterLivePages, demoPages, liveDraft])
 
   React.useLayoutEffect(() => {
     const snap = prependAnchorRef.current
@@ -351,6 +380,16 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
     const delta = snap.viewport.scrollHeight - snap.scrollHeight
     if (delta > 0) snap.viewport.scrollTop = snap.scrollTop + delta
   }, [messages])
+
+  const targetReady = live ? !!liveInitial.data : true
+  const targetMissing =
+    highlightId != null &&
+    targetReady &&
+    !messages.some((m) => m.id === highlightId) &&
+    (live
+      ? liveInitial.data?.around_found !== true
+      : demoPages[0]?.around_found !== true)
+  const [targetNoticeClosed, setTargetNoticeClosed] = React.useState(false)
 
   const loadEarlier = async () => {
     if (earlierCursor == null || loadingEarlier) return
@@ -392,6 +431,33 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
       toast.error(tr("加载更早消息失败，请重试"))
     } finally {
       setLoadingEarlier(false)
+    }
+  }
+
+  const loadLater = async () => {
+    if (laterCursor == null || loadingLater) return
+    setLoadingLater(true)
+    try {
+      const res = await fetchSessionMessages(
+        sessionId,
+        { afterId: laterCursor },
+        MSG_LIMIT
+      )
+      setLaterLivePages((pages) => [...pages, res.messages])
+      setLiveLaterCursor(res.later_after_id ?? null)
+      // The scroller pins to the bottom when content grows there; keep the reader at
+      // the first line that just arrived instead.
+      const first = res.messages[0]?.id
+      if (first != null)
+        window.requestAnimationFrame(() =>
+          window.requestAnimationFrame(() =>
+            msgRefs.current[first]?.scrollIntoView({ block: "start" })
+          )
+        )
+    } catch {
+      toast.error(tr("加载更新消息失败，请重试"))
+    } finally {
+      setLoadingLater(false)
     }
   }
 
@@ -730,12 +796,34 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                 }}
               />
             )}
+            {/* Outside the scroll: the viewport opens at the newest line, so a notice at the top
+                of its content would never be seen. */}
+            {targetMissing && !targetNoticeClosed && (
+              <div
+                role="status"
+                className="mx-auto mt-2 flex w-[calc(100%-3rem)] max-w-[692px] shrink-0 items-start gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+              >
+                <span className="flex-1">
+                  {tr(
+                    "未找到链接指向的消息：它可能已不存在，或不在你的可见范围内。已为你显示最新消息。"
+                  )}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={tr("关闭")}
+                  onClick={() => setTargetNoticeClosed(true)}
+                >
+                  <X className="size-3.5" />
+                </Button>
+              </div>
+            )}
             <MessageScrollerViewport
               onScroll={(e) => updateActiveRailFromScroll(e.currentTarget)}
             >
               <MessageScrollerContent className="mx-auto w-full max-w-[740px] gap-2 px-6 pt-4 pb-10">
                 {earlierCursor != null && (
-                  <div className="flex justify-center">
+                  <div data-scroller-chrome="" className="flex justify-center">
                     <Button
                       variant="outline"
                       size="sm"
@@ -908,6 +996,24 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                       </MessageScrollerItem>
                     )
                   })
+                )}
+
+                {laterCursor != null && (
+                  <div className="flex justify-center">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void loadLater()}
+                      disabled={loadingLater}
+                    >
+                      {loadingLater ? (
+                        <Spinner className="size-3.5" />
+                      ) : (
+                        <ChevronDown className="size-3.5" />
+                      )}
+                      {tr("加载更新的消息")}
+                    </Button>
+                  </div>
                 )}
               </MessageScrollerContent>
             </MessageScrollerViewport>

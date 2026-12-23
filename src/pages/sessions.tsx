@@ -107,7 +107,10 @@ function HighlightedSnippet({ text, query }: { text: string; query: string }) {
 }
 
 export function SessionsPage({ sub }: { sub?: string }) {
-  if (sub) return <SessionDetail key={sub} sessionId={safeDecode(sub)} />
+  // The linked message is part of what is open: another hit in the same session (or Back to
+  // the last one) opens a fresh detail on its own window, not the one already scrolled.
+  const [msg] = useUrlState("msg", "")
+  if (sub) return <SessionDetail key={`${sub}?${msg}`} sessionId={safeDecode(sub)} msg={msg} />
   return <SessionsList />
 }
 

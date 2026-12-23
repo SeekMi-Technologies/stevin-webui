@@ -318,6 +318,35 @@ export function usePaged<T>(all: T[], resetKey?: unknown, size = PAGE_SIZE) {
     setPage: (p: number) => store(String(p)),
   }
 }
+// The same for a list core pages: the address holds the page, core holds the rows and the total.
+// `total` is undefined while the first answer is out, and the page asked for is then kept.
+export function useServerPaged(resetKey: unknown, size = PAGE_SIZE) {
+  const [stored, store] = useUrlState("page", "1")
+  const [key, setKey] = React.useState(resetKey)
+  if (key !== resetKey) { setKey(resetKey); store("1") }
+  const asked = key === resetKey ? Math.max(1, Math.floor(Number(stored)) || 1) : 1
+  return {
+    page: asked,
+    size,
+    setPage: (p: number) => store(String(p)),
+    // What the pager draws, once core has said how many rows there are and which it sent.
+    of: (total: number | undefined, shown: number) => {
+      // Core's pages are all `size` long: no short tail joins the page before it, as a local list's does.
+      const pages = total === undefined ? asked : Math.max(1, Math.ceil(total / size))
+      const page = Math.min(asked, pages)
+      return {
+        rows: [] as never[], page, pages, total: total ?? 0, start: (page - 1) * size,
+        filler: pages > 1 ? Math.max(0, size - shown) : 0,
+        setPage: (p: number) => store(String(p)),
+      }
+    },
+  }
+}
+// A page past the last (a stale or shared link, or rows removed since): back to the last one.
+export function usePageWithin(page: number, total: number | undefined, size: number, setPage: (p: number) => void) {
+  const last = total === undefined ? undefined : Math.max(1, Math.ceil(total / size))
+  React.useEffect(() => { if (last !== undefined && page > last) setPage(last) }, [last, page, setPage])
+}
 type Paged = ReturnType<typeof usePaged>
 
 // The empty rows that keep a short last page as tall as a full one (no borders, no hover).
