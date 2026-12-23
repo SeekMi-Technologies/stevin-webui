@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
 import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
@@ -306,6 +306,14 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   const planName = usage.data?.plan_name ?? me.plan_name
   const planKey = (planName ?? "").trim().toLowerCase()
   const showUpgradePlan = (!live || !!usage.data) && planKey !== "max"
+  // The one search: opens the ⌘K palette. It sits right under 新建.
+  const search = (
+    <SidebarMenuItem>
+      <SidebarMenuButton tooltip={tr("搜索")} onClick={openSearch} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+        <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{MOD_KEY}K</Kbd>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
   return (
     <Sidebar collapsible="icon">
       <nav aria-label={tr("主导航")} className="flex h-full min-h-0 w-full flex-col">
@@ -343,25 +351,23 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           <SidebarGroup className="px-2 pt-1">
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {/* The one search: opens the ⌘K palette. */}
-                <SidebarMenuItem>
-                  <SidebarMenuButton tooltip={tr("搜索")} onClick={openSearch} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
-                    <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{MOD_KEY}K</Kbd>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+                {ready && sidebar[0]?.id !== "new" && search}
                 {ready ? sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
                     : i.id === "new" ? route === "new" || route === "activity"
                     : route === i.id
                   return (
-                    <SidebarMenuItem key={i.id}>
+                    <Fragment key={i.id}>
+                    <SidebarMenuItem>
                       <SidebarMenuButton asChild isActive={active} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
                         <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
+                    {i.id === "new" && search}
+                    </Fragment>
                   )
-                }) : Array.from({ length: 6 }, (_, i) => (
+                }) : Array.from({ length: 6 }, (_, i) => i === 1 ? <Fragment key={i}>{search}</Fragment> : (
                   <SidebarMenuItem key={i}>
                     <div className="flex h-8 items-center gap-2.5 px-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
                       <Skeleton className="size-4 shrink-0 rounded-md" />

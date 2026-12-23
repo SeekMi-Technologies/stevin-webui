@@ -15,10 +15,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { STATUS_LABEL, tasks as seed, type Task } from "@/data"
 import { tr } from "@/i18n"
 import { api, errorText } from "@/lib/api"
+import { addDemoTask, taskTitle } from "@/lib/new-task"
 import { navigate, pathOf } from "@/lib/router"
 import { ORIGIN_LABEL, toTask, type CoreTaskRow, type TaskPage } from "@/lib/tasks"
 import { tasksPollInterval } from "@/lib/polling"
-import { brief, dayTime } from "@/lib/time"
+import { brief } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { cn, TAP_TARGET } from "@/lib/utils"
 import { useSession } from "@/session"
@@ -257,32 +258,19 @@ export function NewChatPage() {
     (value?: string) => {
       const goal = (value ?? text).trim()
       if (!goal || creation.isPending) return
-      const title = goal.split(/\r?\n/)[0].slice(0, 40)
+      const title = taskTitle(goal)
       if (live) {
         if (!mayCreate) return
         creation.mutate({ title, goal })
         return
       }
-      const task: Task = {
-        id: Math.max(0, ...demoItems.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1,
-        title,
-        goal,
-        status: "running",
-        requester: tr("我"),
-        source: tr("控制台"),
-        day: tr("今天"),
-        time: dayTime(new Date().toISOString())?.time ?? "",
-        duration: "—",
-        model: "gpt-5.1",
-        steps: [tr("已开始")],
-      }
-      seed.unshift(task)
+      const task = addDemoTask(goal)
       setDemoItems((prev) => [task, ...prev.filter((t) => t.id !== task.id)].slice(0, RECENT_ACTIVITY_LIMIT))
       toggleActivitiesExpanded(true)
       setText("")
       toast.success(tr("任务已提交"), { description: title })
     },
-    [creation, demoItems, live, mayCreate, text, toggleActivitiesExpanded],
+    [creation, live, mayCreate, text, toggleActivitiesExpanded],
   )
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

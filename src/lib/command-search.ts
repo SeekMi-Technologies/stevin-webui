@@ -4,7 +4,7 @@
 
 export type SearchGroups = {
   tasks?: { id: string; title: string; status: string }[]
-  sessions?: { session_id: string; message_id: number; role: string; snippet: string }[]
+  sessions?: { session_id: string; message_id: number; role: string; snippet: string; created?: string | null }[]
   automations?: { id: string; title: string }[]
   library?: { id: string; kind: string; title: string; filename: string; person_name: string }[]
   people?: { id: string; name: string; role: string; email?: string }[]
