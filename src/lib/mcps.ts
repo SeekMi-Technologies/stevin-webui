@@ -23,6 +23,12 @@ export type AuthField = { name: string; label: string; description: string; requ
 export type McpTool = { name: string; label: string; description?: string; access: string; confirm: string; enabled: boolean }
 export type ConfirmationMode = "always" | "writes" | "deletes"
 
+export function mcpConfirmationMode(value: unknown): ConfirmationMode {
+  if (value === undefined) return "deletes"
+  if (value === "writes" || value === "deletes") return value
+  return "always"
+}
+
 export function normalizeMcpName(value: string): string {
   return value.trim().toLowerCase()
 }

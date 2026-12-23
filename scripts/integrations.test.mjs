@@ -13,7 +13,7 @@ async function load(name) {
   return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
 }
 const { canManageConnection, connectRedirect, installedAppLabel, usesAppInstall } = await load("integrations")
-const { managedMcpPlugin, managedMcpUrlConflict, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
+const { managedMcpPlugin, managedMcpUrlConflict, mcpConfirmationMode, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
 const { api, errorText } = await load("api")
 
 test("demo MCP permissions show fixture tools before connecting", async () => {
@@ -26,9 +26,16 @@ test("demo MCP confirmation and refresh settings belong to the installation", as
   const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
   assert.match(source, /onUpdateSettings=\{\(settings\) => setInstalled\(/)
   assert.match(source, /item\.id === sub \? \{ \.\.\.item, \.\.\.settings \} : item/)
-  assert.match(source, /confirmation_mode: m\.confirmationMode[^\n]+refreshed_at: m\.refreshedAt/)
+  assert.match(source, /confirmation_mode: mcpConfirmationMode\(m\.confirmationMode\)[^\n]+refreshed_at: m\.refreshedAt/)
   assert.match(source, /onUpdateSettings\(\{ refreshedAt: new Date\(\)\.toISOString\(\) \}\)/)
   assert.match(source, /onUpdateSettings\(\{ confirmationMode: confirmation_mode \}\)/)
+})
+
+test("MCP confirmation defaults to deletes but honors explicit settings", () => {
+  assert.equal(mcpConfirmationMode(undefined), "deletes")
+  for (const mode of ["always", "writes", "deletes"]) assert.equal(mcpConfirmationMode(mode), mode)
+  assert.equal(mcpConfirmationMode("invalid"), "always")
+  assert.equal(mcpConfirmationMode(null), "always")
 })
 
 test("demo MCP changes persist to the installation list loaded after section navigation", async () => {

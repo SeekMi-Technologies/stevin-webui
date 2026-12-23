@@ -28,7 +28,7 @@ import { Switch } from "@/components/ui/switch"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
-import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, mcpNameFromUrl, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type ConfirmationMode, type McpDetail, type McpSession } from "@/lib/mcps"
+import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, mcpConfirmationMode, mcpNameFromUrl, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type ConfirmationMode, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
@@ -756,7 +756,7 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
       {m.installed && <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
           <span className="text-sm font-medium">{tr("执行确认")}</span>
-          <MenuSelect label={tr("执行确认")} value={m.confirmation_mode} options={modes}
+          <MenuSelect label={tr("执行确认")} value={mcpConfirmationMode(m.confirmation_mode)} options={modes}
             disabled={!editable || saving}
             onValueChange={(value) => {
               const mode = modes.find((mode) => mode.value === value)
