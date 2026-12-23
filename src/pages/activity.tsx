@@ -16,11 +16,15 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DetailTabs, HeadStep, Panel, PanelRow, Prop } from "@/components/detail"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ActiveFilters, byName, filterChips, OpenableTableRow, PagerBar, pageItems, FillerRows, ListFilterSort, ListIcons, ListSearch, ListTable, ListToolbar, LogoTile, NameCell, NoMatch, PageEmpty, RowMenu, useListTools, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
+import { ActiveFilters, filterChips, ListFilterSort, ListIcons, ListSearch, ListToolbar, useListQuery } from "@/components/list-toolbar"
+import { OpenableTableRow, PagerBar, pageItems, FillerRows, ListTable, NameCell, RowMenu, usePaged, MAIN_LIST_PAGE_SIZE } from "@/components/page-table"
+import { LogoTile } from "@/components/logo-tile"
+import { NoMatch, PageEmpty } from "@/components/list-states"
 import { Textarea } from "@/components/ui/textarea"
 import { BESIDE_TEXT, TaskBadge, TaskStatusIcon } from "@/components/status"
 import { MenuSelect } from "@/components/menu-select"
-import { automations, library, people, STATUS_LABEL, tasks as seed, type Task } from "@/data"
+import { automations, library, ME, people, tasks as seed } from "@/demo"
+import { STATUS_LABEL, type Task } from "@/lib/domain-labels"
 import { Spinner } from "@/components/ui/spinner"
 import { lang, tr } from "@/i18n"
 import { Written } from "@/components/when"
@@ -34,10 +38,10 @@ import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { ScrollBox } from "@/components/scroll-box"
 import { Markdown } from "@/components/markdown"
-import { ORIGIN_LABEL, toTask, type CoreTaskDetail, type Decision, type TaskFilter, type TaskPage } from "@/lib/tasks"
+import { ORIGIN_LABEL, refreshTasks, toTask, type CoreTaskDetail, type Decision, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession, warm } from "@/session"
 import { typingTarget } from "@/lib/shortcuts"
-import { ListSkeleton, LoadError } from "@/components/page-table"
+import { ListSkeleton, LoadError } from "@/components/list-states"
 
 const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] = [
   { id: "all", label: tr("全部"), match: () => true },
@@ -48,7 +52,6 @@ const FILTERS: { id: TaskFilter; label: string; match: (t: Task) => boolean }[] 
 ]
 const SOURCE_ICON: Record<string, typeof Zap> = { [ORIGIN_LABEL.agent]: MessageCircle, [tr("飞书")]: MessageCircle, [tr("控制台")]: Monitor, [tr("自动化|来源")]: Zap, [tr("实时对话")]: Mic, [tr("GitHub")]: GitBranch }
 const TASK_MODEL_OPTIONS = [{ value: "default", label: tr("跟随设置") }, ...["gpt-5.1", "gpt-5.1-mini", "claude-sonnet-4.5", "deepseek-v3.2"].map((model) => ({ value: model, label: model }))]
-const currentUser = people.find((member) => member.role === "owner") ?? people[0]
 const RUN_AS_OPTIONS = people.map((member) => ({ value: member.email, label: member.name }))
 
 // The status column: as wide as the longest status in each language (已完成, Needs approval), so
@@ -76,54 +79,110 @@ const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
 // rows (polled, as core's own board does every 3 s); later chunks hold its anchor so rows don't
 // slide under them.
 const CHUNK = 50
+// How many chunks past the first a page reads by itself before waiting for 下一页.
+const AUTO_CHUNKS = 4
 const TASK_FILTERS: TaskFilter[] = ["all", "routine", "review", "failed", "done"]
+// Core orders the ledger by when a task was created; the sample data is listed newest first.
+const TASK_SORTS = [{ value: "recent", label: tr("最近") }, { value: "oldest", label: tr("最早") }]
 const STATUS_FILTERS: TaskFilter[] = ["review", "failed", "done"]
 const AUTOMATION_MATCH = FILTERS.find((filter) => filter.id === "routine")!.match
-function useTaskFeed(filterKey: string, live: boolean, matches: (task: Task) => boolean) {
+// Core filters, searches and orders the ledger: a filter with no match is one request, and a
+// search reaches every page. Only the first chunk counts; later ones ask for rows alone.
+type TaskQuery = { filter: string; q: string; sort: string }
+function useTaskFeed(asked: TaskQuery, live: boolean) {
+  const filterKey = `${asked.filter}|${asked.q}|${asked.sort}`
   const [at, setAt] = useState({ filterKey, index: 0 })
   const index = at.filterKey === filterKey ? at.index : 0
-  const query = useInfiniteQuery({
-    queryKey: ["tasks", "page", "all"],
-    queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ filter: "all", limit: String(CHUNK) })
-      if (pageParam) { params.set("anchor", pageParam.anchor); params.set("cursor", pageParam.cursor) }
-      return api<TaskPage>(`/api/tasks/page?${params}`)
-    },
-    initialPageParam: null as { anchor: string; cursor: string } | null,
-    getNextPageParam: (last, all) => last.next_cursor && all[0].anchor ? { anchor: all[0].anchor, cursor: last.next_cursor } : undefined,
+  const read = (from?: { anchor: string; cursor: string }) => {
+    const params = new URLSearchParams({ filter: asked.filter, limit: String(CHUNK), sort: asked.sort })
+    if (asked.q) params.set("q", asked.q)
+    if (from) { params.set("anchor", from.anchor); params.set("cursor", from.cursor); params.set("counts", "false") }
+    return api<TaskPage>(`/api/tasks/page?${params}`)
+  }
+  // The first chunk alone is polled (as core's own board is, every 3 s) and alone counts.
+  const head = useQuery({
+    queryKey: ["tasks", "page", asked.filter, asked.q, asked.sort],
+    queryFn: () => read(),
     enabled: live,
     // Pause background polling on any load or pagination error so manual retry does not race it.
     refetchInterval: (q) => {
       if (q.state.error) return false
-      const tasks = q.state.data?.pages.flatMap((page) => page.tasks)
+      const tasks = q.state.data?.tasks
       return tasksPollInterval(tasks, { activeMs: 3_000, idleMs: 30_000 })
     },
     placeholderData: keepPreviousData,
   })
-  const chunks = query.data?.pages
-  const groups = useMemo(() => chunks && runsOf(chunks.flatMap((c) => c.tasks).map(toTask).filter(matches)), [chunks, matches])
+  const latest = head.isPlaceholderData ? undefined : head.data
+  // The first chunk as first read: the chunks after it start where it ended, so they are read
+  // once and stay put under the reader while the first one follows the newest rows. Rows the
+  // newest push out of the polled chunk are still in this one.
+  const [held, setHeld] = useState<{ filterKey: string; page: TaskPage } | null>(null)
+  let first = held?.filterKey === filterKey ? held.page : undefined
+  // Nothing in common any more (a chunk's worth of new rows since): start over from the newest.
+  const apart = !!first?.tasks.length && !!latest?.tasks.length
+    && !latest.tasks.some((t) => first!.tasks.some((f) => f.id === t.id))
+  // Hold the newest read again when the held one can no longer be trusted to continue from:
+  // the newest is the whole result (nothing after it, so nothing held can be missing or stale),
+  // or the held chunk was the end and the newest now goes on (task 51 arriving after exactly 50).
+  const whole = !!latest && !latest.next_cursor
+  const grew = !!latest?.next_cursor && !!first && !first.next_cursor
+  if (latest && first !== latest && (!first || apart || whole || grew)) {
+    first = latest
+    setHeld({ filterKey, page: latest })
+  }
+  const from = first?.anchor && first.next_cursor ? { anchor: first.anchor, cursor: first.next_cursor } : null
+  const tail = useInfiniteQuery({
+    queryKey: ["tasks", "page", asked.filter, asked.q, asked.sort, "after", from?.anchor, from?.cursor],
+    queryFn: ({ pageParam }) => read({ anchor: from!.anchor, cursor: pageParam }),
+    initialPageParam: from?.cursor ?? "",
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    // Read a chunk at a time, as a page asks for it (below).
+    enabled: false,
+    staleTime: Infinity,
+  })
+  const later = tail.data?.pages
+  const groups = useMemo(() => {
+    if (!latest || !first) return undefined
+    // A held row inside the newest read's range but missing from it no longer matches (an
+    // approved task leaving 待审核): drop it rather than show it with its old status.
+    const fresh = new Set(latest.tasks.map((t) => t.id))
+    let shared = -1
+    first.tasks.forEach((t, i) => { if (fresh.has(t.id)) shared = i })
+    const kept = { ...first, tasks: first.tasks.filter((t, i) => i > shared || fresh.has(t.id)) }
+    const seen = new Set<string>()
+    const rows = [latest, kept, ...(later ?? [])].flatMap((c) => c.tasks).filter((t) => !seen.has(t.id) && seen.add(t.id))
+    return runsOf(rows.map(toTask))
+  }, [latest, first, later])
   // The last group read may go on in the next chunk, so a page is whole only with a group after it.
-  const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE
-  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query
+  // Runs of one automation fold into one group, so a page can stay short for many chunks:
+  // read on by itself only a few chunks per page, then leave the rest to 下一页.
+  const capped = (later?.length ?? 0) >= (index + 1) * AUTO_CHUNKS
+  const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE && !capped
+  const hasNextPage = later ? tail.hasNextPage : !!from
+  const { isFetching, isFetchNextPageError, fetchNextPage } = tail
   useEffect(() => {
     if (short && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
   }, [short, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
+  // The page open went with its last row (a task decided there): back to the last one there is,
+  // once nothing more is left to read.
+  if (groups && index > 0 && !hasNextPage && !isFetching && groups.length <= index * LIVE_PAGE)
+    setAt({ filterKey, index: Math.max(0, Math.ceil(groups.length / LIVE_PAGE) - 1) })
   const mine = groups?.slice(index * LIVE_PAGE, (index + 1) * LIVE_PAGE)
-  const before = groups?.slice(0, index * LIVE_PAGE).reduce((n, g) => n + g.length, 0) ?? 0
   const more = !!groups && (groups.length > (index + 1) * LIVE_PAGE || hasNextPage)
   return {
-    data: chunks?.[0],
+    data: head.data,
+    // Nothing of this filter, search and order has been read yet.
+    pending: live && !latest,
     rows: useMemo(() => mine?.flat(), [mine]),
-    error: query.error,
+    error: head.error ?? tail.error,
     isFetchNextPageError,
-    retrying: query.isFetching,
+    retrying: head.isFetching || isFetching,
     retry: () => {
-      if (query.isFetching) return
-      if (query.isFetchNextPageError) void query.fetchNextPage()
-      else void query.refetch()
+      if (head.isFetching || isFetching) return
+      if (isFetchNextPageError) void fetchNextPage()
+      else { void head.refetch(); if (later) void tail.refetch() }
     },
     index,
-    before,
     loading: short && hasNextPage && !isFetchNextPageError,
     // The pages read so far; with more of the ledger unread the last of them may still grow.
     pages: Math.max(index + 1, Math.ceil((groups?.length ?? 0) / LIVE_PAGE)),
@@ -311,7 +370,12 @@ export function ActivityPage({ sub }: { sub?: string }) {
     showTask(String(task.id))
   }
   const filterKey = `${statusKey}|${automationsOnly}`
-  const feed = useTaskFeed(filterKey, live, matches)
+  const tools = useListQuery(TASK_SORTS)
+  const feed = useTaskFeed({
+    filter: [...statuses, ...(automationsOnly ? ["routine"] : [])].join(",") || "all",
+    q: tools.term,
+    sort: tools.sort === "oldest" ? "oldest" : "newest",
+  }, live)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [showAllAffected, setShowAllAffected] = useState(false)
   // The tab of the task dialog, kept per task: another task opens on 概况.
@@ -334,10 +398,10 @@ export function ActivityPage({ sub }: { sub?: string }) {
   const [taskDraft, setTaskDraft] = useState(copiedDraft ?? { title: "", goal: "" })
   const [moreOpen, setMoreOpen] = useState(!!copiedDraft?.title)
   const [model, setModel] = useState("default")
-  const [runAs, setRunAs] = useState(currentUser.email)
+  const [runAs, setRunAs] = useState(ME.user.id)
   const [references, setReferences] = useState<string[]>([])
   const unsaved = !!(taskDraft.title.trim() || taskDraft.goal.trim()
-    || model !== "default" || runAs !== currentUser.email || references.length)
+    || model !== "default" || runAs !== ME.user.id || references.length)
   // A copy from task details is staged while Back returns to the list.
   const showCreate = creating && !sub
   const closeDraft = useCallback(() => setCreating(false), [setCreating])
@@ -347,7 +411,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
     setTaskDraft({ title: source?.title ?? "", goal: source?.goal ?? "" })
     setMoreOpen(!!source?.title)
     setModel("default")
-    setRunAs(currentUser.email)
+    setRunAs(ME.user.id)
     setReferences([])
     setCreating(true)
   }
@@ -363,7 +427,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       setTaskDraft({ title: "", goal: "" })
       setMoreOpen(false)
       setModel("default")
-      setRunAs(currentUser.email)
+      setRunAs(ME.user.id)
       setReferences([])
       setCreating(true)
     }
@@ -372,10 +436,14 @@ export function ActivityPage({ sub }: { sub?: string }) {
   }, [])
 
   // Live, the status and automation filters are applied to the full ledger before paging.
-  const all = live ? feed.rows ?? [] : items.filter(matches)
-  const count = (f: TaskFilter) => live ? feed.data?.counts[f] ?? 0 : items.filter(FILTERS.find((x) => x.id === f)!.match).length
-  const total = live ? feed.data?.counts.all ?? 0 : items.length
-  const tools = useListTools(all, (t) => t.title, byName((t: Task) => t.title))
+  const sample = () => {
+    const s = tools.q.trim().toLowerCase()
+    const found = items.filter((t) => matches(t) && (!s || t.title.toLowerCase().includes(s)))
+    return tools.sort === "oldest" ? found.reverse() : found
+  }
+  const rows = live ? feed.rows ?? [] : sample()
+  const count = (f: TaskFilter) => live ? feed.data?.counts?.[f] ?? 0 : items.filter(FILTERS.find((x) => x.id === f)!.match).length
+  const total = live ? feed.data?.counts?.all ?? 0 : items.length
   const clearTaskFilters = () => {
     setStatusParam("")
     setAutomationsParam("0")
@@ -387,26 +455,18 @@ export function ActivityPage({ sub }: { sub?: string }) {
     label: f.label,
     ...(!live || feed.data ? { count: count(f.id) } : {}),
   }))
-  const pageTotal = automationsOnly
-    ? statuses.length === 0 ? count("routine") : undefined
-    : statuses.length === 0 ? total : statuses.reduce((sum, status) => sum + count(status as TaskFilter), 0)
   // Live pages come from the task feed, not from the address: `page` is left alone there.
   // Demo mode folds consecutive automation runs before paging too, so every full page has 10 visible rows.
-  const clientGroups = useMemo(() => (live ? [] : runsOf(tools.rows)), [live, tools.rows])
-  const clientPaged = usePaged(clientGroups, `${filterKey}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
-  const visibleGroups = useMemo(
-    () => (live ? runsOf(tools.rows) : clientPaged.rows),
-    [live, tools.rows, clientPaged.rows]
-  )
-  const pageRuns = useMemo(
-    () => (live ? tools.rows.length : visibleGroups.reduce((sum, g) => sum + g.length, 0)),
-    [live, tools.rows.length, visibleGroups]
-  )
+  const clientPaged = usePaged(live ? [] : runsOf(rows), `${filterKey}|${tools.key}`, MAIN_LIST_PAGE_SIZE)
+  const visibleGroups = live ? runsOf(rows) : clientPaged.rows
+  const pageRuns = live ? rows.length : visibleGroups.reduce((sum, g) => sum + g.length, 0)
   const paged = live
-    ? { ...clientPaged, rows: tools.rows, page: 1, pages: 1, total: tools.rows.length, start: 0, filler: 0 }
+    ? { ...clientPaged, rows, page: 1, pages: 1, total: rows.length, start: 0, filler: 0 }
     : { ...clientPaged, rows: visibleGroups.flat() }
+  // Every task core matched to the filters and the search, on whichever page.
+  const pageTotal = live ? (feed.pending ? undefined : feed.data?.total ?? undefined) : rows.length
 
-  const ids = tools.rows.map((t) => String(t.id))
+  const ids = rows.map((t) => String(t.id))
   const landed = turned && sub === turned.from && ids.length && !ids.includes(turned.from) ? (turned.by > 0 ? ids[0] : ids[ids.length - 1]) : null
   useEffect(() => { if (landed) showTask(landed, true) }, [landed])
   const openKey = landed ?? sub ?? null
@@ -443,8 +503,8 @@ export function ActivityPage({ sub }: { sub?: string }) {
     refetchInterval: (q) => ["queued", "in_progress"].includes(q.state.data?.status ?? "") ? 3000 : false,
   })
   const taskOpen: Task | null = !openKey ? null
-    : live ? (detail.data ? toTask(detail.data) : all.find((t) => String(t.id) === openKey) ?? null)
-    : items.find((t) => String(t.id) === openKey) ?? null
+    : live ? (detail.data ? toTask(detail.data) : rows.find((t) => String(t.id) === openKey) ?? null)
+    : [...items, ...seed].find((t) => String(t.id) === openKey) ?? null
 
   const tab = part && part.of === openKey && (part.tab !== "steps" || taskOpen?.steps.length) && (part.tab !== "goal" || taskOpen?.goal) ? part.tab : "overview"
   const closeTask = () => {
@@ -462,7 +522,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
+    onSettled: () => refreshTasks(queries),
   })
   const decide = (task: Task, ok: boolean, remember = false) => {
     if (live) { decision.mutate({ task, ok, remember }); return }
@@ -478,7 +538,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       toast.success(tr("任务已提交"), { description: body.title })
     }),
     onError: (error) => toast.error(errorText(error)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
+    onSettled: () => refreshTasks(queries),
   })
   const mayCreate = can("tasks:write")
   const canDecide = (task: Task) => !live || !!(task.canApprove || task.canReject)
@@ -505,7 +565,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
                 <ListIcons>
                   <ListSearch value={tools.q} onChange={tools.setQ} label={live ? tr("搜索本页任务") : tr("搜索任务")} />
                   <ListFilterSort
-                    sort={{ label: tr("排序|成员列表"), value: tools.sort, options: byName((t: Task) => t.title), onValueChange: tools.setSort }}
+                    sort={{ label: tr("排序|成员列表"), value: tools.sort, options: TASK_SORTS, onValueChange: tools.setSort }}
                     menus={taskMenus}
                     toggles={taskToggles}
                     onClear={clearTaskFilters}
@@ -544,9 +604,11 @@ export function ActivityPage({ sub }: { sub?: string }) {
             {visible("live") && <Button variant="secondary" asChild><a href="/live"><Mic data-icon="inline-start" />{tr("与 Stevin 对话")}</a></Button>}
           </div>
         </PageEmpty>
-        ) : !tools.rows.length ? (tools.searching ? (
+        ) : live && feed.pending ? (
+          <ListSkeleton media="status" meta="w-14" />
+        ) : !rows.length ? (tools.searching ? (
           <NoMatch className="flex flex-col items-center gap-3">
-            <span>{live ? tr("这一页没有与「{0}」匹配的任务", [tools.q.trim()]) : tr("没有与「{0}」匹配的任务", [tools.q.trim()])}</span>
+            <span>{tr("没有与「{0}」匹配的任务", [tools.q.trim()])}</span>
             <Button variant="secondary" size="sm" onClick={clearNoMatch}>{tr("清除筛选")}</Button>
           </NoMatch>
         ) : (
@@ -639,7 +701,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
             go={paged.setPage}
             visibleRows={visibleGroups.length}
             pageRuns={pageRuns}
-            total={tools.rows.length}
+            total={pageTotal}
             searching={tools.searching}
             previous={paged.page > 1 ? () => paged.setPage(paged.page - 1) : undefined}
             next={paged.page < paged.pages ? () => paged.setPage(paged.page + 1) : undefined}
@@ -816,9 +878,9 @@ export function ActivityPage({ sub }: { sub?: string }) {
               if (!goal) { setGoalMissing(true); return }
               const taskTitle = title || goal.split(/\r?\n/)[0].slice(0, 40)
               if (live) { creation.mutate({ title: taskTitle, goal }); return }
-              const selectedMember = people.find((member) => member.email === runAs) ?? currentUser
+              const requester = people.find((member) => member.email === runAs)?.name ?? ""
               // Into the demo's data too: the shell opens /activity/<id> only for a task it knows.
-              const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester: selectedMember.name, source: tr("控制台"), day: tr("今天"), time: dayTime(new Date().toISOString())?.time ?? "", duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
+              const task: Task = { id: Math.max(0, ...items.map((t) => Number(t.id)), ...seed.map((t) => Number(t.id))) + 1, title: taskTitle, goal, status: "running", requester, source: tr("控制台"), day: tr("今天"), time: dayTime(new Date().toISOString())?.time ?? "", duration: "—", model: model === "default" ? "gpt-5.1" : model, steps: [tr("已开始")] }
               seed.unshift(task)
               setItems((all) => all.includes(task) ? [...all] : [task, ...all])
               commit(() => setCreating(false))

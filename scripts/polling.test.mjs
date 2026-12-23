@@ -18,6 +18,14 @@ test("integrationPollInterval polls only while a connect, publish, or SSO flow i
   assert.equal(integrationPollInterval([{ sso: { state: "pending" } }]), INTEGRATION_ACTIVE_POLL_MS)
 })
 
+test("integrationPollInterval keeps polling a connected channel until its bot runs", () => {
+  const channel = { kind: "channel", connected: true, running: false, session: { state: "done" } }
+  assert.equal(integrationPollInterval([channel]), INTEGRATION_ACTIVE_POLL_MS)
+  assert.equal(integrationPollInterval([{ ...channel, running: true }]), false)
+  assert.equal(integrationPollInterval([{ ...channel, session: { state: "error" } }]), false)
+  assert.equal(integrationPollInterval([{ ...channel, kind: "toolkit" }]), false)
+})
+
 test("tasksPollInterval speeds up for active/review tasks and slows down when idle", () => {
   assert.equal(tasksPollInterval([{ status: "done" }, { status: "failed" }]), 30_000)
   assert.equal(tasksPollInterval([{ status: "done" }, { status: "in_progress" }]), 3_000)

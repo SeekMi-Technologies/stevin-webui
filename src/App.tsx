@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useRef, useState } from "react"
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -18,11 +18,14 @@ import { StevinWordmark } from "@/components/brand"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, returnPath, routeOf, urlOf } from "@/lib/router"
+import { byModel, daily, tasks } from "@/demo"
 import { isLiveAuth } from "@/lib/auth-api"
 import { planLabel, useUsage } from "@/lib/billing"
 import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
 import { typingTarget } from "@/lib/shortcuts"
+import { isPaletteShortcut } from "@/lib/command-search"
+import { Kbd } from "@/components/ui/kbd"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
 import { integrationsListQuery, mcpsCatalogQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
@@ -39,7 +42,8 @@ import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, New
 import { useNavigationGuard } from "@/components/draft-guard"
 import { shouldHandleMuteKey } from "@/lib/live-call-media"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
-import { ListSkeleton, intent } from "@/components/page-table"
+import { ListSkeleton } from "@/components/list-states"
+import { intent } from "@/components/page-table"
 
 
 // Each page is a chunk of its own: the shell and the page in front are all a first load reads.
@@ -49,16 +53,22 @@ const LoginPage = lazyPage(() => import("@/pages/auth").then((m) => m.LoginPage)
 const SettingsDialog = lazyPage(() => import("@/components/settings-dialog").then((m) => m.SettingsDialog))
 const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage), { preload: "idle" })
 const AuditLogPage = lazyPage(() => import("@/pages/audit-log").then((m) => m.AuditLogPage))
-const AutomationsPage = lazyPage(() => import("@/pages/automations").then((m) => m.AutomationsPage))
-const IntegrationsPage = lazyPage(() => import("@/pages/integrations").then((m) => m.IntegrationsPage))
-const LibraryPage = lazyPage(() => import("@/pages/library").then((m) => m.LibraryPage))
+const AutomationsPage = lazyPage(() => import("@/pages/automations-live").then((m) => m.LiveAutomationsPage))
+const IntegrationsPage = lazyPage(() => import("@/pages/integrations-live").then((m) => m.LiveIntegrationsPage))
+const LibraryPage = lazyPage(() => import("@/pages/library-live").then((m) => m.LiveLibraryPage))
 const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
-const McpsPage = lazyPage(() => import("@/pages/mcps").then((m) => m.McpsPage))
+const McpsPage = lazyPage(() => import("@/pages/mcps-live").then((m) => m.LiveMcpsPage))
 const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage), { preload: "idle" })
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
 const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage), { preload: "idle" })
-const SkillsPage = lazyPage(() => import("@/pages/skills").then((m) => m.SkillsPage))
+const SkillsPage = lazyPage(() => import("@/pages/skills-live").then((m) => m.LiveSkillsPage))
+
+// ⌘K's palette is a chunk of its own, read on the first open (or when the pointer reaches 搜索).
+const loadCommandMenu = () => import("@/components/command-menu")
+const CommandMenu = lazy(loadCommandMenu)
+const openSearch = () => window.dispatchEvent(new CustomEvent("hl:search"))
+const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"
 
 const TEAM_LABEL = tr("团队")
 const TEAM_TABS = [
@@ -92,6 +102,8 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
+// The palette's pages: every page but 新建对话, which it lists as an action.
+const PALETTE_PAGES = ALL.filter(({ id }) => id !== "new").map(({ id, label, icon }) => ({ id, label, icon }))
 // The sidebar groups 插件 / 技能 / MCP under 插件 (Plugins) and 成员 / 权限 under 团队.
 // The sidebar's icons: plain outlines, a little larger and lighter than the 16px ones elsewhere.
 // Collapsed to icons, the 32px button keeps them centred.
@@ -106,35 +118,20 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
     return [item]
   })
 
-type DemoData = typeof import("@/data")
-let demoDataCache: DemoData | null = null
-let demoDataPromise: Promise<DemoData> | null = null
-function useDemoData(): DemoData | null {
-  const [data, setData] = useState<DemoData | null>(() => demoDataCache)
-  useEffect(() => {
-    if (isLiveAuth || data) return
-    demoDataPromise ??= import("@/data").then((m) => { demoDataCache = m; return m })
-    let alive = true
-    void demoDataPromise.then((m) => { if (alive) setData(m) })
-    return () => { alive = false }
-  }, [data])
-  return isLiveAuth ? null : data
-}
-
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
-const DETAIL_TITLE: Record<string, (id: string, demo: DemoData | null) => string | undefined> = {
-  activity: (id, demo) => demo?.tasks.find((task) => String(task.id) === id)?.title,
-  automations: (id, demo) => (id === "new" ? tr("新建自动化") : demo?.automations.find((a) => String(a.id) === id)?.name),
-  library: (id, demo) => demo?.library.find((l) => String(l.id) === id)?.name,
+const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
+  activity: (id) => tasks.find((task) => String(task.id) === id)?.title,
+  automations: (id) => (id === "new" ? tr("新建自动化") : undefined),
+  library: () => undefined,
   sessions: (id) => {
     let decoded = id
     try { decoded = decodeURIComponent(id) } catch { /* keep raw */ }
     return (!isLiveAuth ? demoSessionSummary(decoded)?.title : undefined) || (isLiveAuth ? tr("对话|页面") : undefined)
   },
   live: () => (isLiveAuth ? tr("实时对话") : undefined),
-  integrations: (id, demo) => demo?.integrations.find((i) => i.id === id)?.name,
-  mcps: (id, demo) => demo ? [...demo.mcpInstalled, ...demo.mcpCatalog].find((m) => m.id === id)?.name : undefined,
-  skills: (id, demo) => (id === "new" ? tr("新建技能") : demo?.skills.find((k) => k.id === id)?.name ?? (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
+  integrations: () => undefined,
+  mcps: () => undefined,
+  skills: (id) => (id === "new" ? tr("新建技能") : (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
 }
 
 // The status pages (404, no network, failed).
@@ -233,7 +230,7 @@ const MENU_ROW = "h-7 gap-2 px-2 text-sm [&_svg:not([class*='size-'])]:size-4"
 // sidebar entry, so the list is usually there by the click.
 const LISTS: Record<string, Parameters<typeof warm>[0][]> = isLiveAuth ? {
   live: [liveCallsQuery, liveConfigQuery],
-  customize: [integrationsListQuery, skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
+  customize: [integrationsListQuery(lang), skillsListQuery(lang), mcpsInstalledQuery, mcpsCatalogQuery("curated"), mcpsCatalogQuery("custom")],
   automations: [automationsListQuery],
   library: [libraryListQuery],
 } : {}
@@ -280,22 +277,29 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   // The organisation is core's (/api/me); without a name, the workspace's own address.
   const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
-  const { open, isMobile, toggleSidebar } = useSidebar()
+  const { open, isMobile, setOpenMobile, toggleSidebar } = useSidebar()
   // On a phone this button is inside the open drawer, so it only ever closes it.
   const toggleLabel = isMobile || open ? tr("收起侧栏") : tr("展开侧栏")
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
   const usage = useUsage()
-  const demo = useDemoData()
-  const used = demo ? demo.byModel.reduce((n, model) => n + model.credits, 0) : 0
+  const used = byModel.reduce((n, model) => n + model.credits, 0)
   const quotaPercent = live ? Math.round(usage.data?.percent ?? 0) : Math.round((used / 10000) * 10) * 10
   const [now] = useState(() => Date.now())
   const daysRemaining = live
     ? Math.max(0, Math.ceil(((usage.data ? new Date(`${usage.data.period_end.slice(0, 10)}T00:00:00`).getTime() : now) - now) / 86_400_000))
-    : Math.max(0, 31 - (demo?.daily.length ?? 0))
+    : Math.max(0, 31 - daily.length)
   const showQuota = !live || !!usage.data
   const planName = usage.data?.plan_name ?? me.plan_name
   const planKey = (planName ?? "").trim().toLowerCase()
   const showUpgradePlan = (!live || !!usage.data) && planKey !== "max"
+  // The one search: opens the ⌘K palette. It sits right under 新建.
+  const search = (
+    <SidebarMenuItem>
+      <SidebarMenuButton tooltip={tr("搜索")} onClick={() => { setOpenMobile(false); openSearch() }} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+        <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{MOD_KEY}K</Kbd>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
   return (
     <Sidebar collapsible="icon">
       <nav aria-label={tr("主导航")} className="flex h-full min-h-0 w-full flex-col">
@@ -333,19 +337,23 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           <SidebarGroup className="px-2 pt-1">
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
+                {ready && sidebar[0]?.id !== "new" && search}
                 {ready ? sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
                     : i.id === "new" ? route === "new" || route === "activity"
                     : route === i.id
                   return (
-                    <SidebarMenuItem key={i.id}>
+                    <Fragment key={i.id}>
+                    <SidebarMenuItem>
                       <SidebarMenuButton asChild isActive={active} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
                         <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
+                    {i.id === "new" && search}
+                    </Fragment>
                   )
-                }) : Array.from({ length: 6 }, (_, i) => (
+                }) : Array.from({ length: 6 }, (_, i) => i === 1 ? <Fragment key={i}>{search}</Fragment> : (
                   <SidebarMenuItem key={i}>
                     <div className="flex h-8 items-center gap-2.5 px-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
                       <Skeleton className="size-4 shrink-0 rounded-md" />
@@ -378,20 +386,23 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           </div>
         ) : (
         <SidebarMenu>
-          {/* Single-line Claude-style footer: compact avatar, name · plan ⌄ on the left, settings
+          {/* Single-line footer: compact avatar, name · plan ⌄ on the left, settings
               gear pinned to the right. Collapsed, settings sits above the avatar. */}
           <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="default" tooltip={tr("账号")} className="h-9 w-auto min-w-0 flex-1 gap-2 rounded-lg px-2 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0!">
                   <Avatar aria-hidden="true" className="size-6 shrink-0 group-data-[collapsible=icon]:size-7"><AvatarFallback className="text-[11px] font-medium">{displayName.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
-                  <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
-                    {planName && (
-                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                        <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
-                      </span>
-                    )}
+                  <span className="flex min-w-0 flex-1 items-center gap-1 group-data-[collapsible=icon]:hidden">
+                    {/* The plan wraps out of sight when both don't fit, so the name keeps the room. */}
+                    <span className="flex h-5 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden">
+                      <span className="max-w-full truncate text-sm leading-5 font-medium text-foreground">{displayName}</span>
+                      {planName && (
+                        <span className="shrink-0 whitespace-nowrap text-xs leading-5 text-muted-foreground">
+                          <span aria-hidden="true" className="mr-1">·</span>{planLabel(planName)}
+                        </span>
+                      )}
+                    </span>
                     <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
                   </span>
                   <span className="sr-only">{tr("账号")}</span>
@@ -523,6 +534,9 @@ function PreloadPages() {
 export default function App() {
   const pathRoute = usePathRoute()
   const section = settingsSection(pathRoute)
+  // Loaded on first open, then kept mounted: the demo's saved settings live in it.
+  const [settingsOpened, setSettingsOpened] = useState(false)
+  if (section && !settingsOpened) setSettingsOpened(true)
   const route = section ? settingsBackground() : pathRoute
   // The page scrolls in the ScrollArea's viewport, not the window: watch it for the top bar's
   // hairline, and take it back to the top on every new page.
@@ -541,6 +555,24 @@ export default function App() {
     return () => vp.removeEventListener("scroll", on)
   }, [route, scroller])
   useShortcuts()
+  // The palette: ⌘K / Ctrl+K toggles it, the sidebar's 搜索 opens it. Its chunk loads on the
+  // first open and stays mounted after, so closing animates and reopening is instant.
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [cmdLoaded, setCmdLoaded] = useState(false)
+  const cmdIsOpen = useRef(false)
+  useEffect(() => { cmdIsOpen.current = cmdOpen }, [cmdOpen])
+  useEffect(() => {
+    const show = (open: boolean) => { if (open) setCmdLoaded(true); setCmdOpen(open) }
+    const on = (e: KeyboardEvent) => {
+      if (!isPaletteShortcut(e, typingTarget(e.target), cmdIsOpen.current)) return
+      e.preventDefault()
+      show(!cmdIsOpen.current)
+    }
+    const search = () => show(true)
+    window.addEventListener("keydown", on)
+    window.addEventListener("hl:search", search)
+    return () => { window.removeEventListener("keydown", on); window.removeEventListener("hl:search", search) }
+  }, [])
   const hasDetailHead = useHasDetailHead()
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
@@ -559,6 +591,7 @@ export default function App() {
     let label: string
     if (section) label = tr("设置")
     else if (base === "login") label = tr("登录")
+    else if (base === "plugins") label = EXPLORE_LABEL
     else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
     else if (base === "new") label = tr("新建对话")
@@ -570,24 +603,24 @@ export default function App() {
     }
     document.title = `${label} - Stevin`
   }, [base, sub, online, section, teamTab])
-  const demo = useDemoData()
   // Sign in stands alone, outside the shell.
   if (base === "login") return <><Suspense fallback={null}><LoginPage /></Suspense><Toaster position="bottom-right" /></>
-  if (base === "plugins") return <SessionGate><CustomizeRedirect /></SessionGate>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
-  const found = ALL.find((p) => p.id === base)
+  const found = ALL.find((p) => p.id === (base === "plugins" ? CUSTOMIZE_IDS[0] : base))
   const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
-  // The demo knows its records' names; live, a page reads its own record (and says when it is
-  // missing), so any id on a page that has records passes through under the page's name.
-  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub, demo) ?? (isLiveAuth && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
+  // The page reads its own record (and says when it is missing), so any id on a page that has
+  // records passes through under the page's name. The demo's activity knows its tasks' titles.
+  const own = isLiveAuth || !["activity", "sessions", "live"].includes(cur.id)
+  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (own && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
   const isSessionDetail = (cur.id === "sessions" || cur.id === "live") && !!detail
   const isLiveFullHeight = cur.id === "live" && isLiveAuth && !detail
   const isNewChat = cur.id === "new" && !status
   return (
     <SessionGate>
+    {base === "plugins" && <CustomizeRedirect />}
     <PreloadPages />
     <TooltipProvider>
       <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
@@ -696,7 +729,8 @@ export default function App() {
           )}
         </SidebarInset>
       </SidebarProvider>
-      {section && <Suspense fallback={null}><SettingsDialog section={section} /></Suspense>}
+      {settingsOpened && <Suspense fallback={null}><SettingsDialog section={section} /></Suspense>}
+      {cmdLoaded && <Suspense fallback={null}><CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} pages={PALETTE_PAGES} /></Suspense>}
       <Toaster position="bottom-right" />
     </TooltipProvider>
     </SessionGate>

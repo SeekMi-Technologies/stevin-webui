@@ -32,8 +32,8 @@ let localePromise: Promise<void> | null = null
 export function loadLocale(): Promise<void> {
   if (lang !== "en") return Promise.resolve()
   if (!localePromise) {
-    localePromise = import("@/en").then((m) => {
-      enDict = m.en
+    localePromise = Promise.all([import("@/en"), import("@/demo/en")]).then(([own, demo]) => {
+      enDict = { ...own.en, ...demo.en }
     })
   }
   return localePromise

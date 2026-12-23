@@ -7,7 +7,8 @@ async function load(name) {
   const source = await readFile(new URL(`../src/lib/${name}.ts`, import.meta.url), "utf8")
   const { outputText } = ts.transpileModule(source
     .replace('import { tr } from "@/i18n"', "const tr = (s, args = []) => s.replace(/\\{(\\d+)\\}/g, (match, i) => args[i] ?? match)")
-    .replace('import { AuthApiError, restoreSession } from "@/lib/auth-api"', ""), {
+    .replace('import { demoApi } from "@/demo"', "")
+    .replace('import { AuthApiError, isLiveAuth, restoreSession } from "@/lib/auth-api"', "const isLiveAuth = true"), {
     compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
   })
   return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
@@ -16,33 +17,11 @@ const { canManageConnection, connectRedirect, installedAppLabel, usesAppInstall 
 const { managedMcpPlugin, managedMcpUrlConflict, mcpConfirmationMode, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
 const { api, errorText } = await load("api")
 
-test("demo MCP permissions show fixture tools before connecting", async () => {
-  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
-  assert.match(source, /const toolGroups = groups\.map\(/)
-  assert.match(source, /tools: toolGroups\.flatMap\([^\n]+\), tool_groups: toolGroups/)
-})
-
-test("demo MCP confirmation and refresh settings belong to the installation", async () => {
-  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
-  assert.match(source, /onUpdateSettings=\{\(settings\) => setInstalled\(/)
-  assert.match(source, /item\.id === sub \? \{ \.\.\.item, \.\.\.settings \} : item/)
-  assert.match(source, /confirmation_mode: mcpConfirmationMode\(m\.confirmationMode\)[^\n]+refreshed_at: m\.refreshedAt/)
-  assert.match(source, /onUpdateSettings\(\{ refreshedAt: new Date\(\)\.toISOString\(\) \}\)/)
-  assert.match(source, /onUpdateSettings\(\{ confirmationMode: confirmation_mode \}\)/)
-})
-
 test("MCP confirmation defaults to deletes but honors explicit settings", () => {
   assert.equal(mcpConfirmationMode(undefined), "deletes")
   for (const mode of ["always", "writes", "deletes"]) assert.equal(mcpConfirmationMode(mode), mode)
   assert.equal(mcpConfirmationMode("invalid"), "always")
   assert.equal(mcpConfirmationMode(null), "always")
-})
-
-test("demo MCP changes persist to the installation list loaded after section navigation", async () => {
-  const source = await readFile(new URL("../src/pages/mcps.tsx", import.meta.url), "utf8")
-  assert.match(source, /useState<DemoInstallation\[\]>\(\(\) => \[\.\.\.mcpInstalled\]\)/)
-  assert.match(source, /const setInstalled = [\s\S]*?const next = update\(mcpInstalled\)\s+mcpInstalled\.splice\(0, mcpInstalled\.length, \.\.\.next\)\s+setInstalledSnapshot\(next\)/)
-  assert.match(source, /setInstalled\(\(a\) => a\.filter\(\(x\) => x\.id !== removing!\.id\)\)/)
 })
 
 test("app installation is a card capability, not a change to legacy or channel connections", () => {

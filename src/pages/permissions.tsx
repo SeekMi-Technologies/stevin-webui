@@ -1,6 +1,8 @@
 import { useDraftGuard } from "@/components/draft-guard"
 import { useUrlState } from "@/lib/url-state"
-import { ActiveFilters, filterChips, IconTip, LIST_SECTION_TOGGLE, ListFilterSort, ListIcons, ListSearch, ListToolbar, NoMatch, PageEmpty } from "@/components/page-table"
+import { ActiveFilters, filterChips, IconTip, ListFilterSort, ListIcons, ListSearch, ListToolbar } from "@/components/list-toolbar"
+import { LIST_SECTION_TOGGLE } from "@/components/page-table"
+import { NoMatch, PageEmpty } from "@/components/list-states"
 import { Check, ChevronDown, ChevronRight, CircleHelp, ListFilter, Lock, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -14,7 +16,8 @@ import { HelpTip } from "@/components/help-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
-import { people as demoPeople, ROLE_LABEL, ROLES, type Role } from "@/data"
+import { buildDemoAuditSeed, ME, people as demoPeople } from "@/demo"
+import { ROLE_LABEL, ROLES, type Role } from "@/lib/domain-labels"
 import type { PeopleView } from "@/lib/people"
 import { permissionGroups, PERMISSION_VALUE_LABEL as VALUE_LABEL, type PermissionRow as Row, type PermissionValue as Value } from "@/permissions-data"
 import { lang, tr } from "@/i18n"
@@ -25,7 +28,6 @@ import { whenExact } from "@/lib/time"
 import type { PermissionsView } from "@/lib/permissions"
 import { buildRequiresMap, resolvePermissionChange } from "@/lib/permission-deps"
 import { appendDemoAuditEntries } from "@/lib/audit-log"
-import { buildDemoAuditSeed } from "@/pages/audit-log"
 import { useSession } from "@/session"
 
 // The console's permission table, drawn as the lists are: no block around it, lines the page's
@@ -284,12 +286,13 @@ export function PermissionsPage() {
   const { live } = useSession()
   const queries = useQueryClient()
   const view = useQuery({ queryKey: ["permissions", lang], queryFn: () => api<PermissionsView>(`/api/permissions?lang=${lang}`), enabled: live })
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<PeopleView>("/api/people"), enabled: live })
+  // Headcounts only: one row, with what each role holds across the whole workspace.
+  const people = useQuery({ queryKey: ["people", "headcount"], queryFn: () => api<PeopleView>("/api/people?limit=1"), enabled: live })
   const model = useMemo(() => view.data ? liveModel(view.data) : null, [view.data])
   // Who holds each role, for the column heads and the save bar.
   const count = (rows: { role: string }[]) => rows.reduce<Partial<Record<Role, number>>>((n, p) => ({ ...n, [p.role]: (n[p.role as Role] ?? 0) + 1 }), {})
   const headcount: Headcount = live
-    ? people.data && !people.isError ? count(people.data.people) : null
+    ? people.data && !people.isError ? (people.data.facets?.roles ?? null) : null
     : count(demoPeople)
   if (!live) return <PermissionsTable model={demoModel} headcount={headcount} />
   if (view.error) return (
@@ -423,7 +426,7 @@ function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?:
       return {
         id: `demo-save-${ts}-${idx}`,
         category: "permission" as const,
-        who: tr("陈思远"),
+        who: ME.user.name ?? "",
         what: tr("修改了 {0} · {1}", [ROLE_LABEL[c.r], c.row.label]),
         to: `${prevVal} → ${nextVal}`,
         at: whenExact(ts, ts),

@@ -2,7 +2,8 @@
 // session is core's httpOnly cookie, and errors come back FastAPI-style as {detail}.
 
 import { tr } from "@/i18n"
-import { AuthApiError, restoreSession } from "@/lib/auth-api"
+import { demoApi } from "@/demo"
+import { AuthApiError, isLiveAuth, restoreSession } from "@/lib/auth-api"
 
 export class ApiError extends Error {
   status: number
@@ -25,6 +26,7 @@ export function loginUrl(): string {
 }
 
 export async function api<T>(path: string, { method = "GET", body, redirectOn401 = true }: { method?: Method; body?: unknown; redirectOn401?: boolean } = {}): Promise<T> {
+  if (!isLiveAuth) return await demoApi(method, path, body) as T
   const send = () => fetch(path, {
     method,
     credentials: "include",

@@ -1,12 +1,18 @@
+import type { Lang } from "@/i18n"
 import { api } from "@/lib/api"
 import type { Provider } from "@/lib/integrations"
 import type { CatalogPage, InstalledMcp } from "@/lib/mcps"
 import type { SkillsView } from "@/lib/skills"
 
-export const integrationsListQuery = {
-  queryKey: ["integrations", "list"] as const,
-  queryFn: () => api<{ integrations: Provider[] }>("/api/integrations"),
-}
+export const integrationsListQuery = (lang: Lang) => ({
+  queryKey: ["integrations", "list", lang] as const,
+  queryFn: () => api<{ integrations: Provider[] }>(`/api/integrations?lang=${lang}`),
+})
+
+export const integrationQuery = (id: string, lang: Lang) => ({
+  queryKey: ["integrations", "one", id, lang] as const,
+  queryFn: () => api<Provider>(`/api/integrations/${encodeURIComponent(id)}?lang=${lang}`),
+})
 
 export const skillsListQuery = (lang: string) => ({
   queryKey: ["skills", "list", lang] as const,
