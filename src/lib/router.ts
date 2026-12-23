@@ -161,9 +161,9 @@ function rememberSearch() {
   if (searchParams(location.search).has("details")) return
   try { sessionStorage.setItem(LEFT + location.pathname, location.search) } catch { /* private mode */ }
 }
-export function returnPath(path: string): string {
+export function returnPath(path: string, fallbackSearch = ""): string {
   if (path.includes("?")) return path
-  try { return path + (sessionStorage.getItem(LEFT + path) ?? "") } catch { return path }
+  try { return path + (sessionStorage.getItem(LEFT + path) ?? fallbackSearch) } catch { return path + fallbackSearch }
 }
 
 // Go to a route without a page load. The shell listens for the event and runs the same

@@ -28,7 +28,7 @@ import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { usePersonName } from "@/lib/people"
 import { integrationsListQuery, skillsListQuery } from "@/lib/customize-queries"
-import { navigate, urlOf } from "@/lib/router"
+import { navigate, returnPath, urlOf } from "@/lib/router"
 import {
   mergeUploadedRefs,
   normalizeSkillRefPath,
@@ -404,7 +404,7 @@ function LiveSkill({ publisher, name, startEditing }: { publisher: string; name:
             {s.revisions.length > REVISIONS_SHOWN && <Button variant="secondary" size="sm" className="self-start" aria-expanded={allRevisions} onClick={() => setAllRevisions((v) => !v)}>{allRevisions ? tr("收起") : tr("显示全部 {0} 个", [s.revisions.length])}</Button>}
           </Section>}
       </DetailGrid>}
-      <RemoveSkillDialog skill={removing ? s : null} onClose={() => setRemoving(false)} onConfirm={() => act.mutate({ path: skillApi(s), method: "DELETE", done: tr("已移除 {0}", [s.name]) }, { onSuccess: () => navigate("skills") })} />
+      <RemoveSkillDialog skill={removing ? s : null} onClose={() => setRemoving(false)} onConfirm={() => act.mutate({ path: skillApi(s), method: "DELETE", done: tr("已移除 {0}", [s.name]) }, { onSuccess: () => navigate("plugins", { search: new URL(returnPath("/plugins", personal ? "?view=mine" : ""), location.origin).search }) })} />
       {consent.dialog}
     </div>
   )
