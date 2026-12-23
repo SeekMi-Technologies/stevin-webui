@@ -38,11 +38,10 @@ import { CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
+import { useHasDetailHead, ConversationSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { shouldHandleMuteKey } from "@/lib/live-call-media"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
-import { ListSkeleton } from "@/components/list-states"
 import { intent } from "@/components/page-table"
 
 
@@ -744,10 +743,10 @@ export default function App() {
               <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
                 {!online && !status && <OfflineBanner />}
                 {status ? <status.page /> : (
-                  <PageGate id={cur.id} label={cur.label} fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
+                  <PageGate id={cur.id} label={cur.label} fallback={null}>
                     {!detail && teamTab && <TeamTabs value={cur.id} />}
                     <ErrorBoundary at={route}>
-                      <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
+                      <Suspense fallback={null}>
                         {!detail && CUSTOMIZE_IDS.includes(cur.id)
                           ? <PluginsListPage creating={newSkill} />
                           : <Page key={cur.id} sub={detail ? sub : undefined} />}

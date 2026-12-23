@@ -352,10 +352,10 @@ export function CallHistoryList({ calls, query, loading, error, onRetry, onOpen,
   const filtered = q ? calls.filter((c) => (c.first_words || "").toLowerCase().includes(q)) : calls
   const paged = usePaged(filtered, q, MAIN_LIST_PAGE_SIZE)
   if (loading) {
-    if (embedded) return <ListSkeleton media="none" />
+    if (embedded) return <ListSkeleton media="none" meta={null} menu={false} />
     return (
       <div className="mx-auto w-full max-w-[970px] flex-1 px-6 py-2">
-        <ListSkeleton rows={6} />
+        <ListSkeleton rows={6} meta={null} menu={false} />
       </div>
     )
   }

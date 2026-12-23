@@ -172,7 +172,7 @@ function LibraryRecents() {
   const rows = recent.filter((e) => (e.search ?? e.title).toLowerCase().includes(q.trim().toLowerCase()))
   useListed("library", rows.filter((e) => e.route.startsWith("library/")).map((e) => "/" + e.route))
   useListed("sessions", rows.filter((e) => e.route.startsWith("sessions/")).map((e) => "/" + e.route))
-  if (sources.some((source) => source.isPending)) return <ListSkeleton media="none" />
+  if (sources.some((source) => source.isPending)) return <ListSkeleton media="none" meta={null} menu={false} />
   const groups = new Map<string, typeof rows>()
   for (const row of rows) {
     const day = dayTime(row.date)?.day ?? "—"
