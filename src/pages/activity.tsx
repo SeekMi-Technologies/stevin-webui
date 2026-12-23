@@ -252,7 +252,12 @@ function ServerPager({ index, pages, unread, go, visibleRows, pageRuns, total, s
 }
 
 // A task's own address, the list's filters kept in it.
-const showTask = (id: string, replace = false) => navigate(`activity/${encodeURIComponent(id)}`, { replace, search: location.search })
+// A task opened from Library keeps fromLibrary so closing it steps back to the Library list.
+const showTask = (id: string, replace = false, fromLibrary = false) => navigate(`activity/${encodeURIComponent(id)}`, {
+  replace,
+  search: location.search,
+  ...(fromLibrary || (replace && history.state?.fromLibrary) ? { state: { fromLibrary: true } } : {}),
+})
 
 function ErrorLogBlock({ error, hasNote }: { error: string; hasNote: boolean }) {
   const [expanded, setExpanded] = useState(false)
@@ -368,7 +373,7 @@ export function ActivityPage({ sub, library: inLibrary = false }: { sub?: string
     setTurned(null)
     opened.current = true
     originalOpen.current = String(task.id)
-    showTask(String(task.id))
+    showTask(String(task.id), false, inLibrary)
   }
   const filterKey = `${statusKey}|${automationsOnly}`
   const tools = useListQuery(TASK_SORTS)
