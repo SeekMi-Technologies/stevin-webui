@@ -47,6 +47,17 @@ const TRAITS: { label: string; options: [label: string, wording: string][] }[] =
   { label: tr("口音"), options: [[tr("普通话"), "a standard Mandarin Chinese accent"], [tr("美式英语"), "an American English accent"], [tr("英式英语"), "a British English accent"]] },
 ]
 const NO_TRAITS = TRAITS.map(() => ANY)
+const QUALITIES = "Voice qualities: "
+const WORDING_LABEL = new Map(TRAITS.flatMap((trait) => trait.options.map(([label, wording]) => [wording, label] as const)))
+// A saved description starts with the English wording of the picks; the list shows their labels instead.
+function shown(prompt: string) {
+  if (!prompt.startsWith(QUALITIES)) return prompt
+  const end = prompt.indexOf(".", QUALITIES.length)
+  if (end < 0) return prompt
+  const picks = prompt.slice(QUALITIES.length, end).split("; ")
+  if (!picks.every((w) => WORDING_LABEL.has(w))) return prompt
+  return [...picks.map((w) => WORDING_LABEL.get(w)), prompt.slice(end + 1).trim()].filter(Boolean).join(" · ")
+}
 const reason = (e: unknown) => (e instanceof ApiError && typeof e.detail === "string" && CODES[e.detail]) || errorText(e)
 
 export function LiveVoicesDialog({ open, onOpenChange, inCall = false }: {
@@ -61,7 +72,7 @@ export function LiveVoicesDialog({ open, onOpenChange, inCall = false }: {
   const [prompt, setPrompt] = React.useState("")
   const [traits, setTraits] = React.useState(NO_TRAITS)
   const picked = traits.flatMap((v, i) => (v === ANY ? [] : [TRAITS[i].options[Number(v)][1]]))
-  const qualities = picked.length ? `Voice qualities: ${picked.join("; ")}. ` : ""
+  const qualities = picked.length ? `${QUALITIES}${picked.join("; ")}. ` : ""
   const described = (qualities + prompt.trim()).trim()
   // Picking a quality after typing can push the whole description past the cap.
   const over = Math.max(0, described.length - PROMPT_MAX)
@@ -205,7 +216,7 @@ export function LiveVoicesDialog({ open, onOpenChange, inCall = false }: {
               : <>
                 <Panel className="px-0">
                   {renderRow(null, tr("默认音色"), tr("工作区的标准声音。"))}
-                  {voices.map((v) => renderRow(v.id, v.name, v.prompt))}
+                  {voices.map((v) => renderRow(v.id, v.name, shown(v.prompt)))}
                 </Panel>
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 {limit > 0 && (
