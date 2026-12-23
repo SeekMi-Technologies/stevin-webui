@@ -123,10 +123,11 @@ export function SectionedListSkeleton({ rows = 4, cards = 4 }: { rows?: number; 
 // A list while core answers: rows at the height ItemRow draws them, as shapes only. No rules
 // between them: a rule is darker than a shape, so on a wait just over the 300ms it was the six
 // rules that flashed, at places the real rows' rules then did not keep.
-export function ListSkeleton({ rows = 6, media = "tile", meta = "w-24" }: {
+export function ListSkeleton({ rows = 6, media = "tile", meta = "w-24", menu = true }: {
   rows?: number
   media?: "tile" | "status" | "none"
   meta?: string | null
+  menu?: boolean
 }) {
   return (
     <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
@@ -140,7 +141,7 @@ export function ListSkeleton({ rows = 6, media = "tile", meta = "w-24" }: {
           ) : <Skeleton className="size-9 shrink-0 rounded-lg" />}
           <div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className="h-3.5 w-48 max-w-full" /><Skeleton className="h-3 w-72 max-w-full" /></div>
           {meta && <Skeleton className={cn("h-3.5 shrink-0 max-sm:hidden", meta)} />}
-          <Skeleton className="mx-2 h-3.5 w-4 shrink-0" />
+          {menu && <Skeleton className="mx-2 h-3.5 w-4 shrink-0" />}
         </div>
       ))}
     </SkeletonGroup>

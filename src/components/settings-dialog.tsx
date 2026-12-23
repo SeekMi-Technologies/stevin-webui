@@ -277,7 +277,7 @@ export function SettingsDialog({ section: routeSection }: { section: SectionId |
           <ScrollArea className={cn("min-h-0 flex-1", BAR_INSET)}>
             <div className="flex flex-col gap-9 px-8 py-6 max-sm:px-4">
               <h2 className="sr-only">{current.label}</h2>
-              {loadingSection ? <SettingsSkeleton /> : !canShowSection
+              {loadingSection ? null : !canShowSection
                 ? <p className="text-sm text-muted-foreground">{account.error ? errorText(account.error) : tr("你没有权限访问此内容。")}</p>
                 : live && LIVE_SECTIONS.includes(section)
                 ? <LiveSectionBody key={section} id={section} account={account.data} error={account.error} />
@@ -330,18 +330,6 @@ function SettingRowSkeleton() {
   )
 }
 // A section while core answers: two blocks of settings, laid out as the real ones are.
-function SettingsSkeleton() {
-  return (
-    <div className="flex flex-col gap-9">
-      {[3, 2].map((rows, b) => (
-        <section key={b} className="flex flex-col gap-2.5">
-          <div className="flex flex-col gap-2"><Skeleton className="h-4 w-20" /><Skeleton className="h-3 w-48" /></div>
-          <div className="flex flex-col *:min-h-12 *:py-2">{Array.from({ length: rows }, (_, i) => <SettingRowSkeleton key={i} />)}</div>
-        </section>
-      ))}
-    </div>
-  )
-}
 
 // Text fields edit in place; direct choices ask for confirmation before committing.
 function RowAction({ label, className, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
@@ -671,7 +659,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     onError: (e) => toast.error(errorText(e)),
   })
   if (error) return <p className="text-sm text-destructive">{errorText(error)}</p>
-  if (!account) return <SettingsSkeleton />
+  if (!account) return null
   const person = account.account
   const name = person?.name || me.user.name || person?.email || ""
   const role = ROLE_LABEL[me.user.role as Role] ?? me.user.role
