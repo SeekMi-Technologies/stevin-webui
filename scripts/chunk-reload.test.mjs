@@ -99,6 +99,21 @@ test("clearing marker for an unrelated chunk does not reset cooldown for a faile
   assert.equal(storage.getItem(CHUNK_RELOAD_KEY), null)
 })
 
+test("several missing chunks in one build each reload at most once", () => {
+  const storage = memoryStorage()
+  let reloads = 0
+  const attempt = (resource, now, build = "/assets/index-aaa.js") =>
+    tryChunkReload({ now, online: true, path: "/", build, resource, storage, reload: () => { reloads += 1 } })
+
+  assert.equal(attempt("/assets/App-1.js", 1_000), true)
+  assert.equal(attempt("/assets/session-1.js", 1_001), true)
+  assert.equal(attempt("/assets/App-1.js", 2_000), false)
+  assert.equal(attempt("/assets/session-1.js", 2_001), false)
+  assert.equal(reloads, 2)
+
+  assert.equal(attempt("/assets/App-1.js", 3_000, "/assets/index-bbb.js"), true)
+})
+
 test("new build clears stale marker from an older build", () => {
   const storage = memoryStorage()
   const reload = () => {}

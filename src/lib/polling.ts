@@ -8,6 +8,9 @@ export const SESSION_RECENT_WINDOW_MS = 5 * 60_000
 export const SESSION_WARM_WINDOW_MS = 30 * 60_000
 
 type PollProvider = {
+  kind?: string
+  connected?: boolean
+  running?: boolean
   session?: { state?: string | null } | null
   publish?: { state?: string | null } | null
   sso?: { state?: string | null } | null
@@ -18,6 +21,8 @@ export function isIntegrationInProgress(provider: PollProvider | null | undefine
   if (provider.session?.state && ACTIVE_INTEGRATION_SESSION.has(provider.session.state)) return true
   if (provider.publish?.state === "review_pending") return true
   if (provider.sso?.state === "pending") return true
+  // A connected channel is only usable once its bot runs.
+  if (provider.kind === "channel" && provider.connected && !provider.running && provider.session?.state !== "error") return true
   return false
 }
 

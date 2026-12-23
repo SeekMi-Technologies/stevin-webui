@@ -10,7 +10,7 @@ import { Panel } from "@/components/detail"
 import { SETTING_BADGE, SETTING_BUTTON, SETTING_PRIMARY_BUTTON } from "@/components/settings"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
-import { byModel, daily, demoPlans } from "@/data"
+import { byModel, daily, demoPlans } from "@/demo"
 import { lang, tr } from "@/i18n"
 import { toast } from "@/lib/toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
@@ -21,6 +21,7 @@ import { BACKGROUND_CHECK_MS, BACKGROUND_POLL_MS, clearPendingBilling, CONFIRM_P
 import { openSettings } from "@/lib/settings-route"
 import { dayOf } from "@/lib/time"
 import type { Account } from "@/lib/account"
+import { humanizeModelId } from "@/lib/audit-log"
 import { useSession } from "@/session"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -58,7 +59,7 @@ function PanelHead({ children, action }: { children: React.ReactNode; action?: R
 function DailyChart({ days }: { days: { date: string; credits: number }[] }) {
   return (
     <ChartContainer config={config} className="aspect-auto h-52 w-full">
-      <BarChart data={days} margin={{ left: 0, right: 4 }}>
+      <BarChart data={days} margin={{ top: 8, left: 0, right: 4 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={16} interval="equidistantPreserveStart" />
         <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
@@ -237,7 +238,7 @@ function LiveUsage() {
   // Core bills by model id; the names people know are in the account's model list (shared with
   // the settings sections, and empty below models:write, where the id is all there is).
   const account = useQuery({ queryKey: ["account"], queryFn: () => api<Account>("/api/account") })
-  const named = (id: string) => account.data?.models.choices.find((c) => c.id === id)?.display_name ?? id
+  const named = (id: string) => account.data?.models.choices.find((c) => c.id === id)?.display_name ?? humanizeModelId(id, tr("跟随默认"))
   if (!can("usage:read")) return <p className="text-sm text-muted-foreground">{tr("查看用量需要相应权限。")}</p>
   const u = usage.data
   if (!u) return (

@@ -13,9 +13,12 @@ import { CONNECTION_ROW, ConnectionInfo, DetailGrid, DetailHead, DetailTabs, Fac
 import { HelpTip } from "@/components/help-tip"
 import { McpListEmpty } from "@/components/mcp-list-empty"
 import { MenuSelect } from "@/components/menu-select"
-import { SETTING_ICON_BUTTON, SETTING_MENU, SETTING_TOKENS } from "@/components/settings"
+import { SETTING_ICON_BUTTON, SETTING_MENU } from "@/components/settings"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { byName, IconTip, InlineEmpty, ItemCard, ItemGrid, ItemRow, stated, ListIcons, ListSearch, ListSection, ListSort, ListToolbar, LogoImg, LogoTile, NoMatch, PageEmpty, RowMenu, useListTools } from "@/components/page-table"
+import { byName, IconTip, ListIcons, ListSearch, ListSort, ListToolbar, useListTools } from "@/components/list-toolbar"
+import { InlineEmpty, NoMatch, PageEmpty } from "@/components/list-states"
+import { ItemCard, ItemGrid, ItemRow, stated, ListSection, RowMenu } from "@/components/page-table"
+import { LogoImg, LogoTile } from "@/components/logo-tile"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -33,7 +36,7 @@ import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
 import { useSession, warm } from "@/session"
-import { LoadError, SectionedListSkeleton } from "@/components/page-table"
+import { LoadError, SectionedListSkeleton } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 
 const path = (id: string) => `/api/resources/${encodeURIComponent(id)}`
@@ -252,10 +255,7 @@ export function LiveCustomMcpDialog({ open, onOpenChange, navigateOnSuccess = tr
     <Dialog open={open} onOpenChange={(v) => v ? reset(v) : close()}>
       <DialogContent
         showCloseButton={false}
-        className={cn(
-          "flex max-h-[min(85vh,680px)] w-[calc(100%-2rem)] max-w-xl! flex-col gap-0 overflow-hidden rounded-2xl p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none",
-          SETTING_TOKENS,
-        )}
+        className="flex max-h-[min(85vh,680px)] w-[calc(100%-2rem)] max-w-xl! flex-col gap-0 overflow-hidden rounded-2xl p-0 max-sm:h-svh max-sm:max-h-svh max-sm:w-full max-sm:max-w-full! max-sm:rounded-none"
       >
         <div className="flex shrink-0 items-center justify-between px-6 pt-5 pb-1.5">
           <DialogTitle className="text-base font-semibold">{tr("添加自定义 MCP")}</DialogTitle>
@@ -588,7 +588,7 @@ function LiveMcp({ id }: { id: string }) {
         ? <Button variant="secondary" disabled={connecting} onClick={scrollToConnect}>{tr("连接")}</Button>
         : null
   const connectionRows: React.ReactNode[] = []
-  if (m.connected) connectionRows.push(<PanelRow key="account" className={cn(CONNECTION_ROW, "items-start")}>
+  if (m.connected && m.credential) connectionRows.push(<PanelRow key="account" className={cn(CONNECTION_ROW, "items-start")}>
     <span className="text-muted-foreground">{tr("账号")}</span><span className="min-w-0 break-all">{m.credential}</span>
   </PanelRow>)
   groups.forEach((group, index) => {
@@ -742,28 +742,54 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
   const groups = m.tool_groups.length ? m.tool_groups : [{ access: "data:read", tools: m.tools }]
   const firstGroup = groups.find((g) => g.tools.length > 0)?.access
   return (
-    <div className="flex flex-col gap-5">
-      {m.installed && <div className="flex flex-wrap items-center gap-3">
-        {showRefresh && <Button type="button" variant="outline" size="sm"
-          disabled={refreshing || !onRefresh} onClick={onRefresh}>
-          <RefreshCw data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
-          {tr("刷新工具")}
-        </Button>}
-        {m.refreshed_at && <time dateTime={m.refreshed_at} className="text-xs text-muted-foreground">
-          {tr("上次刷新：{0}", [new Date(m.refreshed_at).toLocaleString(lang)])}
-        </time>}
-      </div>}
-      {m.installed && <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium">{tr("执行确认")}</span>
-          <MenuSelect label={tr("执行确认")} value={mcpConfirmationMode(m.confirmation_mode)} options={modes}
-            disabled={!editable || saving}
-            onValueChange={(value) => {
-              const mode = modes.find((mode) => mode.value === value)
-              if (mode) onSave({ confirmation_mode: mode.value })
-            }} />
-        </div>
-      </div>}
+    <div className="flex flex-col gap-6">
+      {m.installed && (
+        <Panel>
+          <PanelRow className="gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm leading-5 font-medium text-foreground">{tr("执行确认")}</p>
+            </div>
+            <MenuSelect
+              size="sm"
+              align="end"
+              label={tr("执行确认")}
+              value={mcpConfirmationMode(m.confirmation_mode)}
+              options={modes}
+              disabled={!editable || saving}
+              className="shrink-0 bg-background text-[13px] dark:bg-background"
+              onValueChange={(value) => {
+                const mode = modes.find((mode) => mode.value === value)
+                if (mode) onSave({ confirmation_mode: mode.value })
+              }}
+            />
+          </PanelRow>
+          {(showRefresh || m.refreshed_at) && (
+            <PanelRow className="gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm leading-5 font-medium text-foreground">{tr("工具同步")}</p>
+                <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground tabular-nums">
+                  {m.refreshed_at
+                    ? <time dateTime={m.refreshed_at}>{tr("上次刷新：{0}", [new Date(m.refreshed_at).toLocaleString(lang)])}</time>
+                    : tr("从服务器获取最新的工具列表和参数定义。")}
+                </p>
+              </div>
+              {showRefresh && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 bg-background text-[13px] dark:bg-background"
+                  disabled={refreshing || !onRefresh}
+                  onClick={onRefresh}
+                >
+                  <RefreshCw data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
+                  {tr("刷新工具")}
+                </Button>
+              )}
+            </PanelRow>
+          )}
+        </Panel>
+      )}
       {!m.tools.length && <InlineEmpty>{m.connected ? tr("这个服务器还没有报告任何工具。") : tr("连接账号后可查看工具。")}</InlineEmpty>}
       <div className="flex flex-col gap-6">
         {groups.map((g) => {

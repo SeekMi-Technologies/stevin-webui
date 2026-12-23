@@ -1,37 +1,7 @@
 import { tr } from "@/i18n"
 import type { Plans } from "@/lib/billing"
 import feishuLogo from "@/assets/providers/feishu.png"
-import { ROLE_LABEL, ROLES, STATUS_LABEL, type Role, type TaskStatus } from "@/lib/domain-labels"
-export { ROLE_LABEL, ROLES, STATUS_LABEL, type Role, type TaskStatus }
-
-export type Task = {
-  // A demo row's number, or core's task id.
-  id: number | string
-  title: string
-  status: TaskStatus
-  requester: string
-  source: string
-  day: string
-  time: string
-  duration: string
-  model: string
-  goal: string
-  steps: string[]
-  approval?: string
-  approvalNote?: string
-  affected?: string[]
-  approveLabel?: string
-  destructive?: boolean
-  result?: string
-  // A run of an automation: its id, for 查看自动化.
-  automation?: number | string
-  // Live only: why it failed, and what this viewer may decide (core's can_approve/can_reject).
-  error?: string
-  errorNote?: string
-  canApprove?: boolean
-  canReject?: boolean
-  rememberLabel?: string
-}
+import type { Role, Schedule, Task } from "@/lib/domain-labels"
 
 export const tasks: Task[] = [
   { id: 1270, automation: 38, title: tr("整理本周销售线索并同步到多维表格"), status: "failed", requester: tr("自动化 · 线索分配"), source: tr("自动化|来源"), day: tr("今天"), time: "17:17", duration: tr("1 分钟"), model: "gpt-5.1", goal: tr("把本周 CRM 里新增的 42 条线索按地区和意向度整理，写入「销售线索 W43」多维表格。"), steps: [tr("尝试写入销售线索多维表格"), tr("写入失败：403")], result: tr("飞书多维表格「销售线索」返回 403：Stevin 没有这张表的写入权限。") },
@@ -113,16 +83,6 @@ export const liveAsks = [
 ]
 
 export type TriggerKind = "schedule" | "base" | "github" | "webhook"
-export const TRIGGER_LABEL: Record<TriggerKind, string> = { schedule: tr("按时间"), base: tr("多维表格"), github: "GitHub", webhook: "Webhook" }
-
-// A schedule is kept as fields, not as its sentence: the sentence (每周五 09:00) is drawn from
-// them in the reader's language. Days are 1 (Monday) to 7 (Sunday).
-export type Freq = "daily" | "weekdays" | "weekly" | "monthly"
-export type Schedule = { freq: Freq; days: number[]; date: number; time: string }
-export const DAY_LABEL = [tr("一"), tr("二"), tr("三"), tr("四"), tr("五"), tr("六"), tr("日")]
-export const scheduleText = (w: Schedule) =>
-  w.freq === "daily" ? tr("每天 {0}", [w.time]) : w.freq === "weekdays" ? tr("工作日 {0}", [w.time])
-    : w.freq === "monthly" ? tr("每月 {0} 日 {1}", [w.date, w.time]) : tr("每周{0} {1}", [w.days.map((d) => DAY_LABEL[d - 1]).join(tr("、")), w.time])
 
 export type Automation = {
   id: number
@@ -130,16 +90,15 @@ export type Automation = {
   trigger: TriggerKind
   rule: string
   enabled: boolean
-  last: string
-  lastOk: boolean
-  runs7d: number
+  // Days ago and the time; none = it has not run.
+  last?: [number, string]
   owner: string
   goal: string
   model?: string
   limit?: string
   when?: Schedule
   // Triggers after the first (any one of them runs it); the first is trigger / rule / when.
-  more?: Trigger[]
+  more?: { trigger: TriggerKind; rule: string; when?: Schedule }[]
   // 设置: whose Feishu access it runs with, the integrations and MCP servers it may use (ids;
   // an MCP server's with "mcp:"), who hears when a run finishes, and the two advanced switches.
   runAs?: "owner" | "stevin"
@@ -151,60 +110,42 @@ export type Automation = {
 
 export type Notify = { to: string; when: "always" | "failed" }
 
-// One trigger: its kind, the rule as written, and for a schedule its fields.
-export type Trigger = { trigger: TriggerKind; rule: string; when?: Schedule }
-export const triggersOf = (a: Automation): Trigger[] => [{ trigger: a.trigger, rule: a.rule, when: a.when }, ...(a.more ?? [])]
-export const triggerText = (t: Trigger) => (t.trigger === "schedule" && t.when ? scheduleText(t.when) : t.rule)
-
-// The trigger's line: a schedule's sentence, or the rule as written (the table and event, the
-// repository event, the webhook's address).
-export const ruleText = (a: Automation) => triggerText(a)
-
 export const automations: Automation[] = [
-  { id: 41, name: tr("每日站会纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "10:00" }, enabled: true, last: tr("10月23日 {0}", ["10:00"]), lastOk: true, runs7d: 5, owner: tr("周子航"), goal: tr("转写站会录音，提取待办并发到研发群。") },
-  { id: 40, name: tr("周报草稿"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "09:00" }, enabled: true, last: tr("10月23日 {0}", ["09:00"]), lastOk: true, runs7d: 1, owner: tr("林晓雨"), goal: tr("汇总各项目进展，写成周报草稿发给我审阅。"), more: [{ trigger: "base", rule: tr("「项目周报素材」新增记录") }], tools: ["feishu", "mcp:linear", "mcp:notion"], notify: [{ to: tr("林晓雨"), when: "always" }] },
-  { id: 39, name: tr("新线索自动分配"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: tr("今天 {0}", ["12:06"]), lastOk: true, runs7d: 63, owner: tr("林晓雨"), goal: tr("按地区把新线索指派给对应销售，并在飞书提醒。") },
-  { id: 38, name: tr("销售线索同步"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: tr("今天 {0}", ["17:17"]), lastOk: false, runs7d: 18, owner: tr("李想"), goal: tr("把本周 CRM 里新增的 42 条线索按地区和意向度整理，写入「销售线索 W43」多维表格。") },
-  { id: 37, name: tr("工单升级提醒"), trigger: "webhook", rule: "POST /hooks/a8f3…", enabled: true, last: tr("今天 {0}", ["10:19"]), lastOk: true, runs7d: 9, owner: tr("王佳琪"), goal: tr("收到 P1 工单时在客服群 @ 值班人。") },
-  { id: 36, name: tr("月初对账提醒"), trigger: "schedule", rule: "", when: { freq: "monthly", days: [1], date: 1, time: "09:30" }, enabled: true, last: tr("10月1日 {0}", ["09:30"]), lastOk: true, runs7d: 0, owner: tr("王佳琪"), goal: tr("提醒财务开始对账，附上上月的发票清单。") },
-  { id: 35, name: tr("Issue 自动打标签"), trigger: "github", rule: tr("新 issue 创建"), enabled: false, last: tr("尚未运行"), lastOk: true, runs7d: 0, owner: tr("李想"), goal: tr("根据 issue 内容打上 area/* 与 kind/* 标签。") },
-  { id: 34, name: tr("周末值班交接"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "18:00" }, enabled: false, last: tr("10月23日 {0}", ["18:00"]), lastOk: true, runs7d: 0, owner: tr("陈思远"), goal: tr("把本周未关闭的事项整理给周末值班的同事。") },
-]
-
-// 可添加: automation templates the workspace can add (demo data until a template endpoint exists).
-// Added ones start off, so someone checks the triggers and recipients first.
-export const automationCatalog: (Pick<Automation, "name" | "trigger" | "rule" | "when" | "goal"> & { key: string })[] = [
-  { key: "meeting-minutes", name: tr("会后整理纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "18:00" }, goal: tr("把当天的会议逐字稿整理成纪要，待办发给负责人。") },
-  { key: "okr-weekly", name: tr("OKR 周度跟进"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [1], date: 1, time: "10:00" }, goal: tr("汇总各人 OKR 进度，提醒落后的项。") },
-  { key: "contract-intake", name: tr("新合同初审"), trigger: "base", rule: tr("「合同台账」新增记录"), goal: tr("对照公司模板标出新合同里的风险条款，发给法务。") },
-  { key: "release-notify", name: tr("发版通知"), trigger: "github", rule: tr("发布新的 release"), goal: tr("把 release 说明改写成面向客户的更新通知，发到客户群。") },
-  { key: "alert-digest", name: tr("告警汇总"), trigger: "webhook", rule: "POST /hooks/…", goal: tr("收到监控告警时合并同类项，在值班群里同步一次。") },
+  { id: 41, name: tr("每日站会纪要"), trigger: "schedule", rule: "", when: { freq: "weekdays", days: [1], date: 1, time: "10:00" }, enabled: true, last: [2, "10:00"], owner: tr("周子航"), goal: tr("转写站会录音，提取待办并发到研发群。") },
+  { id: 40, name: tr("周报草稿"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "09:00" }, enabled: true, last: [2, "09:00"], owner: tr("林晓雨"), goal: tr("汇总各项目进展，写成周报草稿发给我审阅。"), more: [{ trigger: "base", rule: tr("「项目周报素材」新增记录") }], tools: ["feishu", "mcp:linear", "mcp:notion"], notify: [{ to: tr("林晓雨"), when: "always" }] },
+  { id: 39, name: tr("新线索自动分配"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: [0, "12:06"], owner: tr("林晓雨"), goal: tr("按地区把新线索指派给对应销售，并在飞书提醒。") },
+  { id: 38, name: tr("销售线索同步"), trigger: "base", rule: tr("「销售线索」新增记录"), enabled: true, last: [0, "17:17"], owner: tr("李想"), goal: tr("把本周 CRM 里新增的 42 条线索按地区和意向度整理，写入「销售线索 W43」多维表格。") },
+  { id: 37, name: tr("工单升级提醒"), trigger: "webhook", rule: "POST /hooks/a8f3…", enabled: true, last: [0, "10:19"], owner: tr("王佳琪"), goal: tr("收到 P1 工单时在客服群 @ 值班人。") },
+  { id: 36, name: tr("月初对账提醒"), trigger: "schedule", rule: "", when: { freq: "monthly", days: [1], date: 1, time: "09:30" }, enabled: true, last: [24, "09:30"], owner: tr("王佳琪"), goal: tr("提醒财务开始对账，附上上月的发票清单。") },
+  { id: 35, name: tr("Issue 自动打标签"), trigger: "github", rule: tr("新 issue 创建"), enabled: false, owner: tr("李想"), goal: tr("根据 issue 内容打上 area/* 与 kind/* 标签。") },
+  { id: 34, name: tr("周末值班交接"), trigger: "schedule", rule: "", when: { freq: "weekly", days: [5], date: 1, time: "18:00" }, enabled: false, last: [2, "18:00"], owner: tr("陈思远"), goal: tr("把本周未关闭的事项整理给周末值班的同事。") },
 ]
 
 export type LibItem = {
   id: number
   name: string
-  kind: string
+  kind: "transcript" | "file"
   owner: string
-  size: string
-  created: string
+  // A recording's seconds, a file's bytes.
+  size: number
+  // Days ago and the time.
+  created: [number, string]
   parts?: number
-  summary?: string
 }
 
 export const library: LibItem[] = [
-  { id: 1, name: tr("客户周会 · 星河科技"), kind: tr("逐字稿"), owner: tr("林晓雨"), size: tr("38 分钟"), created: tr("今天 11:02"), parts: 5 },
-  { id: 2, name: tr("W43 销售线索汇总.xlsx"), kind: tr("文件"), owner: tr("林晓雨"), size: "84 KB", created: tr("今天 10:47") },
-  { id: 3, name: tr("研发站会 10-25"), kind: tr("逐字稿"), owner: tr("周子航"), size: tr("18 分钟"), created: tr("今天 10:00"), parts: 3 },
-  { id: 4, name: tr("10月留存分析.png"), kind: tr("文件"), owner: tr("赵可欣"), size: "212 KB", created: tr("昨天 15:10") },
-  { id: 5, name: "retention_oct.py", kind: tr("文件"), owner: tr("赵可欣"), size: "3.2 KB", created: tr("昨天 15:08") },
-  { id: 6, name: tr("设计评审 · 结账流程"), kind: tr("逐字稿"), owner: tr("陈思远"), size: tr("52 分钟"), created: tr("昨天 14:00"), parts: 7 },
-  { id: 7, name: tr("面试 · 前端工程师 · 候选人 B"), kind: tr("逐字稿"), owner: tr("王佳琪"), size: tr("45 分钟"), created: tr("10月22日 16:00"), parts: 6 },
-  { id: 8, name: tr("面试反馈对比.md"), kind: tr("文件"), owner: tr("王佳琪"), size: "6.1 KB", created: tr("10月22日 17:22") },
-  { id: 9, name: "v3.8 release notes (EN).md", kind: tr("文件"), owner: tr("赵可欣"), size: "4.8 KB", created: tr("10月21日 14:46") },
-  { id: 10, name: tr("供应商电话 · 华东物流"), kind: tr("逐字稿"), owner: tr("王佳琪"), size: tr("12 分钟"), created: tr("10月20日 10:31"), parts: 2 },
-  { id: 11, name: tr("季度复盘 · Q3"), kind: tr("逐字稿"), owner: tr("周子航"), size: tr("1 小时 24 分"), created: tr("10月18日 15:00"), parts: 11 },
-  { id: 12, name: "invoice_check_sep.csv", kind: tr("文件"), owner: tr("王佳琪"), size: "18 KB", created: tr("10月17日 09:12") },
+  { id: 1, name: tr("客户周会 · 星河科技"), kind: "transcript", owner: tr("林晓雨"), size: 2280, created: [0, "11:02"], parts: 5 },
+  { id: 2, name: tr("W43 销售线索汇总.xlsx"), kind: "file", owner: tr("林晓雨"), size: 86016, created: [0, "10:47"] },
+  { id: 3, name: tr("研发站会 10-25"), kind: "transcript", owner: tr("周子航"), size: 1080, created: [0, "10:00"], parts: 3 },
+  { id: 4, name: tr("10月留存分析.png"), kind: "file", owner: tr("赵可欣"), size: 217088, created: [1, "15:10"] },
+  { id: 5, name: "retention_oct.py", kind: "file", owner: tr("赵可欣"), size: 3277, created: [1, "15:08"] },
+  { id: 6, name: tr("设计评审 · 结账流程"), kind: "transcript", owner: tr("陈思远"), size: 3120, created: [1, "14:00"], parts: 7 },
+  { id: 8, name: tr("面试反馈对比.md"), kind: "file", owner: tr("王佳琪"), size: 6246, created: [3, "17:22"] },
+  { id: 7, name: tr("面试 · 前端工程师 · 候选人 B"), kind: "transcript", owner: tr("王佳琪"), size: 2700, created: [3, "16:00"], parts: 6 },
+  { id: 9, name: "v3.8 release notes (EN).md", kind: "file", owner: tr("赵可欣"), size: 4915, created: [4, "14:46"] },
+  { id: 10, name: tr("供应商电话 · 华东物流"), kind: "transcript", owner: tr("王佳琪"), size: 720, created: [5, "10:31"], parts: 2 },
+  { id: 11, name: tr("季度复盘 · Q3"), kind: "transcript", owner: tr("周子航"), size: 5040, created: [7, "15:00"], parts: 11 },
+  { id: 12, name: "invoice_check_sep.csv", kind: "file", owner: tr("王佳琪"), size: 18432, created: [8, "09:12"] },
 ]
 
 export const transcriptPreview = [
@@ -341,10 +282,10 @@ export const demoMcpTools: Record<string, DemoMcpTool[]> = {
 }
 
 export const mcpInstalled: DemoMcp[] = [
-  { id: "linear", name: "Linear", source: tr("托管"), tools: demoMcpTools.linear.length, enabled: 7, connected: true, desc: tr("查询和创建 issue、管理项目与周期。"), homepage: "https://linear.app", credential: "lin@stevin.ai", needs_credential: true, auth: { fields: [], guide_url: "https://linear.app/developers/mcp" } },
-  { id: "notion", name: "Notion", source: tr("托管"), tools: demoMcpTools.notion.length, enabled: 6, connected: true, desc: tr("读写页面与数据库。"), homepage: "https://notion.so", credential: "lin@stevin.ai", needs_credential: true, auth: { fields: [], guide_url: "https://developers.notion.com/" } },
-  { id: "sentry", name: "Sentry", source: tr("托管"), tools: demoMcpTools.sentry.length, enabled: 0, connected: false, desc: tr("查看错误、事件与发布健康度。"), homepage: "https://sentry.io", needs_credential: true, auth: { fields: [{ name: "token", label: tr("令牌"), stage: "account" }], guide_url: "https://docs.sentry.io/" } },
-  { id: "internal-kb", name: tr("内部知识库"), source: tr("自定义"), tools: demoMcpTools["internal-kb"].length, enabled: 4, connected: true, desc: "https://kb.internal.example.com/mcp", homepage: "https://kb.internal.example.com", credential: "Stevin service", needs_credential: false, auth: null },
+  { id: "linear", name: "Linear", source: "curated", tools: demoMcpTools.linear.length, enabled: 7, connected: true, desc: tr("查询和创建 issue、管理项目与周期。"), homepage: "https://linear.app", credential: "lin@stevin.ai", needs_credential: true, auth: { fields: [], guide_url: "https://linear.app/developers/mcp" } },
+  { id: "notion", name: "Notion", source: "curated", tools: demoMcpTools.notion.length, enabled: 6, connected: true, desc: tr("读写页面与数据库。"), homepage: "https://notion.so", credential: "lin@stevin.ai", needs_credential: true, auth: { fields: [], guide_url: "https://developers.notion.com/" } },
+  { id: "sentry", name: "Sentry", source: "curated", tools: demoMcpTools.sentry.length, enabled: 0, connected: false, desc: tr("查看错误、事件与发布健康度。"), homepage: "https://sentry.io", needs_credential: true, auth: { fields: [{ name: "token", label: tr("令牌"), stage: "account" }], guide_url: "https://docs.sentry.io/" } },
+  { id: "internal-kb", name: tr("内部知识库"), source: "custom", tools: demoMcpTools["internal-kb"].length, enabled: 4, connected: true, desc: "https://kb.internal.example.com/mcp", homepage: "https://kb.internal.example.com", credential: "Stevin service", needs_credential: false, auth: null },
 ]
 
 export const mcpCatalog: Omit<DemoMcp, "source" | "enabled" | "connected">[] = [
@@ -410,12 +351,6 @@ export const byModel = [
   { model: "whisper-large-v3", credits: 220 },
 ]
 
-export const plans = [
-  { name: "Free", credits: "1,000", tag: tr("用真实工作试用助手"), state: "downgrade", bullets: [tr("完整助手，全部插件"), tr("后台任务与例行程序"), tr("团队记忆")] },
-  { name: "Pro", credits: "10,000", tag: tr("适合认真干活的团队"), state: "current", bullets: [tr("包含 Free 全部功能"), tr("10 倍月度额度"), tr("优先支持")] },
-  { name: "Max", credits: "100,000", tag: tr("适合重度依赖它的团队"), state: "upgrade", bullets: [tr("包含 Pro 全部功能"), tr("Pro 的 10 倍额度"), tr("优先支持")] },
-] as const
-
 export const demoPlans: Plans["plans"] = [
   { name: "free", credits_h: "1,000", state: "downgrade", action: "portal" },
   { name: "pro", credits_h: "10,000", state: "current", action: "" },
@@ -425,19 +360,13 @@ export const demoPlans: Plans["plans"] = [
 // Extended workspace records for pagination, long content and mixed states.
 // Addable catalogs and integrations stay curated; do not expand them with density fixtures.
 const densityNames = [tr("客户续约提醒"),tr("每月项目进度汇总"),tr("整理跨部门评审反馈并生成待办清单"),tr("供应商交付追踪"),tr("产品反馈分类"),tr("季度预算核对"),tr("支持工单日报"),tr("海外客户会议准备"),tr("知识库内容巡检"),tr("研发发布风险汇总"),tr("市场活动效果分析"),tr("新同事入职指引"),tr("采购申请整理"),tr("合作伙伴周度跟进"),tr("移动端问题回访"),tr("销售预测与机会复盘")]
-const densityLast = [
-  tr("10月23日 {0}", ["10:00"]), tr("10月23日 {0}", ["09:00"]), tr("昨天 {0}", ["15:07"]), tr("今天 {0}", ["13:01"]),
-  tr("今天 {0}", ["14:08"]), tr("10月1日 {0}", ["09:30"]), tr("今天 {0}", ["16:22"]), tr("10月23日 {0}", ["18:00"]),
-  tr("10月23日 {0}", ["10:00"]), tr("10月23日 {0}", ["09:00"]), tr("今天 {0}", ["13:07"]), tr("今天 {0}", ["14:14"]),
-  tr("今天 {0}", ["17:38"]), tr("10月1日 {0}", ["09:30"]), tr("今天 {0}", ["10:52"]), tr("10月23日 {0}", ["18:00"]),
-]
 densityNames.forEach((name, n) => {
   const base = tasks[n % tasks.length]
   tasks.push({ ...base, id: 1200 - n, title: name, goal: name, automation: undefined })
-  automations.push({ ...automations[n % 8], id: 100 + n, name, goal: name, enabled: n % 4 !== 1, last: densityLast[n], more: undefined, runs7d: n % 4 === 1 ? 0 : n + 2 })
+  automations.push({ ...automations[n % 8], id: 100 + n, name, goal: name, enabled: n % 4 !== 1, last: n % 4 === 1 ? undefined : [n % 5, "10:30"], more: undefined })
   skills.push({ id: `density-skill-${n}`, name: `density-skill-${n}`, title: name, on: n % 4 !== 1, what: name, perms: 1, refs: n % 5, access: [tr("读取云文档")] })
-  library.push({ id: 100 + n * 2, name: `${name}.md`, kind: tr("文件"), owner: people[n % people.length].name, size: `${(n + 1) * 17} KB`, created: tr("昨天 15:10"), summary: name })
-  library.push({ id: 101 + n * 2, name, kind: tr("逐字稿"), owner: people[n % people.length].name, size: `${18 + n} ${tr("分钟")}`, created: tr("今天 11:02"), parts: 5 })
+  library.push({ id: 100 + n * 2, name: `${name}.md`, kind: "file", owner: people[n % people.length].name, size: (n + 1) * 17 * 1024, created: [1, "15:10"] })
+  library.push({ id: 101 + n * 2, name, kind: "transcript", owner: people[n % people.length].name, size: (18 + n) * 60, created: [0, "11:02"], parts: 5 })
 })
 const densityPeople = [tr("许知远"),tr("沈佳宁"),tr("陆星辰"),tr("程雨桐"),tr("顾言"),tr("苏沐"),tr("唐可"),tr("夏宁"),tr("叶晨"),tr("方予安"),tr("宋清和"),tr("季明"),tr("许诺"),tr("林若溪"),tr("温言"),tr("韩予")]
 densityPeople.forEach((name, n) => people.push({ name, email: `demo.member.${n + 1}@example.com`, dept: tr("研发"), role: n % 5 === 0 ? "viewer" : n % 7 === 0 ? "admin" : "member", account: n % 5 === 0 ? "none" : n % 6 === 0 ? "disabled" : n % 7 === 0 ? "invited" : "active", ids: 1 + n % 3 }))

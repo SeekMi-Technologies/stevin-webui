@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react"
 
-import { PageEmpty } from "@/components/page-table"
+import { PageEmpty } from "@/components/list-states"
 import { Button } from "@/components/ui/button"
 import { tr } from "@/i18n"
 

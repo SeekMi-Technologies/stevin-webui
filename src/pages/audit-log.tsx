@@ -6,29 +6,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import {
-  ActiveFilters,
-  FillerRows,
-  IconTip,
-  ListFilterSort,
-  ListIcons,
-  ListSearch,
-  ListSkeleton,
-  ListTable,
-  ListToolbar,
-  MAIN_LIST_PAGE_SIZE,
-  NoMatch,
-  PageEmpty,
-  RUN_FIT,
-  RUN_REST,
-  RUN_TABLE,
-  TablePager,
-  filterChips,
-  useListTools,
-  usePaged,
-} from "@/components/page-table"
+import { ActiveFilters, IconTip, ListFilterSort, ListIcons, ListSearch, ListToolbar, filterChips, useListTools } from "@/components/list-toolbar"
+import { FillerRows, ListTable, MAIN_LIST_PAGE_SIZE, RUN_FIT, RUN_REST, RUN_TABLE, TablePager, usePaged } from "@/components/page-table"
+import { ListSkeleton, NoMatch, PageEmpty } from "@/components/list-states"
 import { StatusBadge, type Tone } from "@/components/status"
 import { When, Written } from "@/components/when"
+import { buildDemoAuditSeed } from "@/demo"
 import { ROLE_LABEL, type Role } from "@/lib/domain-labels"
 import { lang, tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
@@ -61,30 +44,6 @@ const CATEGORY_META: Record<AuditCategory, { label: string; tone: Tone; icon: ty
 const SHORT_PERMISSION_LABELS: Partial<Record<string, string>> = {
   "mcp:install": "安装 MCP",
   "skills:write": "创建和编辑技能",
-}
-
-export function buildDemoAuditSeed(): AuditItem[] {
-  const now = Date.now()
-  const minsAgo = (m: number) => new Date(now - m * 60_000).toISOString()
-  const make = (offset: number, category: AuditCategory, who: string, what: string, to: string): AuditItem => {
-    const ts = minsAgo(offset)
-    return { id: `demo-${offset}`, category, who, what, to, ts, at: whenExact(ts, ts) }
-  }
-  return [
-    make(18, "permission", tr("陈思远"), tr("修改了 {0} · {1}", [ROLE_LABEL.member, tr("连接和配置")]), `${tr("不允许")} → ${tr("允许")}`),
-    make(18, "permission", tr("陈思远"), tr("修改了 {0} · {1}", [ROLE_LABEL.member, tr("查看插件")]), `${tr("不允许")} → ${tr("允许")}`),
-    make(75, "member", tr("林嘉禾"), tr("修改了 {0} 的角色", [tr("周予安")]), `${ROLE_LABEL.viewer} → ${ROLE_LABEL.member}`),
-    make(140, "model", tr("陈思远"), tr("修改了{0}的默认模型", [tr("对话")]), `GPT-5.1 → Claude Sonnet 4.6`),
-    make(260, "member", tr("林嘉禾"), tr("邀请了 {0}", ["alex@acme.io"]), ""),
-    make(420, "package", tr("陈思远"), tr("修改了可安装的软件包"), "+ pdfplumber  − xlsx"),
-    make(690, "permission", tr("陈思远"), tr("修改了 {0} · {1}", [ROLE_LABEL.member, tr("创建和取消任务")]), `${tr("本人")} → ${tr("全部")}`),
-    make(690, "permission", tr("陈思远"), tr("修改了 {0} · {1}", [ROLE_LABEL.member, tr("查看任务")]), `${tr("本人")} → ${tr("全部")}`),
-    make(1180, "member", tr("林嘉禾"), tr("修改了 {0} 的账号状态", [tr("沈亦舒")]), `${tr("启用")} → ${tr("停用")}`),
-    make(1540, "model", tr("陈思远"), tr("修改了{0}的默认模型", [tr("自动化")]), `${tr("跟随默认")} → GPT-5.1 Mini`),
-    make(2100, "member", tr("陈思远"), tr("给 {0} 开通了账号", [tr("顾明朗")]), ""),
-    make(2840, "permission", tr("林嘉禾"), tr("修改了 {0} · {1}", [ROLE_LABEL.admin, tr("审批任务")]), `${tr("本人")} → ${tr("全部")}`),
-    make(3600, "setting", tr("陈思远"), tr("修改了设置"), `${tr("关闭")} → ${tr("开启")}`),
-  ]
 }
 
 function formatCoreEntries(
@@ -139,6 +98,8 @@ function formatCoreEntries(
       : e.action === "user.status" ? [tr("修改了 {0} 的账号状态", [whom]), change(e.before, e.after, (v) => STATUS[v] ?? v)]
       : e.action === "user.invite" ? [tr("邀请了 {0}", [whom]), ""]
       : e.action === "user.provision" ? [tr("给 {0} 开通了账号", [whom]), ""]
+      : e.action === "artifact.rename" ? [tr("重命名了资料"), change(e.before, e.after, (v) => v)]
+      : e.action === "artifact.delete" ? [tr("删除了资料 {0}", [e.before]), ""]
       : MODEL_USE[e.action] ? [tr("修改了{0}的默认模型", [MODEL_USE[e.action]]), change(e.before, e.after, (v) => humanizeModelId(v, tr("跟随默认")))]
       : e.action.startsWith("pkg_allow") ? [tr("修改了可安装的软件包"), listDiff(e.before, e.after)]
       : [tr("修改了设置"), change(e.before, e.after, (v) => v)]
@@ -335,7 +296,7 @@ export function AuditLogPage() {
           <TableHeader>
             <TableRow>
               <TableHead className={RUN_FIT}>{tr("类型")}</TableHead>
-              <TableHead className="w-[18%] max-w-[180px]">{tr("操作人")}</TableHead>
+              <TableHead className="w-[18%] max-w-[180px] max-sm:hidden">{tr("操作人")}</TableHead>
               <TableHead className={cn(RUN_FIT, "max-sm:hidden")}>{tr("时间")}</TableHead>
               <TableHead className={RUN_REST}>{tr("内容")}</TableHead>
             </TableRow>
@@ -348,22 +309,25 @@ export function AuditLogPage() {
                   <TableCell className={RUN_FIT}>
                     <StatusBadge tone={meta.tone} icon={meta.icon}>{meta.label}</StatusBadge>
                   </TableCell>
-                  <TableCell className="max-w-[180px]">
+                  <TableCell className="max-w-[180px] max-sm:hidden">
                     <span className="block truncate font-medium text-foreground" title={item.who}>{item.who}</span>
                   </TableCell>
                   <TableCell className={cn(RUN_FIT, "text-muted-foreground! tabular-nums max-sm:hidden")} title={item.at}>
                     {item.ts ? <When value={item.ts} exact /> : <Written text={item.at} exact />}
                   </TableCell>
                   <TableCell className={RUN_REST}>
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="min-w-0 truncate text-muted-foreground" title={item.what}>{item.what}</span>
+                    <div className="flex min-w-0 items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1 max-sm:py-2">
+                      <span className="min-w-0 truncate text-muted-foreground max-sm:line-clamp-2 max-sm:whitespace-normal" title={item.what}>{item.what}</span>
                       {item.to && (
-                        <Badge variant="outline" className="max-w-[50%] min-w-0 shrink justify-start font-normal" title={item.to}>
+                        <Badge variant="outline" className="max-w-[50%] min-w-0 shrink justify-start font-normal max-sm:max-w-full" title={item.to}>
                           <span className="truncate">{item.to}</span>
                         </Badge>
                       )}
                     </div>
-                    {item.ts && <When value={item.ts} exact className="block truncate text-xs text-muted-foreground tabular-nums sm:hidden" />}
+                    <div className="flex min-w-0 items-center gap-1 pb-2 text-xs text-muted-foreground sm:hidden">
+                      <span className="min-w-0 truncate">{item.who}</span>
+                      {item.ts && <><span>·</span><When value={item.ts} exact className="shrink-0 tabular-nums" /></>}
+                    </div>
                   </TableCell>
                 </TableRow>
               )

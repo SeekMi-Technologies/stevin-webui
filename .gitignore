@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+dist-demo
+dist-live
+test-results
+playwright-report

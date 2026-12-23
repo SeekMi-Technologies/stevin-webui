@@ -7,10 +7,16 @@ export const CHUNK_RELOAD_COOLDOWN_MS = 30_000
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
 type ReloadRecord = {
-  path: string
-  at: number
-  build?: string
-  resource?: string
+  build: string
+  // When each failed resource last caused a reload.
+  attempts: Record<string, number>
+}
+
+function readRecord(storage: StorageLike): ReloadRecord | null {
+  const raw = storage.getItem(CHUNK_RELOAD_KEY)
+  if (!raw) return null
+  const { build, attempts } = JSON.parse(raw) as Partial<ReloadRecord>
+  return { build: build ?? "", attempts: attempts ?? {} }
 }
 
 const CHUNK_ERROR_PATTERNS = [
@@ -128,16 +134,12 @@ export function tryChunkReload(options: {
   if (!storage) return false
 
   try {
-    const raw = storage.getItem(CHUNK_RELOAD_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ReloadRecord>
-      const sameBuild = (parsed.build ?? "") === build
-      const sameTarget = parsed.resource ? parsed.resource === resource : parsed.path === path
-      if (sameBuild && sameTarget && typeof parsed.at === "number" && now - parsed.at < CHUNK_RELOAD_COOLDOWN_MS) {
-        return false
-      }
-    }
-    storage.setItem(CHUNK_RELOAD_KEY, JSON.stringify({ path, at: now, build, resource } satisfies ReloadRecord))
+    const record = readRecord(storage)
+    const recent = Object.entries(record?.build === build ? record.attempts : {})
+      .filter(([, at]) => now - at < CHUNK_RELOAD_COOLDOWN_MS)
+    if (recent.some(([failed]) => failed === resource)) return false
+    const next: ReloadRecord = { build, attempts: { ...Object.fromEntries(recent), [resource]: now } }
+    storage.setItem(CHUNK_RELOAD_KEY, JSON.stringify(next))
   } catch {
     return false
   }
@@ -168,14 +170,12 @@ export function clearChunkReloadMarker(
       storage.removeItem(CHUNK_RELOAD_KEY)
       return
     }
-    const raw = storage.getItem(CHUNK_RELOAD_KEY)
-    if (!raw) return
-    const parsed = JSON.parse(raw) as Partial<ReloadRecord>
-    const buildChanged = build !== undefined && (parsed.build ?? "") !== build
-    const sameResource = !parsed.resource || parsed.resource === resource
-    if (buildChanged || sameResource) {
-      storage.removeItem(CHUNK_RELOAD_KEY)
-    }
+    const record = readRecord(storage)
+    if (!record) return
+    delete record.attempts[resource]
+    const buildChanged = build !== undefined && record.build !== build
+    if (buildChanged || !Object.keys(record.attempts).length) storage.removeItem(CHUNK_RELOAD_KEY)
+    else storage.setItem(CHUNK_RELOAD_KEY, JSON.stringify(record))
   } catch {
     // Ignore storage access failures.
   }
