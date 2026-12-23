@@ -147,12 +147,17 @@ function InviteCard({ open, taken, onInvite, onClose }: { open: boolean; taken: 
   // Addresses typed and not sent yet: leaving the page asks first.
   useDraftGuard(filled.length > 0)
   const checking = useRef(false)
+  // Folding the card or leaving the page while the addresses are checked calls the batch off.
+  const opening = useRef(0)
+  useEffect(() => () => { opening.current += 1 }, [open])
   const invite = async () => {
     if (!filled.length) { toast.warning(tr("至少填写一个邮箱地址。")); return }
     if (checking.current) return
     checking.current = true
+    const from = opening.current
     const members = new Set((await taken()).map((email) => email.toLowerCase()))
     checking.current = false
+    if (from !== opening.current) return
     const seen = new Set<string>()
     const errs: Record<number, string> = {}
     for (const r of filled) {

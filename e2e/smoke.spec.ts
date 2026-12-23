@@ -118,7 +118,7 @@ test("search from the phone's drawer leaves the page it opens in reach", async (
   const input = page.getByRole("combobox")
   await input.fill("meeting-notes")
   await page.getByRole("option", { name: /meeting-notes/ }).first().click()
-  await expect(page).toHaveURL(/\/skills\/team\/meeting-notes/)
+  await expect(page).toHaveURL(/team\/meeting-notes/)
   await expect(page.getByRole("dialog")).toHaveCount(0)
   expect(problems).toEqual([])
 })

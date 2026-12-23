@@ -163,6 +163,10 @@ function useTaskFeed(asked: TaskQuery, live: boolean) {
   useEffect(() => {
     if (short && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
   }, [short, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
+  // The page open went with its last row (a task decided there): back to the last one there is,
+  // once nothing more is left to read.
+  if (groups && index > 0 && !hasNextPage && !isFetching && groups.length <= index * LIVE_PAGE)
+    setAt({ filterKey, index: Math.max(0, Math.ceil(groups.length / LIVE_PAGE) - 1) })
   const mine = groups?.slice(index * LIVE_PAGE, (index + 1) * LIVE_PAGE)
   const more = !!groups && (groups.length > (index + 1) * LIVE_PAGE || hasNextPage)
   return {
