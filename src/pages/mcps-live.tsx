@@ -72,8 +72,8 @@ export function useMcpEntries(enabled: boolean, keyword: string): PluginSource &
   const available = (entries: Iterable<CatalogEntry>): Row[] => [...entries]
     .filter((e) => !ids.has(e.resource_id) && e.status === "not_installed")
     .map((e) => ({ id: e.resource_id, title: e.title || e.name, summary: e.summary, source: e.source, logo: e.logo, homepage: e.homepage, status: e.status, connected: false, installed: false }))
-  const offered = available(known.values())
-  const matches = q ? available([...(search.data?.entries ?? []), ...(registered.data?.entries ?? [])]) : offered
+  // What the search finds joins what is listed: the page's own filter also knows a row by its kind.
+  const matches = available(new Map([...known, ...(q ? search.data?.entries ?? [] : []).map((e) => [e.resource_id, e] as const)]).values())
   React.useEffect(() => {
     const timer = setTimeout(() => setQ(keyword), 250)
     return () => clearTimeout(timer)
