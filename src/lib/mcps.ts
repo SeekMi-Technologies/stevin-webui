@@ -6,7 +6,11 @@ import type { Tone } from "@/lib/integrations"
 
 export type McpStatus = "not_installed" | "pending_auth" | "connecting" | "validating" | "ready" | "disabled" | "invalid" | "failed"
 
-export type InstalledMcp = { resource_id: string; title: string; source: string; managed_by?: string; status: McpStatus; detail: string; revision: string; connected: boolean }
+// Why core says a server does not answer; auth_expired is a sign-in the server used to accept.
+export type McpHealth = { reason: { code: string } | null }
+export const mcpExpired = (m: { state?: McpHealth }) => m.state?.reason?.code === "auth_expired"
+
+export type InstalledMcp = { resource_id: string; title: string; source: string; managed_by?: string; status: McpStatus; detail: string; revision: string; connected: boolean; state?: McpHealth }
 export type CatalogEntry = { resource_id: string; kind: string; name: string; title: string; summary: string; source: string; publisher: string; homepage: string; logo: string; logo_alt: string; tags: string[]; status: McpStatus }
 export type CatalogPage = { entries: CatalogEntry[]; next_cursor: string; errors: { source: string; detail: string }[] }
 
@@ -66,6 +70,7 @@ export type McpDetail = {
   logo_alt: string
   transport: string
   status: McpStatus
+  state?: McpHealth
   detail: string
   refreshed_at: string | null
   tools: McpTool[]
@@ -84,7 +89,8 @@ export type McpSession = { state: "starting" | "pending" | "connected" | "error"
 
 export const SOURCE_LABEL: Record<string, string> = { curated: tr("托管"), custom: tr("自定义") }
 
-export function mcpState(status: McpStatus, connected: boolean): { tone: Tone; label: string } {
+export function mcpState(status: McpStatus, connected: boolean, expired = false): { tone: Tone; label: string } {
+  if (expired && status !== "disabled") return { tone: "warn", label: tr("登录已过期") }
   switch (status) {
     case "ready": return { tone: "ok", label: tr("已连接") }
     case "pending_auth": return { tone: "warn", label: tr("待授权") }

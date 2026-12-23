@@ -93,10 +93,16 @@ export function connectRedirect(p: Pick<Provider, "id" | "private_connect">, ses
   }
 }
 
+// Slack refused the stored installation: only authorizing again brings it back.
+export const slackLostAccess = (p: Pick<Provider, "id" | "session">) =>
+  p.id === "slack" && p.session?.state === "error" && !!p.session.detail?.startsWith("Slack no longer accepts this installation.")
+
 // core static/app.js providerState: an errored attempt first, then connected (a channel only
 // once its bot runs), then an attempt in flight, else not connected.
 export function stateOf(p: Provider, label: (zh: string) => string): { tone: Tone; label: string } {
   const s = p.session
+  if (slackLostAccess(p)) return { tone: "warn", label: label("登录已过期") }
+  if (p.mcp?.state?.reason?.code === "auth_expired") return { tone: "warn", label: label("登录已过期") }
   if (s?.state === "error") return { tone: "bad", label: label("需要处理") }
   if (p.connected && (p.kind !== "channel" || p.running)) return { tone: "ok", label: label("已连接") }
   if (p.connected) return { tone: "running", label: label("连接中…") }

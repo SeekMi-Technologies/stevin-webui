@@ -120,9 +120,10 @@ export function ConnectBlock({ p, canConnect, write, permissionReason, busy, onC
   )
 }
 
-export function PluginConnectionInfo({ p, status, connected, tools, hasCapabilities, signInRequired, connectAction, headMoreItems, onPermissions }: {
+export function PluginConnectionInfo({ p, status, note, connected, tools, hasCapabilities, signInRequired, connectAction, headMoreItems, onPermissions }: {
   p: Provider
   status: ReturnType<typeof stateOf>
+  note?: React.ReactNode
   connected: boolean
   tools?: ToolSurface
   hasCapabilities: boolean
@@ -169,13 +170,13 @@ export function PluginConnectionInfo({ p, status, connected, tools, hasCapabilit
   })
   const hasRows = rows.length > 0
   const moreBtn = headMoreItems ? <HeadMore>{headMoreItems}</HeadMore> : null
-  const actions = connected
+  const actions = connected && !connectAction
     ? moreBtn
     : connectAction && moreBtn
       ? <div className="flex items-center gap-1.5">{connectAction}{moreBtn}</div>
       : connectAction ?? moreBtn
   return (
-    <ConnectionInfo name={p.title} status={status} actions={actions} hasRows={hasRows}>
+    <ConnectionInfo name={p.title} status={status} note={note} actions={actions} hasRows={hasRows}>
       {rows.map((row) => <PanelRow key={row.key} className={cn(CONNECTION_ROW, "items-start")}>
         <span className="text-muted-foreground">{row.label}</span>
         {row.copyValue !== undefined

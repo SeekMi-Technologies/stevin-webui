@@ -85,6 +85,52 @@ test("switching a demo skill back to an earlier version brings its files back", 
   await expect(page.getByRole("textbox", { name: "SKILL.md" })).not.toHaveValue(/NEW TEXT/)
 })
 
+test("a disabled demo MCP cannot connect until enabled", async ({ page }) => {
+  await open(page, "mcps/sentry", "en")
+  const more = page.locator("[data-head-more]").first()
+  const token = page.getByLabel("Token", { exact: true })
+  await expect(token).toBeVisible()
+  await more.click()
+  await page.getByRole("menuitem", { name: "Disable" }).click()
+  await expect(token).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0)
+  await more.click()
+  await page.getByRole("menuitem", { name: "Enable" }).click()
+  await expect(token).toBeVisible()
+})
+
+test("a demo skill offers recovery after its Feishu plugin is disconnected", async ({ page }) => {
+  await open(page, "integrations/feishu", "en")
+  const disconnect = async (provider: string) => {
+    await page.locator("[data-head-more]").first().click()
+    await page.getByRole("menuitem", { name: "Disconnect" }).click()
+    await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click()
+    await expect(page.getByText(`Disconnected ${provider}`, { exact: true })).toBeVisible()
+  }
+  const navigate = (path: string) => page.evaluate((target) => {
+    window.history.pushState(null, "", target)
+    window.dispatchEvent(new PopStateEvent("popstate"))
+  }, path)
+  await disconnect("Feishu")
+  await navigate("/skills/team/meeting-notes")
+  await expect(page.getByText("Feishu disconnected", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Reconnect", exact: true }).click()
+  await expect(page).toHaveURL((url) => url.pathname === "/plugins" && url.searchParams.get("details") === "feishu")
+
+  await navigate("/integrations/lark")
+  await page.locator("#f-app_id").fill("demo-app")
+  await page.locator("#f-app_secret").fill("demo-value")
+  await page.locator("form").getByRole("button", { name: "Connect", exact: true }).click()
+  await expect(page.locator("[data-head-more]").first()).toBeVisible()
+  await navigate("/skills/team/meeting-notes")
+  await expect(page.getByText("Enabled", { exact: true }).first()).toBeVisible()
+
+  await navigate("/integrations/lark")
+  await disconnect("Lark")
+  await navigate("/skills/team/meeting-notes")
+  await expect(page.getByText("Lark disconnected", { exact: true })).toBeVisible()
+})
+
 test("a library item renames and deletes from the list", async ({ page }) => {
   const problems = await open(page, "library", "en")
   const menu = (item: string) => page.getByRole("menuitem", { name: item })

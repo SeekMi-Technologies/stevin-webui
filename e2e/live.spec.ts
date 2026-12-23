@@ -33,6 +33,26 @@ for (const path of PAGES) {
   })
 }
 
+test("a failed skills list request does not discard an open skill draft", async ({ page }) => {
+  let failList!: () => void
+  const pending = new Promise<void>((resolve) => { failList = resolve })
+  await page.route(/\/api\//, async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === "/api/me") return route.fulfill({ json: ME })
+    if (path === "/api/skills") await pending
+    return route.fulfill({ status: 404, json: { detail: "Not found" } })
+  })
+  await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
+  await page.goto(`${LIVE_URL}/skills/new`)
+  const name = page.getByRole("dialog").getByLabel("Skill name")
+  await name.fill("saved-draft")
+  failList()
+  await expect(page.getByText("Couldn’t load skills")).toBeVisible()
+  await expect(name).toHaveValue("saved-draft")
+  await name.fill("still-editable")
+  await expect(name).toHaveValue("still-editable")
+})
+
 test("a failed first search chunk does not replace the open page", async ({ page }) => {
   await page.route(/\/api\//, (route) => new URL(route.request().url()).pathname === "/api/me"
     ? route.fulfill({ json: ME }) : route.fulfill({ status: 404, json: {} }))
@@ -40,6 +60,7 @@ test("a failed first search chunk does not replace the open page", async ({ page
   await page.route(chunk, (route) => route.abort("internetdisconnected"))
   await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
   await page.goto(`${LIVE_URL}/activity`)
+  await page.waitForLoadState("networkidle")
   await expect(page.getByText("Owner").first()).toBeAttached()
   await page.keyboard.press("Control+k")
   await expect(page.getByText("Search failed", { exact: true })).toBeVisible()
@@ -50,6 +71,7 @@ test("a failed first search chunk does not replace the open page", async ({ page
     page.waitForNavigation(),
     page.getByText("Reload page", { exact: true }).click(),
   ])
+  await page.waitForLoadState("networkidle")
   await expect(page.getByText("Owner").first()).toBeAttached()
   await page.keyboard.press("Control+k")
   await expect(page.getByRole("combobox")).toBeVisible()

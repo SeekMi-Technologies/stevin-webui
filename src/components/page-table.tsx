@@ -10,6 +10,7 @@
 //   row, every cell in the primary ink.
 import { pageCount, pageSpan } from "@/lib/paging"
 import { useUrlState } from "@/lib/url-state"
+import { Badge } from "@/components/ui/badge"
 import * as React from "react"
 import { ChevronLeft, ChevronRight, Ellipsis, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -148,7 +149,14 @@ export function stated(state: { tone: string; label: string }, meta: React.React
   return { meta: meta ? <>{state.label} · {meta}</> : state.label }
 }
 
-export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, status, menu, onOpen, onIntent }: {
+// The rows of 插件 / 技能 / MCP: what needs someone is a badge beside the name, and the line under
+// it stays grey and says why.
+export function flagged(state: { tone: string; label: string }, meta: React.ReactNode, reason?: string | false | null): { meta: React.ReactNode; badge?: React.ReactNode } {
+  if (state.tone !== "warn" && state.tone !== "bad") return stated(state, meta)
+  return { meta: reason || meta, badge: <Badge variant={state.tone === "warn" ? "warning" : "destructive"}>{state.label}</Badge> }
+}
+
+export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, status, action, menu, onOpen, onIntent }: {
   media: React.ReactNode
   title: React.ReactNode
   // Beside the name (你, a draft mark).
@@ -158,6 +166,8 @@ export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, statu
   mobileMeta?: React.ReactNode
   metaTone?: "danger"
   status?: React.ReactNode
+  // What the row needs from someone (重新连接), before its ⋯.
+  action?: { label: string; pending?: boolean; onClick: () => void }
   menu?: React.ReactNode
   onOpen: () => void
   onIntent?: () => void
@@ -176,6 +186,7 @@ export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, statu
         {mobileMeta != null && <div className="truncate text-xs text-muted-foreground sm:hidden">{mobileMeta}</div>}
       </div>
       {status && <div className="col-start-3 justify-self-start">{status}</div>}
+      {action && <Button variant="secondary" size="sm" disabled={action.pending} onClick={action.onClick} className="col-start-3 justify-self-end">{action.label}</Button>}
       {menu && <div className="col-start-4" onClick={(e) => e.stopPropagation()}>{menu}</div>}
     </div>
   )
