@@ -22,7 +22,10 @@ export type CoreTaskRow = {
 
 export type TaskPage = {
   tasks: CoreTaskRow[]
-  counts: Record<TaskFilter, number>
+  // Both are left out (null) of a later page asked for with counts=false.
+  counts: Record<TaskFilter, number> | null
+  // Rows matching the filter and the search, across every page.
+  total?: number | null
   anchor: string | null
   next_cursor: string | null
   has_newer: boolean

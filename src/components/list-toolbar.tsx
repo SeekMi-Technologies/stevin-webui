@@ -64,6 +64,26 @@ export function ListToolbar({ tabs, value, onValueChange, children, loading }: {
 // Search, filter and sort on a list page: ghost icon buttons with a tooltip.
 // useListTools keeps the query and the order and gives back the rows to show.
 export type SortOption<T> = { value: string; label: string; compare?: (a: T, b: T) => number }
+// The query and the order alone, for a list core searches and sorts: `term` is the query a
+// moment after the typing stops, so a request goes out per pause and not per key.
+// Core refuses a search past 200 characters (code points) with 422; a pasted or linked longer
+// one is cut to that, so the list still answers.
+export const SEARCH_MAX = 200
+export const clampSearch = (q: string) => [...q].length > SEARCH_MAX ? [...q].slice(0, SEARCH_MAX).join("") : q
+export function useListQuery(sorts: readonly { value: string }[]) {
+  const [q, setQ] = useUrlState("q", "")
+  const [stored, setSort] = useUrlState("sort", sorts[0].value)
+  const sort = sorts.some((o) => o.value === stored) ? stored : sorts[0].value
+  const typed = clampSearch(q.trim())
+  const [settled, setSettled] = React.useState(typed)
+  React.useEffect(() => {
+    if (!typed) return
+    const timer = window.setTimeout(() => setSettled(typed), 250)
+    return () => window.clearTimeout(timer)
+  }, [typed])
+  const term = typed ? settled : ""
+  return { q, setQ, sort, setSort, term, key: `${term}|${sort}`, searching: !!typed, settling: term !== typed }
+}
 export function useListTools<T>(rows: T[], text: (r: T) => string, sorts: SortOption<T>[]) {
   const [q, setQ] = useUrlState("q", "")
   const [stored, setSort] = useUrlState("sort", sorts[0].value)
@@ -167,6 +187,8 @@ type ListFilterSortMenu = {
   options: ListFilterSortOption[]
   onValuesChange: (values: string[]) => void
   isDefault: boolean
+  // A line under the options, e.g. that the list was cut short.
+  note?: string
 }
 type ListFilterSortSort = { label: string; value: string; options: { value: string; label: string }[]; onValueChange: (value: string) => void }
 
@@ -259,6 +281,12 @@ export function ListFilterSort({ label, sort, menus, toggles = [], onClear }: {
                   {option.count !== undefined && <span className="ml-auto tabular-nums text-muted-foreground">{option.count}</span>}
                 </DropdownMenuCheckboxItem>
               ))}
+              {menu.note && (
+                <>
+                  <DropdownMenuSeparator />
+                  <p className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">{menu.note}</p>
+                </>
+              )}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         ))}

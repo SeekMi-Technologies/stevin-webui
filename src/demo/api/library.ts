@@ -1,5 +1,6 @@
 import { tr } from "@/i18n"
-import type { Artifact, Listed } from "@/lib/library"
+import { splitExtension, type Artifact, type Listed } from "@/lib/library"
+import type { LibraryPage } from "@/lib/page-queries"
 import { library, people, transcriptPreview, type LibItem } from "../data"
 import { at, notFound, type Handler } from "./http"
 
@@ -14,6 +15,7 @@ const row = (l: LibItem): Listed => ({
   title: isRecording(l) ? l.name : "", duration_s: isRecording(l) ? l.size : 0, language: isRecording(l) ? "zh" : "",
   summary: isRecording(l) ? SUMMARY : "", published: false,
   filename: isRecording(l) ? "" : l.name, version: 2, size_bytes: isRecording(l) ? 0 : l.size,
+  can_edit: true, can_delete: true,
 })
 
 // A recording's parts split its length evenly; each carries the next few lines of the sample call.
@@ -41,7 +43,42 @@ function one(id: string): Artifact {
   }
 }
 
-export const libraryApi: Handler = (method, [area, id]) => {
-  if (area !== "artifacts" || method !== "GET") return undefined
-  return id ? one(id) : { artifacts: library.map(row), total: library.length }
+// One page as core answers it: each menu's counts leave out that menu's own choice.
+function page(query: URLSearchParams): LibraryPage {
+  const list = (name: string) => (query.get(name) ?? "").split(",").filter(Boolean)
+  const kinds = list("kind"), owners = list("owner"), q = (query.get("q") ?? "").toLowerCase()
+  const found = library.map(row).filter((a) => `${a.title}${a.filename} ${a.summary}`.toLowerCase().includes(q))
+  const ofKind = (a: Listed) => !kinds.length || kinds.includes(a.kind)
+  const ofOwner = (a: Listed) => !owners.length || owners.includes(a.person_id)
+  const name = (a: Listed) => a.title || a.filename
+  const rows = found.filter((a) => ofKind(a) && ofOwner(a)).sort((a, b) => query.get("sort") === "name"
+    ? name(a).localeCompare(name(b)) : (b.created ?? "").localeCompare(a.created ?? ""))
+  const people = new Map<string, { id: string; name: string; count: number }>()
+  for (const a of found.filter(ofKind)) {
+    const owner = people.get(a.person_id) ?? { id: a.person_id, name: a.person_name, count: 0 }
+    people.set(a.person_id, { ...owner, count: owner.count + 1 })
+  }
+  const count = (kind: string) => found.filter((a) => a.kind === kind && ofOwner(a)).length
+  const limit = Number(query.get("limit")) || rows.length || 1, at = Number(query.get("page")) || 1
+  return {
+    artifacts: rows.slice((at - 1) * limit, at * limit), total: rows.length, page: at, limit,
+    facets: { kinds: { transcript: count("transcript"), file: count("file") }, owners: [...people.values()] },
+  }
+}
+
+export const libraryApi: Handler = (method, [area, id], query, body) => {
+  if (area !== "artifacts") return undefined
+  if (method === "GET") return id ? one(id) : page(query)
+  if (!id) return undefined
+  const at = library.findIndex((l) => String(l.id) === id.split("-v")[0])
+  if (at < 0) return notFound()
+  const item = library[at]
+  if (method === "PATCH") {
+    item.name = String(body.name).trim() + (isRecording(item) ? "" : splitExtension(item.name).extension)
+    const { title, filename } = row(item)
+    return { id, title, filename }
+  }
+  if (method !== "DELETE") return undefined
+  library.splice(at, 1)
+  return { deleted: id, ids: isRecording(item) ? [id] : [String(item.id), `${item.id}-v1`] }
 }

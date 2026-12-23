@@ -84,3 +84,28 @@ test("switching a demo skill back to an earlier version brings its files back", 
   await page.getByRole("radio", { name: "Edit" }).click()
   await expect(page.getByRole("textbox", { name: "SKILL.md" })).not.toHaveValue(/NEW TEXT/)
 })
+
+test("a library item renames and deletes from the list", async ({ page }) => {
+  const problems = await open(page, "library", "en")
+  const menu = (item: string) => page.getByRole("menuitem", { name: item })
+  await page.getByRole("button", { name: /more actions/i }).first().click()
+  await menu("Rename").click()
+  await page.getByRole("dialog").getByRole("textbox").fill("Renamed in the demo")
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
+  const renamed = page.locator("main").getByText(/^Renamed in the demo/)
+  await expect(renamed).toBeVisible()
+  await page.getByRole("button", { name: /more actions/i }).first().click()
+  await menu("Delete").click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click()
+  await expect(renamed).toHaveCount(0)
+  expect(problems).toEqual([])
+})
+
+test("the search palette opens from the keyboard and finds a page", async ({ page }) => {
+  const problems = await open(page, "activity", "en")
+  await page.keyboard.press("Control+k")
+  await page.getByRole("dialog").getByRole("combobox").fill("Library")
+  await page.getByRole("dialog").getByRole("option", { name: "Library" }).first().click()
+  await expect(page).toHaveURL(/\/library/)
+  expect(problems).toEqual([])
+})
