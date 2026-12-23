@@ -160,6 +160,7 @@ function LiveConfigDialog({
 }
 
 export function LiveCallPage({ sub }: { sub?: string }) {
+  const { visible } = useSession()
   const qc = useQueryClient()
   const config = useQuery(liveConfigQuery)
   const callsQuery = useQuery(liveCallsQuery)
@@ -393,7 +394,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
                 </div>
               )}
             </div>
-            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsPending} onOpen={openCall} onViewAll={() => navigate("library", { search: "?tab=voice" })} />}
+            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsPending} onOpen={openCall} onViewAll={visible("library") ? () => navigate("library", { search: "?tab=voice" }) : undefined} />}
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
             {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-2">{errorNote && <div className="w-full max-w-[34rem]">{errorNote}</div>}{controls}</div>}
           </div>

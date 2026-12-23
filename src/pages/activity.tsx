@@ -511,7 +511,7 @@ export function ActivityPage({ sub, library: inLibrary = false }: { sub?: string
   const closeTask = () => {
     setTurned(null); setShowAllAffected(false)
     if (!sub) return
-    if (opened.current) history.back()
+    if (opened.current || history.state?.fromLibrary) history.back()
     else navigate("activity", { search: location.search })
   }
   const decision = useMutation({

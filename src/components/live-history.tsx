@@ -282,7 +282,7 @@ export function CallDetailView({ callSid, summary, onNewCall }: { callSid: strin
 
 const RECENT_CALLS_OPEN_KEY = "stevin-recent-calls-open"
 
-export function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: CallRow[]; loading?: boolean; onOpen: (call: CallRow) => void; onViewAll: () => void }) {
+export function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: CallRow[]; loading?: boolean; onOpen: (call: CallRow) => void; onViewAll?: () => void }) {
   const [expanded, setExpanded] = React.useState(() => {
     try { return localStorage.getItem(RECENT_CALLS_OPEN_KEY) !== "0" } catch { return true }
   })
@@ -304,13 +304,13 @@ export function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { call
             <span>{tr("最近通话")}</span>
           </button>
         </CollapsibleTrigger>
-        <button
+        {onViewAll && <button
           type="button"
           onClick={onViewAll}
           className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
         >
           {tr("查看全部")}
-        </button>
+        </button>}
       </div>
       <CollapsibleContent>
         {loading ? (

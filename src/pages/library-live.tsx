@@ -33,7 +33,7 @@ import { navigate } from "@/lib/router"
 import { CallHistoryList } from "@/components/live-history"
 import { SessionsList } from "@/pages/sessions"
 import { useSession, warm } from "@/session"
-import { demoListSessions, fetchSessions, useSessionTitle } from "@/lib/sessions"
+import { demoListSessions, fetchSessions, getSessionTitle, useSessionTitle } from "@/lib/sessions"
 import { dayTime, stamp, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { cn, ICON_LINK } from "@/lib/utils"
@@ -89,7 +89,7 @@ function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
   const [tab] = useUrlState("tab", "")
   const [q, setQ] = useUrlState("q", "")
   const [slot, setSlot] = React.useState<HTMLDivElement | null>(null)
-  const legacyFilters = ["q", "sort", "kind", "owner", "page"].some((key) => new URLSearchParams(location.search).has(key))
+  const [legacyFilters] = React.useState(() => ["sort", "kind", "owner", "page"].some((key) => new URLSearchParams(location.search).has(key)))
   const tabs = [
     { id: "recents", label: tr("最近|资料库") },
     { id: "artifacts", label: tr("资料|资料库") },
@@ -140,9 +140,17 @@ function LibraryRecents() {
     enabled: visible("activity"),
   })
   const [q] = useUrlState("q", "")
+  const queryClient = useQueryClient()
+  // Search the title the row shows: a background task's chat takes the task's full name.
+  const chatTitle = (id: string, title: string) => {
+    const taskId = /^\[Background task execution\]/i.test(title.trim()) ? id.match(/:task:([\w-]+)$/)?.[1] : undefined
+    const full = taskId && (tasks.data?.find((t) => t.id === taskId)?.title
+      || queryClient.getQueryData<{ title?: string }>(["tasks", "detail", taskId])?.title)
+    return getSessionTitle(id, full?.trim() || title)
+  }
   const sources = [artifacts, ...(visible("activity") ? [tasks] : []), ...(visible("sessions") ? [chats] : []), ...(visible("live") ? [calls] : [])]
   const failed = sources.filter((source) => source.isError)
-  const entries: { route: string; title: string; date: string | null; type: string; session?: string }[] = [
+  const entries: { route: string; title: string; search?: string; date: string | null; type: string; session?: string }[] = [
     ...(artifacts.data?.artifacts ?? []).map((a) => ({
       route: "library/" + a.id, title: nameOf(a), date: a.created, type: typeOf(a),
     })),
@@ -151,6 +159,7 @@ function LibraryRecents() {
     })),
     ...(visible("sessions") ? chats.data?.sessions ?? [] : []).map((s) => ({
       route: "sessions/" + encodeURIComponent(s.session_id), title: s.title || tr("无标题对话"),
+      search: chatTitle(s.session_id, s.title || tr("无标题对话")),
       date: s.last_at, type: tr("聊天"), session: s.session_id,
     })),
     ...(visible("live") ? calls.data?.calls ?? [] : []).map((c) => ({
@@ -160,7 +169,7 @@ function LibraryRecents() {
   ]
   const recent = entries.map((e) => ({ ...e, timestamp: stamp(e.date)?.getTime() ?? 0 }))
     .sort((a, b) => b.timestamp - a.timestamp).slice(0, LIBRARY_PAGE_SIZE)
-  const rows = recent.filter((e) => e.title.toLowerCase().includes(q.trim().toLowerCase()))
+  const rows = recent.filter((e) => (e.search ?? e.title).toLowerCase().includes(q.trim().toLowerCase()))
   useListed("library", rows.filter((e) => e.route.startsWith("library/")).map((e) => "/" + e.route))
   useListed("sessions", rows.filter((e) => e.route.startsWith("sessions/")).map((e) => "/" + e.route))
   if (sources.some((source) => source.isPending)) return <ListSkeleton media="none" />
