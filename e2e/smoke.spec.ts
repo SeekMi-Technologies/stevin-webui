@@ -101,17 +101,34 @@ test("a disabled demo MCP cannot connect until enabled", async ({ page }) => {
 
 test("a demo skill offers recovery after its Feishu plugin is disconnected", async ({ page }) => {
   await open(page, "integrations/feishu", "en")
-  await page.locator("[data-head-more]").first().click()
-  await page.getByRole("menuitem", { name: "Disconnect" }).click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click()
-  await expect(page.getByText("Disconnected Feishu", { exact: true })).toBeVisible()
-  await page.evaluate(() => {
-    window.history.pushState(null, "", "/skills/team/meeting-notes")
+  const disconnect = async (provider: string) => {
+    await page.locator("[data-head-more]").first().click()
+    await page.getByRole("menuitem", { name: "Disconnect" }).click()
+    await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click()
+    await expect(page.getByText(`Disconnected ${provider}`, { exact: true })).toBeVisible()
+  }
+  const navigate = (path: string) => page.evaluate((target) => {
+    window.history.pushState(null, "", target)
     window.dispatchEvent(new PopStateEvent("popstate"))
-  })
+  }, path)
+  await disconnect("Feishu")
+  await navigate("/skills/team/meeting-notes")
   await expect(page.getByText("Feishu disconnected", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Reconnect", exact: true }).click()
   await expect(page).toHaveURL((url) => url.pathname === "/plugins" && url.searchParams.get("details") === "feishu")
+
+  await navigate("/integrations/lark")
+  await page.locator("#f-app_id").fill("demo-app")
+  await page.locator("#f-app_secret").fill("demo-value")
+  await page.locator("form").getByRole("button", { name: "Connect", exact: true }).click()
+  await expect(page.locator("[data-head-more]").first()).toBeVisible()
+  await navigate("/skills/team/meeting-notes")
+  await expect(page.getByText("Enabled", { exact: true }).first()).toBeVisible()
+
+  await navigate("/integrations/lark")
+  await disconnect("Lark")
+  await navigate("/skills/team/meeting-notes")
+  await expect(page.getByText("Lark disconnected", { exact: true })).toBeVisible()
 })
 
 test("a library item renames and deletes from the list", async ({ page }) => {
