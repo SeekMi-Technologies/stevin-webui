@@ -352,7 +352,7 @@ export function LiveCallPage() {
           </div>
         )}
       </div>
-      <LiveVoicesDialog open={voicesOpen} onOpenChange={setVoicesOpen} />
+      <LiveVoicesDialog open={voicesOpen} onOpenChange={setVoicesOpen} inCall={live} />
     </div>
   )
 }
