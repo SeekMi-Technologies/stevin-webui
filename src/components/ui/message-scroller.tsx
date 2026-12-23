@@ -58,12 +58,19 @@ export function MessageScrollerProvider({
     viewport.scrollTop = viewport.scrollHeight
     updateAtBottom(true)
 
+    // The first row of content, skipping controls that sit above it (a 加载更早 button marked
+    // data-scroller-chrome): with them counted, a page prepended under the button would not
+    // read as prepended and the reader would jump.
+    const firstRow = () =>
+      Array.from(content.children).find(
+        (child) => !(child as HTMLElement).dataset.scrollerChrome
+      ) ?? null
     let previousHeight = content.scrollHeight
-    let previousFirstChild = content.firstElementChild
+    let previousFirstChild = firstRow()
     const observer = new ResizeObserver(() => {
       const height = content.scrollHeight
       const heightDelta = height - previousHeight
-      const firstChild = content.firstElementChild
+      const firstChild = firstRow()
       const prepended = firstChild !== previousFirstChild
 
       if (heightDelta > 0 && !atBottomRef.current && prepended) {

@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useRef, useState } from "react"
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -24,6 +24,8 @@ import { planLabel, useUsage } from "@/lib/billing"
 import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
 import { typingTarget } from "@/lib/shortcuts"
+import { isPaletteShortcut } from "@/lib/command-search"
+import { Kbd } from "@/components/ui/kbd"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
 import { integrationsListQuery, mcpsCatalogQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
@@ -62,6 +64,12 @@ const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) =>
 const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage), { preload: "idle" })
 const SkillsPage = lazyPage(() => import("@/pages/skills-live").then((m) => m.LiveSkillsPage))
 
+// ⌘K's palette is a chunk of its own, read on the first open (or when the pointer reaches 搜索).
+const loadCommandMenu = () => import("@/components/command-menu")
+const CommandMenu = lazy(loadCommandMenu)
+const openSearch = () => window.dispatchEvent(new CustomEvent("hl:search"))
+const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"
+
 const TEAM_LABEL = tr("团队")
 const TEAM_TABS = [
   { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
@@ -94,6 +102,8 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
+// The palette's pages: every page but 新建对话, which it lists as an action.
+const PALETTE_PAGES = ALL.filter(({ id }) => id !== "new").map(({ id, label, icon }) => ({ id, label, icon }))
 // The sidebar groups 插件 / 技能 / MCP under 插件 (Plugins) and 成员 / 权限 under 团队.
 // The sidebar's icons: plain outlines, a little larger and lighter than the 16px ones elsewhere.
 // Collapsed to icons, the 32px button keeps them centred.
@@ -267,7 +277,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   // The organisation is core's (/api/me); without a name, the workspace's own address.
   const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
-  const { open, isMobile, toggleSidebar } = useSidebar()
+  const { open, isMobile, setOpenMobile, toggleSidebar } = useSidebar()
   // On a phone this button is inside the open drawer, so it only ever closes it.
   const toggleLabel = isMobile || open ? tr("收起侧栏") : tr("展开侧栏")
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
@@ -282,6 +292,14 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   const planName = usage.data?.plan_name ?? me.plan_name
   const planKey = (planName ?? "").trim().toLowerCase()
   const showUpgradePlan = (!live || !!usage.data) && planKey !== "max"
+  // The one search: opens the ⌘K palette. It sits right under 新建.
+  const search = (
+    <SidebarMenuItem>
+      <SidebarMenuButton tooltip={tr("搜索")} onClick={() => { setOpenMobile(false); openSearch() }} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+        <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{MOD_KEY}K</Kbd>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
   return (
     <Sidebar collapsible="icon">
       <nav aria-label={tr("主导航")} className="flex h-full min-h-0 w-full flex-col">
@@ -319,19 +337,23 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           <SidebarGroup className="px-2 pt-1">
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
+                {ready && sidebar[0]?.id !== "new" && search}
                 {ready ? sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
                     : i.id === "new" ? route === "new" || route === "activity"
                     : route === i.id
                   return (
-                    <SidebarMenuItem key={i.id}>
+                    <Fragment key={i.id}>
+                    <SidebarMenuItem>
                       <SidebarMenuButton asChild isActive={active} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
                         <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
+                    {i.id === "new" && search}
+                    </Fragment>
                   )
-                }) : Array.from({ length: 6 }, (_, i) => (
+                }) : Array.from({ length: 6 }, (_, i) => i === 1 ? <Fragment key={i}>{search}</Fragment> : (
                   <SidebarMenuItem key={i}>
                     <div className="flex h-8 items-center gap-2.5 px-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
                       <Skeleton className="size-4 shrink-0 rounded-md" />
@@ -533,6 +555,24 @@ export default function App() {
     return () => vp.removeEventListener("scroll", on)
   }, [route, scroller])
   useShortcuts()
+  // The palette: ⌘K / Ctrl+K toggles it, the sidebar's 搜索 opens it. Its chunk loads on the
+  // first open and stays mounted after, so closing animates and reopening is instant.
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [cmdLoaded, setCmdLoaded] = useState(false)
+  const cmdIsOpen = useRef(false)
+  useEffect(() => { cmdIsOpen.current = cmdOpen }, [cmdOpen])
+  useEffect(() => {
+    const show = (open: boolean) => { if (open) setCmdLoaded(true); setCmdOpen(open) }
+    const on = (e: KeyboardEvent) => {
+      if (!isPaletteShortcut(e, typingTarget(e.target), cmdIsOpen.current)) return
+      e.preventDefault()
+      show(!cmdIsOpen.current)
+    }
+    const search = () => show(true)
+    window.addEventListener("keydown", on)
+    window.addEventListener("hl:search", search)
+    return () => { window.removeEventListener("keydown", on); window.removeEventListener("hl:search", search) }
+  }, [])
   const hasDetailHead = useHasDetailHead()
   // A second-level page is the list's route plus an id (#automations/41): the same page
   // component draws it, so the list's state survives the round trip.
@@ -692,6 +732,7 @@ export default function App() {
         </SidebarInset>
       </SidebarProvider>
       {settingsOpened && <Suspense fallback={null}><SettingsDialog section={section} /></Suspense>}
+      {cmdLoaded && <Suspense fallback={null}><CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} pages={PALETTE_PAGES} /></Suspense>}
       <Toaster position="bottom-right" />
     </TooltipProvider>
     </SessionGate>
