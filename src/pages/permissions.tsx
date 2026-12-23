@@ -3,14 +3,13 @@ import { useUrlState } from "@/lib/url-state"
 import { ActiveFilters, filterChips, IconTip, ListFilterSort, ListIcons, ListSearch, ListToolbar } from "@/components/list-toolbar"
 import { LIST_SECTION_TOGGLE } from "@/components/page-table"
 import { NoMatch, PageEmpty } from "@/components/list-states"
-import { Check, ChevronDown, ChevronRight, CircleHelp, ListFilter, Lock, Search } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, Lock } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "@/lib/toast"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { HelpTip } from "@/components/help-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -236,51 +235,6 @@ function GroupRows({ g, rows, open, onToggle, unsaved, linked, dirtyRoles, hover
   )
 }
 
-function PermissionsSkeleton() {
-  const groupWidths = ["w-16", "w-24", "w-20"]
-  return (
-    <div className="flex flex-col gap-4">
-      <ListToolbar>
-        <ListIcons>
-          <Button variant="ghost" size="icon" aria-label={tr("搜索权限")} disabled><Search /></Button>
-          <Button variant="ghost" size="icon" aria-label={tr("筛选和排序")} disabled><ListFilter /></Button>
-          <Button variant="ghost" size="icon" aria-label={tr("使用说明")} disabled><CircleHelp /></Button>
-        </ListIcons>
-      </ListToolbar>
-      <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col gap-4">
-        <div className="min-w-0">
-          <div className="grid grid-cols-[40%_repeat(4,minmax(0,1fr))] max-sm:grid-cols-4">
-            <div className="py-2 max-sm:hidden" />
-            {ROLES.map((role) => (
-              <div key={role} className="flex flex-col items-center gap-3 py-2">
-                <Skeleton className="h-3.5 w-10" />
-                <Skeleton className="h-3 w-8" />
-              </div>
-            ))}
-          </div>
-          {groupWidths.map((width, i) => (
-            <div key={i} className="grid min-h-[52.5px] grid-cols-[40%_repeat(4,minmax(0,1fr))] items-center max-sm:h-auto max-sm:grid-cols-4">
-              <div className="flex min-w-0 items-center gap-2.5 max-sm:col-span-4 max-sm:min-h-11 max-sm:pt-2 max-sm:pb-0">
-                <Skeleton className={cn("h-3.5", width)} />
-                <Skeleton className="h-3 w-3 shrink-0" />
-                <Skeleton className="size-4 shrink-0 rounded-sm" />
-              </div>
-              {ROLES.map((role) => (
-                <div key={role} className="flex min-h-9 items-center justify-center">
-                  <Skeleton className="h-3.5 w-10" />
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 px-1">
-          <Skeleton className="size-4 shrink-0" />
-          <Skeleton className="h-3.5 w-36" />
-        </div>
-      </SkeletonGroup>
-    </div>
-  )
-}
 
 export function PermissionsPage() {
   const { live } = useSession()
@@ -303,7 +257,7 @@ export function PermissionsPage() {
       <Button variant="outline" size="sm" className="col-start-2 mt-2 w-fit" onClick={() => void view.refetch()}><RotateCw data-icon="inline-start" />{tr("重试")}</Button>
     </Alert>
   )
-  if (!model) return <PermissionsSkeleton />
+  if (!model) return null
   const permLabel = (id: string) => model.groups.flatMap((g) => g.rows).find((row) => row.id === id)
   // One PUT per changed cell, in order; core audits each. Whatever went through stays saved.
   const save = async (role: Role, cells: { id: string; value: Value }[]) => {

@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowBigUp, ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Command, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -25,7 +25,7 @@ import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
 import { openSettings, settingsBackground, settingsRoute, settingsSection } from "@/lib/settings-route"
 import { typingTarget } from "@/lib/shortcuts"
 import { isPaletteShortcut } from "@/lib/command-search"
-import { Kbd } from "@/components/ui/kbd"
+import { KbdGroup } from "@/components/ui/kbd"
 import { AccessDeniedPage, ErrorPage, NotFoundPage, OfflinePage, OfflineBanner } from "@/pages/status"
 import { SessionGate, useSession, warm } from "@/session"
 import { integrationsListQuery, mcpsCatalogQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
@@ -38,11 +38,10 @@ import { CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
+import { useHasDetailHead, ConversationSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { shouldHandleMuteKey } from "@/lib/live-call-media"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
-import { ListSkeleton } from "@/components/list-states"
 import { intent } from "@/components/page-table"
 
 
@@ -51,7 +50,7 @@ import { intent } from "@/components/page-table"
 // load on hover/focus intent or actual navigation.
 const LoginPage = lazyPage(() => import("@/pages/auth").then((m) => m.LoginPage))
 const SettingsDialog = lazyPage(() => import("@/components/settings-dialog").then((m) => m.SettingsDialog))
-const ActivityPage = lazyPage(() => import("@/pages/activity").then((m) => m.ActivityPage), { preload: "idle" })
+const ActivityPage = lazyPage(() => import("@/pages/library-live").then((m) => m.LibraryActivityPage), { preload: "idle" })
 const AuditLogPage = lazyPage(() => import("@/pages/audit-log").then((m) => m.AuditLogPage))
 const AutomationsPage = lazyPage(() => import("@/pages/automations-live").then((m) => m.LiveAutomationsPage))
 const IntegrationsPage = lazyPage(() => import("@/pages/integrations-live").then((m) => m.LiveIntegrationsPage))
@@ -69,9 +68,24 @@ const SkillsPage = lazyPage(() => import("@/pages/skills-live").then((m) => m.Li
 const loadCommandMenu = () => import("@/components/command-menu")
 const CommandMenu = lazy(loadCommandMenu)
 const openSearch = () => window.dispatchEvent(new CustomEvent("hl:search"))
-const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform)
+const NEW_KEYS = MAC ? ["⇧", "⌘", "O"] : ["Ctrl+Shift+O"]
+const SEARCH_KEYS = MAC ? ["⌘", "K"] : ["Ctrl+K"]
+
+// A sidebar shortcut shows while the pointer or focus is on its row.
+function NavKeys({ keys }: { keys: string[] }) {
+  return (
+    <KbdGroup aria-hidden className="ml-auto gap-0.5 font-sans text-[11px] font-normal text-muted-foreground opacity-0 transition-opacity group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100 group-data-[collapsible=icon]:hidden">
+      {keys.map((key) => key === "⇧" ? <ArrowBigUp key={key} className="size-2.5!" strokeWidth={2} />
+        : key === "⌘" ? <Command key={key} className="size-2.5!" strokeWidth={2} />
+        : <span key={key}>{key}</span>)}
+    </KbdGroup>
+  )
+}
 
 const TEAM_LABEL = tr("团队")
+// Activity is a tab of the Library.
+const LIBRARY_LABEL = tr("资料库")
 const TEAM_TABS = [
   { id: "people", label: tr("成员"), icon: Users, page: PeoplePage },
   { id: "permissions", label: tr("权限"), icon: Lock, page: PermissionsPage },
@@ -129,7 +143,7 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
     try { decoded = decodeURIComponent(id) } catch { /* keep raw */ }
     return (!isLiveAuth ? demoSessionSummary(decoded)?.title : undefined) || (isLiveAuth ? tr("对话|页面") : undefined)
   },
-  live: () => (isLiveAuth ? tr("实时对话") : undefined),
+  live: () => tr("实时对话"),
   integrations: () => undefined,
   mcps: () => undefined,
   skills: (id) => (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined),
@@ -160,6 +174,11 @@ function useShortcuts() {
       if (e.shiftKey && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "," || e.code === "Comma")) {
         e.preventDefault()
         openSettings()
+        return
+      }
+      if (e.shiftKey && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === "o" || e.code === "KeyO")) {
+        e.preventDefault()
+        navigate("new")
         return
       }
       if (typingTarget(e.target)) return
@@ -297,7 +316,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   const search = (
     <SidebarMenuItem>
       <SidebarMenuButton tooltip={tr("搜索")} onClick={() => { setOpenMobile(false); openSearch() }} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
-        <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{MOD_KEY}K</Kbd>
+        <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><NavKeys keys={SEARCH_KEYS} />
       </SidebarMenuButton>
     </SidebarMenuItem>
   )
@@ -342,13 +361,13 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
                 {ready ? sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
-                    : i.id === "new" ? route === "new" || route === "activity"
+                    : i.id === "library" ? route === "library" || route === "activity"
                     : route === i.id
                   return (
                     <Fragment key={i.id}>
                     <SidebarMenuItem>
                       <SidebarMenuButton asChild isActive={active} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
-                        <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
+                        <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span>{i.id === "new" && <NavKeys keys={NEW_KEYS} />}</a>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                     {i.id === "new" && search}
@@ -600,6 +619,7 @@ export default function App() {
       const page = ALL.find((item) => item.id === base)
       label = !page ? STATUS.notfound.label
         : teamTab ? TEAM_LABEL
+        : base === "activity" ? LIBRARY_LABEL
         : !sub && CUSTOMIZE_IDS.includes(base) ? EXPLORE_LABEL : page.label
     }
     document.title = `${label} - Stevin`
@@ -663,6 +683,11 @@ export default function App() {
               <header className={cn("shrink-0 border-b bg-background/95 backdrop-blur", isSessionDetail ? "border-border" : "border-transparent")}>
                 <div className={cn("flex h-14 w-full items-center gap-2 px-6", !isSessionDetail && "mx-auto max-w-[970px]")}>
                   <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
+                  {isSessionDetail && history.state?.fromLibrary && (
+                    <a href={returnPath("/library")} aria-label={tr("资料库")} className="-ml-1 rounded-lg p-1 hover:bg-muted">
+                      <ArrowLeft className="size-5" />
+                    </a>
+                  )}
                   {isSessionDetail ? (
                     <h1 className="sr-only">{detail}</h1>
                   ) : (
@@ -688,7 +713,7 @@ export default function App() {
                 <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
                   {/* On a phone the sidebar is a drawer: this opens it. */}
                   <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
-                  {detail ? (
+                  {detail && cur.id !== "activity" ? (
                     // A second-level page: ← and the list it belongs to as a breadcrumb for
                     // plugin and connector pages. The record's name is the h1, in the page's own
                     // head right under it; until that head is drawn the bar holds a hidden one.
@@ -702,7 +727,7 @@ export default function App() {
                       {!hasDetailHead && <h1 className="sr-only">{detail}</h1>}
                     </>
                   ) : (
-                    <h1 className="shrink-0 text-xl font-semibold">{teamTab ? TEAM_LABEL : CUSTOMIZE_IDS.includes(cur.id) ? EXPLORE_LABEL : cur.label}</h1>
+                    <h1 className="shrink-0 text-xl font-semibold">{teamTab ? TEAM_LABEL : CUSTOMIZE_IDS.includes(cur.id) ? EXPLORE_LABEL : cur.id === "activity" ? LIBRARY_LABEL : cur.label}</h1>
                   )}
                   <div ref={topBarSlot("title")} id={TOP_BAR_SLOT.title} className="flex items-center gap-2 empty:hidden" />
                   <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
@@ -718,10 +743,10 @@ export default function App() {
               <div className="mx-auto flex w-full max-w-[970px] flex-col px-6 pt-[3px] pb-18">
                 {!online && !status && <OfflineBanner />}
                 {status ? <status.page /> : (
-                  <PageGate id={cur.id} label={cur.label} fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
+                  <PageGate id={cur.id} label={cur.label} fallback={null}>
                     {!detail && teamTab && <TeamTabs value={cur.id} />}
                     <ErrorBoundary at={route}>
-                      <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
+                      <Suspense fallback={null}>
                         {!detail && CUSTOMIZE_IDS.includes(cur.id)
                           ? <PluginsListPage creating={newSkill} />
                           : <Page key={cur.id} sub={detail ? sub : undefined} />}

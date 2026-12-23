@@ -543,7 +543,7 @@ export function SidebarSessions({
                       asChild
                       className="h-8 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground active:bg-sidebar-accent/50"
                     >
-                      <a href={pathOf("sessions")}>
+                      <a href={visible("library") ? pathOf("library") + "?tab=chat" : pathOf("sessions")}>
                         <span>{tr("查看全部")}</span>
                       </a>
                     </SidebarMenuButton>

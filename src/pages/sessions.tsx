@@ -11,6 +11,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { CheckSquare, Eye, Link2, Lock, MessageSquare, Plus, Search, Users } from "lucide-react"
 import { DetailTabs, useListed } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
+import { FilterMenu, LibraryNew, LibraryTools } from "@/components/library-tools"
 import { ItemList, ItemRow, RowMenu } from "@/components/page-table"
 import { ListIcons, ListSearch } from "@/components/list-toolbar"
 import { ListSkeleton, LoadError, NoMatch, PageEmpty } from "@/components/list-states"
@@ -64,12 +65,6 @@ function sinceToIso(range: SinceRange): string | null {
   return new Date(Date.now() - days * 86_400_000).toISOString()
 }
 
-function openSession(sessionId: string, messageId?: number) {
-  navigate(`sessions/${encodeURIComponent(sessionId)}`, {
-    search: messageId ? `?msg=${messageId}` : "",
-  })
-}
-
 function sessionUrl(sessionId: string) {
   return pathOf(`sessions/${encodeURIComponent(sessionId)}`)
 }
@@ -114,16 +109,22 @@ export function SessionsPage({ sub }: { sub?: string }) {
   return <SessionsList />
 }
 
-function SessionsList() {
+export function SessionsList({ library = false }: { library?: boolean }) {
+  const openSession = (sessionId: string, messageId?: number) => {
+    navigate(`sessions/${encodeURIComponent(sessionId)}`, {
+      search: messageId ? `?msg=${messageId}` : "",
+      state: library ? { fromLibrary: true } : null,
+    })
+  }
   const { live } = useSession()
   const [kindParam, setKindParam] = useUrlState("kind", "all")
   const kind: KindFilter =
     kindParam === "dm" || kindParam === "group" || kindParam === "task"
       ? kindParam
       : "all"
-  const [q, setQ] = React.useState("")
+  const [q, setQ] = useUrlState("q", "")
   const [debouncedQ, setDebouncedQ] = React.useState("")
-  const [since, setSince] = React.useState<SinceRange>("all")
+  const [since, setSince] = useUrlState<SinceRange>("since", "all", ["all", "7d", "30d", "90d"])
 
   React.useEffect(() => {
     const trimmed = q.trim()
@@ -270,15 +271,23 @@ function SessionsList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <TopBar slot="actions">
-        <ListIcons>
-          <ListSearch value={q} onChange={setQ} label={tr("搜索对话内容")} />
-        </ListIcons>
-        <Button aria-label={tr("新建对话")} onClick={() => navigate("new")}>
-          <Plus data-icon="inline-start" className="max-sm:m-0" />
-          <span className="max-sm:hidden">{tr("新建对话")}</span>
-        </Button>
-      </TopBar>
+      {library ? (
+        <LibraryTools>
+          {!searching && <FilterMenu label={tr("对话分类")} value={kind} onValueChange={setKindParam}
+            options={kindTabs.map(({ id, label }) => ({ value: id, label, ...(id === "all" ? { short: tr("类型") } : {}) }))} />}
+          <LibraryNew />
+        </LibraryTools>
+      ) : (
+        <TopBar slot="actions">
+          <ListIcons>
+            <ListSearch value={q} onChange={setQ} label={tr("搜索对话内容")} />
+          </ListIcons>
+          <Button aria-label={tr("新建对话")} onClick={() => navigate("new")}>
+            <Plus data-icon="inline-start" className="max-sm:m-0" />
+            <span className="max-sm:hidden">{tr("新建对话")}</span>
+          </Button>
+        </TopBar>
+      )}
 
       {searching ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2.5">
@@ -300,7 +309,7 @@ function SessionsList() {
             className="h-8 w-auto min-w-[6.5rem]"
           />
         </div>
-      ) : (
+      ) : library ? null : (
         <DetailTabs
           value={kind}
           onValueChange={(v) => setKindParam(v === "all" ? "" : v)}
@@ -317,7 +326,7 @@ function SessionsList() {
             retry={() => void liveSearch.refetch()}
           />
         ) : live && liveSearch.isLoading ? (
-          <ListSkeleton />
+          <ListSkeleton media={library ? "none" : "tile"} />
         ) : searchHits.length > 0 ? (
           <ItemList>
             {searchHits.map((hit) => {
@@ -329,7 +338,7 @@ function SessionsList() {
                 <ItemRow
                   key={`${hit.session_id}-${hit.message_id}`}
                   onOpen={() => openSession(hit.session_id, hit.message_id)}
-                  media={<LogoTile>{kindIcon(summary?.kind ?? "dm")}</LogoTile>}
+                  media={library ? null : <LogoTile>{kindIcon(summary?.kind ?? "dm")}</LogoTile>}
                   title={
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate"><SessionTitle id={hit.session_id} raw={summary?.title || tr("无标题对话")} /></span>
@@ -358,10 +367,7 @@ function SessionsList() {
                         ·
                       </span>
                       <span className="inline-flex shrink-0 items-center gap-1">
-                        <SessionChannelIcon
-                          channel={channel}
-                          className="size-3"
-                        />
+                        {!library && <SessionChannelIcon channel={channel} className="size-3" />}
                         {sessionChannelLabel(channel)}
                       </span>
                       <span aria-hidden="true" className="shrink-0">
@@ -402,7 +408,7 @@ function SessionsList() {
           <NoMatch>{tr("没有与「{0}」匹配的对话消息", [effectiveQ])}</NoMatch>
         )
       ) : loadingList ? (
-        <ListSkeleton />
+        <ListSkeleton media={library ? "none" : "tile"} />
       ) : allSessions.length === 0 ? (
         <PageEmpty
           title={tr("还没有对话")}
@@ -435,16 +441,13 @@ function SessionsList() {
                             })
                         : undefined
                     }
-                    media={<LogoTile>{kindIcon(s.kind)}</LogoTile>}
+                    media={library ? null : <LogoTile>{kindIcon(s.kind)}</LogoTile>}
                     title={<SessionTitle id={s.session_id} raw={s.title || tr("无标题对话")} />}
                     meta={
                       <span className="tabular-nums">
                         {sessionKindLabel(s.kind)}{" · "}
                         <span className="inline-flex items-center gap-1">
-                          <SessionChannelIcon
-                            channel={channel}
-                            className="size-3"
-                          />
+                          {!library && <SessionChannelIcon channel={channel} className="size-3" />}
                           {sessionChannelLabel(channel)}
                         </span>
                         {" · "}{tr("{0} 条消息", [s.message_count])}

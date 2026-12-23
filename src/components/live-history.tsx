@@ -282,7 +282,7 @@ export function CallDetailView({ callSid, summary, onNewCall }: { callSid: strin
 
 const RECENT_CALLS_OPEN_KEY = "stevin-recent-calls-open"
 
-export function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: CallRow[]; loading?: boolean; onOpen: (call: CallRow) => void; onViewAll: () => void }) {
+export function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { calls: CallRow[]; loading?: boolean; onOpen: (call: CallRow) => void; onViewAll?: () => void }) {
   const [expanded, setExpanded] = React.useState(() => {
     try { return localStorage.getItem(RECENT_CALLS_OPEN_KEY) !== "0" } catch { return true }
   })
@@ -304,13 +304,13 @@ export function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { call
             <span>{tr("最近通话")}</span>
           </button>
         </CollapsibleTrigger>
-        <button
+        {onViewAll && <button
           type="button"
           onClick={onViewAll}
           className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
         >
           {tr("查看全部")}
-        </button>
+        </button>}
       </div>
       <CollapsibleContent>
         {loading ? (
@@ -347,14 +347,15 @@ export function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { call
   )
 }
 
-export function CallHistoryList({ calls, query, loading, error, onRetry, onOpen }: { calls: CallRow[]; query: string; loading?: boolean; error?: boolean; onRetry?: () => void; onOpen: (call: CallRow) => void }) {
+export function CallHistoryList({ calls, query, loading, error, onRetry, onOpen, embedded }: { embedded?: boolean; calls: CallRow[]; query: string; loading?: boolean; error?: boolean; onRetry?: () => void; onOpen: (call: CallRow) => void }) {
   const q = query.trim().toLowerCase()
   const filtered = q ? calls.filter((c) => (c.first_words || "").toLowerCase().includes(q)) : calls
   const paged = usePaged(filtered, q, MAIN_LIST_PAGE_SIZE)
   if (loading) {
+    if (embedded) return <ListSkeleton media="none" meta={null} menu={false} />
     return (
       <div className="mx-auto w-full max-w-[970px] flex-1 px-6 py-2">
-        <ListSkeleton rows={6} />
+        <ListSkeleton rows={6} meta={null} menu={false} />
       </div>
     )
   }
@@ -377,27 +378,33 @@ export function CallHistoryList({ calls, query, loading, error, onRetry, onOpen 
   if (!filtered.length) {
     return <NoMatch>{tr("没有与「{0}」匹配的通话记录", [query.trim()])}</NoMatch>
   }
+  const content = (
+    <>
+      <ItemList>
+        {paged.rows.map((c) => (
+          <ItemRow
+            key={c.call_sid}
+            onOpen={() => onOpen(c)}
+            media={embedded ? null : <LogoTile><Mic /></LogoTile>}
+            title={c.first_words || tr("语音通话")}
+            meta={
+              <span className="tabular-nums">
+                <When value={c.started_at} className="" />
+                {c.duration_s != null && <>{" · "}{tr("时长 {0}", [mmss(Math.round(c.duration_s))])}</>}
+                {c.turns != null && c.turns > 0 && <>{" · "}{tr("{0} 轮对话", [c.turns])}</>}
+              </span>
+            }
+          />
+        ))}
+      </ItemList>
+      <TablePager paged={paged} />
+    </>
+  )
+  if (embedded) return <div className="flex flex-col gap-3">{content}</div>
   return (
     <ScrollArea type="scroll" className="h-full min-h-0 w-full flex-1 [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
       <div className="mx-auto flex w-full max-w-[970px] flex-col gap-3 px-6 py-2 pb-10">
-        <ItemList>
-          {paged.rows.map((c) => (
-            <ItemRow
-              key={c.call_sid}
-              onOpen={() => onOpen(c)}
-              media={<LogoTile><Mic /></LogoTile>}
-              title={c.first_words || tr("语音通话")}
-              meta={
-                <span className="tabular-nums">
-                  <When value={c.started_at} className="" />
-                  {c.duration_s != null && <>{" · "}{tr("时长 {0}", [mmss(Math.round(c.duration_s))])}</>}
-                  {c.turns != null && c.turns > 0 && <>{" · "}{tr("{0} 轮对话", [c.turns])}</>}
-                </span>
-              }
-            />
-          ))}
-        </ItemList>
-        <TablePager paged={paged} />
+        {content}
       </div>
     </ScrollArea>
   )

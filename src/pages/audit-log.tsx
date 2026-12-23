@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ActiveFilters, IconTip, ListFilterSort, ListIcons, ListSearch, ListToolbar, filterChips, useListTools } from "@/components/list-toolbar"
 import { FillerRows, ListTable, MAIN_LIST_PAGE_SIZE, RUN_FIT, RUN_REST, RUN_TABLE, TablePager, usePaged } from "@/components/page-table"
-import { ListSkeleton, NoMatch, PageEmpty } from "@/components/list-states"
+import { NoMatch, PageEmpty } from "@/components/list-states"
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { StatusBadge, type Tone } from "@/components/status"
 import { When, Written } from "@/components/when"
 import { buildDemoAuditSeed } from "@/demo"
@@ -288,7 +289,7 @@ export function AuditLogPage() {
       )}
 
       {isInitialLoading ? (
-        <ListSkeleton meta="w-32" />
+        <AuditSkeleton />
       ) : items.length === 0 ? (
         <PageEmpty title={tr("暂无审计记录")} description={tr("成员、权限、模型、软件包和工作区设置的变更会显示在这里。")} />
       ) : tools.rows.length > 0 ? (
@@ -343,5 +344,22 @@ export function AuditLogPage() {
       )}
       {!isInitialLoading && <TablePager paged={paged} searching={tools.searching} />}
     </div>
+  )
+}
+
+// The table's own columns: type, actor and time (wider screens), then the change.
+function AuditSkeleton() {
+  return (
+    <SkeletonGroup aria-label={tr("加载中")} className="flex flex-col">
+      <div className="flex h-10 items-center gap-4 px-2"><Skeleton className="h-3 w-10" /><Skeleton className="h-3 w-12 max-sm:hidden" /><Skeleton className="h-3 w-10 max-sm:hidden" /><Skeleton className="h-3 w-14" /></div>
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="flex h-12 items-center gap-4 px-2">
+          <Skeleton className="h-3.5 w-24 shrink-0" />
+          <Skeleton className="h-3.5 w-28 shrink-0 max-sm:hidden" />
+          <Skeleton className="h-3.5 w-24 shrink-0 max-sm:hidden" />
+          <Skeleton className={cn("h-3.5 max-w-full", i % 3 === 0 ? "w-80" : i % 3 === 1 ? "w-64" : "w-72")} />
+        </div>
+      ))}
+    </SkeletonGroup>
   )
 }
