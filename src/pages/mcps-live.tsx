@@ -763,7 +763,6 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
               if (mode) onSave({ confirmation_mode: mode.value })
             }} />
         </div>
-        <p className="text-xs text-muted-foreground">{tr("工具首次调用或定义更新后，会在对话或任务中要求确认。")}</p>
       </div>}
       {!m.tools.length && <InlineEmpty>{m.connected ? tr("这个服务器还没有报告任何工具。") : tr("连接账号后可查看工具。")}</InlineEmpty>}
       <div className="flex flex-col gap-6">
