@@ -168,3 +168,20 @@ test("search from the phone's drawer leaves the page it opens in reach", async (
   await expect(page.getByRole("dialog")).toHaveCount(0)
   expect(problems).toEqual([])
 })
+
+test("the plugins page groups by who can use it and returns to the tab a record was opened from", async ({ page }) => {
+  const problems = await open(page, "plugins", "en")
+  await expect(page.getByRole("heading", { name: "Connections" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Skills", exact: true })).toBeVisible()
+  await page.getByRole("tab", { name: "Yours" }).click()
+  await expect(page.getByRole("heading", { name: "Connections" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Travel prep", exact: true }).click()
+  await expect(page).toHaveURL(/details=person\/travel-brief/)
+  // ↓ steps to the next of the three on that tab, and stops there.
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(page).toHaveURL(/details=person\/feedback-synthesis/)
+  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled()
+  await page.getByRole("link", { name: "Skills" }).click()
+  await expect(page.getByRole("tab", { name: "Yours" })).toHaveAttribute("aria-selected", "true")
+  expect(problems).toEqual([])
+})

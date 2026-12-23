@@ -4,26 +4,21 @@
 // revisions, and — for someone who may write it — edit, enable, roll back, publish, delete.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, ArrowUpRight, Blocks, Calendar, Check, ChevronRight, Code, Code2, Copy, CirclePause, CirclePlay, Eye, FileText, Globe, History, Lightbulb, Mail, MessageSquare, Plus, Power, Presentation, RefreshCw, RotateCw, Share2, ShieldCheck, Sparkles, Table2, Trash2, Upload, Users, X } from "lucide-react"
+import { ArrowUpRight, Blocks, Calendar, Check, ChevronRight, Code, Code2, Copy, CirclePause, CirclePlay, Eye, FileText, Globe, History, Lightbulb, Mail, MessageSquare, Plus, Power, Presentation, RotateCw, Share2, ShieldCheck, Sparkles, Table2, Trash2, Upload, Users, X } from "lucide-react"
 import { toast } from "@/lib/toast"
 
-import { CustomizeAdd } from "@/components/customize-add"
-import { LiveCustomMcpDialog } from "@/pages/mcps-live"
-import { scrollToAvailableWhenReady } from "@/components/customize"
 import { Markdown } from "@/components/markdown"
-import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
+import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, InfoPanel, Panel, PanelRow, Prop, Section } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { useDraftGuard } from "@/components/draft-guard"
-import { byName, IconTip, ListIcons, ListSearch, ListSort, ListToolbar, useListTools } from "@/components/list-toolbar"
-import { flagged, ItemRow, ListSection, RowMenu } from "@/components/page-table"
+import { IconTip } from "@/components/list-toolbar"
+import { flagged, ItemRow, RowMenu } from "@/components/page-table"
 import { LogoTile } from "@/components/logo-tile"
-import { NoMatch, PageEmpty } from "@/components/list-states"
 import { SETTING_ICON_BUTTON } from "@/components/settings"
 import { TopBar } from "@/components/top-bar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Spinner } from "@/components/ui/spinner"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -52,9 +47,10 @@ import {
   type SkillRow,
 } from "@/lib/skills"
 import { When } from "@/components/when"
-import { brand, cn, ICON_LINK, MUTED_LINK, WRAP_LINK } from "@/lib/utils"
+import { brand, cn, WRAP_LINK } from "@/lib/utils"
+import type { PluginEntry, PluginSource } from "@/lib/plugin-entries"
 import { useSession, warm } from "@/session"
-import { LoadError, SectionedListSkeleton } from "@/components/list-states"
+import { LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 import { ScrollBox } from "@/components/scroll-box"
 
@@ -164,20 +160,17 @@ function SkillIssuePanel({ issue, onFiles }: { issue: SkillIssue; onFiles: () =>
 }
 
 export function LiveSkillsPage({ sub }: { sub?: string }) {
-  if (sub && sub !== "new") {
-    const [publisher, name, edit] = sub.split("/")
-    if (publisher && name) return <LiveSkill key={sub} publisher={publisher} name={decodeURIComponent(name)} startEditing={edit === "edit"} />
-  }
-  return <LiveSkillList creating={sub === "new"} />
+  const [publisher, name, edit] = sub?.split("/") ?? []
+  if (publisher && name) return <LiveSkill key={sub} publisher={publisher} name={decodeURIComponent(name)} startEditing={edit === "edit"} />
+  return null
 }
 
-function LiveSkillList({ creating }: { creating: boolean }) {
+export function useSkillEntries(enabled: boolean): PluginSource & { repo: string; sync?: { pending: boolean; run: () => void } } {
   const personName = usePersonName()
-  const [customMcp, setCustomMcp] = React.useState(false)
   const { can, me } = useSession()
   const queries = useQueryClient()
-  const list = useQuery(skillsListQuery(lang))
-  const plugins = useQuery({ ...integrationsListQuery(lang), enabled: can("integrations:read") })
+  const list = useQuery({ ...skillsListQuery(lang), enabled })
+  const plugins = useQuery({ ...integrationsListQuery(lang), enabled: enabled && can("integrations:read") })
   const data = list.data
   const admin = me.scopes["skills:write"] === "all"
   // A row keeps the section it came from: two people may each have a personal skill of one name.
@@ -185,9 +178,6 @@ function LiveSkillList({ creating }: { creating: boolean }) {
   type Row = SkillRow & { section: Section }
   const inSection = (rows: SkillRow[] | undefined, section: Section): Row[] => (rows ?? []).map((s) => ({ ...s, section }))
   const allRows = [...inSection(data?.team, "team"), ...inSection(data?.mine, "mine"), ...inSection(data?.others, "others")]
-  const tools = useListTools<Row>(allRows, (s) => `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${s.section === "others" ? `${s.owner} ${personName(s.owner)}` : ""}`, byName((s: Row) => s.title || s.name))
-  const sectionRows = (section: Section) => tools.rows.filter((s) => s.section === section)
-  const [expanded, setExpanded] = React.useState({ team: false, mine: false, others: false })
   const toggle = useMutation({
     mutationFn: (s: SkillRow) => api(`${skillApi(s)}/enabled`, { method: "PUT", body: { enabled: !s.enabled } }),
     onSuccess: (_, s) => toast.success(s.enabled ? tr("已停用 {0}", [s.name]) : tr("已启用 {0}", [s.name])),
@@ -209,72 +199,41 @@ function LiveSkillList({ creating }: { creating: boolean }) {
   })
   const isOther = (s: Row) => s.section === "others"
   const urlForSkill = (s: Row) => urlOf(`skills/${skillPath(s)}`, isOther(s) ? `?owner=${encodeURIComponent(s.owner)}` : "")
-  useListed("skills", tools.rows.map(urlForSkill))
   const open = (s: Row) => navigate(`skills/${skillPath(s)}`, { search: isOther(s) ? `?owner=${encodeURIComponent(s.owner)}` : "" })
   // Who may switch a row (core _may_write): `all` writes anything, `own` only their own
   // personal skill.
   const mayWrite = (s: Row) =>
     admin || (s.section === "mine" && me.scopes["skills:write"] === "own" && s.publisher === "person")
-  const renderSection = (section: Section, title: string, rows = sectionRows(section)) => rows.length > 0 && (
-    <ListSection id={section} title={title} count={rows.length} action={rows.length > 8 && !tools.searching
-      ? <Button variant="ghost" size="sm" onClick={() => setExpanded((state) => ({ ...state, [section]: !state[section] }))}>{expanded[section] ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
-      {rows.slice(0, tools.searching || expanded[section] ? rows.length : 8).map((s) => {
-        const blurb = brand(s.blurb)
-        const displayTitle = skillDisplayTitle(s.title, s.name)
-        const meta = displayTitle !== s.name ? `${s.name} · ${blurb}` : blurb
-        const Icon = SKILL_ICON[skillIconKind(s.name, section)]
-        const issue = skillIssue(s, plugins.data?.integrations)
-        return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
-          {...flagged(stateOfSkill(s, issue), section === "others" ? `${personName(s.owner)} · ${meta}` : meta)}
-          action={issue ? issueAction(issue, () => open(s)) : undefined}
-          onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={section === "others" || !mayWrite(s) ? [{ label: tr("查看详情"), icon: Eye, onSelect: () => open(s) }] : [
-            { label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) },
-            { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(s) },
-          ]} />} />
-      })}
-    </ListSection>
-  )
-
-  return (
-    <div className="flex flex-col gap-4">
-      <ListToolbar>
-        <ListIcons>
-          {(!data || allRows.length > 0) && <>
-            <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索技能")} />
-            <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((s: Row) => s.title || s.name)} />
-          </>}
-          {admin && (
-            <IconTip label={tr("同步仓库")}>
-              <Button variant="ghost" size="icon" aria-label={tr("同步仓库")} disabled={sync.isPending} onClick={() => sync.mutate()}>
-                {sync.isPending ? <Spinner aria-hidden="true" /> : <RefreshCw />}
-              </Button>
-            </IconTip>
-          )}
-        </ListIcons>
-        <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={can("skills:write")} onAddMcp={() => setCustomMcp(true)} />
-      </ListToolbar>
-      {list.error && !data ? <LoadError title={tr("技能加载失败")} error={list.error} retry={() => void list.refetch()} />
-        : !data ? <SectionedListSkeleton rows={6} cards={0} /> : !allRows.length && !tools.searching ? (
-        <PageEmpty title={tr("还没有技能")} description={tr("创建技能，定义 Stevin 处理特定任务的标准流程与规范。")}>
-          {can("skills:write") && <Button variant="secondary" onClick={() => navigate("skills/new")}><Plus data-icon="inline-start" />{tr("新建技能")}</Button>}
-        </PageEmpty>
-      ) : tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的技能", [tools.q.trim()])}</NoMatch> : (
-        <div className="flex flex-col gap-6">
-          {renderSection("team", tr("团队技能|分组"))}
-          {sectionRows("mine").length ? renderSection("mine", tr("我的技能")) : !tools.searching && (
-            <ListSection id="mine" title={tr("我的技能")} count={0}>
-              <p className="text-sm text-muted-foreground">{tr("你还没有自己的技能。")} {can("skills:write") && <button type="button" className={cn(ICON_LINK, "rounded-sm align-bottom outline-none focus-visible:outline-1 focus-visible:outline-info-border")} onClick={() => navigate("skills/new")}>{tr("新建技能")}<ArrowRight /></button>}</p>
-            </ListSection>
-          )}
-          {renderSection("others", tr("成员的技能"))}
-          {data.repo && !!data.team.length && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", MUTED_LINK)} href={`https://github.com/${data.repo}`} target="_blank" rel="noopener">{data.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
-        </div>
-      )}
-      <RemoveSkillDialog skill={removing} onClose={() => setRemoving(null)} onConfirm={(s) => remove.mutate(s)} />
-      {creating && can("skills:write") && <NewSkillDialog />}
-      <LiveCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} navigateOnSuccess={false} onBrowseAvailable={() => { navigate("mcps"); scrollToAvailableWhenReady() }} />
-    </div>
-  )
+  const row = (s: Row, issue: SkillIssue | null, typed: boolean) => {
+    const blurb = brand(s.blurb)
+    const displayTitle = skillDisplayTitle(s.title, s.name)
+    const meta = [typed && tr("技能|类型"), isOther(s) && personName(s.owner), displayTitle !== s.name && s.name, blurb].filter(Boolean).join(" · ")
+    const Icon = SKILL_ICON[skillIconKind(s.name, s.section)]
+    return <ItemRow key={`${s.owner}:${s.resource_id}`} media={<LogoTile><Icon /></LogoTile>} title={displayTitle}
+      {...flagged(stateOfSkill(s, issue), meta)}
+      action={issue ? issueAction(issue, () => open(s)) : undefined}
+      onOpen={() => open(s)} onIntent={() => warm(skillQuery(s, isOther(s) ? s.owner : ""))} menu={<RowMenu items={isOther(s) || !mayWrite(s) ? [{ label: tr("查看详情"), icon: Eye, onSelect: () => open(s) }] : [
+        { label: s.enabled ? tr("停用") : tr("启用"), icon: s.enabled ? CirclePause : CirclePlay, onSelect: () => toggle.mutate(s) },
+        { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(s) },
+      ]} />} />
+  }
+  const GROUP = { team: "team", mine: "yours", others: "others" } as const
+  return {
+    entries: (enabled ? allRows : []).map((s): PluginEntry => {
+      const issue = skillIssue(s, plugins.data?.integrations)
+      return {
+        key: `skills:${s.section}:${s.owner}:${s.resource_id}`, base: "skills", group: GROUP[s.section], title: s.title || s.name, url: urlForSkill(s), attention: !!issue,
+        text: `${s.title ?? ""} ${s.name} ${brand(s.blurb)} ${isOther(s) ? `${s.owner} ${personName(s.owner)}` : ""}`,
+        render: (typed) => row(s, issue, typed),
+      }
+    }),
+    ready: !enabled || !!data,
+    error: data ? null : list.error,
+    retry: () => void list.refetch(),
+    repo: data?.team.length ? data.repo ?? "" : "",
+    sync: admin ? { pending: sync.isPending, run: () => sync.mutate() } : undefined,
+    dialogs: <RemoveSkillDialog skill={removing} onClose={() => setRemoving(null)} onConfirm={(s) => remove.mutate(s)} />,
+  }
 }
 
 const REVISIONS_SHOWN = 5
@@ -649,7 +608,7 @@ const dialogInput = "h-8 w-full rounded-lg border-transparent bg-secondary px-2.
 
 // 新建技能, in a dialog over the list (/skills/new): the name and 功能说明 become the SKILL.md
 // frontmatter, then the instructions; personal unless an administrator makes it a team skill.
-function NewSkillDialog() {
+export function NewSkillDialog() {
   const { me } = useSession()
   const admin = me.scopes["skills:write"] === "all"
   const [name, setName] = React.useState("")
@@ -687,7 +646,7 @@ function NewSkillDialog() {
   }
   const nameInvalid = (tried || !!n) && !NAME.test(n)
   const whatInvalid = tried && !what.trim()
-  const close = () => guard.discard(() => navigate("skills", { replace: true }))
+  const close = () => guard.discard(() => navigate("skills", { replace: true, search: location.search }))
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent
