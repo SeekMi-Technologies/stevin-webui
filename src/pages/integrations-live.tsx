@@ -115,7 +115,7 @@ function useConnect() {
 }
 // The grey line under a plugin's name in a list: its kind and how much it can do.
 function metaOf(p: Provider): string {
-  if (BUILTIN_SHORT[p.id]) return [tr(BUILTIN_SHORT[p.id]), tr("内置")].join(" · ")
+  if (BUILTIN_SHORT[p.id]) return [tr("内置"), tr(BUILTIN_SHORT[p.id])].join(" · ")
   if (p.id !== "slack" && SHORT[p.id]) return tr(SHORT[p.id])
   return [kindOf(p), !(p.id in BUILTIN_ICON) && p.permissions?.length ? tr("{0} 项能力", [p.permissions.length]) : ""].filter(Boolean).join(" · ")
 }
@@ -238,8 +238,8 @@ function LiveIntegrationList() {
               return <ItemCard key={p.id}
                 media={<span className={cn(p.blocked_by && "opacity-60")}><Logo p={p} /></span>}
                 title={p.title}
-                desc={BUILTIN_SHORT[p.id] ? tr(BUILTIN_SHORT[p.id]) : SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
                 meta={cardMeta}
+                desc={BUILTIN_SHORT[p.id] ? tr(BUILTIN_SHORT[p.id]) : SHORT[p.id] ? tr(SHORT[p.id]) : p.description}
                 onOpen={() => openDetail("integrations", p.id)} onIntent={() => warm(integrationQuery(p.id, lang))}
                 action={canAdd ? { label: actionLabel, pending: installApp && connect.isPending && connect.variables.provider.id === p.id,
                   onClick: p.blocked_by ? () => {} : installApp
