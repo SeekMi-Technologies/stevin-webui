@@ -2492,7 +2492,6 @@ export const en: Record<string, string> = {
   "每次都确认": "Confirm every call",
   "写入和删除时确认": "Confirm writes and deletes",
   "仅删除时确认": "Confirm deletes only",
-  "工具首次调用或定义更新后，会在对话或任务中要求确认。": "The first call to a new or updated tool requires confirmation in the conversation or task.",
   "管理工具": "Manage tools",
   "托管来源": "Managed by",
   "托管说明": "Managed plugin",

@@ -22,7 +22,7 @@ import { scrollToAvailable } from "@/components/customize"
 import { BRAND_ICONS } from "@/components/brand-icon"
 import { navigate } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
-import { mcpNameFromUrl, type ConfirmationMode } from "@/lib/mcps"
+import { mcpConfirmationMode, mcpNameFromUrl, type ConfirmationMode } from "@/lib/mcps"
 import { LiveMcpsPage, McpToolControls } from "@/pages/mcps-live"
 import { useSession } from "@/session"
 import slackLogo from "@/assets/providers/slack.png"
@@ -329,7 +329,7 @@ function McpDetail({ m, installed, onInstall, onRemove, onUpdateSettings }: {
         tabs={installed ? [{ id: "overview" as const, label: tr("概况") }, { id: "permissions" as const, label: tr("权限") }] : [{ id: "overview" as const, label: tr("概况") }]} />
       {installed && tab === "permissions" ? (
         <McpToolControls m={{
-          installed, connected: m.connected, confirmation_mode: m.confirmationMode ?? "writes", refreshed_at: m.refreshedAt ?? null,
+          installed, connected: m.connected, confirmation_mode: mcpConfirmationMode(m.confirmationMode), refreshed_at: m.refreshedAt ?? null,
           tools: toolGroups.flatMap((group) => group.tools), tool_groups: toolGroups,
         }} editable showRefresh onRefresh={() => {
           if (!m.connected) { toast.error(tr("连接失败")); return }
