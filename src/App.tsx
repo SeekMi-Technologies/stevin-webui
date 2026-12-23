@@ -67,14 +67,12 @@ const SkillsPage = lazyPage(() => import("@/pages/skills-live").then((m) => m.Li
 
 // ⌘K's palette is a chunk of its own, read on the first open (or when the pointer reaches 搜索).
 let commandMenuLoad: Promise<typeof import("@/components/command-menu")> | undefined
+class SearchOffline extends Error {}
 const loadCommandMenu = async () => {
   if (commandMenuLoad) return commandMenuLoad
-  if (navigator.onLine === false) throw new Error("offline")
+  if (navigator.onLine === false) throw new SearchOffline()
   const leave = enterBackgroundPreload()
-  commandMenuLoad = import("@/components/command-menu").catch((error: unknown) => {
-    commandMenuLoad = undefined
-    throw error
-  }).finally(leave)
+  commandMenuLoad = import("@/components/command-menu").finally(leave)
   return commandMenuLoad
 }
 const openSearch = () => window.dispatchEvent(new CustomEvent("hl:search"))
@@ -574,10 +572,12 @@ export default function App() {
     let cancelled = false
     void loadCommandMenu().then(({ default: Menu }) => {
       if (!cancelled) setCommandMenu(() => Menu)
-    }, () => {
+    }, (error: unknown) => {
       if (cancelled) return
       setCmdOpen(false)
-      toast.error(tr("搜索失败"), { link: { label: tr("重试"), onClick: openSearch } })
+      toast.error(tr("搜索失败"), { link: error instanceof SearchOffline
+        ? { label: tr("重试"), onClick: openSearch }
+        : { label: tr("重新加载"), onClick: () => window.location.reload() } })
     })
     return () => { cancelled = true }
   }, [cmdOpen, CommandMenu])

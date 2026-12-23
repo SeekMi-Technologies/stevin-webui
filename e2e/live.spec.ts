@@ -36,7 +36,8 @@ for (const path of PAGES) {
 test("a failed first search chunk does not replace the open page", async ({ page }) => {
   await page.route(/\/api\//, (route) => new URL(route.request().url()).pathname === "/api/me"
     ? route.fulfill({ json: ME }) : route.fulfill({ status: 404, json: {} }))
-  await page.route(/\/assets\/command-menu-.*\.js$/, (route) => route.abort("internetdisconnected"))
+  const chunk = /\/assets\/command-menu-.*\.js$/
+  await page.route(chunk, (route) => route.abort("internetdisconnected"))
   await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
   await page.goto(`${LIVE_URL}/activity`)
   await expect(page.getByText("Owner").first()).toBeAttached()
@@ -44,6 +45,14 @@ test("a failed first search chunk does not replace the open page", async ({ page
   await expect(page.getByText("Search failed", { exact: true })).toBeVisible()
   await expect(page.getByText("Failed to load application")).toHaveCount(0)
   await expect(page.getByText("Owner").first()).toBeAttached()
+  await page.unroute(chunk)
+  await Promise.all([
+    page.waitForNavigation(),
+    page.getByText("Reload page", { exact: true }).click(),
+  ])
+  await expect(page.getByText("Owner").first()).toBeAttached()
+  await page.keyboard.press("Control+k")
+  await expect(page.getByRole("combobox")).toBeVisible()
 })
 
 test("Activity fills the current short page before allowing Next", async ({ page }) => {
@@ -101,6 +110,40 @@ test("linked conversation follows new messages after loading the last forward pa
   latestId = 3
   await expect(page.getByText("Test message 3")).toBeVisible({ timeout: 10_000 })
   await expect(page.getByText("Test message 1")).toBeVisible()
+})
+
+test("a linked conversation already at the end keeps following after a focus refetch", async ({ page }) => {
+  let latestId = 1
+  const msg = (id: number) => ({
+    id, role: "assistant", speaker: null, text: `Focus message ${id}`, truncated: false,
+    created: new Date().toISOString(),
+  })
+  await page.route(/\/api\//, (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === "/api/me") return route.fulfill({ json: ME })
+    if (!url.pathname.endsWith("/messages")) return route.fulfill({ status: 404, json: {} })
+    const around = url.searchParams.has("around_id")
+    return route.fulfill({ json: {
+      session_id: "dm:a", earlier_before_id: null,
+      messages: around ? [msg(1)] : Array.from({ length: latestId }, (_, i) => msg(i + 1)),
+      later_after_id: around && latestId > 1 ? 1 : null, ...(around ? { around_found: true } : {}),
+    } })
+  })
+  await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
+  await page.goto(`${LIVE_URL}/sessions/dm:a?msg=1`)
+  await expect(page.getByText("Focus message 1")).toBeVisible()
+  latestId = 2
+  const refetch = page.waitForResponse((r) => r.url().includes("around_id="))
+  await page.evaluate(() => {
+    for (const visibilityState of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: visibilityState })
+      window.dispatchEvent(new Event("visibilitychange"))
+    }
+  })
+  await refetch
+  await expect(page.getByRole("button", { name: "Load later messages" })).toHaveCount(0)
+  latestId = 3
+  await expect(page.getByText("Focus message 3")).toBeVisible({ timeout: 10_000 })
 })
 
 test("cancelling while invited addresses are checked sends nothing", async ({ page }) => {

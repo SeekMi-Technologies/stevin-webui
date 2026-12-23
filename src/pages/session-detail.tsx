@@ -301,8 +301,12 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
     number | null | undefined
   >(undefined)
   const [loadingLater, setLoadingLater] = React.useState(false)
-  const followLinked = live && highlightId != null && liveInitial.data?.around_found === true
-    && (liveLaterCursor === null || (liveLaterCursor === undefined && liveInitial.data.later_after_id == null))
+  const initialAtEnd = liveInitial.data?.around_found === true && liveInitial.data.later_after_id == null
+  React.useEffect(() => {
+    if (initialAtEnd) setLiveLaterCursor((cursor) => cursor === undefined ? null : cursor)
+  }, [initialAtEnd])
+  const followLinked = live && highlightId != null
+    && (liveLaterCursor === null || (liveLaterCursor === undefined && initialAtEnd))
   const liveLinkedLatest = useQuery({
     queryKey: ["sessions", "messages", sessionId],
     queryFn: () => fetchSessionMessages(sessionId, null, MSG_LIMIT),
