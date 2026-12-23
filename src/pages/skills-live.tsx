@@ -684,12 +684,12 @@ function NewSkillDialog() {
     const content = `---\nname: ${n}\ndescription: ${JSON.stringify(what.trim().replace(/\s*\n+\s*/g, " "))}\n---\n${body}`
     consent.guard(
       (confirm) => api<SkillRow>("/api/skills", { method: "POST", body: { content, refs: refCheck.files, team, confirm_code: confirm } }),
-      (row) => guard.commit(() => { toast.success(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`) }),
+      (row) => guard.commit(() => { toast.success(tr("技能已创建"), { description: row.name }); navigate(`skills/${skillPath(row)}`, { replace: true }) }),
     )
   }
   const nameInvalid = (tried || !!n) && !NAME.test(n)
   const whatInvalid = tried && !what.trim()
-  const close = () => guard.discard(() => navigate("skills"))
+  const close = () => guard.discard(() => navigate("skills", { replace: true }))
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent

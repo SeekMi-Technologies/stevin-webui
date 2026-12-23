@@ -331,7 +331,12 @@ function LiveIntegration({ id }: { id: string }) {
     connect.mutate({ provider: p, restart: repair || (installApp && pending) })
   }
   const connecting = connect.isPending || (!installApp && pending)
-  const runConnectAction = p.form?.length || p.link_mode === "copy" ? scrollToConnect : startConnect
+  // The form, and the link a started connect waits on, are in 概况.
+  const runConnectAction = () => {
+    setTab("overview")
+    if (p.form?.length || p.link_mode === "copy") requestAnimationFrame(scrollToConnect)
+    else startConnect()
+  }
   const renderConnectButton = (location: "head" | "connection") => {
     const inCard = location === "connection"
     const variant = inCard ? "secondary" : "default"

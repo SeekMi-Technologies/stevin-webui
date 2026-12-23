@@ -573,8 +573,8 @@ function LiveMcp({ id }: { id: string }) {
     requestAnimationFrame(() => section?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)")?.focus())
   }
   const reconnect = () => {
-    if (!typed) return void connect({ force: true })
     setTab("overview")
+    if (!typed) return void connect({ force: true })
     requestAnimationFrame(scrollToConnect)
   }
   const authFields = (m.auth?.fields ?? []).filter((field) => field.stage !== "header")
