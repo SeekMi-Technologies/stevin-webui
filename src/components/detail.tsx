@@ -309,26 +309,35 @@ export function PanelRow({ className, asChild, ...props }: React.ComponentProps<
 
 export const CONNECTION_ROW = "grid min-h-0 grid-cols-[8.5rem_minmax(0,1fr)] gap-4 border-t-0 py-1.5 text-[13px] leading-5 max-sm:grid-cols-[6.5rem_minmax(0,1fr)]"
 
-export function ConnectionInfo({ name, status, actions, hint, hasRows, children }: {
+export function ConnectionInfo({ name, status, note, actions, hint, hasRows, children }: {
   name: React.ReactNode
   status: { tone: Tone; label: React.ReactNode }
+  // What the status means and what to do about it, under the name.
+  note?: React.ReactNode
   actions?: React.ReactNode
   hint?: React.ReactNode
   hasRows: boolean
   children?: React.ReactNode
 }) {
   const [open, setOpen] = React.useState(true)
+  const attention = status.tone === "warn" ? "warning" : status.tone === "bad" ? "destructive" : null
   return (
     <Section title={tr("连接信息")} hint={hint}>
       <Collapsible open={open} onOpenChange={setOpen}>
         <Panel>
           <PanelRow data-connection-info-header="" className="min-h-11 gap-3 py-2.5">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-sm font-medium">{name}</span>
+                {attention && <Badge variant={attention}>{status.label}</Badge>}
+              </div>
+              {note && <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{note}</p>}
+            </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              {!attention && <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 {status.tone === "ok" && <Check className="size-3.5 text-success" />}
                 {status.label}
-              </span>
+              </span>}
               {actions}
               {hasRows && <CollapsibleTrigger asChild>
                 <Button variant="ghost" size="icon" className="size-7 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={open ? tr("收起") : tr("展开")} aria-expanded={open}>
@@ -376,17 +385,19 @@ const NOTE_ICON = {
   warn: <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />,
   bad: <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />,
 }
-export function InfoPanel({ section, tone = "info", title, body, actions, children }: {
+export function InfoPanel({ section, tone = "info", title, body, actions, stacked = false, children }: {
   section?: string
   tone?: keyof typeof NOTE_ICON
   title: React.ReactNode
   body?: React.ReactNode
   actions?: React.ReactNode
+  // The actions under the text instead of at its right: for the one thing the panel asks for.
+  stacked?: boolean
   children?: React.ReactNode
 }) {
-  const inlineActions = !!actions && !children
+  const inlineActions = !!actions && !children && !stacked
   const panel = (
-    <Panel role={tone === "bad" ? "alert" : undefined}>
+    <Panel role={tone === "bad" ? "alert" : undefined} className={tone === "warn" ? "border-warning/25 bg-warning-soft/50" : undefined}>
       <PanelRow className={cn("gap-3.5 py-3", inlineActions ? "items-center max-sm:flex-col max-sm:items-start" : "items-start")}>
         <div className="flex min-w-0 flex-1 items-start gap-3">
           {NOTE_ICON[tone]}
