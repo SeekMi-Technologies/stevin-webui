@@ -297,13 +297,20 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
         ? false
         : sessionMessagesPollInterval(q.state.data?.messages),
   })
-  const [laterLivePages, setLaterLivePages] = React.useState<
-    SessionMessage[][]
-  >([])
   const [liveLaterCursor, setLiveLaterCursor] = React.useState<
     number | null | undefined
   >(undefined)
   const [loadingLater, setLoadingLater] = React.useState(false)
+  const followLinked = live && highlightId != null && liveInitial.data?.around_found === true
+    && (liveLaterCursor === null || (liveLaterCursor === undefined && liveInitial.data.later_after_id == null))
+  const liveLinkedLatest = useQuery({
+    queryKey: ["sessions", "messages", sessionId],
+    queryFn: () => fetchSessionMessages(sessionId, null, MSG_LIMIT),
+    enabled: followLinked,
+    refetchOnWindowFocus: true,
+    refetchInterval: followLinked ? (q) => sessionMessagesPollInterval(q.state.data?.messages) || 30_000 : false,
+  })
+  const latestLivePage = (followLinked ? liveLinkedLatest.data : undefined) ?? liveInitial.data
   const [liveWindowState, setLiveWindowState] = React.useState<{
     sessionId: string
     window: MessageWindow<SessionMessage>
@@ -324,7 +331,7 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
   } | null>(null)
 
   React.useEffect(() => {
-    const latest = liveInitial.data
+    const latest = latestLivePage
     if (!live || !latest) return
     let cancelled = false
     const current = liveWindowRef.current.sessionId === sessionId
@@ -348,7 +355,7 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
     return () => {
       cancelled = true
     }
-  }, [live, liveInitial.data, sessionId])
+  }, [live, latestLivePage, sessionId])
 
   const earlierCursor = live
     ? liveWindow.initialized
@@ -363,15 +370,13 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
 
   const messages: SessionMessage[] = React.useMemo(() => {
     if (live) {
-      const base = liveWindow.initialized
+      return liveWindow.initialized
         ? liveWindow.messages
         : (liveInitial.data?.messages ?? [])
-      const later = laterLivePages.flat()
-      return later.length ? mergeMessagesById(base, later) : base
     }
     const base = demoPages.flatMap((p) => p.messages)
     return liveDraft ? [...base, liveDraft] : base
-  }, [live, liveWindow, liveInitial.data, laterLivePages, demoPages, liveDraft])
+  }, [live, liveWindow, liveInitial.data, demoPages, liveDraft])
 
   React.useLayoutEffect(() => {
     const snap = prependAnchorRef.current
@@ -443,7 +448,15 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
         { afterId: laterCursor },
         MSG_LIMIT
       )
-      setLaterLivePages((pages) => [...pages, res.messages])
+      setLiveWindowState((prev) => {
+        const current = prev.sessionId === sessionId && prev.window.initialized
+          ? prev.window
+          : applyEarlierPage(createMessageWindow<SessionMessage>(), {
+            messages: liveInitial.data?.messages ?? [],
+            earlier_before_id: liveInitial.data?.earlier_before_id ?? null,
+          })
+        return { sessionId, window: { ...current, messages: mergeMessagesById(current.messages, res.messages) } }
+      })
       setLiveLaterCursor(res.later_after_id ?? null)
       // The scroller pins to the bottom when content grows there; keep the reader at
       // the first line that just arrived instead.

@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react"
+import { Fragment, Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
 import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
@@ -42,6 +42,7 @@ import { useHasDetailHead, ConversationSkeleton, DetailSkeleton, DetailTabs, New
 import { useNavigationGuard } from "@/components/draft-guard"
 import { shouldHandleMuteKey } from "@/lib/live-call-media"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
+import { enterBackgroundPreload } from "@/lib/chunk-reload"
 import { ListSkeleton } from "@/components/list-states"
 import { intent } from "@/components/page-table"
 
@@ -65,8 +66,17 @@ const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.Ses
 const SkillsPage = lazyPage(() => import("@/pages/skills-live").then((m) => m.LiveSkillsPage))
 
 // ⌘K's palette is a chunk of its own, read on the first open (or when the pointer reaches 搜索).
-const loadCommandMenu = () => import("@/components/command-menu")
-const CommandMenu = lazy(loadCommandMenu)
+let commandMenuLoad: Promise<typeof import("@/components/command-menu")> | undefined
+const loadCommandMenu = async () => {
+  if (commandMenuLoad) return commandMenuLoad
+  if (navigator.onLine === false) throw new Error("offline")
+  const leave = enterBackgroundPreload()
+  commandMenuLoad = import("@/components/command-menu").catch((error: unknown) => {
+    commandMenuLoad = undefined
+    throw error
+  }).finally(leave)
+  return commandMenuLoad
+}
 const openSearch = () => window.dispatchEvent(new CustomEvent("hl:search"))
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"
 
@@ -295,7 +305,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   // The one search: opens the ⌘K palette. It sits right under 新建.
   const search = (
     <SidebarMenuItem>
-      <SidebarMenuButton tooltip={tr("搜索")} onClick={() => { setOpenMobile(false); openSearch() }} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+      <SidebarMenuButton tooltip={tr("搜索")} onClick={() => { setOpenMobile(false); openSearch() }} {...intent(() => void loadCommandMenu().catch(() => {}))} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
         <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{MOD_KEY}K</Kbd>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -558,17 +568,28 @@ export default function App() {
   // The palette: ⌘K / Ctrl+K toggles it, the sidebar's 搜索 opens it. Its chunk loads on the
   // first open and stays mounted after, so closing animates and reopening is instant.
   const [cmdOpen, setCmdOpen] = useState(false)
-  const [cmdLoaded, setCmdLoaded] = useState(false)
+  const [CommandMenu, setCommandMenu] = useState<typeof import("@/components/command-menu").default>()
+  useEffect(() => {
+    if (!cmdOpen || CommandMenu) return
+    let cancelled = false
+    void loadCommandMenu().then(({ default: Menu }) => {
+      if (!cancelled) setCommandMenu(() => Menu)
+    }, () => {
+      if (cancelled) return
+      setCmdOpen(false)
+      toast.error(tr("搜索失败"), { link: { label: tr("重试"), onClick: openSearch } })
+    })
+    return () => { cancelled = true }
+  }, [cmdOpen, CommandMenu])
   const cmdIsOpen = useRef(false)
   useEffect(() => { cmdIsOpen.current = cmdOpen }, [cmdOpen])
   useEffect(() => {
-    const show = (open: boolean) => { if (open) setCmdLoaded(true); setCmdOpen(open) }
     const on = (e: KeyboardEvent) => {
       if (!isPaletteShortcut(e, typingTarget(e.target), cmdIsOpen.current)) return
       e.preventDefault()
-      show(!cmdIsOpen.current)
+      setCmdOpen(!cmdIsOpen.current)
     }
-    const search = () => show(true)
+    const search = () => setCmdOpen(true)
     window.addEventListener("keydown", on)
     window.addEventListener("hl:search", search)
     return () => { window.removeEventListener("keydown", on); window.removeEventListener("hl:search", search) }
@@ -730,7 +751,7 @@ export default function App() {
         </SidebarInset>
       </SidebarProvider>
       {settingsOpened && <Suspense fallback={null}><SettingsDialog section={section} /></Suspense>}
-      {cmdLoaded && <Suspense fallback={null}><CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} pages={PALETTE_PAGES} /></Suspense>}
+      {CommandMenu && <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} pages={PALETTE_PAGES} />}
       <Toaster position="bottom-right" />
     </TooltipProvider>
     </SessionGate>

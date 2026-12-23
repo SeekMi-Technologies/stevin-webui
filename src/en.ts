@@ -1472,6 +1472,7 @@ export const en: Record<string, string> = {
   "托管来源": "Managed by",
   "托管说明": "Managed plugin",
   "工具名称": "Tool name",
+  "加载更多任务": "Load more tasks",
   "加载更多任务失败，当前显示已加载的数据。": "Failed to load more tasks. Showing loaded tasks.",
   "成员（加载中）": "Member (loading)",
   "未知成员": "Unknown member",
