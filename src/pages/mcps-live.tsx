@@ -139,10 +139,9 @@ export function useMcpEntries(enabled: boolean, keyword: string): PluginSource &
   const entry = (r: Row) => ({ key: `mcps:${r.id}`, base: "mcps" as const, title: r.title, text: `${r.title} ${r.summary} MCP`, url: urlOf(`mcps/${r.id}`) })
   return {
     entries: !enabled ? [] : [
-      // A server a plugin runs (GitHub's) is that plugin's row already.
-      ...mine.filter((r) => !r.managedBy).map((r): PluginEntry => {
+      ...mine.map((r): PluginEntry => {
         const { attention, node } = row(r)
-        return { ...entry(r), group: "team", attention, render: () => node }
+        return { ...entry(r), group: "team", attention, managedBy: r.managedBy, render: () => node }
       }),
       ...matches.map((r): PluginEntry => ({ ...entry(r), group: "available", render: () => card(r) })),
     ],

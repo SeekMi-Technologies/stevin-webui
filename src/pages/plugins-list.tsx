@@ -8,7 +8,7 @@ import { EXPLORE_LABEL } from "@/components/customize"
 import { CustomizeAdd } from "@/components/customize-add"
 import { DetailTabs, useListed } from "@/components/detail"
 import { LoadError, NoMatch, PageEmpty, SectionedListSkeleton } from "@/components/list-states"
-import { byName, clampSearch, IconTip, ListIcons, ListSearch, ListSort, ListToolbar, useListTools } from "@/components/list-toolbar"
+import { byName, clampSearch, IconTip, ListIcons, ListSearch, ListSort, ListToolbar, useListQuery } from "@/components/list-toolbar"
 import { ItemGrid, ListSection } from "@/components/page-table"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -23,6 +23,7 @@ import { NewSkillDialog, useSkillEntries } from "@/pages/skills-live"
 import { useSession } from "@/session"
 
 const SHOWN = 8
+const SORTS = byName((e: PluginEntry) => e.title)
 const VIEWS = ["team", "mine", "available"] as const
 type View = (typeof VIEWS)[number]
 const VIEW_LABEL: Record<View, string> = { team: tr("团队"), mine: tr("我的|插件"), available: tr("可接入") }
@@ -35,27 +36,39 @@ const viewOf = (e: PluginEntry): View => e.group === "available" ? "available" :
 export function PluginsListPage({ creating }: { creating: boolean }) {
   const { can, visible } = useSession()
   const [view, setView] = useUrlState<View>("view", "team", VIEWS)
-  const [query] = useUrlState("q", "")
+  const tools = useListQuery(SORTS)
   const plugins = usePluginEntries(visible("integrations"))
-  const mcps = useMcpEntries(visible("mcps"), clampSearch(query.trim()))
+  const mcps = useMcpEntries(visible("mcps"), clampSearch(tools.q.trim()))
   const skills = useSkillEntries(visible("skills"))
   const [customMcp, setCustomMcp] = React.useState(false)
   const [expanded, setExpanded] = React.useState<Record<string, boolean>>({})
 
   const sources = [plugins, mcps, skills]
-  const all = sources.flatMap((s) => s.entries)
-  const tools = useListTools(all, (e) => e.text, byName((e: PluginEntry) => e.title))
-  useListed("integrations", urlsOf(tools.rows, "integrations"))
-  useListed("mcps", urlsOf(tools.rows, "mcps"))
-  useListed("skills", urlsOf(tools.rows, "skills"))
+  const pluginKeys = new Set(plugins.entries.map((e) => e.key))
+  const all = sources.flatMap((s) => s.entries).filter((e) => !e.managedBy || !pluginKeys.has(`integrations:${e.managedBy}`))
+  const needle = tools.q.trim().toLowerCase()
+  const found = needle ? all.filter((e) => e.text.toLowerCase().includes(needle)) : all
+  const compare = SORTS.find((o) => o.value === tools.sort)?.compare
+  const rows = compare ? [...found].sort(compare) : found
+  const here = rows.filter((e) => viewOf(e) === view)
+  const sections = [
+    { id: `${view}-connections`, title: tr("连接|列表"), rows: here.filter((e) => !isSkill(e)), typed: false },
+    { id: `${view}-skills`, title: tr("技能"), rows: here.filter((e) => isSkill(e) && e.group !== "others"), typed: false },
+    { id: "others", title: tr("成员的技能"), rows: here.filter((e) => e.group === "others"), typed: false },
+    // A search looks past the open tab: what the others hold follows, under their names.
+    ...(tools.searching ? VIEWS.filter((v) => v !== view).map((v) => ({ id: v, title: VIEW_LABEL[v], rows: rows.filter((e) => viewOf(e) === v), typed: true })) : []),
+  ].filter((s) => s.rows.length > 0).map((s) => ({ ...s, rows: [...s.rows.filter((e) => e.attention), ...s.rows.filter((e) => !e.attention)] }))
+  const listed = sections.flatMap((s) => s.rows)
+  useListed("integrations", urlsOf(listed, "integrations"))
+  useListed("mcps", urlsOf(listed, "mcps"))
+  useListed("skills", urlsOf(listed, "skills"))
 
-  const section = (id: string, title: string, found: PluginEntry[], typed = false) => {
-    if (!found.length) return null
-    const rows = tools.sort === "name" ? found : [...found.filter((e) => e.attention), ...found.filter((e) => !e.attention)]
+  const section = ({ id, title, rows, typed }: (typeof sections)[number]) => {
+    const short = Math.max(SHOWN, rows.filter((e) => e.attention).length)
     const open = tools.searching || expanded[id]
-    const items = rows.slice(0, open ? rows.length : SHOWN).map((e) => <React.Fragment key={e.key}>{e.render(typed)}</React.Fragment>)
+    const items = rows.slice(0, open ? rows.length : short).map((e) => <React.Fragment key={e.key}>{e.render(typed)}</React.Fragment>)
     return (
-      <ListSection key={id} id={id} title={title} count={rows.length} action={rows.length > SHOWN && !tools.searching
+      <ListSection key={id} id={id} title={title} count={rows.length} action={rows.length > short && !tools.searching
         ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, [id]: !v[id] }))}>{open ? tr("收起") : tr("显示全部 {0} 个", [rows.length])}</Button> : undefined}>
         {rows[0].group === "available" ? <ItemGrid>{items}</ItemGrid> : items}
       </ListSection>
@@ -66,9 +79,6 @@ export function PluginsListPage({ creating }: { creating: boolean }) {
   const retry = () => failed.forEach((s) => s.retry())
   const ready = sources.every((s) => s.ready || s.error)
   const canAddSkill = can("skills:write")
-  const here = tools.rows.filter((e) => viewOf(e) === view)
-  // A search looks past the open tab: what the others hold follows, under their names.
-  const elsewhere = tools.searching ? VIEWS.filter((v) => v !== view).map((v) => section(v, VIEW_LABEL[v], tools.rows.filter((e) => viewOf(e) === v), true)) : []
 
   if (failed.length && !all.length && ready) return (
     <LoadError title={tr("插件加载失败")} error={failed[0].error} retry={retry} />
@@ -81,7 +91,7 @@ export function PluginsListPage({ creating }: { creating: boolean }) {
           <ListIcons>
             {(!ready || all.length > 0 || tools.searching) && <>
               <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索插件")} />
-              <ListSort value={tools.sort} onValueChange={tools.setSort} options={byName((e: PluginEntry) => e.title)} />
+              <ListSort value={tools.sort} onValueChange={tools.setSort} options={SORTS} />
             </>}
             {view === "team" && skills.sync && (
               <IconTip label={tr("同步仓库")}>
@@ -99,8 +109,8 @@ export function PluginsListPage({ creating }: { creating: boolean }) {
             <button type="button" className={cn(MUTED_LINK, "font-medium")} onClick={failed.length ? retry : mcps.retryCatalog}>{tr("重试")}</button>
           </p>
         )}
-        {!ready || (mcps.searching && !tools.rows.length) ? <SectionedListSkeleton rows={view === "available" ? 0 : 6} cards={view === "available" ? 6 : 0} />
-          : tools.searching && !tools.rows.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch>
+        {!ready || (mcps.searching && !rows.length) ? <SectionedListSkeleton rows={view === "available" ? 0 : 6} cards={view === "available" ? 6 : 0} />
+          : tools.searching && !rows.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch>
           : !tools.searching && !here.length ? (
             view === "mine" ? (
               <PageEmpty title={tr("你还没有自己的技能。")} description={tr("创建技能，定义 Stevin 处理特定任务的标准流程与规范。")}>
@@ -113,10 +123,7 @@ export function PluginsListPage({ creating }: { creating: boolean }) {
             ) : <PageEmpty title={tr("暂无可接入的插件")} description={tr("可接入的插件都已接入。")} />
           ) : (
             <div className="flex flex-col gap-6">
-              {section(`${view}-connections`, tr("连接|列表"), here.filter((e) => !isSkill(e)))}
-              {section(`${view}-skills`, tr("技能"), here.filter((e) => isSkill(e) && e.group !== "others"))}
-              {section("others", tr("成员的技能"), here.filter((e) => e.group === "others"))}
-              {elsewhere}
+              {sections.map(section)}
               {view === "team" && !tools.searching && skills.repo && <p className="text-xs text-muted-foreground">{tr("团队技能来自仓库")} <a className={cn("font-medium", MUTED_LINK)} href={`https://github.com/${skills.repo}`} target="_blank" rel="noopener">{skills.repo}<ArrowUpRight className="ml-0.5 inline size-3.5" /></a></p>}
             </div>
           )}

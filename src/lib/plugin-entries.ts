@@ -12,6 +12,8 @@ export type PluginEntry = {
   url: string
   // Someone has to act on it: it must not sit behind 显示全部.
   attention?: boolean
+  // The plugin that runs it (GitHub's MCP): where that plugin has a row, this one is left out.
+  managedBy?: string
   // `typed` leads the line under the name with what kind of thing it is, for a list that mixes them.
   render: (typed: boolean) => React.ReactNode
 }
