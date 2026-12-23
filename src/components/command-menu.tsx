@@ -303,7 +303,11 @@ function PaletteSearch({ pages, close, text, setText, compose }: { pages: Palett
     ? local.filter((row) => row.kind === "sessions").slice(0, RECENT_ROWS)
     : kinds.length === 1 ? local.filter((row) => !attention.some((a) => a.key === row.key)).slice(0, TAB_ROWS) : []
   const records = onlyActions || (!filtered && !q && (all || kinds.length === 1)) ? [] : RECORD_KINDS.map((kind) => {
-    if (filtered) return { kind, rows: asked !== q || !kinds.includes(kind) || !kindShown(kind) ? [] : narrowed.rows.filter((row) => row.kind === kind).slice(0, perKind) }
+    if (filtered) {
+      const rows = asked !== q || !kinds.includes(kind) || !kindShown(kind) ? [] : narrowed.rows.filter((row) => row.kind === kind)
+      // Records and message hits (the rows with a search) are capped apart, so neither crowds out the other.
+      return { kind, rows: [...rows.filter((row) => !row.search).slice(0, perKind), ...rows.filter((row) => row.search).slice(0, perKind)] }
+    }
     const mine = local.filter((row) => row.kind === kind).slice(0, perKind) as Found[]
     const theirs = fromCore.filter((row) => row.kind === kind)
     return { kind, rows: mergeFound(mine, theirs) as Row[] }
