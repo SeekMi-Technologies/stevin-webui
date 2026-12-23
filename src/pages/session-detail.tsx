@@ -302,9 +302,7 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
   >(undefined)
   const [loadingLater, setLoadingLater] = React.useState(false)
   const initialAtEnd = liveInitial.data?.around_found === true && liveInitial.data.later_after_id == null
-  React.useEffect(() => {
-    if (initialAtEnd) setLiveLaterCursor((cursor) => cursor === undefined ? null : cursor)
-  }, [initialAtEnd])
+  if (initialAtEnd && liveLaterCursor === undefined) setLiveLaterCursor(null)
   const followLinked = live && highlightId != null
     && (liveLaterCursor === null || (liveLaterCursor === undefined && initialAtEnd))
   const liveLinkedLatest = useQuery({
