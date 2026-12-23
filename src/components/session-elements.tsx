@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronDown, ChevronUp, Globe, MessageSquare, Phone, Search, X } from "lucide-react"
+import { ChevronDown, ChevronUp, Globe, MessageSquare, Mic, Phone, Search, X } from "lucide-react"
 import { BRAND_ICONS, BrandIcon } from "@/components/brand-icon"
 import { Button } from "@/components/ui/button"
 import {
@@ -66,6 +66,8 @@ export function SessionChannelIcon({
         )
       ) : channel === "web" ? (
         <Globe className="text-muted-foreground" />
+      ) : channel === "voice" ? (
+        <Mic className="text-muted-foreground" />
       ) : channel === "phone" ? (
         <Phone className="text-muted-foreground" />
       ) : (

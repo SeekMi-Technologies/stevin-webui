@@ -52,6 +52,7 @@ import {
   getDemoSessionsVersion,
   useSessionTitle,
   isSessionPinned,
+  isVoiceChannel,
   parseSessionChannel,
   sessionKindLabel,
   subscribeDemoSessions,
@@ -65,7 +66,7 @@ import { useSession, warm } from "@/session"
 
 const SIDEBAR_LIMIT = 20
 
-type KindFilter = "all" | SessionKind
+type KindFilter = "all" | "voice" | SessionKind
 type SortMode = "activity" | "messages"
 
 function safeDecode(value: string): string {
@@ -156,7 +157,7 @@ function SidebarSessionItem({
             : undefined,
         )}
       >
-        {isAppChannel(channel) && (
+        {(isAppChannel(channel) || isVoiceChannel(channel)) && (
           <SessionChannelIcon
             channel={channel}
             monochrome
@@ -309,8 +310,9 @@ export function SidebarSessions({
   const sessions = React.useMemo(() => {
     void demoVersion
     const filtered = rawSessions.filter((s) => {
-      if (kindFilter !== "all" && s.kind !== kindFilter) return false
-      return true
+      if (kindFilter === "all") return true
+      if (kindFilter === "voice") return isVoiceChannel(parseSessionChannel(s.session_id))
+      return s.kind === kindFilter
     })
     return [...filtered].sort((a, b) => {
       const pinDiff = Number(isSessionPinned(b.session_id)) - Number(isSessionPinned(a.session_id))
@@ -328,7 +330,8 @@ export function SidebarSessions({
   const isError = live && liveQuery.isError && !liveQuery.data
   const showFilterTrigger = rawSessions.length > 0 || hasFilter
 
-  const kindLabel = kindFilter === "all" ? tr("全部") : sessionKindLabel(kindFilter)
+  const kindLabel =
+    kindFilter === "all" ? tr("全部") : kindFilter === "voice" ? tr("语音") : sessionKindLabel(kindFilter)
   const sortLabel = sortMode === "activity" ? tr("最近活跃") : tr("消息数")
 
   return (
@@ -422,6 +425,7 @@ export function SidebarSessions({
                         { id: "dm", label: tr("私聊") },
                         { id: "group", label: tr("群聊|对话") },
                         { id: "task", label: tr("任务|对话") },
+                        { id: "voice", label: tr("语音") },
                       ] as const
                     ).map((opt) => (
                       <DropdownMenuItem

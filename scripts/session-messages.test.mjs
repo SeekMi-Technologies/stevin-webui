@@ -10,7 +10,7 @@ const api = module("export const api = async (path) => path")
 const i18n = module("export const lang = () => 'zh'; export const tr = (s) => s")
 const query = module("export const useQuery = () => ({})")
 const demo = module((await compile("../src/demo/sessions.ts")).replace("@/i18n", i18n))
-const { demoSessionMessages, demoListSessions, fetchSessionMessages } = await import(module(
+const { demoSessionMessages, demoListSessions, fetchSessionMessages, isVoiceChannel, parseSessionChannel } = await import(module(
   (await compile("../src/lib/sessions.ts")).replace("@/lib/api", api).replace("@/i18n", i18n).replace("@/demo", demo).replace("@tanstack/react-query", query)))
 
 test("a plain open asks for the newest page and nothing else", async () => {
@@ -44,4 +44,22 @@ test("a demo target that is not in the session falls back to the newest page", (
   const page = demoSessionMessages(session.session_id, null, 4, 999_999_999)
   assert.equal(page.around_found, false)
   assert.deepEqual(page.messages, demoSessionMessages(session.session_id, null, 4).messages)
+})
+
+test("a browser Live call session is a voice session", () => {
+  const id = "dm:acme:web:person-1:WEB0123456789abcdef0123456789abcdef"
+  assert.equal(parseSessionChannel(id), "voice")
+  assert.equal(isVoiceChannel(parseSessionChannel(id)), true)
+})
+
+test("a phone call session is spoken too", () => {
+  assert.equal(parseSessionChannel("dm:acme:phone:person-1:CA123"), "phone")
+  assert.equal(isVoiceChannel("phone"), true)
+})
+
+test("typed sessions keep their channel", () => {
+  assert.equal(parseSessionChannel("dm:acme:web:person-1"), "web")
+  assert.equal(parseSessionChannel("dm:acme:web:person-1:webinar"), "web")
+  assert.equal(parseSessionChannel("dm:acme:slack:U1"), "slack")
+  assert.equal(isVoiceChannel("web"), false)
 })
