@@ -121,7 +121,7 @@ const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
   live: () => (isLiveAuth ? tr("实时对话") : undefined),
   integrations: () => undefined,
   mcps: () => undefined,
-  skills: (id) => (id === "new" ? tr("新建技能") : (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined)),
+  skills: (id) => (id.includes("/") ? decodeURIComponent(id.split("/")[1]) : undefined),
 }
 
 // The status pages (404, no network, failed).
@@ -574,7 +574,9 @@ export default function App() {
   // The page reads its own record (and says when it is missing), so any id on a page that has
   // records passes through under the page's name. The demo's activity knows its tasks' titles.
   const own = isLiveAuth || !["activity", "sessions", "live"].includes(cur.id)
-  const detail = sub ? DETAIL_TITLE[cur.id]?.(sub) ?? (own && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
+  // A new skill is written in a dialog over the list, so the list keeps its own bar.
+  const newSkill = cur.id === "skills" && sub === "new"
+  const detail = sub && !newSkill ? DETAIL_TITLE[cur.id]?.(sub) ?? (own && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
   const isSessionDetail = (cur.id === "sessions" || cur.id === "live") && !!detail
   const isLiveFullHeight = cur.id === "live" && isLiveAuth && !detail
   const isNewChat = cur.id === "new" && !status
@@ -679,7 +681,7 @@ export default function App() {
                     {!detail && (teamTab || CUSTOMIZE_IDS.includes(cur.id)) && <GroupedListTabs value={cur.id} team={!!teamTab} />}
                     <ErrorBoundary at={route}>
                       <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
-                        <Page key={cur.id} sub={detail ? sub : undefined} />
+                        <Page key={cur.id} sub={detail || newSkill ? sub : undefined} />
                       </Suspense>
                     </ErrorBoundary>
                   </PageGate>
