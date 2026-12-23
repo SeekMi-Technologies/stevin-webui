@@ -89,7 +89,7 @@ function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
   const [tab] = useUrlState("tab", "")
   const [q, setQ] = useUrlState("q", "")
   const [slot, setSlot] = React.useState<HTMLDivElement | null>(null)
-  const [legacyFilters] = React.useState(() => ["sort", "kind", "owner", "page"].some((key) => new URLSearchParams(location.search).has(key)))
+  const legacyFilters = ["sort", "kind", "owner", "page"].some((key) => new URLSearchParams(location.search).has(key))
   const tabs = [
     { id: "recents", label: tr("最近|资料库") },
     { id: "artifacts", label: tr("资料|资料库") },

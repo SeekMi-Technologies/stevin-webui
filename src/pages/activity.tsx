@@ -508,10 +508,11 @@ export function ActivityPage({ sub, library: inLibrary = false }: { sub?: string
     : [...items, ...seed].find((t) => String(t.id) === openKey) ?? null
 
   const tab = part && part.of === openKey && (part.tab !== "steps" || taskOpen?.steps.length) && (part.tab !== "goal" || taskOpen?.goal) ? part.tab : "overview"
-  const closeTask = () => {
+  // A copy stays in Activity, where its draft form opens.
+  const closeTask = (copy = false) => {
     setTurned(null); setShowAllAffected(false)
     if (!sub) return
-    if (opened.current || history.state?.fromLibrary) history.back()
+    if (opened.current || (history.state?.fromLibrary && !copy)) history.back()
     else navigate("activity", { search: location.search })
   }
   const decision = useMutation({
@@ -859,7 +860,7 @@ export function ActivityPage({ sub, library: inLibrary = false }: { sub?: string
               ) : (
                 <>
                   {taskOpen.result && <Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(taskOpen.result!); toast.success(tr("已复制结果")) } catch { toast.error(tr("复制失败，请重试")) } }}><Copy data-icon="inline-start" />{tr("复制结果")}</Button>}
-                  {mayCreate && <Button variant="secondary" onClick={() => { closeTask(); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
+                  {mayCreate && <Button variant="secondary" onClick={() => { closeTask(true); createTask(taskOpen) }}>{tr("复制为新任务")}</Button>}
                 </>
               )}
             </div>
