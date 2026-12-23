@@ -1,6 +1,8 @@
 // Core's skills (console/routers/skills.py): GET /api/skills (team, mine, and for an
 // administrator everyone else's personal ones), GET /api/skills/{publisher}/{name}, and the
 // writes: create, edit (a new revision), enable, roll back, publish, unpin, delete, sync.
+import type { Provider } from "@/lib/integrations"
+
 export type SkillRow = {
   name: string
   title?: string
@@ -18,6 +20,20 @@ export type SkillRow = {
   owner: string
   url: string
 }
+// What keeps an enabled skill from working. Its scopes are Feishu's: they need the workspace's
+// Feishu or Lark app up and granted. A workspace that never set one up is not told so on every skill.
+export type SkillIssue = { kind: "invalid" } | { kind: "disconnected" | "ungranted"; provider: Provider }
+export function skillIssue(s: Pick<SkillRow, "enabled" | "status" | "scopes">, providers: Provider[] = []): SkillIssue | null {
+  if (!s.enabled) return null
+  if (s.status === "invalid" || s.status === "failed") return { kind: "invalid" }
+  if (!s.scopes.length) return null
+  const provider = providers.find((p) => (p.id === "feishu" || p.id === "lark") && p.owns_row && (p.connected || (!!p.status && p.status !== "not connected")))
+  if (!provider) return null
+  if (!provider.connected) return { kind: "disconnected", provider }
+  const ungranted = provider.permissions?.some((f) => f.state === "missing" && (f.missing.length ? f.missing : f.scopes).some((scope) => s.scopes.includes(scope)))
+  return ungranted ? { kind: "ungranted", provider } : null
+}
+
 export type SkillsView = { team: SkillRow[]; mine: SkillRow[]; others?: SkillRow[]; repo: string }
 export type SkillDetail = Omit<SkillRow, "revisions"> & {
   body: string

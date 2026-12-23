@@ -4,7 +4,7 @@
 // refresh, tool settings, enable/disable and uninstall.
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, ArrowUpRight, Ban, ChevronDown, ChevronRight, CircleCheck, Ellipsis, Eye, Plug, Power, RefreshCw, Server, Trash2, X } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Ban, ChevronDown, ChevronRight, CircleCheck, CirclePause, CirclePlay, Ellipsis, Eye, Plug, RefreshCw, Server, Trash2, X } from "lucide-react"
 import { toast } from "@/lib/toast"
 
 import { CustomizeAdd } from "@/components/customize-add"
@@ -17,13 +17,13 @@ import { SETTING_ICON_BUTTON, SETTING_MENU } from "@/components/settings"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { byName, IconTip, ListIcons, ListSearch, ListSort, ListToolbar, useListTools } from "@/components/list-toolbar"
 import { InlineEmpty, NoMatch, PageEmpty } from "@/components/list-states"
-import { ItemCard, ItemGrid, ItemRow, stated, ListSection, RowMenu } from "@/components/page-table"
+import { ItemCard, ItemGrid, flagged, ItemRow, ListSection, RowMenu } from "@/components/page-table"
 import { LogoImg, LogoTile } from "@/components/logo-tile"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
@@ -31,7 +31,7 @@ import { Switch } from "@/components/ui/switch"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
-import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, mcpConfirmationMode, mcpNameFromUrl, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type ConfirmationMode, type McpDetail, type McpSession } from "@/lib/mcps"
+import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, mcpConfirmationMode, mcpExpired, mcpNameFromUrl, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type ConfirmationMode, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
@@ -70,8 +70,8 @@ function LiveMcpList() {
   // directory, where they can be installed again or forgotten for good.
   const registered = useQuery(mcpsCatalogQuery("custom"))
   const known = new Map([...(catalog.data?.entries ?? []), ...(registered.data?.entries ?? [])].map((e) => [e.resource_id, e]))
-  type Row = { id: string; title: string; summary: string; source: string; managedBy?: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean }
-  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, managedBy: r.managed_by, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true }))
+  type Row = { id: string; title: string; summary: string; source: string; managedBy?: string; logo?: string; homepage?: string; detail?: string; status: CatalogEntry["status"]; connected: boolean; installed: boolean; expired?: boolean }
+  const mine: Row[] = (installed.data?.resources ?? []).map((r) => ({ id: r.resource_id, title: r.title, summary: known.get(r.resource_id)?.summary ?? "", source: r.source, managedBy: r.managed_by, logo: known.get(r.resource_id)?.logo, homepage: known.get(r.resource_id)?.homepage, detail: r.detail, status: r.status, connected: r.connected, installed: true, expired: mcpExpired(r) }))
   const ids = new Set(mine.map((r) => r.id))
   const available = (entries: Iterable<CatalogEntry>): Row[] => [...entries]
     .filter((e) => !ids.has(e.resource_id) && e.status === "not_installed")
@@ -105,6 +105,12 @@ function LiveMcpList() {
     onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
   })
   const [removing, setRemoving] = React.useState<Row | null>(null)
+  const toggle = useMutation({
+    mutationFn: ({ r, verb }: { r: Row; verb: "enable" | "disable" }) => api(`${path(r.id)}/${verb}`, { method: "POST" }),
+    onSuccess: (_, { r, verb }) => toast.success(verb === "enable" ? tr("已启用 {0}", [r.title]) : tr("已停用 {0}", [r.title])),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["mcps"] }),
+  })
   const uninstall = useUninstall()
   const [forgetting, setForgetting] = React.useState<Row | null>(null)
   const forget = useMutation({
@@ -143,17 +149,20 @@ function LiveMcpList() {
           {installedRows.length > 0 && <ListSection title={tr("已接入")} count={installedRows.length} action={installedRows.length > 8 && !tools.searching
             ? <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, installed: !v.installed }))}>{expanded.installed ? tr("收起") : tr("显示全部 {0} 个", [installedRows.length])}</Button> : undefined}>
             {installedRows.slice(0, tools.searching || expanded.installed ? installedRows.length : 8).map((r) => {
-              const s = mcpState(r.status, r.connected)
-              const issue = (s.tone === "bad" || s.tone === "warn") && (r.detail || s.label)
+              const s = mcpState(r.status, r.connected, r.expired)
+              const issue = s.tone === "bad" && r.detail
               const source = SOURCE_LABEL[r.source] ?? r.source
               const host = r.homepage ? r.homepage.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""
               const meta = r.managedBy ? managedMcpLabel(r.managedBy) : r.source === "custom" && host ? `${source} · ${host}` : source
-              return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} {...stated(s, meta, issue)}
+              return <ItemRow key={r.id} media={<Logo src={r.logo} title={r.title} />} title={r.title} {...flagged(s, meta, issue)}
+                action={(s.tone === "warn" || s.tone === "bad") && write && !r.managedBy ? { label: r.status === "pending_auth" ? tr("连接") : s.tone === "bad" ? tr("查看") : tr("重新连接"), onClick: () => openDetail("mcps", r.id) } : undefined}
                 onOpen={() => openDetail("mcps", r.id)} onIntent={() => warm(mcpQuery(r.id))}
-                menu={<RowMenu items={[
-                  { label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) },
-                  ...(write && !r.managedBy ? ["separator" as const, { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) }] : []),
-                ]} />} />
+                menu={<RowMenu items={write && !r.managedBy ? [
+                  r.status === "disabled"
+                    ? { label: tr("启用"), icon: CirclePlay, onSelect: () => toggle.mutate({ r, verb: "enable" }) }
+                    : { label: tr("停用"), icon: CirclePause, onSelect: () => toggle.mutate({ r, verb: "disable" }) },
+                  { label: tr("移除"), icon: Trash2, destructive: true, onSelect: () => setRemoving(r) },
+                ] : [{ label: tr("查看详情"), icon: Eye, onSelect: () => openDetail("mcps", r.id) }]} />} />
             })}
           </ListSection>}
           {availableRows.length > 0 && <ListSection id="available" title={tr("可接入")} count={availableRows.length} action={availableRows.length > 8 && !tools.searching
@@ -422,6 +431,12 @@ function LiveMcp({ id }: { id: string }) {
     onError: (e) => toast.error(errorText(e)),
     onSettled: refresh,
   })
+  const retry = useMutation({
+    mutationFn: () => api<{ detail: string; changes: unknown }>(`${path(id)}/test`, { method: "POST" }),
+    onSuccess: ({ detail, changes }) => { if (changes) toast.success(tr("已连接")); else toast.error(detail || tr("连接失败")) },
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: refresh,
+  })
   const uninstall = useUninstall()
   const [removing, setRemoving] = React.useState(false)
   const [tab, setTab] = React.useState<"overview" | "permissions">("overview")
@@ -463,7 +478,8 @@ function LiveMcp({ id }: { id: string }) {
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该 MCP") : tr("MCP 加载失败")} error={detail.error} />
   )
   if (!m) return <DetailSkeleton />
-  const s = mcpState(m.status, m.connected)
+  const expired = mcpExpired(m)
+  const s = mcpState(m.status, m.connected, expired)
   const plugin = managedMcpPlugin(m.managed_by)
   const groups = m.tool_groups.length ? m.tool_groups : m.tools.length ? [{ access: "data:read", tools: m.tools }] : []
   const listSeparator = lang === "zh" ? "、" : ", "
@@ -545,15 +561,21 @@ function LiveMcp({ id }: { id: string }) {
   const install = () => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })
   const headMoreItems = write && m.installed ? <>
     {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => { setTab("overview"); if (typed) setSwitching(true); else void connect({ force: true }) }}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
-    {!enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "enable", done: tr("已启用 {0}", [m.title]) })}><Power />{tr("启用")}</DropdownMenuItem>}
-    <DropdownMenuSeparator />
+    {!enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "enable", done: tr("已启用 {0}", [m.title]) })}><CirclePlay />{tr("启用")}</DropdownMenuItem>}
+    {enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "disable", done: tr("已停用 {0}", [m.title]) })}><CirclePause />{tr("停用")}</DropdownMenuItem>}
     <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("移除")}</DropdownMenuItem>
   </> : null
-  const connectFormVisible = write && (!m.connected || m.status === "pending_auth" || switching)
+  const failed = m.status === "failed" || m.status === "invalid"
+  const connectFormVisible = write && (!m.connected || m.status === "pending_auth" || switching || (expired && typed))
   const scrollToConnect = () => {
     const section = document.getElementById("connect")
     section?.scrollIntoView({ behavior: "smooth", block: "center" })
     requestAnimationFrame(() => section?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)")?.focus())
+  }
+  const reconnect = () => {
+    setTab("overview")
+    if (!typed) return void connect({ force: true })
+    requestAnimationFrame(scrollToConnect)
   }
   const authFields = (m.auth?.fields ?? []).filter((field) => field.stage !== "header")
   const authorization = !m.auth || !m.needs_credential
@@ -576,12 +598,16 @@ function LiveMcp({ id }: { id: string }) {
     : session?.state === "pending" ? { tone: "warn" as const, label: tr("待授权") }
     : session?.state === "error" ? { tone: "bad" as const, label: tr("连接失败") }
     : s
-  const cardConnected = m.connected && m.status !== "pending_auth"
+  const cardConnected = m.connected && m.status !== "pending_auth" && !expired
   const installPermissionReason = tr("添加此服务器需要 MCP 管理权限。")
   const connectionAction = !m.installed
     ? write
       ? <Button variant="secondary" disabled={act.isPending} onClick={install}>{tr("连接")}</Button>
       : <IconTip label={installPermissionReason}><Button type="button" variant="secondary" aria-label={tr("连接")} aria-disabled="true" data-disabled="">{tr("连接")}</Button></IconTip>
+    : expired && write && !connecting
+      ? <Button variant="secondary" onClick={reconnect}>{tr("重新连接")}</Button>
+    : failed && write && !connecting && !connectFormVisible
+      ? <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>{tr("重试")}</Button>
     : cardConnected
       ? headMoreItems && <HeadMore>{headMoreItems}</HeadMore>
       : connectFormVisible
@@ -616,9 +642,12 @@ function LiveMcp({ id }: { id: string }) {
         media={<LogoImg src={m.logo} size="lg" fallback={m.title.trim().slice(0, 1).toUpperCase() || <Server />} />}
         title={m.title}
         meta={<><span>{SOURCE_LABEL[m.source] ?? m.source}</span>{m.summary && <span>{m.summary}</span>}</>}
-        status={m.installed ? { tone: s.tone, label: s.label } : undefined}
+        status={m.installed && !(expired && write) ? { tone: s.tone, label: s.label } : undefined}
         actions={m.installed
-          ? write && headMoreItems && <HeadMore>{headMoreItems}</HeadMore>
+          ? write && headMoreItems && <div className="flex items-center gap-2">
+              <HeadMore>{headMoreItems}</HeadMore>
+              {expired && <Button disabled={connecting} onClick={reconnect}>{tr("重新连接")}</Button>}
+            </div>
           : write
             ? <Button disabled={act.isPending} onClick={install}>{tr("添加")}</Button>
             : <IconTip label={installPermissionReason}><Button type="button" aria-label={tr("添加")} aria-disabled="true" data-disabled="">{tr("添加")}</Button></IconTip>}
@@ -636,11 +665,10 @@ function LiveMcp({ id }: { id: string }) {
         }>
           {m.summary && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.summary}</p>}
           {m.installed && <>
-            {(m.status === "failed" || m.status === "invalid") && m.detail && <InfoPanel section={tr("连接状态")} tone="bad" title={tr("连接失败")} body={m.detail} />}
             <ConnectSessionNote session={session} />
-            {connectFormVisible && <div id="connect"><ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching }); setSwitching(false) }} /></div>}
+            {connectFormVisible && <div id="connect"><ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching || expired }); setSwitching(false) }} /></div>}
           </>}
-          <ConnectionInfo name={m.title} status={connectionStatus} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!m.installed ? tr("添加后，如有登录提示，请先完成登录。") : undefined}>
+          <ConnectionInfo name={m.title} status={connectionStatus} note={expired && connectionStatus === s ? tr("Stevin 已失去访问权限，重新连接后即可继续使用。") : (failed && connectionStatus === s && m.detail) || undefined} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!m.installed ? tr("添加后，如有登录提示，请先完成登录。") : undefined}>
             {connectionRows}
           </ConnectionInfo>
         </DetailGrid>

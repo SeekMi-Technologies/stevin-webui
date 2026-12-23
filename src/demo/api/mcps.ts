@@ -64,6 +64,7 @@ export const mcpsApi: Handler = (method, [area, id, verb], query, body) => {
   const m = kept.find((x) => x.resource_id === id) ?? notFound()
   if (method === "DELETE") { Object.assign(m, { installed: false, connected: false, status: "not_installed", credential: "" }); return { removed: true } }
   if (verb === "connect") { if (method === "POST") connect(m, "siyuan@kuei.ai"); return { state: "connected", url: null, detail: null } }
+  if (verb === "disable") { m.status = "disabled"; return { status: m.status } }
   if (verb === "enable") { m.status = m.connected ? "ready" : "pending_auth"; return { status: m.status } }
   if (verb === "test") { m.refreshed_at = new Date().toISOString(); return { detail: "", changes: { added: 0, changed: 0, removed: 0 } } }
   if (verb === "tools") {
