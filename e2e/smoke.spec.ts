@@ -109,3 +109,16 @@ test("the search palette opens from the keyboard and finds a page", async ({ pag
   await expect(page).toHaveURL(/\/library/)
   expect(problems).toEqual([])
 })
+
+test("search from the phone's drawer leaves the page it opens in reach", async ({ page }) => {
+  await page.setViewportSize(SIZES.phone)
+  const problems = await open(page, "activity", "en")
+  await page.getByRole("button", { name: /sidebar/i }).first().click()
+  await page.getByRole("button", { name: /^Search/ }).first().click()
+  const input = page.getByRole("combobox")
+  await input.fill("meeting-notes")
+  await page.getByRole("option", { name: /meeting-notes/ }).first().click()
+  await expect(page).toHaveURL(/\/skills\/team\/meeting-notes/)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  expect(problems).toEqual([])
+})

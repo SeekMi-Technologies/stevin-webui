@@ -1,6 +1,7 @@
 // The activity ledger as core serves it (console/api.py: /api/tasks/page, /api/tasks/{id},
 // POST /api/tasks, POST /api/tasks/{id}/{approve|reject}; /api/onboarding), and the one
 // mapping from core's rows onto the page's Task shape.
+import type { QueryClient } from "@tanstack/react-query"
 import type { Task, TaskStatus } from "@/lib/domain-labels"
 import { tr } from "@/i18n"
 import { dayTime, stamp } from "@/lib/time"
@@ -144,4 +145,11 @@ export const STEP_LABEL: Record<string, string> = {
   roster: tr("同步通讯录"),
   identity: tr("关联你的聊天账号"),
   password: tr("设置登录密码"),
+}
+
+// After a task changed: every list reads again. Activity's later chunks are read only as a page
+// asks for them, so invalidating would leave their old rows; they start over instead.
+export async function refreshTasks(queries: QueryClient) {
+  await queries.resetQueries({ predicate: ({ queryKey: key }) => key[0] === "tasks" && key[1] === "page" && key[5] === "after" })
+  await queries.invalidateQueries({ queryKey: ["tasks"] })
 }

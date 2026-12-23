@@ -95,7 +95,7 @@ const blank = (): Invite => ({ key: nextKey++, email: "", role: "member" })
 // with the same ⌄ as MCP's tool groups) and starts folded, so the list comes first; 邀请 and
 // the rows show once it is open.
 // The invite form, opened by 邀请成员 at the toolbar's right and unfolding under it.
-function InviteCard({ open, members, onInvite, onClose }: { open: boolean; members: Person[]; onInvite: (list: Invite[]) => void; onClose: () => void }) {
+function InviteCard({ open, taken, onInvite, onClose }: { open: boolean; taken: () => Promise<string[]>; onInvite: (list: Invite[]) => void; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null)
   const [portalContainer] = useState<HTMLElement | null>(() => typeof document === "undefined" ? null : document.querySelector("main"))
   // Opening puts the caret in the first address, so Esc folds it straight away.
@@ -146,14 +146,19 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
   const filled = rows.filter((r) => r.email.trim())
   // Addresses typed and not sent yet: leaving the page asks first.
   useDraftGuard(filled.length > 0)
-  const invite = () => {
+  const checking = useRef(false)
+  const invite = async () => {
     if (!filled.length) { toast.warning(tr("至少填写一个邮箱地址。")); return }
+    if (checking.current) return
+    checking.current = true
+    const members = new Set((await taken()).map((email) => email.toLowerCase()))
+    checking.current = false
     const seen = new Set<string>()
     const errs: Record<number, string> = {}
     for (const r of filled) {
       const e = r.email.trim().toLowerCase()
       if (!EMAIL.test(e)) errs[r.key] = tr("请输入有效的邮箱地址。")
-      else if (members.some((m) => m.email.toLowerCase() === e)) errs[r.key] = tr("此人已是工作区成员。")
+      else if (members.has(e)) errs[r.key] = tr("此人已是工作区成员。")
       else if (seen.has(e)) errs[r.key] = tr("此邮箱已在邀请列表中。")
       seen.add(e)
     }
@@ -198,7 +203,7 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
                     const merged = r.email.slice(0, el.selectionStart ?? r.email.length) + text + r.email.slice(el.selectionEnd ?? r.email.length)
                     splitIntoRows(r.key, merged, r.role, true)
                   }}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) invite() }} />
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) void invite() }} />
                 {rows.length > 1 && (
                   <InputGroupAddon align="inline-end">
                     <InputGroupButton size="icon-xs" aria-label={tr("移除这一行")} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}><X /></InputGroupButton>
@@ -221,7 +226,7 @@ function InviteCard({ open, members, onInvite, onClose }: { open: boolean; membe
         </Button>
         <div className="ml-auto flex items-center gap-1.5">
           <Button variant="ghost" size="sm" onClick={onClose}>{tr("取消")}</Button>
-          <Button size="sm" disabled={!filled.length} onClick={invite}>
+          <Button size="sm" disabled={!filled.length} onClick={() => void invite()}>
             {filled.length > 1 ? tr("发送 {0} 封邀请", [filled.length]) : tr("发送邀请")}
           </Button>
         </div>
@@ -590,6 +595,16 @@ export function PeoplePage() {
     ]
   }
 
+  // The list holds one page of members, so a batch is checked against the whole roster. Without an
+  // answer it goes by the page shown; core refuses a duplicate either way.
+  const takenEmails = async () => {
+    const shown = items.map((m) => m.email)
+    if (!live) return shown
+    try {
+      const all = await queries.fetchQuery({ queryKey: ["people", "emails"], queryFn: () => api<PeopleView>("/api/people") })
+      return all.people.flatMap((person) => person.email ? [person.email] : [])
+    } catch { return shown }
+  }
   const invite = (list: Invite[]) => {
     if (live) {
       // One request per address; core mails each its own sign-in link.
@@ -651,7 +666,7 @@ export function PeoplePage() {
           </Button>}
         </ListToolbar>
       )}
-      <InviteCard open={inviting} members={items} onInvite={(list) => { invite(list); setInviting(false) }} onClose={() => { setInviting(false); inviteButton.current?.focus() }} />
+      <InviteCard open={inviting} taken={takenEmails} onInvite={(list) => { invite(list); setInviting(false) }} onClose={() => { setInviting(false); inviteButton.current?.focus() }} />
       {filterActive && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {role.map((r) => (

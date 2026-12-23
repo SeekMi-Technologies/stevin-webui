@@ -17,7 +17,7 @@ import { automations } from "@/demo"
 import type { Task } from "@/lib/domain-labels"
 import { tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
-import { toTask, type CoreTaskDetail, type Decision } from "@/lib/tasks"
+import { refreshTasks, toTask, type CoreTaskDetail, type Decision } from "@/lib/tasks"
 import { toast } from "@/lib/toast"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { useSession } from "@/session"
@@ -117,7 +117,7 @@ export function TaskDetailDialog({
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
+    onSettled: () => refreshTasks(queries),
   })
 
   const decide = (task: Task, ok: boolean, remember = false) => {

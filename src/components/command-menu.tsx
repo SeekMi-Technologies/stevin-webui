@@ -93,15 +93,16 @@ const taskPage = (filter: string, limit: number) => ({
 })
 
 // The records shown and matched without a search: what the query cache holds, or the demo's own
-// data. A tab reads its own list when it opens; the first tab reads only what waits for approval.
-function useListedRows(live: boolean, userId: string, tab: TabId, shown: (kind: Row["kind"]) => boolean): { rows: Row[]; attention: Row[]; loading: boolean; failed: boolean } {
+// data. A tab reads its own list when it opens; the first tab reads only what waits for approval,
+// and the plugins once something is typed: core's search does not cover them.
+function useListedRows(live: boolean, userId: string, tab: TabId, searching: boolean, shown: (kind: Row["kind"]) => boolean): { rows: Row[]; attention: Row[]; loading: boolean; failed: boolean } {
   const queries = useQueryClient()
   const on = (kind: Row["kind"], id: TabId) => live && tab === id && shown(kind)
   const review = useQuery({ ...taskPage("review", ATTENTION_ROWS), enabled: live && shown("tasks") && (tab === "all" || tab === "tasks") })
   const taskList = useQuery({ ...taskPage("all", TAB_ROWS), enabled: on("tasks", "tasks") })
   const automationList = useQuery({ ...automationsListQuery, enabled: on("automations", "automations") })
   const libraryList = useQuery({ ...libraryListQuery, enabled: on("library", "library") })
-  const pluginList = useQuery({ ...integrationsListQuery(lang), enabled: on("integrations", "plugins") })
+  const pluginList = useQuery({ ...integrationsListQuery(lang), enabled: on("integrations", "plugins") || (live && searching && tab === "all" && shown("integrations")) })
   const skillList = useQuery({ ...skillsListQuery(lang), enabled: on("skills", "plugins") })
   const mcpList = useQuery({ ...mcpsInstalledQuery, enabled: on("mcps", "plugins") })
   const peopleList = useQuery({
@@ -125,7 +126,7 @@ function useListedRows(live: boolean, userId: string, tab: TabId, shown: (kind: 
   const skillsView = skillList.data as SkillsView | undefined
   const skills = live
     ? [...(skillsView?.team ?? []), ...(skillsView?.mine ?? [])].map((s) => ({ path: skillPath(s), title: s.name, hint: s.blurb }))
-    : demoSkills.map((s) => ({ path: String(s.id), title: s.name, hint: s.what }))
+    : demoSkills.filter((s) => s.section !== "others").map((s) => ({ path: skillPath({ publisher: s.section === "mine" ? "person" : "team", name: s.name }), title: s.name, hint: s.what }))
   const mcps = live
     ? ((mcpList.data as { resources: InstalledMcp[] } | undefined)?.resources ?? []).map((m) => ({ id: m.resource_id, title: m.title }))
     : demoMcps.map((m) => ({ id: String(m.id), title: m.name }))
@@ -260,7 +261,7 @@ function PaletteSearch({ pages, close, text, setText, compose }: { pages: Palett
   const tabs = TABS.filter((t) => t.id === "all" || (!onlyActions && t.kinds.some((kind) => kindShown(kind) && filterable(kind))))
   const { kinds } = TABS.find((t) => t.id === tab)!
   const all = tab === "all"
-  const listed = useListedRows(live, me.user.id, tab, kindShown)
+  const listed = useListedRows(live, me.user.id, tab, asked.length > 0, kindShown)
   const perKind = all ? LOCAL_ROWS : TAB_ROWS
   // Core's answer for the text as it stood a moment ago; the last answer stays while the next
   // one is on its way, so the list does not blink between keystrokes.

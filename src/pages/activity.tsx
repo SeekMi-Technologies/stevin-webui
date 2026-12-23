@@ -38,7 +38,7 @@ import { api, ApiError, errorText } from "@/lib/api"
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton"
 import { ScrollBox } from "@/components/scroll-box"
 import { Markdown } from "@/components/markdown"
-import { ORIGIN_LABEL, toTask, type CoreTaskDetail, type Decision, type TaskFilter, type TaskPage } from "@/lib/tasks"
+import { ORIGIN_LABEL, refreshTasks, toTask, type CoreTaskDetail, type Decision, type TaskFilter, type TaskPage } from "@/lib/tasks"
 import { useSession, warm } from "@/session"
 import { typingTarget } from "@/lib/shortcuts"
 import { ListSkeleton, LoadError } from "@/components/list-states"
@@ -518,7 +518,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       if (result.warning) toast.warning(result.warning)
     },
     onError: (error) => toast.error(errorText(error)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
+    onSettled: () => refreshTasks(queries),
   })
   const decide = (task: Task, ok: boolean, remember = false) => {
     if (live) { decision.mutate({ task, ok, remember }); return }
@@ -534,7 +534,7 @@ export function ActivityPage({ sub }: { sub?: string }) {
       toast.success(tr("任务已提交"), { description: body.title })
     }),
     onError: (error) => toast.error(errorText(error)),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["tasks"] }),
+    onSettled: () => refreshTasks(queries),
   })
   const mayCreate = can("tasks:write")
   const canDecide = (task: Task) => !live || !!(task.canApprove || task.canReject)

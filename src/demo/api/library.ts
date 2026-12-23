@@ -47,12 +47,13 @@ function one(id: string): Artifact {
 function page(query: URLSearchParams): LibraryPage {
   const list = (name: string) => (query.get(name) ?? "").split(",").filter(Boolean)
   const kinds = list("kind"), owners = list("owner"), q = (query.get("q") ?? "").toLowerCase()
-  const found = library.map(row).filter((a) => `${a.title}${a.filename} ${a.summary}`.toLowerCase().includes(q))
+  const found = library.map(row).filter((a) => `${a.title}${a.filename} ${a.summary} ${a.person_name}`.toLowerCase().includes(q))
   const ofKind = (a: Listed) => !kinds.length || kinds.includes(a.kind)
   const ofOwner = (a: Listed) => !owners.length || owners.includes(a.person_id)
   const name = (a: Listed) => a.title || a.filename
-  const rows = found.filter((a) => ofKind(a) && ofOwner(a)).sort((a, b) => query.get("sort") === "name"
-    ? name(a).localeCompare(name(b)) : (b.created ?? "").localeCompare(a.created ?? ""))
+  // The seed is kept newest first.
+  const rows = found.filter((a) => ofKind(a) && ofOwner(a))
+  if (query.get("sort") === "name") rows.sort((a, b) => name(a).localeCompare(name(b)))
   const people = new Map<string, { id: string; name: string; count: number }>()
   for (const a of found.filter(ofKind)) {
     const owner = people.get(a.person_id) ?? { id: a.person_id, name: a.person_name, count: 0 }

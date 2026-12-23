@@ -277,7 +277,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   // The organisation is core's (/api/me); without a name, the workspace's own address.
   const orgName = me.org_name || window.location.hostname.split(".")[0]
   const role = ROLE_LABEL[me.user.role as keyof typeof ROLE_LABEL] ?? me.user.role
-  const { open, isMobile, toggleSidebar } = useSidebar()
+  const { open, isMobile, setOpenMobile, toggleSidebar } = useSidebar()
   // On a phone this button is inside the open drawer, so it only ever closes it.
   const toggleLabel = isMobile || open ? tr("收起侧栏") : tr("展开侧栏")
   // Live, the bar is core's period (GET /api/billing/usage); the demo keeps its sample month.
@@ -295,7 +295,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
   // The one search: opens the ⌘K palette. It sits right under 新建.
   const search = (
     <SidebarMenuItem>
-      <SidebarMenuButton tooltip={tr("搜索")} onClick={openSearch} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
+      <SidebarMenuButton tooltip={tr("搜索")} onClick={() => { setOpenMobile(false); openSearch() }} {...intent(() => void loadCommandMenu())} className={`rounded-lg px-2.5 text-text-secondary ${NAV_ICON}`}>
         <Search strokeWidth={1.75} /><span>{tr("搜索")}</span><Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{MOD_KEY}K</Kbd>
       </SidebarMenuButton>
     </SidebarMenuItem>
