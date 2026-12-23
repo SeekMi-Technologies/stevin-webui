@@ -63,6 +63,7 @@ test("the chart library loads for an automation's page, not for the list", async
 
 test("a demo file downloads from the list", async ({ page }) => {
   const problems = await open(page, "library", "en")
+  await page.getByRole("tab", { name: "Artifacts" }).click()
   await page.getByRole("button", { name: /more actions/i }).nth(4).click()
   const file = page.waitForEvent("download")
   await page.getByRole("menuitem", { name: "Download" }).click()
@@ -87,6 +88,7 @@ test("switching a demo skill back to an earlier version brings its files back", 
 
 test("a library item renames and deletes from the list", async ({ page }) => {
   const problems = await open(page, "library", "en")
+  await page.getByRole("tab", { name: "Artifacts" }).click()
   const menu = (item: string) => page.getByRole("menuitem", { name: item })
   await page.getByRole("button", { name: /more actions/i }).first().click()
   await menu("Rename").click()

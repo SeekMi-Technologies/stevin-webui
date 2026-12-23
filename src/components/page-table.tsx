@@ -157,7 +157,7 @@ export function flagged(state: { tone: string; label: string }, meta: React.Reac
 }
 
 export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, status, action, menu, onOpen, onIntent }: {
-  media: React.ReactNode
+  media?: React.ReactNode
   title: React.ReactNode
   // Beside the name (你, a draft mark).
   badge?: React.ReactNode
@@ -178,9 +178,10 @@ export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, statu
       const inner = (e.target as Element).closest("button, a, input, select, textarea, [role=button], [role=checkbox], [role=combobox], [role=switch], [data-row-action]")
       if (inner && inner !== e.currentTarget) return
       onOpen()
-    }} className="group relative -mx-2 grid min-h-[60px] cursor-pointer grid-cols-subgrid items-center rounded-xl px-2 py-2.5 has-[[data-row-open]:focus-visible]:outline-1 has-[[data-row-open]:focus-visible]:-outline-offset-1 has-[[data-row-open]:focus-visible]:outline-info-border after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-foreground/[0.04]">
-      <div className="shrink-0">{media}</div>
-      <div className={cn("min-w-0", !status && !action && "col-span-2")}>
+    }} className={cn("group relative -mx-2 grid min-h-[60px] cursor-pointer grid-cols-subgrid items-center rounded-xl px-2 py-2.5 has-[[data-row-open]:focus-visible]:outline-1 has-[[data-row-open]:focus-visible]:-outline-offset-1 has-[[data-row-open]:focus-visible]:outline-info-border after:absolute after:bottom-0 after:right-2 after:h-px after:bg-border hover:bg-foreground/[0.04]",
+      media ? "after:left-14" : "after:left-2")}>
+      {media && <div className="shrink-0">{media}</div>}
+      <div className={cn("min-w-0", media ? "col-start-2" : "col-start-1", status || action ? "col-end-3" : "col-end-4")}>
         <div className="flex min-w-0 items-center gap-2"><button type="button" data-row-open="" onClick={onOpen} className="min-w-0 truncate text-left text-sm font-medium text-foreground outline-none">{title}</button>{badge}</div>
         {meta && <div className={cn("truncate text-xs", metaTone === "danger" ? "text-destructive" : "text-muted-foreground", mobileMeta != null && "max-sm:hidden")}>{meta}</div>}
         {mobileMeta != null && <div className="truncate text-xs text-muted-foreground sm:hidden">{mobileMeta}</div>}

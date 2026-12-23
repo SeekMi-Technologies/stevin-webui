@@ -20,6 +20,8 @@ import { earlierTranscript, liveAsks, transcript } from "@/demo"
 import { lang, tr } from "@/i18n"
 import { DetailTabs, HeadMore } from "@/components/detail"
 import { LiveCallPage } from "@/pages/live-call"
+import { CallDetailView } from "@/components/live-history"
+import { navigate } from "@/lib/router"
 import { useSession } from "@/session"
 
 type State = "idle" | "connecting" | "live"
@@ -97,7 +99,9 @@ const ASK_TURN = 1
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
 export function LivePage({ sub }: { sub?: string }) {
   const { live } = useSession()
-  return live ? <LiveCallPage sub={sub} /> : <DemoLivePage />
+  if (live) return <LiveCallPage sub={sub} />
+  if (sub) return <CallDetailView key={sub} callSid={sub} onNewCall={() => navigate("live")} />
+  return <DemoLivePage />
 }
 
 function DemoLivePage() {
