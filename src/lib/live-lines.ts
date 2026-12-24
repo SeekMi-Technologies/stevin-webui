@@ -16,6 +16,12 @@ const CAPTION_PAUSE_MS = 1200
 const PAUSE = (CAPTION_PAUSE_MS / 1000) * RATE
 // Core places the caller's words up to this much later than they were said (CALLER_STAMP_LAG_S).
 const STAMP_LAG = 0.5 * RATE
+// The caller's words this close together are one stretch of speech, as in core (CALLER_GAP_S).
+const STRETCH_GAP = 1.5 * RATE
+// Stevin's words come with only the start of each, spaced this far apart at the closest.
+const WORD = 0.2 * RATE
+// Words with no more than this between them are said without stopping.
+const UNBROKEN = 0.5 * RATE
 
 // The caller line that Stevin's latest reply answers, when words placed at `at` are the end of it.
 // The transcriber can deliver them after the reply has begun; core's saved record reads them the same way.
@@ -26,7 +32,7 @@ function answeredBy(lines: Line[], at: number | undefined): Line | undefined {
   const asked = lines.slice(0, Math.max(i, 0)).findLast((l) => l.who !== "note")
   if (reply?.from === undefined || asked?.who !== "you") return undefined
   const before = at < reply.from + STAMP_LAG
-  const runsOn = asked.to !== undefined && at - asked.to <= PAUSE && at < (reply.to ?? reply.from) + STAMP_LAG
+  const runsOn = asked.to !== undefined && at - asked.to <= STRETCH_GAP && at < (reply.to ?? reply.from) + WORD + STAMP_LAG
   return before || runsOn ? asked : undefined
 }
 
@@ -46,9 +52,10 @@ export function addTranscript(all: Line[], kind: string, id: string, text: strin
       const paused = cur && (at !== undefined && cur.to !== undefined ? at - cur.to > PAUSE : now - (cur.seen ?? cur.at) > CAPTION_PAUSE_MS)
       const to = end ?? at
       const asked = answeredBy(all, at)
-      // Words placed after a reply to this line are a new request, however short the pause.
+      // Words placed after a reply to this line are a new request, unless said in one breath with it.
       const reply = all.findLast((l) => l.who === "stevin")
       const replied = cur && at !== undefined && reply?.from !== undefined && all.indexOf(cur) < all.indexOf(reply) && asked !== cur
+        && (cur.to === undefined || at - cur.to > UNBROKEN)
       if (cur && !(cur.text.trim() && (paused || replied))) return all.map((l) => l === cur ? { ...l, text: l.text + text, seen: now, to: to ?? l.to } : l)
       if (!text.trim()) return all
       const line: Line = { key: `you:${id}:${mine.length}`, who: "you", text, at: asked?.at ?? now, seen: now, utter: id, open: true, from: at, to, tail: Boolean(asked) }
