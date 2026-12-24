@@ -27,7 +27,7 @@ export function CustomizeAdd({ canAddMcp = true, canAddSkill = true, onAddMcp }:
         {canAddMcp && <DropdownMenuItem onSelect={onAddMcp}>
           <Plug />{tr("添加 MCP")}
         </DropdownMenuItem>}
-        {canAddSkill && <DropdownMenuItem onSelect={() => navigate("skills/new")}>
+        {canAddSkill && <DropdownMenuItem onSelect={() => navigate("skills/new", { search: location.search })}>
           <Lightbulb />{tr("新建技能")}
         </DropdownMenuItem>}
       </DropdownMenuContent>

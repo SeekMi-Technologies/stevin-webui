@@ -180,7 +180,7 @@ export function ItemRow({ media, title, badge, meta, mobileMeta, metaTone, statu
       onOpen()
     }} className="group relative -mx-2 grid min-h-[60px] cursor-pointer grid-cols-subgrid items-center rounded-xl px-2 py-2.5 has-[[data-row-open]:focus-visible]:outline-1 has-[[data-row-open]:focus-visible]:-outline-offset-1 has-[[data-row-open]:focus-visible]:outline-info-border after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border hover:bg-foreground/[0.04]">
       <div className="shrink-0">{media}</div>
-      <div className="min-w-0">
+      <div className={cn("min-w-0", !status && !action && "col-span-2")}>
         <div className="flex min-w-0 items-center gap-2"><button type="button" data-row-open="" onClick={onOpen} className="min-w-0 truncate text-left text-sm font-medium text-foreground outline-none">{title}</button>{badge}</div>
         {meta && <div className={cn("truncate text-xs", metaTone === "danger" ? "text-destructive" : "text-muted-foreground", mobileMeta != null && "max-sm:hidden")}>{meta}</div>}
         {mobileMeta != null && <div className="truncate text-xs text-muted-foreground sm:hidden">{mobileMeta}</div>}
@@ -219,7 +219,8 @@ export function ItemCard({ media, title, desc, meta, onOpen, action, menu, onInt
   media: React.ReactNode
   title: React.ReactNode
   desc: string
-  meta?: React.ReactNode
+  // What leads the line under the name (内置, 托管).
+  meta?: string
   onOpen: () => void
   onIntent?: () => void
   // The one thing to do with it from the list (install, connect); left out for someone who may not.
@@ -232,12 +233,11 @@ export function ItemCard({ media, title, desc, meta, onOpen, action, menu, onInt
       const inner = (e.target as Element).closest("button, a, input, select, textarea, [role=button]")
       if (inner && inner !== e.currentTarget) return
       onOpen()
-    }} className="group relative -mx-2 flex min-h-[76px] min-w-0 cursor-pointer items-start gap-3 rounded-xl px-2 py-3 has-[[data-row-open]:focus-visible]:outline-1 has-[[data-row-open]:focus-visible]:-outline-offset-1 has-[[data-row-open]:focus-visible]:outline-info-border hover:bg-foreground/[0.04] focus-within:bg-foreground/[0.04] after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
+    }} className="group relative -mx-2 flex min-h-[60px] min-w-0 cursor-pointer items-start gap-3 rounded-xl px-2 py-3 has-[[data-row-open]:focus-visible]:outline-1 has-[[data-row-open]:focus-visible]:-outline-offset-1 has-[[data-row-open]:focus-visible]:outline-info-border hover:bg-foreground/[0.04] focus-within:bg-foreground/[0.04] after:absolute after:bottom-0 after:left-14 after:right-2 after:h-px after:bg-border">
       <div className="mt-0.5 shrink-0">{media}</div>
       <div className={cn("min-w-0 flex-1", menu && action ? "pr-[4.5rem]" : (menu || action) && "pr-9")}>
         <button type="button" data-row-open="" onClick={onOpen} className="block w-full truncate text-left text-sm font-medium text-foreground outline-none">{title}</button>
-        <div className="truncate text-xs text-text-secondary">{desc}</div>
-        {meta && <div className="truncate text-xs text-muted-foreground">{meta}</div>}
+        <div className="truncate text-xs text-muted-foreground">{[meta, desc].filter(Boolean).join(" · ")}</div>
       </div>
       {(action || menu) && <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
         {action && <div className={cn("transition-opacity", action.disabledReason ? "opacity-45" : "opacity-75 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100")}>

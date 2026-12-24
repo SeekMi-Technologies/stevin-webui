@@ -47,7 +47,7 @@ test("a failed skills list request does not discard an open skill draft", async 
   const name = page.getByRole("dialog").getByLabel("Skill name")
   await name.fill("saved-draft")
   failList()
-  await expect(page.getByText("Couldn’t load skills")).toBeVisible()
+  await expect(page.getByText("Couldn’t load plugins")).toBeVisible()
   await expect(name).toHaveValue("saved-draft")
   await name.fill("still-editable")
   await expect(name).toHaveValue("still-editable")
@@ -199,4 +199,33 @@ test("cancelling while invited addresses are checked sends nothing", async ({ pa
   await answered
   await page.waitForTimeout(300)
   expect(invited).toEqual([])
+})
+
+test("the plugins list searches core's directory as it is typed, and keeps what needs someone in sight", async ({ page }) => {
+  const asked: string[] = []
+  const server = (id: string, more = {}) => ({ resource_id: id, title: id, source: "curated", status: "ready", detail: "", revision: "1", connected: true, ...more })
+  const entry = (id: string) => ({ resource_id: id, kind: "mcp", name: id, title: id, summary: "", source: "curated", publisher: "", homepage: "", logo: "", logo_alt: "", tags: [], status: "not_installed" })
+  await page.route(/\/(api|auth)\//, (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === "/api/me") return route.fulfill({ json: { ...ME, nav: [{ group: "all", items: [{ id: "mcps", href: "/mcps" }] }] } })
+    if (url.pathname === "/api/resources") return route.fulfill({ json: { resources: [
+      ...Array.from({ length: 9 }, (_, i) => server(`alpha-${i}`)), server("zulu", { status: "pending_auth", connected: false }), server("github", { managed_by: "github" }),
+    ] } })
+    if (url.pathname === "/api/resources/catalog") {
+      const q = url.searchParams.get("q")
+      if (q) asked.push(q)
+      return route.fulfill({ json: { entries: q === "hidden" ? [entry("hidden-server")] : [], next_cursor: "", errors: [] } })
+    }
+    return route.fulfill({ status: 404, json: { detail: "Not found" } })
+  })
+  await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
+  await page.goto(`${LIVE_URL}/plugins?tab=mcps&sort=name`)
+  await expect(page.locator("[data-row-open]").first()).toHaveText("zulu")
+  await page.getByRole("button", { name: "Show all 11" }).click()
+  // This person has no plugins page, so the server GitHub's plugin runs keeps its own row.
+  await expect(page.getByRole("button", { name: "github", exact: true })).toBeVisible()
+  await page.keyboard.press("/")
+  await page.keyboard.type("hidden")
+  await expect(page.getByRole("button", { name: "hidden-server", exact: true })).toBeVisible()
+  expect(asked).toEqual(["hidden"])
 })

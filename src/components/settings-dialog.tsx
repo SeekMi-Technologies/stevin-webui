@@ -20,11 +20,10 @@ import { closeSettings, openSettings, type SectionId } from "@/lib/settings-rout
 import { MenuSelect } from "@/components/menu-select"
 import { VoicePrompts } from "@/components/voice-prompts"
 import { BAR_INSET } from "@/components/scroll-box"
-import { SETTING_BADGE, SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_ROWS, SettingRow } from "@/components/settings"
+import { SETTING_BUTTON, SETTING_COMBO_MENU, SETTING_CONTROL, SETTING_GHOST_BUTTON, SETTING_ICON_BUTTON, SETTING_INPUT, SETTING_MENU, SETTING_ROWS, SettingRow } from "@/components/settings"
 import { StatusBadge } from "@/components/status"
 import { useTheme } from "@/components/theme-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -95,7 +94,7 @@ type SettingsData = {
 }
 type EditSession = { active: string | null; dirty: boolean; setActive: (id: string | null) => void; setDirty: (dirty: boolean) => void; request: (action: () => void) => void; close: () => void }
 export const EditContext = React.createContext<EditSession | null>(null)
-const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+const ValueText = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 
 // The usage charts are read when their section is first opened.
 const UsagePage = lazyPage(() => import("@/pages/usage").then((m) => m.UsagePage))
@@ -545,7 +544,7 @@ function TextSetting({ id, label, description, value, onSave, type = "text", suf
     <SettingRow label={label} htmlFor={editing ? id : undefined} description={description} error={error}>
       {editing ? <div className="flex flex-wrap items-center justify-end gap-1.5">
         <Input id={id} type={type} aria-invalid={!!error || undefined} aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined} readOnly={saving} value={draft} onChange={(e) => { setDraft(e.target.value); setError(undefined); session.setDirty(e.target.value !== value) }} autoFocus required minLength={type === "password" ? 8 : undefined} autoComplete={type === "password" ? "new-password" : "off"} className={cn(SETTING_INPUT, "w-44 sm:w-52")} />
-        {suffix && <span className="text-xs text-muted-foreground">{suffix}</span>}
+        {suffix && <span className="text-sm text-muted-foreground">{suffix}</span>}
         <RowAction label={tr("取消修改{0}", [label])} type="button" disabled={saving} onClick={finish}><X /></RowAction>
         <RowAction label={tr("确认修改{0}", [label])} type="submit" disabled={!session.dirty || saving}><Check /></RowAction>
       </div> : <>
@@ -582,7 +581,7 @@ function SectionBody({ id, data, setData, phoneEnabled }: { id: SectionId; data:
     <Block title={tr("个人资料")}>
       <SettingRow inline label={tr("头像")}><Avatar className="size-9"><AvatarFallback>{data.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <TextSetting id="s-name" label={tr("你的名字")} value={data.name} onSave={(name) => setData((d) => ({ ...d, name }))} validate={(v) => !v.trim() ? tr("请输入你的名字。") : undefined} />
-      <SettingRow inline label={tr("角色")}><Badge variant="secondary" className={SETTING_BADGE}>{tr("所有者")}</Badge></SettingRow>
+      <SettingRow inline label={tr("角色")}><ValueText>{tr("所有者")}</ValueText></SettingRow>
       {([[tr("加入于"), <Written key="j" text={tr("3月12日 10:26")} className="" />], [tr("上次登录"), tr("今天 09:14 · Chrome")]] as [string, React.ReactNode][]).map(([k, v]) => <SettingRow key={k} inline label={k}><ValueText>{v}</ValueText></SettingRow>)}
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={data.zone} tag={tr("跟随工作区|时区")} zone={data.orgZone === DEFAULT_ZONE ? "America/Los_Angeles" : data.orgZone} onSave={(zone) => setData((d) => ({ ...d, zone }))} />
     </Block>
@@ -681,7 +680,7 @@ function LiveSectionBody({ id, account, error }: { id: SectionId; account?: Acco
     <Block title={tr("个人资料")}>
       <SettingRow inline label={tr("头像")}><Avatar className="size-9"><AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar></SettingRow>
       <SettingRow inline label={tr("你的名字")}><ValueText>{name || "—"}</ValueText></SettingRow>
-      <SettingRow inline label={tr("角色")}><Badge variant="secondary" className={SETTING_BADGE}>{role}</Badge></SettingRow>
+      <SettingRow inline label={tr("角色")}><ValueText>{role}</ValueText></SettingRow>
       <ZoneSetting hint={tr("Stevin 按这个时区理解「明天」「下午 3 点」。没选时跟随工作区的时区。")} value={me.user.timezone || DEFAULT_ZONE} tag={tr("跟随工作区|时区")} zone={orgZone} onSave={(value) => zone.mutate({ scope: "personal", value })} />
     </Block>
     <Block title={tr("登录凭据")} description={account.must_change_password ? tr("首次登录请先设置自己的密码。") : undefined}>

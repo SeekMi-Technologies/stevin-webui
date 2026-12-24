@@ -168,3 +168,61 @@ test("search from the phone's drawer leaves the page it opens in reach", async (
   await expect(page.getByRole("dialog")).toHaveCount(0)
   expect(problems).toEqual([])
 })
+
+test("the plugins page groups by who can use it and returns to the tab a record was opened from", async ({ page }) => {
+  const problems = await open(page, "plugins", "en")
+  await expect(page.getByRole("heading", { name: "Connections" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Skills", exact: true })).toBeVisible()
+  await page.getByRole("tab", { name: "Yours" }).click()
+  await expect(page.getByRole("heading", { name: "Connections" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Travel prep", exact: true }).click()
+  await expect(page).toHaveURL(/details=person\/travel-brief/)
+  // ↓ steps to the next of the three on that tab, and stops there.
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(page).toHaveURL(/details=person\/feedback-synthesis/)
+  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled()
+  await page.getByRole("link", { name: "Skills" }).click()
+  await expect(page.getByRole("tab", { name: "Yours" })).toHaveAttribute("aria-selected", "true")
+  expect(problems).toEqual([])
+})
+
+test("connection details step between integrations and MCPs in list order", async ({ page }) => {
+  await open(page, "plugins", "en")
+  await page.getByRole("button", { name: "Langfuse", exact: true }).click()
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(page.getByRole("heading", { name: "Sentry", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Previous" }).click()
+  await expect(page.getByRole("heading", { name: "Langfuse", exact: true })).toBeVisible()
+})
+
+for (const direct of [false, true]) {
+  test(`removing a personal skill returns to Yours (${direct ? "direct link" : "from list"})`, async ({ page }) => {
+    if (direct) {
+      await open(page, "plugins?view=available&q=no-such-plugin", "en")
+      await page.getByRole("link", { name: "Library", exact: true }).click()
+      await expect(page).toHaveURL(/\/library$/)
+      await page.goto("/plugins?tab=skills&details=person/travel-brief")
+    } else {
+      await open(page, "plugins?view=mine&q=travel", "en")
+      await page.getByRole("button", { name: "Travel prep", exact: true }).click()
+    }
+    await page.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Remove", exact: true }).click()
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click()
+    await expect(page.getByRole("tab", { name: "Yours" })).toHaveAttribute("aria-selected", "true")
+    if (direct) await expect(page).not.toHaveURL(/[?&]q=/)
+    else await expect(page).toHaveURL(/[?&]q=travel/)
+    await expect(page.getByRole("button", { name: "Travel prep", exact: true })).toHaveCount(0)
+  })
+}
+
+test("browsing Available from Add MCP clears a failed search", async ({ page }) => {
+  await open(page, "plugins?q=no-such-plugin", "en")
+  await expect(page.getByText(/no plugins match/i)).toBeVisible()
+  await page.getByRole("button", { name: "Add", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Add MCP" }).click()
+  await page.getByRole("dialog").getByRole("button", { name: "Available", exact: true }).click()
+  await expect(page.getByRole("tab", { name: "Available" })).toHaveAttribute("aria-selected", "true")
+  await expect(page).not.toHaveURL(/[?&]q=/)
+  await expect(page.getByRole("heading", { name: "Connections" })).toBeVisible()
+})

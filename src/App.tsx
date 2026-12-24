@@ -34,7 +34,7 @@ import { demoSessionSummary } from "@/lib/sessions"
 import { logout } from "@/lib/auth-api"
 import { ROLE_LABEL } from "@/lib/domain-labels"
 import { TOP_BAR_SLOT, topBarSlot } from "@/components/top-bar"
-import { CUSTOMIZE, CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
+import { CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
@@ -60,6 +60,7 @@ const LibraryPage = lazyPage(() => import("@/pages/library-live").then((m) => m.
 const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
 const McpsPage = lazyPage(() => import("@/pages/mcps-live").then((m) => m.LiveMcpsPage))
 const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage), { preload: "idle" })
+const PluginsListPage = lazyPage(() => import("@/pages/plugins-list").then((m) => m.PluginsListPage))
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
 const SessionsPage = lazyPage(() => import("@/pages/sessions").then((m) => m.SessionsPage), { preload: "idle" })
@@ -261,12 +262,12 @@ function useSidebar_() {
   })
 }
 
-function GroupedListTabs({ value, team }: { value: string; team: boolean }) {
+function TeamTabs({ value }: { value: string }) {
   const { visible } = useSession()
-  const tabs = (team ? TEAM_TABS : CUSTOMIZE).filter(({ id }) => visible(id))
+  const tabs = TEAM_TABS.filter(({ id }) => visible(id))
   if (tabs.length <= 1) return null
   return (
-    <DetailTabs value={value} onValueChange={navigate} tabs={tabs} label={team ? TEAM_LABEL : EXPLORE_LABEL} variant="plain" activationMode="manual" />
+    <DetailTabs value={value} onValueChange={navigate} tabs={tabs} label={TEAM_LABEL} variant="plain" activationMode="manual" />
   )
 }
 
@@ -714,7 +715,7 @@ export default function App() {
                     // head right under it; until that head is drawn the bar holds a hidden one.
                     <>
                       <nav aria-label={tr("面包屑")} className="flex min-w-0">
-                        <a href={returnPath(pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 text-xl hover:bg-foreground/[0.08]">
+                        <a href={returnPath(CUSTOMIZE_IDS.includes(cur.id) ? "/plugins" : pathOf(cur.id))} className="group/back -ml-1.5 flex h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 text-xl hover:bg-foreground/[0.08]">
                           <ArrowLeft className="size-5 shrink-0 transition-transform group-hover/back:-translate-x-0.5" />
                           <span className="truncate">{cur.label}</span>
                         </a>
@@ -739,10 +740,12 @@ export default function App() {
                 {!online && !status && <OfflineBanner />}
                 {status ? <status.page /> : (
                   <PageGate id={cur.id} label={cur.label} fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
-                    {!detail && (teamTab || CUSTOMIZE_IDS.includes(cur.id)) && <GroupedListTabs value={cur.id} team={!!teamTab} />}
+                    {!detail && teamTab && <TeamTabs value={cur.id} />}
                     <ErrorBoundary at={route}>
                       <Suspense fallback={detail ? <DetailSkeleton /> : <ListSkeleton />}>
-                        <Page key={cur.id} sub={detail || newSkill ? sub : undefined} />
+                        {!detail && CUSTOMIZE_IDS.includes(cur.id)
+                          ? <PluginsListPage creating={newSkill} />
+                          : <Page key={cur.id} sub={detail ? sub : undefined} />}
                       </Suspense>
                     </ErrorBoundary>
                   </PageGate>
