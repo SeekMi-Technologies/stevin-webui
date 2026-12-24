@@ -38,9 +38,10 @@ import { DEFAULT_MIC, micOptions, pickMic, saveMic, savedMic } from "@/lib/mic"
 import { liveCallsQuery, liveConfigQuery } from "@/lib/page-queries"
 import { navigate } from "@/lib/router"
 import { useSession } from "@/session"
+import { useUrlState } from "@/lib/url-state"
 import { toast } from "@/lib/toast"
 import { brand, cn } from "@/lib/utils"
-import { CallDetailView, type CallRow, type LiveTab, mmss, RecentCallsPreview } from "@/components/live-history"
+import { CallDetailView, CallHistoryList, type CallRow, type LiveTab, mmss, RecentCallsPreview } from "@/components/live-history"
 import { ApprovalCard, WorkItem } from "@/components/live-jobs"
 
 export type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
@@ -161,6 +162,7 @@ function LiveConfigDialog({
 
 export function LiveCallPage({ sub }: { sub?: string }) {
   const { visible } = useSession()
+  const [tab] = useUrlState("tab", "")
   const qc = useQueryClient()
   const config = useQuery(liveConfigQuery)
   const callsQuery = useQuery(liveCallsQuery)
@@ -246,10 +248,14 @@ export function LiveCallPage({ sub }: { sub?: string }) {
   // The record: lines and work items in the order they began.
   const record = [...call.lines.map((l) => ({ at: l.at, line: l, job: undefined })), ...call.jobs.map((j) => ({ at: j.at, job: j, line: undefined }))].sort((a, b) => a.at - b.at)
 
+  const openCall = (c: CallRow) => navigate(`live/${encodeURIComponent(c.call_sid)}`)
+  if (!inCall && !sub && tab === "history") return (
+    <CallHistoryList calls={recentCalls} query="" loading={callsPending} error={callsQuery.isError}
+      onRetry={() => void callsQuery.refetch()} onOpen={openCall} />
+  )
   if (config.data && !config.data.live_ready) return (
     <Alert><Mic /><AlertTitle>{tr("实时对话还没准备好")}</AlertTitle><AlertDescription>{tr("这个工作区的语音服务还没配置好。请联系管理员。")}</AlertDescription></Alert>
   )
-  const openCall = (c: CallRow) => navigate(`live/${encodeURIComponent(c.call_sid)}`)
   if (!inCall && sub) {
     let callSid = sub
     try { callSid = decodeURIComponent(sub) } catch { /* keep raw */ }
@@ -394,7 +400,10 @@ export function LiveCallPage({ sub }: { sub?: string }) {
                 </div>
               )}
             </div>
-            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsPending} onOpen={openCall} onViewAll={visible("library") ? () => navigate("library", { search: "?tab=voice" }) : undefined} />}
+            {!inCall && <RecentCallsPreview calls={recentCalls} loading={callsPending} onOpen={openCall} onViewAll={() => {
+              if (visible("library")) navigate("library", { search: "?tab=voice" })
+              else navigate("live", { search: "?tab=history" })
+            }} />}
             {/* In a call the pill stays at the foot, where the record keeps it too. */}
             {inCall && <div className="flex w-full shrink-0 flex-col items-center gap-3 px-1 pb-2">{errorNote && <div className="w-full max-w-[34rem]">{errorNote}</div>}{controls}</div>}
           </div>

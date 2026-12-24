@@ -28,7 +28,7 @@ import { Switch } from "@/components/ui/switch"
 import { lang, tr } from "@/i18n"
 import { api, ApiError, errorText } from "@/lib/api"
 import { mcpsCatalogQuery, mcpsInstalledQuery } from "@/lib/customize-queries"
-import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, mcpExpired, mcpNameFromUrl, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type ConfirmationMode, type McpDetail, type McpSession } from "@/lib/mcps"
+import { ACCESS, managedMcpLabel, managedMcpPlugin, managedMcpUrlConflict, mcpConfirmationMode, mcpExpired, mcpNameFromUrl, mcpState, normalizeMcpName, SOURCE_LABEL, VALID_MCP_NAME, type CatalogEntry, type CatalogPage, type ConfirmationMode, type McpDetail, type McpSession } from "@/lib/mcps"
 import { navigate, urlOf } from "@/lib/router"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { cn, ICON_LINK, TEXT_LINK, WRAP_LINK } from "@/lib/utils"
@@ -449,7 +449,8 @@ function LiveMcp({ id }: { id: string }) {
     <LoadError title={detail.error instanceof ApiError && detail.error.status === 404 ? tr("未找到该 MCP") : tr("MCP 加载失败")} error={detail.error} />
   )
   if (!m) return <DetailSkeleton />
-  const expired = mcpExpired(m)
+  const enabled = m.status !== "disabled"
+  const expired = enabled && mcpExpired(m)
   const s = mcpState(m.status, m.connected, expired)
   const plugin = managedMcpPlugin(m.managed_by)
   const groups = m.tool_groups.length ? m.tool_groups : m.tools.length ? [{ access: "data:read", tools: m.tools }] : []
@@ -528,16 +529,15 @@ function LiveMcp({ id }: { id: string }) {
       </div>
     )
   }
-  const enabled = m.status !== "disabled"
   const install = () => act.mutate({ verb: "", body: { resource_id: id }, done: tr("已安装 {0}", [m.title]) })
   const headMoreItems = write && m.installed ? <>
-    {m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => { setTab("overview"); if (typed) setSwitching(true); else void connect({ force: true }) }}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
+    {enabled && m.connected && m.needs_credential && <DropdownMenuItem onSelect={() => { setTab("overview"); if (typed) setSwitching(true); else void connect({ force: true }) }}><RefreshCw />{tr("换一个账号连接")}</DropdownMenuItem>}
     {!enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "enable", done: tr("已启用 {0}", [m.title]) })}><CirclePlay />{tr("启用")}</DropdownMenuItem>}
     {enabled && <DropdownMenuItem onSelect={() => act.mutate({ verb: "disable", done: tr("已停用 {0}", [m.title]) })}><CirclePause />{tr("停用")}</DropdownMenuItem>}
     <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash2 />{tr("移除")}</DropdownMenuItem>
   </> : null
   const failed = m.status === "failed" || m.status === "invalid"
-  const connectFormVisible = write && (!m.connected || m.status === "pending_auth" || switching || (expired && typed))
+  const connectFormVisible = write && enabled && (!m.connected || m.status === "pending_auth" || switching || (expired && typed))
   const scrollToConnect = () => {
     const section = document.getElementById("connect")
     section?.scrollIntoView({ behavior: "smooth", block: "center" })
@@ -565,6 +565,7 @@ function LiveMcp({ id }: { id: string }) {
     return links.length ? <Prop label={tr("更多信息")}>{links}</Prop> : null
   })()
   const connectionStatus = !m.installed ? { tone: "idle" as const, label: tr("未连接") }
+    : !enabled ? s
     : connecting ? { tone: "running" as const, label: tr("连接中…") }
     : session?.state === "pending" ? { tone: "warn" as const, label: tr("待授权") }
     : session?.state === "error" ? { tone: "bad" as const, label: tr("连接失败") }
@@ -636,7 +637,7 @@ function LiveMcp({ id }: { id: string }) {
         }>
           {m.summary && <p className="max-w-3xl text-sm leading-6 [overflow-wrap:anywhere]">{m.summary}</p>}
           {m.installed && <>
-            <ConnectSessionNote session={session} />
+            {enabled && <ConnectSessionNote session={session} />}
             {connectFormVisible && <div id="connect"><ConnectForm m={m} busy={connecting} onConnect={(fields) => { void connect({ fields, force: switching || expired }); setSwitching(false) }} /></div>}
           </>}
           <ConnectionInfo name={m.title} status={connectionStatus} note={expired && connectionStatus === s ? tr("Stevin 已失去访问权限，重新连接后即可继续使用。") : (failed && connectionStatus === s && m.detail) || undefined} actions={connectionAction} hasRows={connectionRows.length > 0} hint={!m.installed ? tr("添加后，如有登录提示，请先完成登录。") : undefined}>
@@ -747,15 +748,12 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
           <PanelRow className="gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
             <div className="min-w-0 flex-1">
               <p className="text-sm leading-5 font-medium text-foreground">{tr("执行确认")}</p>
-              <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
-                {tr("工具首次调用或定义更新后，会在对话或任务中要求确认。")}
-              </p>
             </div>
             <MenuSelect
               size="sm"
               align="end"
               label={tr("执行确认")}
-              value={m.confirmation_mode}
+              value={mcpConfirmationMode(m.confirmation_mode)}
               options={modes}
               disabled={!editable || saving}
               className="shrink-0 bg-background text-[13px] dark:bg-background"

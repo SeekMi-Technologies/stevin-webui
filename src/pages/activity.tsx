@@ -80,7 +80,7 @@ const runsOf = (rows: Task[]) => rows.reduce<Task[][]>((out, t) => {
 // rows (polled, as core's own board does every 3 s); later chunks hold its anchor so rows don't
 // slide under them.
 const CHUNK = 50
-// How many chunks past the first a page reads by itself before waiting for 下一页.
+// How many chunks past the first a page reads before asking the reader to load more.
 const AUTO_CHUNKS = 4
 const TASK_FILTERS: TaskFilter[] = ["all", "routine", "review", "failed", "done"]
 // Core orders the ledger by when a task was created; the sample data is listed newest first.
@@ -156,7 +156,7 @@ function useTaskFeed(asked: TaskQuery, live: boolean) {
   }, [latest, first, later])
   // The last group read may go on in the next chunk, so a page is whole only with a group after it.
   // Runs of one automation fold into one group, so a page can stay short for many chunks:
-  // read on by itself only a few chunks per page, then leave the rest to 下一页.
+  // read on by itself only a few chunks per page, then let the reader load more.
   const capped = (later?.length ?? 0) >= (index + 1) * AUTO_CHUNKS
   const short = !!groups && groups.length <= (index + 1) * LIVE_PAGE && !capped
   const hasNextPage = later ? tail.hasNextPage : !!from
@@ -169,7 +169,7 @@ function useTaskFeed(asked: TaskQuery, live: boolean) {
   if (groups && index > 0 && !hasNextPage && !isFetching && groups.length <= index * LIVE_PAGE)
     setAt({ filterKey, index: Math.max(0, Math.ceil(groups.length / LIVE_PAGE) - 1) })
   const mine = groups?.slice(index * LIVE_PAGE, (index + 1) * LIVE_PAGE)
-  const more = !!groups && (groups.length > (index + 1) * LIVE_PAGE || hasNextPage)
+  const more = !!groups && groups.length > (index + 1) * LIVE_PAGE
   return {
     data: head.data,
     // Nothing of this filter, search and order has been read yet.
@@ -189,7 +189,8 @@ function useTaskFeed(asked: TaskQuery, live: boolean) {
     pages: Math.max(index + 1, Math.ceil((groups?.length ?? 0) / LIVE_PAGE)),
     unread: !!hasNextPage,
     go: (n: number) => setAt({ filterKey, index: n - 1 }),
-    next: more && !(short && hasNextPage) ? () => setAt({ filterKey, index: index + 1 }) : undefined,
+    next: more ? () => setAt({ filterKey, index: index + 1 }) : undefined,
+    loadMore: capped && !more && hasNextPage && !isFetchNextPageError ? () => { void fetchNextPage() } : undefined,
     previous: index > 0 ? () => setAt({ filterKey, index: index - 1 }) : undefined,
   }
 }
@@ -533,7 +534,10 @@ export function ActivityPage({ sub, library: inLibrary = false }: { sub?: string
   })
   const decide = (task: Task, ok: boolean, remember = false) => {
     if (live) { decision.mutate({ task, ok, remember }); return }
-    setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
+    const updated: Task = { ...task, status: ok ? "running" : "failed", approval: undefined }
+    const index = seed.findIndex((t) => t.id === task.id)
+    if (index >= 0) seed[index] = updated
+    setItems((all) => all.map((t) => (t.id === task.id ? updated : t)))
     closeTask()
     toast.success(ok ? tr("已批准") : tr("已拒绝此操作"), { description: task.title })
   }
@@ -697,18 +701,21 @@ export function ActivityPage({ sub, library: inLibrary = false }: { sub?: string
         )}
 
         {live ? (
-          <ServerPager
-            index={feed.index}
-            pages={feed.pages}
-            unread={feed.unread}
-            go={feed.go}
-            visibleRows={visibleGroups.length}
-            pageRuns={pageRuns}
-            total={pageTotal}
-            searching={tools.searching}
-            previous={feed.previous}
-            next={feed.next}
-          />
+          <>
+            {feed.loadMore && <Button type="button" variant="outline" size="sm" disabled={feed.retrying} onClick={feed.loadMore}>{tr("加载更多任务")}</Button>}
+            <ServerPager
+              index={feed.index}
+              pages={feed.pages}
+              unread={feed.unread}
+              go={feed.go}
+              visibleRows={visibleGroups.length}
+              pageRuns={pageRuns}
+              total={pageTotal}
+              searching={tools.searching}
+              previous={feed.previous}
+              next={feed.next}
+            />
+          </>
         ) : (
           <ServerPager
             index={paged.page - 1}

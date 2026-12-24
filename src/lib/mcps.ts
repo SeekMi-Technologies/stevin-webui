@@ -27,6 +27,12 @@ export type AuthField = { name: string; label: string; description: string; requ
 export type McpTool = { name: string; label: string; description?: string; access: string; confirm: string; enabled: boolean }
 export type ConfirmationMode = "always" | "writes" | "deletes"
 
+export function mcpConfirmationMode(value: unknown): ConfirmationMode {
+  if (value === undefined) return "deletes"
+  if (value === "writes" || value === "deletes") return value
+  return "always"
+}
+
 export function normalizeMcpName(value: string): string {
   return value.trim().toLowerCase()
 }
@@ -84,7 +90,7 @@ export type McpSession = { state: "starting" | "pending" | "connected" | "error"
 export const SOURCE_LABEL: Record<string, string> = { curated: tr("托管"), custom: tr("自定义") }
 
 export function mcpState(status: McpStatus, connected: boolean, expired = false): { tone: Tone; label: string } {
-  if (expired) return { tone: "warn", label: tr("登录已过期") }
+  if (expired && status !== "disabled") return { tone: "warn", label: tr("登录已过期") }
   switch (status) {
     case "ready": return { tone: "ok", label: tr("已连接") }
     case "pending_auth": return { tone: "warn", label: tr("待授权") }
