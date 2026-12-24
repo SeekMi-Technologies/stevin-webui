@@ -45,9 +45,12 @@ export function addTranscript(all: Line[], kind: string, id: string, text: strin
     if (kind === "caller_partial") {
       const paused = cur && (at !== undefined && cur.to !== undefined ? at - cur.to > PAUSE : now - (cur.seen ?? cur.at) > CAPTION_PAUSE_MS)
       const to = end ?? at
-      if (cur && !(cur.text.trim() && paused)) return all.map((l) => l === cur ? { ...l, text: l.text + text, seen: now, to: to ?? l.to } : l)
-      if (!text.trim()) return all
       const asked = answeredBy(all, at)
+      // Words placed after a reply to this line are a new request, however short the pause.
+      const reply = all.findLast((l) => l.who === "stevin")
+      const replied = cur && at !== undefined && reply?.from !== undefined && all.indexOf(cur) < all.indexOf(reply) && asked !== cur
+      if (cur && !(cur.text.trim() && (paused || replied))) return all.map((l) => l === cur ? { ...l, text: l.text + text, seen: now, to: to ?? l.to } : l)
+      if (!text.trim()) return all
       const line: Line = { key: `you:${id}:${mine.length}`, who: "you", text, at: asked?.at ?? now, seen: now, utter: id, open: true, from: at, to, tail: Boolean(asked) }
       const closed = (l: Line) => l === cur ? { ...l, open: false } : l
       return asked ? all.flatMap((l) => l === asked ? [closed(l), line] : [closed(l)]) : [...all.map(closed), line]

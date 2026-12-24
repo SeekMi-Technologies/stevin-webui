@@ -57,6 +57,18 @@ test("words spoken after a short reply are not pulled back in front of it", () =
   ]), [["you", "你好"], ["stevin", " 你好。"], ["you", "查一下任务"]])
 })
 
+test("a quick request after a short reply is its own line under the same id", () => {
+  const events = [
+    [1000, "caller_partial", "heard-1", "你好", 24000, 30000],
+    [1600, "assistant", "say-1", " 你好。", 36000],
+    [3000, "caller_partial", "heard-1", "查一下", 54000, 66000],
+    [3300, "caller_partial", "heard-1", "任务", 66000, 80000],
+  ]
+  const expected = [["you", "你好"], ["stevin", " 你好。"], ["you", "查一下任务"]]
+  assert.deepEqual(play(events), expected)
+  assert.deepEqual(play([...events, [4500, "caller", "heard-1", "你好查一下任务"]]), expected)
+})
+
 test("words without a position fall back to when they arrived", () => {
   assert.deepEqual(play([
     [1000, "caller_partial", "heard-1", "one"], [1500, "caller_partial", "heard-1", " two"],
