@@ -90,6 +90,14 @@ test("words without a position fall back to when they arrived", () => {
   ]), [["you", "one two"], ["stevin", "ok"], ["you", " three"]])
 })
 
+test("a positioned request after a reply does not join a line without a position", () => {
+  assert.deepEqual(play([
+    [1000, "caller_partial", "heard-1", "你好"],
+    [1600, "assistant", "say-1", " 你好。", 36000],
+    [2100, "caller_partial", "heard-1", "查一下任务", 60000, 80000],
+  ]), [["you", "你好"], ["stevin", " 你好。"], ["you", "查一下任务"]])
+})
+
 test("dropping a turn removes its late last words and nothing else", () => {
   assert.deepEqual(play([...question, [15090, "caller", "heard-1", "请问,法国的首都是"], ...reply,
     [16900, "caller_partial", "heard-2", "嗯", 240000, 244800], [17000, "caller_drop", "heard-2", ""]]),

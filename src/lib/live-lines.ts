@@ -55,7 +55,7 @@ export function addTranscript(all: Line[], kind: string, id: string, text: strin
       // Words placed after a reply to this line are a new request, unless said in one breath with it.
       const reply = all.findLast((l) => l.who === "stevin")
       const replied = cur && at !== undefined && reply?.from !== undefined && all.indexOf(cur) < all.indexOf(reply) && asked !== cur
-        && at - (cur.to ?? at) > UNBROKEN
+        && (cur.to === undefined || at - cur.to > UNBROKEN)
       if (cur && !(cur.text.trim() && (paused || replied))) return all.map((l) => l === cur ? { ...l, text: l.text + text, seen: now, to: to ?? l.to } : l)
       if (!text.trim()) return all
       const line: Line = { key: `you:${id}:${mine.length}`, who: "you", text, at: asked?.at ?? now, seen: now, utter: id, open: true, from: at, to, tail: Boolean(asked) }
