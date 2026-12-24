@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api"
+import { mcpConfirmationMode } from "@/lib/mcps"
 import type { CatalogEntry, CatalogPage, ConfirmationMode, InstalledMcp, McpDetail, McpTool } from "@/lib/mcps"
 import { mcpCatalog, mcpInstalled, demoMcpTools, type DemoMcp } from "../data"
 import { at, notFound, type Handler } from "./http"
@@ -12,7 +13,7 @@ function keep(m: Omit<DemoMcp, "source" | "enabled" | "connected">, source: stri
   return {
     resource_id: m.id, installed: !!from, title: m.name, summary: m.desc, source, homepage: m.homepage ?? "", logo: "", logo_alt: m.name, transport: "http",
     status: !from ? "not_installed" : connected ? "ready" : "pending_auth", detail: "", refreshed_at: connected ? at(1, "10:20") : null,
-    tools: toolsOf(m.id, from?.enabled ?? m.tools), confirmation_mode: "writes" as ConfirmationMode, needs_credential: m.needs_credential ?? false, credential: from?.credential ?? "",
+    tools: toolsOf(m.id, from?.enabled ?? m.tools), confirmation_mode: mcpConfirmationMode(undefined), needs_credential: m.needs_credential ?? false, credential: from?.credential ?? "",
     auth: m.auth ? { scheme: m.auth.fields.length ? "bearer" : "oauth", managed: false, guide_url: m.auth.guide_url ?? "", fields: m.auth.fields.map((f) => ({ description: "", required: true, secret: true, ...f, stage: f.stage ?? "account" })) } : null,
     dcr: "", headers: [], connected, claims: [],
   }
@@ -62,7 +63,13 @@ export const mcpsApi: Handler = (method, [area, id, verb], query, body) => {
   }
   const m = kept.find((x) => x.resource_id === id) ?? notFound()
   if (method === "DELETE") { Object.assign(m, { installed: false, connected: false, status: "not_installed", credential: "" }); return { removed: true } }
-  if (verb === "connect") { if (method === "POST") connect(m, "siyuan@kuei.ai"); return { state: "connected", url: null, detail: null } }
+  if (verb === "connect") {
+    if (method === "POST") {
+      if (m.status === "disabled") throw new ApiError(409, "Enable this MCP before connecting.")
+      connect(m, "siyuan@kuei.ai")
+    }
+    return { state: "connected", url: null, detail: null }
+  }
   if (verb === "disable") { m.status = "disabled"; return { status: m.status } }
   if (verb === "enable") { m.status = m.connected ? "ready" : "pending_auth"; return { status: m.status } }
   if (verb === "test") { m.refreshed_at = new Date().toISOString(); return { detail: "", changes: { added: 0, changed: 0, removed: 0 } } }

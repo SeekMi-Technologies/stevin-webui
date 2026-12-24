@@ -14,8 +14,15 @@ async function load(name) {
   return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"))
 }
 const { canManageConnection, connectRedirect, installedAppLabel, usesAppInstall } = await load("integrations")
-const { managedMcpPlugin, managedMcpUrlConflict, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
+const { managedMcpPlugin, managedMcpUrlConflict, mcpConfirmationMode, normalizeMcpName, VALID_MCP_NAME } = await load("mcps")
 const { api, errorText } = await load("api")
+
+test("MCP confirmation defaults to deletes but honors explicit settings", () => {
+  assert.equal(mcpConfirmationMode(undefined), "deletes")
+  for (const mode of ["always", "writes", "deletes"]) assert.equal(mcpConfirmationMode(mode), mode)
+  assert.equal(mcpConfirmationMode("invalid"), "always")
+  assert.equal(mcpConfirmationMode(null), "always")
+})
 
 test("app installation is a card capability, not a change to legacy or channel connections", () => {
   const install = { private_connect: true, kind: "toolkit", link_mode: "click" }

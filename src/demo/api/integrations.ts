@@ -45,10 +45,17 @@ export const integrationsApi: Handler = (method, [area, id, sub], _query, body) 
     const source = integrations.find((i) => i.id === p.id)!
     Object.assign(p, { connected: true, status: "connected", running: p.kind === "channel", session: null, info: infoOf({ ...source, appId: (body.app_id as string) || source.appId }) })
     p.permissions = p.permissions && capsOf({ ...source, status: "connected" })
+    const sibling = p.id === "feishu" ? find("lark") : p.id === "lark" ? find("feishu") : undefined
+    if (sibling?.status === "disconnected") sibling.status = ""
     block()
     return { provider: p.id, state: "done", url: null, detail: null }
   }
-  if (id === "disconnect") { Object.assign(p, { connected: false, status: "", running: false, session: null, info: {} }); block(); return {} }
+  if (id === "disconnect") {
+    const status = p.connected || p.status === "disconnected" ? "disconnected" : ""
+    Object.assign(p, { connected: false, status, running: false, session: null, info: {} })
+    block()
+    return {}
+  }
   if (id === "permissions" && sub === "probe") return {}
   if (id === "tools") {
     if (method === "PUT") {

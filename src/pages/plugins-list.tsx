@@ -29,7 +29,6 @@ type View = (typeof VIEWS)[number]
 const VIEW_LABEL: Record<View, string> = { team: tr("团队"), mine: tr("我的|插件"), available: tr("可接入") }
 const TABS = VIEWS.map((id) => ({ id, label: VIEW_LABEL[id] }))
 
-const urlsOf = (entries: PluginEntry[], base: PluginEntry["base"]) => entries.filter((e) => e.base === base).map((e) => e.url)
 const isSkill = (e: PluginEntry) => e.base === "skills"
 const viewOf = (e: PluginEntry): View => e.group === "available" ? "available" : e.group === "yours" ? "mine" : "team"
 
@@ -59,9 +58,10 @@ export function PluginsListPage({ creating }: { creating: boolean }) {
     ...(tools.searching ? VIEWS.filter((v) => v !== view).map((v) => ({ id: v, title: VIEW_LABEL[v], rows: rows.filter((e) => viewOf(e) === v), typed: true })) : []),
   ].filter((s) => s.rows.length > 0).map((s) => ({ ...s, rows: [...s.rows.filter((e) => e.attention), ...s.rows.filter((e) => !e.attention)] }))
   const listed = sections.flatMap((s) => s.rows)
-  useListed("integrations", urlsOf(listed, "integrations"))
-  useListed("mcps", urlsOf(listed, "mcps"))
-  useListed("skills", urlsOf(listed, "skills"))
+  const connections = listed.filter((e) => !isSkill(e)).map((e) => e.url)
+  useListed("integrations", connections)
+  useListed("mcps", connections)
+  useListed("skills", listed.filter(isSkill).map((e) => e.url))
 
   const section = ({ id, title, rows, typed }: (typeof sections)[number]) => {
     const short = Math.max(SHOWN, rows.filter((e) => e.attention).length)
@@ -80,9 +80,7 @@ export function PluginsListPage({ creating }: { creating: boolean }) {
   const ready = sources.every((s) => s.ready || s.error)
   const canAddSkill = can("skills:write")
 
-  if (failed.length && !all.length && ready) return (
-    <LoadError title={tr("插件加载失败")} error={failed[0].error} retry={retry} />
-  )
+  const failedAll = failed.length > 0 && !all.length && ready
   return (
     <>
       <DetailTabs value={view} onValueChange={setView} tabs={TABS} label={EXPLORE_LABEL} variant="plain" />
@@ -103,13 +101,14 @@ export function PluginsListPage({ creating }: { creating: boolean }) {
           </ListIcons>
           <CustomizeAdd canAddMcp={can("resources:write")} canAddSkill={canAddSkill} onAddMcp={() => setCustomMcp(true)} />
         </ListToolbar>
-        {ready && (failed.length > 0 || mcps.catalogFailed) && (
+        {!failedAll && ready && (failed.length > 0 || mcps.catalogFailed) && (
           <p className="text-xs text-muted-foreground">
             {failed.length ? tr("部分插件暂时无法加载。") : tr("部分 MCP 目录暂时无法加载。")}{" "}
             <button type="button" className={cn(MUTED_LINK, "font-medium")} onClick={failed.length ? retry : mcps.retryCatalog}>{tr("重试")}</button>
           </p>
         )}
-        {!ready || (mcps.searching && !rows.length) ? <SectionedListSkeleton rows={view === "available" ? 0 : 6} cards={view === "available" ? 6 : 0} />
+        {failedAll ? <LoadError title={tr("插件加载失败")} error={failed[0].error} retry={retry} />
+          : !ready || (mcps.searching && !rows.length) ? <SectionedListSkeleton rows={view === "available" ? 0 : 6} cards={view === "available" ? 6 : 0} />
           : tools.searching && !rows.length ? <NoMatch>{tr("没有与「{0}」匹配的插件", [tools.q.trim()])}</NoMatch>
           : !tools.searching && !here.length ? (
             view === "mine" ? (
@@ -131,7 +130,7 @@ export function PluginsListPage({ creating }: { creating: boolean }) {
         {mcps.dialogs}
         {skills.dialogs}
         {creating && canAddSkill && <NewSkillDialog />}
-        <LiveCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} onBrowseAvailable={() => setView("available")} />
+        <LiveCustomMcpDialog open={customMcp} onOpenChange={setCustomMcp} onBrowseAvailable={() => { tools.setQ(""); setView("available") }} />
       </div>
     </>
   )

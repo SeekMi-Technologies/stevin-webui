@@ -81,15 +81,17 @@ export function LiveLibraryPage({ sub }: { sub?: string }) {
 
 // Activity keeps its own address (/activity, /activity/<task>) and shows as the Library's tab.
 export function LibraryActivityPage({ sub }: { sub?: string }) {
+  const { visible } = useSession()
+  if (!visible("library")) return <ActivityPage sub={sub} />
   return <LibraryTabs forced="activity" sub={sub} />
 }
 
 function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
   const { visible } = useSession()
-  const [tab] = useUrlState("tab", "")
+  const [tab, setTab] = useUrlState("tab", "")
   const [q, setQ] = useUrlState("q", "")
   const [slot, setSlot] = React.useState<HTMLDivElement | null>(null)
-  const legacyFilters = ["sort", "kind", "owner", "page"].some((key) => new URLSearchParams(location.search).has(key))
+  const legacyFilters = ["q", "sort", "kind", "owner", "page"].some((key) => new URLSearchParams(location.search).has(key))
   const tabs = [
     { id: "recents", label: tr("最近|资料库") },
     { id: "artifacts", label: tr("资料|资料库") },
@@ -106,7 +108,10 @@ function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
     else navigate("library", { replace: true, search: "?tab=" + id + (query && "&" + query) })
   }
   return <>
-    <TopBar slot="actions"><LibrarySearch value={q} onChange={setQ} /></TopBar>
+    <TopBar slot="actions"><LibrarySearch value={q} onChange={(value) => {
+      if (!tab && !forced && (active === "artifacts" || value)) setTab(active)
+      setQ(value)
+    }} /></TopBar>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <DetailTabs value={active} tabs={tabs} label={tr("资料库")} variant="plain" className="mb-0" onValueChange={select} />
       <div ref={setSlot} className="ml-auto flex items-center gap-1 empty:hidden" />
