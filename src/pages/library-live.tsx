@@ -109,7 +109,7 @@ function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
   }
   return <>
     <TopBar slot="actions"><LibrarySearch value={q} onChange={(value) => {
-      if (!tab && active === "recents" && value) setTab("recents")
+      if (!tab && !forced && (active === "artifacts" || value)) setTab(active)
       setQ(value)
     }} /></TopBar>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

@@ -64,6 +64,9 @@ test("the chart library loads for an automation's page, not for the list", async
 test("legacy Library searches open Artifacts, but new Recents searches stay in Recents", async ({ page }) => {
   await open(page, "library?q=retention", "en")
   await expect(page.getByRole("tab", { name: "Artifacts" })).toHaveAttribute("aria-selected", "true")
+  await page.getByRole("button", { name: "Close search" }).click()
+  await expect(page).toHaveURL(/\/library\?tab=artifacts$/)
+  await expect(page.getByRole("tab", { name: "Artifacts" })).toHaveAttribute("aria-selected", "true")
   await page.goto("/library")
   await page.getByRole("textbox", { name: "Search", exact: true }).fill("retention")
   await expect(page).toHaveURL(/[?&]tab=recents&.*q=retention/)
