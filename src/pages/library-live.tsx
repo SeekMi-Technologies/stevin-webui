@@ -12,27 +12,42 @@ import { toast } from "@/lib/toast"
 import { useDraftGuard } from "@/components/draft-guard"
 import { copyLibraryLink, DeleteLibraryDialog, editableName, nameError, RenameLibraryDialog, useRenameLibraryItem } from "@/components/library-actions"
 import { DetailGrid, DetailHead, DetailTabs, EditActions, Facts, FactTag, HeadMore, openDetail, Panel, PanelRow, Prop, Section, useListed } from "@/components/detail"
-import { ActiveFilters, filterChips, ListFilterSort, ListIcons, ListSearch, ListToolbar, useListQuery } from "@/components/list-toolbar"
+import { useListQuery } from "@/components/list-toolbar"
 import { ItemList, ItemRow, RowMenu, TablePager, usePageWithin, useServerPaged } from "@/components/page-table"
-import { LogoTile } from "@/components/logo-tile"
 import { NoMatch, PageEmpty } from "@/components/list-states"
 import { SessionFindBar } from "@/components/session-elements"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { FilterMenu, LibraryNew, LibrarySearch, LibraryTools, LibraryToolsSlot } from "@/components/library-tools"
+import { TopBar } from "@/components/top-bar"
+import { ActivityPage } from "@/pages/activity"
+import { tasks as demoTasks } from "@/demo"
+import type { TaskPage } from "@/lib/tasks"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { isLiveAuth } from "@/lib/auth-api"
 import { sameName, type Artifact, type Listed } from "@/lib/library"
-import { LIBRARY_PAGE_SIZE, libraryPageQuery } from "@/lib/page-queries"
+import { LIBRARY_PAGE_SIZE, libraryListQuery, libraryPageQuery, liveCallsQuery } from "@/lib/page-queries"
 import { navigate } from "@/lib/router"
-import { warm } from "@/session"
-import { whenExact } from "@/lib/time"
+import { CallHistoryList } from "@/components/live-history"
+import { SessionsList } from "@/pages/sessions"
+import { useSession, warm } from "@/session"
+import { demoListSessions, fetchSessions, getSessionTitle, useSessionTitle } from "@/lib/sessions"
+import { dayTime, stamp, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { ListSkeleton, LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 
+// A demo task says only "today 14:32": dated here so it sorts among the rest.
+const demoStamp = (day: string, time: string) => {
+  const back = day === tr("今天") ? 0 : day === tr("昨天") ? 1 : null
+  const [h, m] = time.split(":").map(Number)
+  if (back === null || Number.isNaN(h)) return null
+  const d = new Date(); d.setDate(d.getDate() - back); d.setHours(h, m || 0, 0, 0)
+  return d.toISOString()
+}
 const isFile = (a: { kind: string }) => a.kind === "file"
 const clock = (s: number) => { const t = Math.round(s); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}` }
 const minutes = (s: number) => s >= 60 ? tr("{0} 分钟", [Math.round(s / 60)]) : tr("{0} 秒", [Math.round(s)])
@@ -61,7 +76,141 @@ async function download(id: string) {
 
 export function LiveLibraryPage({ sub }: { sub?: string }) {
   if (sub) return <LiveArtifact key={sub} id={sub} />
-  return <LiveLibraryList />
+  return <LibraryTabs />
+}
+
+// Activity keeps its own address (/activity, /activity/<task>) and shows as the Library's tab.
+export function LibraryActivityPage({ sub }: { sub?: string }) {
+  return <LibraryTabs forced="activity" sub={sub} />
+}
+
+function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
+  const { visible } = useSession()
+  const [tab] = useUrlState("tab", "")
+  const [q, setQ] = useUrlState("q", "")
+  const [slot, setSlot] = React.useState<HTMLDivElement | null>(null)
+  const legacyFilters = ["sort", "kind", "owner", "page"].some((key) => new URLSearchParams(location.search).has(key))
+  const tabs = [
+    { id: "recents", label: tr("最近|资料库") },
+    { id: "artifacts", label: tr("资料|资料库") },
+    ...(visible("activity") ? [{ id: "activity", label: tr("活动") }] : []),
+    ...(visible("sessions") ? [{ id: "chat", label: tr("聊天") }] : []),
+    ...(visible("live") ? [{ id: "voice", label: tr("语音") }] : []),
+  ]
+  const active = forced ?? tabs.find((t) => t.id === tab)?.id ?? (legacyFilters ? "artifacts" : "recents")
+  // The search carries over; filters and page numbers belong to one tab only.
+  const select = (id: string) => {
+    if (id === active) return
+    const query = q ? "q=" + encodeURIComponent(q) : ""
+    if (id === "activity") navigate("activity", { replace: true, search: query && "?" + query })
+    else navigate("library", { replace: true, search: "?tab=" + id + (query && "&" + query) })
+  }
+  return <>
+    <TopBar slot="actions"><LibrarySearch value={q} onChange={setQ} /></TopBar>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <DetailTabs value={active} tabs={tabs} label={tr("资料库")} variant="plain" className="mb-0" onValueChange={select} />
+      <div ref={setSlot} className="ml-auto flex items-center gap-1 empty:hidden" />
+    </div>
+    <LibraryToolsSlot.Provider value={slot}>
+      {active === "recents" ? <LibraryRecents /> : active === "activity" ? <ActivityPage library sub={sub} />
+        : active === "chat" ? <SessionsList library /> : active === "voice" ? <LibraryCalls /> : <LiveLibraryList />}
+    </LibraryToolsSlot.Provider>
+  </>
+}
+
+
+function RecentChatTitle({ id, title }: { id: string; title: string }) {
+  return <>{useSessionTitle(id, title)}</>
+}
+
+function LibraryRecents() {
+  const { visible, live, me } = useSession()
+  const artifacts = useQuery(libraryListQuery)
+  const chats = useQuery({
+    queryKey: ["library", "recent-chats", me.user.id],
+    queryFn: () => live ? fetchSessions(null, LIBRARY_PAGE_SIZE) : demoListSessions(null, LIBRARY_PAGE_SIZE),
+    enabled: visible("sessions"),
+  })
+  const calls = useQuery({ ...liveCallsQuery, enabled: visible("live") })
+  const tasks = useQuery({
+    queryKey: ["library", "recent-tasks"],
+    queryFn: async () => live
+      ? (await api<TaskPage>("/api/tasks/page?filter=all&sort=newest&counts=false&limit=" + LIBRARY_PAGE_SIZE)).tasks
+      : demoTasks.map((t) => ({ id: String(t.id), title: t.title, created: demoStamp(t.day, t.time) })),
+    enabled: visible("activity"),
+  })
+  const [q] = useUrlState("q", "")
+  const queryClient = useQueryClient()
+  // Search the title the row shows: a background task's chat takes the task's full name.
+  const chatTitle = (id: string, title: string) => {
+    const taskId = /^\[Background task execution\]/i.test(title.trim()) ? id.match(/:task:([\w-]+)$/)?.[1] : undefined
+    const full = taskId && (tasks.data?.find((t) => t.id === taskId)?.title
+      || queryClient.getQueryData<{ title?: string }>(["tasks", "detail", taskId])?.title)
+    return getSessionTitle(id, full?.trim() || title)
+  }
+  const sources = [artifacts, ...(visible("activity") ? [tasks] : []), ...(visible("sessions") ? [chats] : []), ...(visible("live") ? [calls] : [])]
+  const failed = sources.filter((source) => source.isError)
+  const entries: { route: string; title: string; search?: string; date: string | null; type: string; session?: string }[] = [
+    ...(artifacts.data?.artifacts ?? []).map((a) => ({
+      route: "library/" + a.id, title: nameOf(a), date: a.created, type: typeOf(a),
+    })),
+    ...(visible("activity") ? tasks.data ?? [] : []).map((t) => ({
+      route: "activity/" + encodeURIComponent(t.id), title: t.title || tr("任务"), date: t.created, type: tr("任务|对话"),
+    })),
+    ...(visible("sessions") ? chats.data?.sessions ?? [] : []).map((s) => ({
+      route: "sessions/" + encodeURIComponent(s.session_id), title: s.title || tr("无标题对话"),
+      search: chatTitle(s.session_id, s.title || tr("无标题对话")),
+      date: s.last_at, type: tr("聊天"), session: s.session_id,
+    })),
+    ...(visible("live") ? calls.data?.calls ?? [] : []).map((c) => ({
+      route: "live/" + encodeURIComponent(c.call_sid), title: c.first_words || tr("语音通话"),
+      date: c.started_at, type: tr("语音"),
+    })),
+  ]
+  const recent = entries.map((e) => ({ ...e, timestamp: stamp(e.date)?.getTime() ?? 0 }))
+    .sort((a, b) => b.timestamp - a.timestamp).slice(0, LIBRARY_PAGE_SIZE)
+  const rows = recent.filter((e) => (e.search ?? e.title).toLowerCase().includes(q.trim().toLowerCase()))
+  useListed("library", rows.filter((e) => e.route.startsWith("library/")).map((e) => "/" + e.route))
+  useListed("sessions", rows.filter((e) => e.route.startsWith("sessions/")).map((e) => "/" + e.route))
+  if (sources.some((source) => source.isPending)) return <ListSkeleton media="none" meta={null} menu={false} />
+  const groups = new Map<string, typeof rows>()
+  for (const row of rows) {
+    const day = dayTime(row.date)?.day ?? "—"
+    if (!groups.has(day)) groups.set(day, [])
+    groups.get(day)!.push(row)
+  }
+  return <div className="flex flex-col gap-5">
+    <LibraryTools><LibraryNew /></LibraryTools>
+    {failed.length > 0 && <p className="text-sm text-muted-foreground">
+      {tr("部分记录加载失败。")} <Button variant="link" size="sm" onClick={() => failed.forEach((source) => void source.refetch())}>{tr("重试")}</Button>
+    </p>}
+    {!recent.length && !failed.length && <PageEmpty description={tr("还没有最近记录。")} />}
+    {!rows.length && q.trim() && <NoMatch>{tr("没有匹配的最近记录。")}</NoMatch>}
+    {[...groups].map(([day, items]) => (
+      <section key={day}>
+        <h2 className="mb-1 mt-2 text-sm font-medium text-muted-foreground">{day}</h2>
+        <ItemList>
+          {items.map((item) => (
+            <ItemRow key={item.route}
+              title={item.session ? <RecentChatTitle id={item.session} title={item.title} /> : item.title}
+              meta={[item.type, dayTime(item.date)?.time].filter(Boolean).join(" · ")}
+              onOpen={() => navigate(item.route, { state: { fromLibrary: true } })} />
+          ))}
+        </ItemList>
+      </section>
+    ))}
+  </div>
+}
+
+function LibraryCalls() {
+  const calls = useQuery(liveCallsQuery)
+  const [q] = useUrlState("q", "")
+  return <>
+    <LibraryTools><LibraryNew /></LibraryTools>
+    <CallHistoryList embedded calls={calls.data?.calls ?? []} query={q}
+      loading={calls.isLoading} error={calls.isError} onRetry={() => void calls.refetch()}
+      onOpen={(call) => navigate(`live/${encodeURIComponent(call.call_sid)}`, { state: { fromLibrary: true } })} />
+  </>
 }
 
 // Core's orders for the library; the address keeps the names the list has always used.
@@ -71,6 +220,7 @@ const LIBRARY_SORTS = [
 ]
 const KINDS = ["transcript", "file"]
 function LiveLibraryList() {
+  const { me } = useSession()
   const [kindParam, setKindParam] = useUrlState("kind", "")
   const [ownerParam, setOwnerParam] = useUrlState("owner", "")
   // The item outlives `open`, so a closing dialog keeps its words.
@@ -116,7 +266,6 @@ function LiveLibraryList() {
     ...selectedOwners.filter((id) => !owners.some((o) => o.id === id))
       .map((id) => ({ value: id, label: ownerNames.names[id] ?? id, count: 0 })),
   ]
-  const clearLibraryFilters = () => { setKindParam(""); setOwnerParam("") }
   const chosen = tools.searching || selectedOwners.length > 0 || types.length > 0
   // Nothing chosen and nothing found: the library itself is empty.
   const empty = !!list.data && !list.isPlaceholderData && !chosen && list.data.total === 0
@@ -126,30 +275,19 @@ function LiveLibraryList() {
   )
   return (
     <div className="flex flex-col gap-4">
-      {!empty && (() => {
-        const libMenus = [
-          ...(owners.length > 1 || selectedOwners.length > 0 ? [{ label: tr("归属人"), values: selectedOwners, options: ownerOptions, onValuesChange: setOwners, isDefault: selectedOwners.length === 0,
-            // Core lists the first 200 owners by name (a chosen one always among them).
-            ...(facets?.owners_more ? { note: tr("只列出前 {0} 位，搜索可缩小范围", [owners.length]) } : {}) }] : []),
-          { label: tr("类型|资料"), values: types, options: kindOptions, onValuesChange: setTypes, isDefault: types.length === 0 },
-        ]
-        return (
-          <>
-            <ListToolbar loading={!list.data}>
-              <ListIcons>
-                <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索资料")} />
-                <ListFilterSort
-                  sort={{ label: tr("排序|成员列表"), value: tools.sort, options: LIBRARY_SORTS, onValueChange: tools.setSort }}
-                  menus={libMenus}
-                  onClear={clearLibraryFilters}
-                />
-              </ListIcons>
-            </ListToolbar>
-            <ActiveFilters items={filterChips(libMenus)} onClearAll={clearLibraryFilters} />
-          </>
-        )
-      })()}
-      {!list.data ? <ListSkeleton meta={null} /> : empty ? (
+      {!empty && <LibraryTools>
+        {(owners.length > 1 || selectedOwners.length > 0) && <FilterMenu label={tr("归属人")} value={selectedOwners.length === 1 ? selectedOwners[0] : ""}
+          onValueChange={(id) => setOwners(id ? [id] : [])}
+          options={[
+            { value: "", label: tr("所有人的资料"), short: tr("所有人") },
+            ...(ownerOptions.some((o) => o.value === me.user.id) ? [{ value: me.user.id, label: tr("我的资料") }] : []),
+            ...ownerOptions.filter((o) => o.value !== me.user.id).map((o) => ({ value: o.value, label: o.label })),
+          ]} />}
+        <FilterMenu label={tr("类型|资料")} value={types.length === 1 ? types[0] : ""} onValueChange={(v) => setTypes(v ? [v] : [])}
+          options={[{ value: "", label: tr("全部"), short: tr("类型|资料") }, ...kindOptions.map((o) => ({ value: o.value, label: o.label }))]} />
+        <LibraryNew />
+      </LibraryTools>}
+      {!list.data ? <ListSkeleton media="none" meta={null} /> : empty ? (
         <PageEmpty title={tr("还没有资料")} description={tr("让 Stevin 生成文档、报告或会议纪要。保存后，文件会显示在这里。")} />
       ) : rows.length === 0 && !tools.searching && selectedOwners.length === 0 && types.length === 1 ? (
         <PageEmpty title={types[0] === "file" ? tr("还没有文件") : tr("还没有逐字稿")}
@@ -158,7 +296,6 @@ function LiveLibraryList() {
         <ItemList filler={paged.filler}>
           {rows.map((a) => (
             <ItemRow key={a.id} onOpen={() => openDetail("library", a.id)} onIntent={() => warm(artifactQuery(a.id))}
-              media={<LogoTile>{isFile(a) ? <FileText /> : <FileAudio />}</LogoTile>}
               title={nameOf(a)}
               // The one line under the name ends with when it was made; size and length are in the item itself.
               meta={<span className="tabular-nums">{[typeOf(a), a.person_name].filter(Boolean).join(" · ")}{" · "}<When value={a.created} label={tr("创建时间")} className="" /></span>}

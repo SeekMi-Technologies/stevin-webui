@@ -15,7 +15,10 @@ function write(name: string, value: string | null) {
   if (url === location.pathname + location.search + location.hash) return
   // Safari refuses more than 100 of these in 30 s (fast typing in search); the state still holds.
   try { history.replaceState(history.state, "", url) } catch { /* rate limited */ }
+  window.dispatchEvent(new Event(URL_STATE))
 }
+// Two parts of a page may read the same value (the Library's search and the tab under it).
+const URL_STATE = "hl:url-state"
 
 // `allowed` guards a hand-edited or stale link: a value outside it reads as the default.
 export function useUrlState(name: string, fallback: string): [string, (next: string) => void]
@@ -31,7 +34,8 @@ export function useUrlState<T extends string>(name: string, fallback: T, allowed
   React.useEffect(() => {
     const on = () => setValue(get())
     window.addEventListener("popstate", on)
-    return () => window.removeEventListener("popstate", on)
+    window.addEventListener(URL_STATE, on)
+    return () => { window.removeEventListener("popstate", on); window.removeEventListener(URL_STATE, on) }
   }, [get])
   const set = React.useCallback((next: T) => { setValue(next); write(name, next === fallback ? null : next) }, [name, fallback])
   return [value, set]
