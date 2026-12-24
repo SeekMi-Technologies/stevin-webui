@@ -77,6 +77,48 @@ test("a failed first search chunk does not replace the open page", async ({ page
   await expect(page.getByRole("combobox")).toBeVisible()
 })
 
+test("Live-only users can open older call transcripts", async ({ page }) => {
+  const calls = Array.from({ length: 5 }, (_, i) => ({
+    call_sid: `call-${i + 1}`, first_words: `Call number ${i + 1}`,
+    started_at: "2026-12-01T00:00:00Z", duration_s: 60, turns: 1, end_reason: "ended",
+  }))
+  await page.route(/\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === "/api/me") return route.fulfill({ json: { ...ME, nav: [{ group: "all", items: [{ id: "live", href: "/live" }] }] } })
+    if (path === "/api/live/config") return route.fulfill({ json: { live_ready: true } })
+    if (path === "/api/live/calls") return route.fulfill({ json: { calls } })
+    if (path === "/api/live/calls/call-5") return route.fulfill({ json: {
+      ...calls[4], items: [{ at: calls[4].started_at, who: "you", text: "Older transcript text" }],
+    } })
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
+  await page.goto(`${LIVE_URL}/live`)
+  await expect(page.getByText("Call number 5", { exact: true })).toHaveCount(0)
+  await page.getByRole("button", { name: "View all", exact: true }).click()
+  await expect(page).toHaveURL(/\/live\?tab=history$/)
+  await page.getByText("Call number 5", { exact: true }).click()
+  await expect(page.getByText("Older transcript text", { exact: true })).toBeVisible()
+})
+
+test("Recent Activity opens the task list without Library access", async ({ page }) => {
+  await page.route(/\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === "/api/me") return route.fulfill({ json: { ...ME, nav: [{ group: "all", items: [{ id: "activity", href: "/activity" }] }] } })
+    if (path === "/api/tasks/page") return route.fulfill({ json: {
+      tasks: [{ id: "1", title: "Task still visible", status: "done", origin: "ui", model: "test", created: "2026-12-01T00:00:00Z" }],
+      anchor: "start", next_cursor: null, total: 1, has_newer: false, counts: { all: 1 },
+    } })
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
+  await page.goto(`${LIVE_URL}/new`)
+  await page.getByRole("link", { name: "View all", exact: true }).click()
+  await expect(page).toHaveURL(/\/activity$/)
+  await expect(page.getByText("Task still visible", { exact: true })).toBeVisible()
+  await expect(page.getByRole("tab", { name: "Artifacts" })).toHaveCount(0)
+})
+
 test("Activity fills the current short page before allowing Next", async ({ page }) => {
   const tasks = Array.from({ length: 262 }, (_, i) => ({
     id: String(i + 1),

@@ -61,6 +61,28 @@ test("the chart library loads for an automation's page, not for the list", async
   expect(charts()).not.toEqual([])
 })
 
+test("legacy Library searches open Artifacts, but new Recents searches stay in Recents", async ({ page }) => {
+  await open(page, "library?q=retention", "en")
+  await expect(page.getByRole("tab", { name: "Artifacts" })).toHaveAttribute("aria-selected", "true")
+  await page.goto("/library")
+  await page.getByRole("textbox", { name: "Search", exact: true }).fill("retention")
+  await expect(page).toHaveURL(/[?&]tab=recents&.*q=retention/)
+  await page.reload()
+  await expect(page.getByRole("tab", { name: "Recents" })).toHaveAttribute("aria-selected", "true")
+})
+
+test("a demo task decision from Recents survives closing and reopening the task", async ({ page }) => {
+  await open(page, "library", "en")
+  const task = page.getByRole("button", { name: "Delete expired Q2 test events", exact: true })
+  await task.click()
+  await page.getByRole("button", { name: "Decline", exact: true }).click()
+  await expect(page).toHaveURL(/\/library$/)
+  await task.click()
+  await expect(page).toHaveURL(/\/activity\/1283$/)
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Decline", exact: true })).toHaveCount(0)
+})
+
 test("a demo file downloads from the list", async ({ page }) => {
   const problems = await open(page, "library", "en")
   await page.getByRole("tab", { name: "Artifacts" }).click()

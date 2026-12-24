@@ -534,7 +534,10 @@ export function ActivityPage({ sub, library: inLibrary = false }: { sub?: string
   })
   const decide = (task: Task, ok: boolean, remember = false) => {
     if (live) { decision.mutate({ task, ok, remember }); return }
-    setItems((all) => all.map((t) => (t.id === task.id ? { ...t, status: ok ? "running" : "failed", approval: undefined } : t)))
+    const updated: Task = { ...task, status: ok ? "running" : "failed", approval: undefined }
+    const index = seed.findIndex((t) => t.id === task.id)
+    if (index >= 0) seed[index] = updated
+    setItems((all) => all.map((t) => (t.id === task.id ? updated : t)))
     closeTask()
     toast.success(ok ? tr("已批准") : tr("已拒绝此操作"), { description: task.title })
   }
