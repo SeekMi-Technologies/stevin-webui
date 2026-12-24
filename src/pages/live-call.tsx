@@ -6,6 +6,7 @@ import { PageEmpty } from "@/components/list-states"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { AudioLines, FileText, Mic, Phone, SlidersHorizontal, TriangleAlert, X } from "lucide-react"
+import { LiveVoicesDialog } from "@/components/live-voices"
 import { Markdown } from "@/components/markdown"
 import { MenuSelect } from "@/components/menu-select"
 import { SETTING_CONTROL, SETTING_ICON_BUTTON, SETTING_MENU, SETTING_ROWS, SettingRow } from "@/components/settings"
@@ -44,7 +45,7 @@ import { brand, cn } from "@/lib/utils"
 import { CallDetailView, CallHistoryList, type CallRow, type LiveTab, mmss, RecentCallsPreview } from "@/components/live-history"
 import { ApprovalCard, WorkItem } from "@/components/live-jobs"
 
-export type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; phone_line?: string; phone_display?: string; phone_bound?: string | null }
+export type LiveConfig = { assistant_name: string; live_ready: boolean; caller_display_name: string; voices_limit?: number; phone_line?: string; phone_display?: string; phone_bound?: string | null }
 
 const HIFI_KEY = "stevin-live-hifi"
 const ERROR_TEXT: Record<CallError, string> = {
@@ -65,6 +66,7 @@ function LiveConfigDialog({
   inCall,
   phoneDisplay,
   phoneLine,
+  onOpenVoices,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -73,6 +75,7 @@ function LiveConfigDialog({
   inCall: boolean
   phoneDisplay?: string
   phoneLine?: string
+  onOpenVoices?: () => void
 }) {
   const { can } = useSession()
   const [devices, setDevices] = React.useState<MediaDeviceInfo[]>([])
@@ -138,6 +141,14 @@ function LiveConfigDialog({
                     onCheckedChange={onHifiChange}
                   />
                 </SettingRow>
+                {onOpenVoices && (
+                  <SettingRow inline label={tr("我的音色")}>
+                    <Button variant="secondary" size="sm" className="h-8 gap-1.5" onClick={onOpenVoices}>
+                      <AudioLines className="size-4" />
+                      {tr("打开")}
+                    </Button>
+                  </SettingRow>
+                )}
                 <SettingRow inline label={tr("电话接入")}>
                   {phoneDisplay ? (
                     <a href={`tel:${phoneLine || phoneDisplay}`} className="inline-flex items-center gap-1.5 text-sm tabular-nums text-foreground hover:underline">
@@ -177,6 +188,7 @@ export function LiveCallPage({ sub }: { sub?: string }) {
   const call = useLiveCall({ hifi })
   const [view, setView] = React.useState<LiveTab>("voice")
   const [configOpen, setConfigOpen] = React.useState(false)
+  const [voicesOpen, setVoicesOpen] = React.useState(false)
   const [secs, setSecs] = React.useState(0)
   const [ended, setEnded] = React.useState<number | null>(null)
   const name = brand(config.data?.assistant_name || "Stevin")
@@ -474,7 +486,10 @@ export function LiveCallPage({ sub }: { sub?: string }) {
         inCall={inCall}
         phoneDisplay={config.data?.phone_display}
         phoneLine={config.data?.phone_line}
+        // Only where core has personal voices (an older core sends no limit).
+        onOpenVoices={config.data?.voices_limit ? () => { setConfigOpen(false); setVoicesOpen(true) } : undefined}
       />
+      <LiveVoicesDialog open={voicesOpen} onOpenChange={setVoicesOpen} inCall={live} />
     </div>
   )
 }

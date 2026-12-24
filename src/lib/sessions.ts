@@ -121,10 +121,14 @@ export type SessionSearchResponse = {
   hits: SessionSearchHit[]
 }
 
-export type SessionChannel = "slack" | "feishu" | "whatsapp" | "web" | "phone" | "other"
+export type SessionChannel = "slack" | "feishu" | "whatsapp" | "web" | "voice" | "phone" | "other"
+
+// A browser Live call owns one session: dm:{tenant}:web:{person}:WEB{32 hex}.
+const LIVE_CALL_SID = /^web[0-9a-f]{32}$/
 
 export function parseSessionChannel(sessionId: string): SessionChannel {
   const parts = sessionId.toLowerCase().split(":")
+  if (LIVE_CALL_SID.test(parts[parts.length - 1] ?? "")) return "voice"
   for (const part of parts) {
     if (part === "slack") return "slack"
     if (part === "feishu" || part === "lark") return "feishu"
@@ -133,6 +137,11 @@ export function parseSessionChannel(sessionId: string): SessionChannel {
     if (part === "phone" || part === "voice" || part === "twilio") return "phone"
   }
   return "other"
+}
+
+/** Spoken sessions: a browser Live call or a phone call. */
+export function isVoiceChannel(channel: SessionChannel): boolean {
+  return channel === "voice" || channel === "phone"
 }
 
 export function sessionKindLabel(kind: SessionKind): string {
@@ -158,6 +167,8 @@ export function sessionChannelLabel(channel: SessionChannel): string {
       return "WhatsApp"
     case "web":
       return tr("网页")
+    case "voice":
+      return tr("语音")
     case "phone":
       return tr("电话")
     default:

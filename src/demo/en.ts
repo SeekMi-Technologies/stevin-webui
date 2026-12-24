@@ -244,7 +244,6 @@ export const en: Record<string, string> = {
   "可以，就按这个。": "Fine, go with that.",
   "在审批里同意「周五团建预算」": "Approve “Friday outing budget”",
   "好，已经在审批里同意了。": "Done, it’s approved.",
-  "确认删除": "Delete",
   "不允许": "Not allowed",
   "「项目周报素材」新增记录": "New record in “Weekly report notes”",
   "读取相关资源和详细信息。": "Read the relevant resources and details.",
