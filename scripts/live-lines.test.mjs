@@ -34,6 +34,19 @@ test("last words that arrive late under the same id stay with their question", (
   }
 })
 
+test("last words said over the end of a short reply stay with their question", () => {
+  // As recorded on a call: the live view must be right before the final text arrives.
+  assert.deepEqual(play([
+    [10441340, "caller_partial", "heard-8", "请问,地球最大的海洋", 3254400, 3297600],
+    [10441515, "caller_partial", "heard-8", "是", 3297600, 3302400],
+    [10442033, "assistant", "say-9", " 太平", 3307200],
+    [10442256, "assistant", "say-9", "洋", 3312000],
+    [10442414, "assistant", "say-9", "。", 3316800],
+    [10443011, "caller_partial", "heard-8", " 哪个", 3331200, 3336000],
+    [10443160, "caller_partial", "heard-8", "?", 3336000, 3340800],
+  ]), [["you", "请问,地球最大的海洋是 哪个?"], ["stevin", " 太平洋。"]])
+})
+
 test("a new request after the reply is its own line, under the same id or a new one", () => {
   const next = ["you", "有哪座著名的铁塔?"]
   assert.deepEqual(play([...question, ...reply,
