@@ -150,7 +150,7 @@ export function LiveVoicesDialog({ open, onOpenChange, inCall = false }: {
               <span className="truncate text-sm leading-5 font-medium text-foreground" title={title}>{title}</span>
               {on && <Badge variant="secondary" className="h-5 shrink-0 rounded-full px-2 text-[11px] font-medium">{tr("当前使用")}</Badge>}
             </div>
-            <p className={cn("mt-0.5 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]", !isExpanded && "line-clamp-2")}>
+            <p className={cn("mt-0.5 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]", expandable && !isExpanded && "line-clamp-2")}>
               {description}
             </p>
           </div>
