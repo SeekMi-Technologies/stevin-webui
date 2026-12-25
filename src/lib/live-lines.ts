@@ -5,7 +5,7 @@
 export type Line = {
   key: string; who: "you" | "stevin" | "note"; text: string; at: number; seen?: number
   // A caller line: what was said under each of the ids it is made of, in order.
-  said?: { id: string; text: string }[]
+  said?: { id: string; text: string; seen: number }[]
 }
 
 // Caller lines arrive as an open, partial pieces, a final text or a drop; Stevin's as pieces
@@ -16,14 +16,15 @@ export function addTranscript(all: Line[], kind: string, id: string, text: strin
     const line = all.find((l) => l.said?.some((s) => s.id === id)) ?? all.find((l) => l.said?.some((s) => s.id === continues))
     if (!line) {
       return kind === "caller_drop" || !text.trim() ? all
-        : [...all, { key: `you:${id}`, who: "you", text, at: now, seen: now, said: [{ id, text }] }]
+        : [...all, { key: `you:${id}`, who: "you", text, at: now, seen: now, said: [{ id, text, seen: now }] }]
     }
     const before = line.said ?? []
     const mine = before.find((s) => s.id === id)
     const next = kind === "caller_partial" ? (mine?.text ?? "") + text : kind === "caller_drop" ? "" : text
-    const said = mine ? before.map((s) => s === mine ? { id, text: next } : s) : [...before, { id, text: next }]
+    const part = { id, text: next, seen: next ? now : 0 }
+    const said = mine ? before.map((s) => s === mine ? part : s) : [...before, part]
     const whole = said.map((s) => s.text).join("")
-    return all.flatMap((l) => l !== line ? [l] : whole.trim() ? [{ ...l, said, text: whole, seen: now }] : [])
+    return all.flatMap((l) => l !== line ? [l] : whole.trim() ? [{ ...l, said, text: whole, seen: Math.max(...said.map((s) => s.seen)) }] : [])
   }
   const who = kind === "assistant" ? "stevin" : kind.startsWith("caller") ? "you" : "note"
   const key = who === "note" ? `note:${all.length}` : `${who}:${id || all.length}`

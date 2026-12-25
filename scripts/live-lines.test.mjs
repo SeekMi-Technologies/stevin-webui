@@ -57,6 +57,9 @@ test("dropping a turn removes its words and nothing else", () => {
   assert.deepEqual(play([...events, ["caller_partial", "heard-2", "嗯", "heard-1"], ["caller_drop", "heard-2", ""]]),
     [["you", "请问,加拿大的首都是"], ["stevin", "渥太华。"]])
   assert.deepEqual(play([...events, ["caller_drop", "heard-1", ""]]), [["stevin", "渥太华。"]])
+  // ... and what is being said now is the reply again, not the question it answered.
+  const all = lines([...events, ["caller_partial", "heard-2", "嗯", "heard-1"], ["caller_drop", "heard-2", ""]])
+  assert.equal(all.toSorted((a, b) => b.seen - a.seen)[0].who, "stevin")
 })
 
 test("the line being said now is the one that changed last", () => {
