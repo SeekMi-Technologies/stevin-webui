@@ -17,7 +17,7 @@ import {
   releaseCallMedia,
   type CallResources,
 } from "@/lib/live-call-media"
-import { addTranscript, readLines, type Line, type Placed } from "@/lib/live-lines"
+import { addTranscript, type Line } from "@/lib/live-lines"
 import { DEFAULT_MIC, micConstraints, pickMic, savedMic } from "@/lib/mic"
 
 export type CallState = "idle" | "connecting" | "live" | "ending"
@@ -86,9 +86,9 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     setState("idle")
   }, [teardown, release])
 
-  const onTranscript = React.useCallback((kind: string, id: string, text: string, placed: Placed) => {
+  const onTranscript = React.useCallback((kind: string, id: string, text: string, continues?: string) => {
     const now = Date.now()
-    setLines((all) => addTranscript(all, kind, id, text, placed, now))
+    setLines((all) => addTranscript(all, kind, id, text, continues, now))
   }, [])
 
   const onWork = React.useCallback((msg: { op: string; job?: Record<string, unknown>; job_id?: string; step?: Record<string, unknown>; error?: string }) => {
@@ -200,9 +200,8 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
       else if (msg.event === "transcript") {
         if (msg.kind === "hangup") { c.ending = true; setState("ending"); return }
         if (typeof msg.text === "string" && msg.kind !== "tool") {
-          onTranscript(String(msg.kind), String(msg.id ?? ""), msg.text, {
-            at: typeof msg.at === "number" ? msg.at : undefined, end: typeof msg.end === "number" ? msg.end : undefined,
-          })
+          onTranscript(String(msg.kind), String(msg.id ?? ""), msg.text,
+            typeof msg.continues === "string" ? msg.continues : undefined)
         }
       } else if (msg.event === "work") onWork(msg as never)
       else if (msg.event === "stop") c.ending = true
@@ -254,6 +253,5 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     return () => { window.removeEventListener("pagehide", leave); alive.current = false; teardown(r.current) }
   }, [release, teardown])
 
-  const read = React.useMemo(() => readLines(lines), [lines])
-  return { state, error, lines: read, jobs, muted, setMuted, start, stop, decide, startedAt, unstable }
+  return { state, error, lines, jobs, muted, setMuted, start, stop, decide, startedAt, unstable }
 }
