@@ -482,10 +482,10 @@ function PermissionsTable({ model, onSave, headcount }: { model: Model; onSave?:
                 <TableHead key={r} onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} className={cn("h-auto py-2 text-center align-middle max-sm:text-[11px]", (dirtyRoles.includes(r) || hover === r) && "bg-[image:linear-gradient(var(--muted),var(--muted))]")}>
                   {r === "owner" ? (
                     <IconTip label={tr("所有者始终拥有全部权限")}>
-                      <span className="inline-flex cursor-default items-center gap-1"><Lock aria-hidden="true" className="size-3.5 text-muted-foreground max-sm:hidden" />{ROLE_LABEL[r]}</span>
+                      <span className="inline-flex h-4.5 cursor-default items-center gap-1 align-top"><Lock aria-hidden="true" className="size-3 text-muted-foreground max-sm:hidden" />{ROLE_LABEL[r]}</span>
                     </IconTip>
                   ) : (
-                    <span className="inline-flex items-center gap-1">{ROLE_LABEL[r]}</span>
+                    <span className="inline-flex h-4.5 items-center align-top">{ROLE_LABEL[r]}</span>
                   )}
                   {/* Who holds the role (on a phone, how many); a blue dot while the column has unsaved cells. */}
                   <span className="flex items-center justify-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">

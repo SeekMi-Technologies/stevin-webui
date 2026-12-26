@@ -256,11 +256,11 @@ export function LiveCustomMcpDialog({ open, onOpenChange, onBrowseAvailable }: {
               if (ready && !register.isPending) register.mutate(!!managedConflict)
             }}
           >
-            <p className="text-[13px] leading-5 text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {tr("按地址接入一个远程 MCP 服务器。常用的服务可以直接在")}
               <button
                 type="button"
-                className="mx-0.5 cursor-pointer rounded-sm text-[13px] text-foreground underline decoration-muted-foreground/50 underline-offset-3 transition-colors hover:decoration-foreground outline-none focus-visible:outline-1 focus-visible:outline-info-border"
+                className="mx-0.5 cursor-pointer rounded-sm text-sm text-foreground underline decoration-muted-foreground/50 underline-offset-3 transition-colors hover:decoration-foreground outline-none focus-visible:outline-1 focus-visible:outline-info-border"
                 onClick={() => close(onBrowseAvailable)}
               >{tr("可接入")}</button>
               {tr("里安装。")}
@@ -756,7 +756,7 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
               value={mcpConfirmationMode(m.confirmation_mode)}
               options={modes}
               disabled={!editable || saving}
-              className="shrink-0 bg-background text-[13px] dark:bg-background"
+              className="shrink-0 bg-background text-sm dark:bg-background"
               onValueChange={(value) => {
                 const mode = modes.find((mode) => mode.value === value)
                 if (mode) onSave({ confirmation_mode: mode.value })
@@ -767,7 +767,7 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
             <PanelRow className="gap-4 py-3 max-sm:flex-col max-sm:items-start max-sm:gap-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-sm leading-5 font-medium text-foreground">{tr("工具同步")}</p>
-                <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground tabular-nums">
+                <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
                   {m.refreshed_at
                     ? <time dateTime={m.refreshed_at}>{tr("上次刷新：{0}", [new Date(m.refreshed_at).toLocaleString(lang)])}</time>
                     : tr("从服务器获取最新的工具列表和参数定义。")}
@@ -778,7 +778,7 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="shrink-0 bg-background text-[13px] dark:bg-background"
+                  className="shrink-0 bg-background text-sm dark:bg-background"
                   disabled={refreshing || !onRefresh}
                   onClick={onRefresh}
                 >
@@ -815,7 +815,7 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
                   {meta.hint && <HelpTip size="icon-xs" label={meta.label}>{meta.hint}</HelpTip>}
                 </div>
                 {editable && g.access !== "data:delete" && (
-                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} disabled={saving} label={tr("{0}工具", [meta.label])} className="min-w-28 bg-background text-[13px] dark:bg-background"
+                  <MenuSelect size="sm" align="end" value={mode} onValueChange={setMode} disabled={saving} label={tr("{0}工具", [meta.label])} className="min-w-28 bg-background text-sm dark:bg-background"
                     options={[
                       {
                         value: "allow",
@@ -856,7 +856,7 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
                         <button
                           type="button"
                           onClick={toggleOpen}
-                          className="w-56 shrink-0 truncate text-left text-[13.5px] leading-6 font-normal text-foreground max-sm:col-start-1 max-sm:row-start-1 max-sm:w-auto"
+                          className="w-56 shrink-0 truncate text-left text-sm leading-6 font-normal text-foreground max-sm:col-start-1 max-sm:row-start-1 max-sm:w-auto"
                           title={t.name}
                         >
                           {t.label}
@@ -866,7 +866,7 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
                           onClick={toggleOpen}
                           className={cn("flex min-w-0 text-left max-sm:col-start-1 max-sm:row-start-2 max-sm:w-full", isOpen ? "flex-col items-start gap-1" : "items-center gap-2")}
                         >
-                          <span className={cn("min-w-0 text-[13px] leading-6 text-muted-foreground", isOpen ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "truncate")}>
+                          <span className={cn("min-w-0 text-sm leading-6 text-muted-foreground", isOpen ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "truncate")}>
                             {t.description}
                           </span>
                         </button>
@@ -887,7 +887,7 @@ export function McpToolControls({ m, editable, saving, refreshing, showRefresh, 
                         </div>
                       </div>
                       {isOpen && (
-                        <div className="mt-2 pb-1 grid grid-cols-[14rem_minmax(0,1fr)] items-baseline gap-x-5 gap-y-1 text-[13px] leading-5 max-sm:grid-cols-1">
+                        <div className="mt-2 pb-1 grid grid-cols-[14rem_minmax(0,1fr)] items-baseline gap-x-5 gap-y-1 text-sm max-sm:grid-cols-1">
                           <span className="text-muted-foreground">{tr("工具名称")}</span>
                           <code className="font-mono text-xs text-foreground [overflow-wrap:anywhere]">{t.name}</code>
                         </div>

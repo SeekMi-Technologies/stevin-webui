@@ -307,7 +307,7 @@ export function RecentCallsPreview({ calls, loading, onOpen, onViewAll }: { call
         {onViewAll && <button
           type="button"
           onClick={onViewAll}
-          className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
+          className={cn("-mr-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground", TAP_TARGET)}
         >
           {tr("查看全部")}
         </button>}

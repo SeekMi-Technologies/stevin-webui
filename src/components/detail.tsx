@@ -151,11 +151,11 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
               // As a form field (a new record): the same grey box as the fields under it.
               className={editTitle.field ? undefined : cn("-ml-2 max-w-2xl border-transparent bg-transparent px-2 font-semibold shadow-none hover:border-input dark:bg-transparent", media ? "h-8 px-2 text-2xl focus-visible:border-info-border md:text-2xl" : "h-7 px-2 text-xl focus-visible:border-info-border md:text-xl")} />
           ) : (
-            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-[22px] leading-7 font-semibold tracking-[-0.015em] max-sm:line-clamp-2 max-sm:whitespace-normal" : "text-xl font-semibold tracking-[-0.01em]")}>{title}</h1>
+            <h1 className={cn(media ? "min-w-0 flex-1 truncate text-xl font-semibold tracking-[-0.015em] max-sm:line-clamp-2 max-sm:whitespace-normal" : "text-xl font-semibold tracking-[-0.01em]")}>{title}</h1>
           )}
           {badge}
         </div>
-        {meta && <Meta truncateLast={!!media} className={media ? "mt-0.5 text-[13px] leading-5" : undefined}>{meta}</Meta>}
+        {meta && <Meta truncateLast={!!media} className={media ? "mt-0.5 text-sm" : undefined}>{meta}</Meta>}
         {desc && <p className="mt-1 max-w-prose text-sm text-text-secondary">{desc}</p>}
       </div>
       {/* Centred on the tile (its 3rem), not pinned to the head's top, however long the meta or
@@ -170,7 +170,7 @@ export function DetailHead({ media, title, editTitle, badge, toggle, meta, statu
 
 function HeadStatus({ tone, label }: { tone: Tone; label: React.ReactNode }) {
   return (
-    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 text-[13px] font-medium text-text-secondary">
+    <span data-head-status="" className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 text-sm font-medium text-text-secondary">
       {tone === "ok" ? <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" /> : <StatusIcon tone={tone} className="size-3.5" />}
       {label}
     </span>
@@ -311,7 +311,7 @@ export function PanelRow({ className, asChild, ...props }: React.ComponentProps<
   return <Comp className={cn("flex min-h-12 min-w-0 items-center gap-3 border-t py-2 first:border-t-0", className)} {...props} />
 }
 
-export const CONNECTION_ROW = "grid min-h-0 grid-cols-[8.5rem_minmax(0,1fr)] gap-4 border-t-0 py-1.5 text-[13px] leading-5 max-sm:grid-cols-[6.5rem_minmax(0,1fr)]"
+export const CONNECTION_ROW = "grid min-h-0 grid-cols-[8.5rem_minmax(0,1fr)] gap-4 border-t-0 py-1.5 text-sm max-sm:grid-cols-[6.5rem_minmax(0,1fr)]"
 
 export function ConnectionInfo({ name, status, note, actions, hint, hasRows, children }: {
   name: React.ReactNode
@@ -335,10 +335,10 @@ export function ConnectionInfo({ name, status, note, actions, hint, hasRows, chi
                 <span className="truncate text-sm font-medium">{name}</span>
                 {attention && <Badge variant={attention}>{status.label}</Badge>}
               </div>
-              {note && <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{note}</p>}
+              {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              {!attention && <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              {!attention && <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
                 {status.tone === "ok" && <Check className="size-3.5 text-success" />}
                 {status.label}
               </span>}
@@ -407,7 +407,7 @@ export function InfoPanel({ section, tone = "info", title, body, actions, stacke
           {NOTE_ICON[tone]}
           <div className="min-w-0 flex-1">
             <p className="text-sm leading-5 font-medium">{title}</p>
-            {body != null && body !== "" && <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{body}</p>}
+            {body != null && body !== "" && <p className="mt-0.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">{body}</p>}
             {children && <div className="mt-3 flex flex-col gap-3">{children}</div>}
             {actions && !inlineActions && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">{actions}</div>}
           </div>
@@ -422,7 +422,7 @@ export function InfoPanel({ section, tone = "info", title, body, actions, stacke
 // The side of a second-level page: its facts straight on the page, each a small label over its
 // value. Under the main column on a narrow window, in two columns.
 export function Facts({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col gap-5 text-[13px] leading-5 max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2", className)}>{children}</div>
+  return <div className={cn("flex flex-col gap-5 text-sm max-lg:grid max-lg:gap-x-10 max-lg:border-t max-lg:pt-6 sm:max-lg:grid-cols-2", className)}>{children}</div>
 }
 // A word in a fact's value (a category, a permission): a small grey tag.
 export function FactTag({ className, ...props }: React.ComponentProps<typeof Badge>) {
@@ -461,7 +461,7 @@ export function DetailTabs<T extends string>({ value, onValueChange, tabs, label
         className={cn(
           "max-w-full justify-start overflow-x-auto overflow-y-clip p-0 [scrollbar-width:none] group-data-horizontal/tabs:h-10 [&::-webkit-scrollbar]:hidden",
           // Offset the trigger's inline padding and 1px border to align its label with the page.
-          plain ? "-ms-[calc(var(--spacing)+1px)] gap-4" : "gap-5",
+          "-ms-[calc(var(--spacing)+1px)]", plain ? "gap-4" : "gap-5",
         )}
       >
         {tabs.map((t) => (
@@ -470,8 +470,8 @@ export function DetailTabs<T extends string>({ value, onValueChange, tabs, label
             value={t.id}
             aria-controls={undefined}
             className={cn(
-              "h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium",
-              plain && "group-data-horizontal/tabs:after:inset-x-1 data-[state=inactive]:hover:after:opacity-25",
+              "h-full flex-none gap-1.5 px-1 font-normal group-data-horizontal/tabs:after:-bottom-px data-active:font-medium group-data-horizontal/tabs:after:inset-x-1",
+              plain && "data-[state=inactive]:hover:after:opacity-25",
             )}
           >
             {t.label}
