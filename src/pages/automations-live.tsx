@@ -30,7 +30,7 @@ import { api, ApiError, errorText } from "@/lib/api"
 import { automationsListQuery } from "@/lib/page-queries"
 import { automationEventsPollInterval } from "@/lib/polling"
 import { readableGoal, zoneOf, type CoreAutomation, type CoreTrigger } from "@/lib/automations"
-import { triggerText, triggersSummary } from "@/lib/trigger-copy"
+import { githubFields, triggerText, triggersSummary } from "@/lib/trigger-copy"
 import { useSlackUserName } from "@/lib/people"
 import { navigate } from "@/lib/router"
 import { lazyPage } from "@/lib/lazy-page"
@@ -349,8 +349,11 @@ function LiveAutomation({ id }: { id: string }) {
           <Panel role="list">
             {a.triggers.map((t, i) => { const I = KIND_ICON[t.type] ?? Zap; return <PanelRow key={i} role="listitem">
               <I className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{triggerText(t)}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{KIND_LABEL[t.type] ?? t.type}</span>
+              {/* One line each, so every row is as high; where it happens is whole on the second. */}
+              <span className="min-w-0 flex-1">
+                <span title={triggerText(t)} className="block truncate">{triggerText(t)}</span>
+                <span className="block truncate text-xs text-muted-foreground">{[KIND_LABEL[t.type] ?? t.type, t.type === "github" && githubFields(t).repo].filter(Boolean).join(" · ")}</span>
+              </span>
             </PanelRow> })}
           </Panel>
         </Section>

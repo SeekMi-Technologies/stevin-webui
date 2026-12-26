@@ -153,7 +153,7 @@ function githubText(repo: string, event: string, action: string): string {
     : tr("{0} 发生 {1} 事件时", [repo, event])
 }
 
-function githubFields(t: CoreTrigger): { repo: string; event: string; action: string } {
+export function githubFields(t: CoreTrigger): { repo: string; event: string; action: string } {
   const data = t as unknown as Record<string, unknown>
   return {
     repo: repoName(data.repo),
