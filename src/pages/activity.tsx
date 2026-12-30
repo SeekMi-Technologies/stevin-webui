@@ -3,11 +3,11 @@
 import { LiveAutomationRuns } from "@/components/automation-runs"
 import { PendingApprovals } from "@/components/pending-approvals"
 
-export function ActivityPage() {
+export function ActivityPage({ library = false }: { library?: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <PendingApprovals />
-      <LiveAutomationRuns />
+      <LiveAutomationRuns searchBox={!library} />
     </div>
   )
 }

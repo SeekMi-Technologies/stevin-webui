@@ -107,7 +107,7 @@ function LibraryTabs({ forced }: { forced?: "activity" }) {
       <div ref={setSlot} className="ml-auto flex items-center gap-1 empty:hidden" />
     </div>
     <LibraryToolsSlot.Provider value={slot}>
-      {active === "recents" ? <LibraryRecents /> : active === "activity" ? <ActivityPage />
+      {active === "recents" ? <LibraryRecents /> : active === "activity" ? <ActivityPage library />
         : active === "chat" ? <SessionsList library /> : active === "voice" ? <LibraryCalls /> : <LiveLibraryList />}
     </LibraryToolsSlot.Provider>
   </>

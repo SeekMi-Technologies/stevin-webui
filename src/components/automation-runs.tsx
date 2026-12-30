@@ -45,6 +45,7 @@ export function AutomationRunsBoard({
   onRefresh,
   empty,
   persistUrl = false,
+  searchBox = true,
 }: {
   runs: AggregatedRun[]
   automations?: CoreAutomation[]
@@ -55,6 +56,8 @@ export function AutomationRunsBoard({
   onRefresh: () => void
   empty?: React.ReactNode
   persistUrl?: boolean
+  // Off where the page above already has a search over the same ?q=.
+  searchBox?: boolean
 }) {
   const queries = useQueryClient()
   const canOpen = useSession().visible("sessions")
@@ -253,7 +256,7 @@ export function AutomationRunsBoard({
           <>
             <ListToolbar loading={isInitialLoading}>
               <ListIcons>
-                <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索运行记录")} />
+                {searchBox && <ListSearch value={tools.q} onChange={tools.setQ} label={tr("搜索运行记录")} />}
                 <ListFilterSort
                   sort={{ label: tr("排序|成员列表"), value: tools.sort, options: sortOptions, onValueChange: tools.setSort }}
                   menus={runMenus}
@@ -375,7 +378,7 @@ export function AutomationRunsBoard({
   )
 }
 
-export function LiveAutomationRuns() {
+export function LiveAutomationRuns({ searchBox }: { searchBox?: boolean }) {
   const { can } = useSession()
   const write = can("tasks:write")
   const list = useQuery({
@@ -448,6 +451,7 @@ export function LiveAutomationRuns() {
         automations={items}
         showAutomation
         persistUrl
+        searchBox={searchBox}
         canWrite={write}
         isInitialLoading={isInitialLoading}
         isRefreshing={isRefreshing}

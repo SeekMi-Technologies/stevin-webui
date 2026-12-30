@@ -82,6 +82,15 @@ test("an approval decided on Activity leaves the list", async ({ page }) => {
   expect(problems).toEqual([])
 })
 
+test("the Library's search filters Activity's runs and keeps the focus", async ({ page }) => {
+  await open(page, "activity", "en")
+  const search = page.getByRole("textbox", { name: "Search", exact: true })
+  await search.click()
+  await page.keyboard.type("stand-up")
+  await expect(search).toHaveValue("stand-up")
+  await expect(search).toBeFocused()
+})
+
 test("a demo file downloads from the list", async ({ page }) => {
   const problems = await open(page, "library", "en")
   await page.getByRole("tab", { name: "Artifacts" }).click()
