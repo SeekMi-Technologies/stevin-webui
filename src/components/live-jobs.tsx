@@ -17,8 +17,6 @@ import {
 } from "@/components/ui/trace"
 import { tr } from "@/i18n"
 import { type Job } from "@/lib/live-call"
-import { pathOf } from "@/lib/router"
-import { useSession } from "@/session"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
@@ -35,7 +33,6 @@ export function ApprovalCard({
   voiceHint?: boolean
   muted?: boolean
 }) {
-  const { visible } = useSession()
   const isApproval = job.state === "approval"
   const title = job.title || job.request
   const heading = isApproval ? tr("等待你批准") : tr("需要你确认")
@@ -85,13 +82,7 @@ export function ApprovalCard({
               {isApproval ? tr("批准") : tr("确认")}
             </Button>
           </div>
-        </ItemFooter> : job.task_id && visible("activity") && (
-          <ItemFooter className="justify-end">
-            <Button asChild>
-              <a href={pathOf(`activity/${encodeURIComponent(job.task_id)}`)}>{tr("查看任务")}</a>
-            </Button>
-          </ItemFooter>
-        )}
+        </ItemFooter> : null}
       </Item>
     </div>
   )

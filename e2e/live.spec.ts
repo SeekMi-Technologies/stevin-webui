@@ -101,53 +101,57 @@ test("Live-only users can open older call transcripts", async ({ page }) => {
   await expect(page.getByText("Older transcript text", { exact: true })).toBeVisible()
 })
 
-test("Recent Activity opens the task list without Library access", async ({ page }) => {
+const APPROVAL = {
+  approval_id: "ap1", session_id: "auto:t:a1:r1", query: "Weekly report", calls: [{ tool: "send_mail", arguments: "{\"to\":\"team\"}" }],
+  remember_label: "", escalated: false, can_approve: true, can_reject: true, created: "2026-12-01T00:00:00Z",
+}
+
+test("home opens Activity without Library access, and an approval is decided on its session", async ({ page }) => {
+  const decided: string[] = []
   await page.route(/\/api\//, (route) => {
-    const path = new URL(route.request().url()).pathname
-    if (path === "/api/me") return route.fulfill({ json: { ...ME, nav: [{ group: "all", items: [{ id: "activity", href: "/activity" }] }] } })
-    if (path === "/api/tasks/page") return route.fulfill({ json: {
-      tasks: [{ id: "1", title: "Task still visible", status: "done", origin: "ui", model: "test", created: "2026-12-01T00:00:00Z" }],
-      anchor: "start", next_cursor: null, total: 1, has_newer: false, counts: { all: 1 },
+    const { pathname } = new URL(route.request().url())
+    if (pathname === "/api/me") return route.fulfill({ json: {
+      ...ME, scopes: { ...ME.scopes, "tasks:approve": "all" }, nav: [{ group: "all", items: [{ id: "activity", href: "/activity" }] }],
+    } })
+    if (pathname === "/api/approvals") return route.fulfill({ json: {
+      approvals: decided.length ? [] : [{ ...APPROVAL, title: "Send the report", automation_id: "a1", created_by: null }],
+    } })
+    if (route.request().method() === "POST") { decided.push(decodeURIComponent(pathname)); return route.fulfill({ json: { detail: "approved" } }) }
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
+  await page.goto(`${LIVE_URL}/`)
+  await expect(page).toHaveURL(/\/activity$/)
+  await expect(page.getByRole("tab", { name: "Artifacts" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Approve", exact: true }).click()
+  await expect(page.getByText("Send the report", { exact: true })).toHaveCount(0)
+  expect(decided).toEqual(["/api/sessions/auto:t:a1:r1/approvals/ap1/approve"])
+})
+
+test("a run opens its session, with its error and what it waits for", async ({ page }) => {
+  await page.route(/\/api\//, (route) => {
+    const { pathname } = new URL(route.request().url())
+    if (pathname === "/api/me") return route.fulfill({ json: ME })
+    if (pathname === "/api/automations") return route.fulfill({ json: { automations: [{ id: "a1", title: "Weekly report", triggers: [] }] } })
+    if (pathname === "/api/automations/a1/events") return route.fulfill({ json: {
+      window_days: 30, stats: { fires: 1, success_rate: null }, daily: [],
+      rows: [{ at: "2026-12-01T00:00:00Z", outcome: "running", what: "Drafting the report", n: 1, seconds: null, credits: null, billable: true, session_id: "auto:t:a1:r1", retryable: false }],
+    } })
+    if (decodeURIComponent(pathname) === "/api/sessions/auto:t:a1:r1/messages") return route.fulfill({ json: {
+      session_id: "auto:t:a1:r1", automation_id: "a1", run_status: "awaiting_approval", title: "Weekly report run", error: "Mail server refused once",
+      messages: [{ id: 1, role: "assistant", speaker: null, text: "Report drafted", truncated: false, created: "2026-12-01T00:00:00Z" }],
+      earlier_before_id: null, later_after_id: null, pending_approvals: [APPROVAL],
     } })
     return route.fulfill({ status: 404, json: {} })
   })
   await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
-  await page.goto(`${LIVE_URL}/new`)
-  await page.getByRole("link", { name: "View all", exact: true }).click()
-  await expect(page).toHaveURL(/\/activity$/)
-  await expect(page.getByText("Task still visible", { exact: true })).toBeVisible()
-  await expect(page.getByRole("tab", { name: "Artifacts" })).toHaveCount(0)
-})
-
-test("Activity fills the current short page before allowing Next", async ({ page }) => {
-  const tasks = Array.from({ length: 262 }, (_, i) => ({
-    id: String(i + 1),
-    title: i < 250 ? "Routine check" : `Independent task ${i - 249}`,
-    status: "done",
-    origin: i < 250 ? "automation" : "ui",
-    automation_id: i < 250 ? "a1" : null,
-    model: "test",
-    created: "2026-12-01T00:00:00Z",
-    finished: null,
-  }))
-  await page.route(/\/api\//, (route) => {
-    const url = new URL(route.request().url())
-    if (url.pathname === "/api/me") return route.fulfill({ json: ME })
-    if (url.pathname !== "/api/tasks/page") return route.fulfill({ status: 404, json: {} })
-    const start = Number(url.searchParams.get("cursor") ?? 0)
-    return route.fulfill({ json: {
-      tasks: tasks.slice(start, start + 50),
-      anchor: "start", next_cursor: start + 50 < tasks.length ? String(start + 50) : null,
-      total: tasks.length, has_newer: false, counts: { all: tasks.length },
-    } })
-  })
-  await page.addInitScript(() => localStorage.setItem("hl-lang", "en"))
-  await page.goto(`${LIVE_URL}/library`)
-  await page.getByRole("tab", { name: "Activity", exact: true }).click()
-  await page.getByRole("button", { name: "Load more tasks" }).click()
-  await expect(page.getByText("Independent task 1", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Next", exact: true }).click()
-  await expect(page.getByText("Independent task 12", { exact: true })).toBeVisible()
+  await page.goto(`${LIVE_URL}/activity`)
+  await page.getByText("Drafting the report").click()
+  await expect(page).toHaveURL(/\/sessions\/auto/)
+  await expect(page.getByText("Report drafted")).toBeVisible()
+  await expect(page.getByText("Weekly report run").first()).toBeVisible()
+  await expect(page.getByText("Mail server refused once")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeVisible()
 })
 
 test("linked conversation follows new messages after loading the last forward page", async ({ page }) => {

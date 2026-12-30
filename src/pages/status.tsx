@@ -46,7 +46,7 @@ function StatusPage({ icon, code, title, children, actions, details }: {
 function useStatusRecovery() {
   const { visible } = useSession()
   if (visible("activity")) return <Button asChild><a href={pathOf("activity")}>{tr("回到活动")}</a></Button>
-  if (visible("new")) return <Button asChild><a href={pathOf("new")}>{tr("新建对话")}</a></Button>
+  if (visible("library")) return <Button asChild><a href={pathOf("library")}>{tr("资料库")}</a></Button>
   return null
 }
 

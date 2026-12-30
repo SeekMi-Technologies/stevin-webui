@@ -35,7 +35,6 @@ test("every typed word must be in the row, any case, CJK included", () => {
 
 test("core's results lead to their pages", () => {
   const rows = foundRows({
-    tasks: [{ id: "t 1", title: "Fix", status: "done" }],
     sessions: [{ session_id: "dm:t1:slack:U1", message_id: 42, role: "user", snippet: "hello" }],
     automations: [{ id: "au1", title: "Digest" }],
     library: [{ id: "af_1", kind: "file", title: "", filename: "a.pdf", person_name: "Ann" }],
@@ -44,7 +43,6 @@ test("core's results lead to their pages", () => {
     mcps: [{ resource_id: "mcp:custom/x", title: "" }],
   })
   assert.deepEqual(rows.map((r) => [r.kind, r.label, r.route, r.search]), [
-    ["tasks", "Fix", "activity/t%201", undefined],
     ["sessions", "hello", "sessions/dm%3At1%3Aslack%3AU1", "?msg=42"],
     ["automations", "Digest", "automations/au1", undefined],
     ["library", "a.pdf", "library/af_1", undefined],

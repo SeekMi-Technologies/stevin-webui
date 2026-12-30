@@ -1,9 +1,8 @@
-import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Hand } from "lucide-react"
+import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
-import { STATUS_LABEL, type TaskStatus } from "@/lib/domain-labels"
 
 export type Tone = "ok" | "info" | "warn" | "bad" | "idle" | "running"
 
@@ -38,34 +37,6 @@ export function StatusBadge({ tone, icon, children }: { tone: Tone; icon?: typeo
       {children}
     </Badge>
   )
-}
-
-const TASK_TONE: Record<TaskStatus, Tone> = {
-  running: "running",
-  review: "warn",
-  done: "ok",
-  failed: "bad",
-  queued: "idle",
-  cancelled: "idle",
-}
-
-// A task's own shapes where the generic ones say too little: waiting for you is a hand, queued
-// a clock.
-const TASK_ICON: Partial<Record<TaskStatus, typeof CircleCheck>> = { review: Hand, queued: Clock }
-
-export function TaskBadge({ status }: { status: TaskStatus }) {
-  // Waiting for you is the one status that asks for something, so it alone sits on a pale amber
-  // pill; -ml-2 keeps its hand in the column of the other statuses' icons.
-  if (status === "review") return (
-    <span className="-ml-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-warning-soft px-2 py-0.5 text-sm text-warning">
-      <Hand aria-hidden="true" className="size-3.5 shrink-0" />{STATUS_LABEL.review}
-    </span>
-  )
-  return <StatusBadge tone={TASK_TONE[status]} icon={TASK_ICON[status]}>{STATUS_LABEL[status]}</StatusBadge>
-}
-
-export function TaskStatusIcon({ status, className }: { status: TaskStatus; className?: string }) {
-  return <StatusIcon tone={TASK_TONE[status]} icon={TASK_ICON[status]} className={className} />
 }
 
 export function PageToolbar({ children, className }: { children: React.ReactNode; className?: string }) {

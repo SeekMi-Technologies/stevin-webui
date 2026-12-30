@@ -41,12 +41,7 @@ export type Task = {
   result?: string
   // A run of an automation: its id, for 查看自动化.
   automation?: number | string
-  // Live only: why it failed, and what this viewer may decide (core's can_approve/can_reject).
-  error?: string
-  errorNote?: string
-  canApprove?: boolean
-  canReject?: boolean
-  rememberLabel?: string
+
 }
 
 // A schedule is kept as fields, not as its sentence: the sentence (每周五 09:00) is drawn from

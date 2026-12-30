@@ -56,7 +56,7 @@ export type AutomationDetail = CoreAutomation & ModelAccess & {
   secret?: string
 }
 
-export type EventRow = { at: string; outcome: "delivered" | "silent" | "failed" | "skipped" | "stopped" | "running" | "rejected" | string; what: string; n: number; seconds: number | null; credits: number | null; pricing_pending?: boolean; billable: boolean; task_id: string; retryable: boolean }
+export type EventRow = { at: string; outcome: "delivered" | "silent" | "failed" | "skipped" | "stopped" | "running" | "rejected" | string; what: string; n: number; seconds: number | null; credits: number | null; pricing_pending?: boolean; billable: boolean; session_id: string; retryable: boolean }
 export type Events = { window_days: number; stats: { fires: number; succeeded?: number; success_rate: number | null }; daily: Record<string, string | number>[]; rows: EventRow[] }
 export type BuiltinOption = { name: string; provider: string }
 export type McpOption = { resource_id: string; title: string; source: string; status: string; logo: string }

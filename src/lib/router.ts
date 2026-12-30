@@ -1,7 +1,7 @@
 // Path routing for the console. The webui runs as a sidecar on the org's host, so its
 // addresses are the same paths core's own pages use (/automations, /login?next=…): a redirect core
 // sends (401 → /login, Stripe → /usage, MCP OAuth → /mcps/{id}) lands on the right page here.
-// A route is the path without its leading slash; "/" is the new chat page.
+// A route is the path without its leading slash; "/" is "new", which opens the home page.
 //
 // 插件 (Plugins) is the exception: 插件, 技能 and MCP share /plugins, the list in ?tab= and an open
 // record in &details= (/plugins?tab=mcps&details=41). Their routes stay integrations/<id>,

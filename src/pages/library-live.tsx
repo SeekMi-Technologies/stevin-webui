@@ -21,8 +21,6 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { FilterMenu, LibraryNew, LibrarySearch, LibraryTools, LibraryToolsSlot } from "@/components/library-tools"
 import { TopBar } from "@/components/top-bar"
 import { ActivityPage } from "@/pages/activity"
-import { tasks as demoTasks } from "@/demo"
-import type { TaskPage } from "@/lib/tasks"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { tr } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
@@ -33,21 +31,13 @@ import { navigate } from "@/lib/router"
 import { CallHistoryList } from "@/components/live-history"
 import { SessionsList } from "@/pages/sessions"
 import { useSession, warm } from "@/session"
-import { demoListSessions, fetchSessions, getSessionTitle, useSessionTitle } from "@/lib/sessions"
+import { demoListSessions, fetchAutomationSessions, fetchSessions, getSessionTitle } from "@/lib/sessions"
 import { dayTime, stamp, whenExact } from "@/lib/time"
 import { When } from "@/components/when"
 import { cn, ICON_LINK } from "@/lib/utils"
 import { ListSkeleton, LoadError } from "@/components/list-states"
 import { DetailSkeleton } from "@/components/detail"
 
-// A demo task says only "today 14:32": dated here so it sorts among the rest.
-const demoStamp = (day: string, time: string) => {
-  const back = day === tr("今天") ? 0 : day === tr("昨天") ? 1 : null
-  const [h, m] = time.split(":").map(Number)
-  if (back === null || Number.isNaN(h)) return null
-  const d = new Date(); d.setDate(d.getDate() - back); d.setHours(h, m || 0, 0, 0)
-  return d.toISOString()
-}
 const isFile = (a: { kind: string }) => a.kind === "file"
 const clock = (s: number) => { const t = Math.round(s); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}` }
 const minutes = (s: number) => s >= 60 ? tr("{0} 分钟", [Math.round(s / 60)]) : tr("{0} 秒", [Math.round(s)])
@@ -80,13 +70,13 @@ export function LiveLibraryPage({ sub }: { sub?: string }) {
 }
 
 // Activity keeps its own address (/activity, /activity/<task>) and shows as the Library's tab.
-export function LibraryActivityPage({ sub }: { sub?: string }) {
+export function LibraryActivityPage() {
   const { visible } = useSession()
-  if (!visible("library")) return <ActivityPage sub={sub} />
-  return <LibraryTabs forced="activity" sub={sub} />
+  if (!visible("library")) return <ActivityPage />
+  return <LibraryTabs forced="activity" />
 }
 
-function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
+function LibraryTabs({ forced }: { forced?: "activity" }) {
   const { visible } = useSession()
   const [tab, setTab] = useUrlState("tab", "")
   const [q, setQ] = useUrlState("q", "")
@@ -117,7 +107,7 @@ function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
       <div ref={setSlot} className="ml-auto flex items-center gap-1 empty:hidden" />
     </div>
     <LibraryToolsSlot.Provider value={slot}>
-      {active === "recents" ? <LibraryRecents /> : active === "activity" ? <ActivityPage library sub={sub} />
+      {active === "recents" ? <LibraryRecents /> : active === "activity" ? <ActivityPage library />
         : active === "chat" ? <SessionsList library /> : active === "voice" ? <LibraryCalls /> : <LiveLibraryList />}
     </LibraryToolsSlot.Provider>
   </>
@@ -125,7 +115,7 @@ function LibraryTabs({ forced, sub }: { forced?: "activity"; sub?: string }) {
 
 
 function RecentChatTitle({ id, title }: { id: string; title: string }) {
-  return <>{useSessionTitle(id, title)}</>
+  return <>{getSessionTitle(id, title)}</>
 }
 
 function LibraryRecents() {
@@ -137,34 +127,24 @@ function LibraryRecents() {
     enabled: visible("sessions"),
   })
   const calls = useQuery({ ...liveCallsQuery, enabled: visible("live") })
-  const tasks = useQuery({
-    queryKey: ["library", "recent-tasks"],
-    queryFn: async () => live
-      ? (await api<TaskPage>("/api/tasks/page?filter=all&sort=newest&counts=false&limit=" + LIBRARY_PAGE_SIZE)).tasks
-      : demoTasks.map((t) => ({ id: String(t.id), title: t.title, created: demoStamp(t.day, t.time) })),
-    enabled: visible("activity"),
+  const runs = useQuery({
+    queryKey: ["library", "recent-runs", me.user.id],
+    queryFn: () => fetchAutomationSessions(LIBRARY_PAGE_SIZE),
+    enabled: live && visible("activity") && visible("sessions"),
   })
   const [q] = useUrlState("q", "")
-  const queryClient = useQueryClient()
-  // Search the title the row shows: a background task's chat takes the task's full name.
-  const chatTitle = (id: string, title: string) => {
-    const taskId = /^\[Background task execution\]/i.test(title.trim()) ? id.match(/:task:([\w-]+)$/)?.[1] : undefined
-    const full = taskId && (tasks.data?.find((t) => t.id === taskId)?.title
-      || queryClient.getQueryData<{ title?: string }>(["tasks", "detail", taskId])?.title)
-    return getSessionTitle(id, full?.trim() || title)
-  }
-  const sources = [artifacts, ...(visible("activity") ? [tasks] : []), ...(visible("sessions") ? [chats] : []), ...(visible("live") ? [calls] : [])]
+  const sources = [artifacts, ...(live && visible("activity") && visible("sessions") ? [runs] : []), ...(visible("sessions") ? [chats] : []), ...(visible("live") ? [calls] : [])]
   const failed = sources.filter((source) => source.isError)
   const entries: { route: string; title: string; search?: string; date: string | null; type: string; session?: string }[] = [
     ...(artifacts.data?.artifacts ?? []).map((a) => ({
       route: "library/" + a.id, title: nameOf(a), date: a.created, type: typeOf(a),
     })),
-    ...(visible("activity") ? tasks.data ?? [] : []).map((t) => ({
-      route: "activity/" + encodeURIComponent(t.id), title: t.title || tr("任务"), date: t.created, type: tr("任务|对话"),
+    ...(visible("activity") && visible("sessions") ? runs.data?.sessions ?? [] : []).map((r) => ({
+      route: "sessions/" + encodeURIComponent(r.session_id), title: r.title || tr("无标题对话"), date: r.last_at, type: tr("自动化"),
     })),
     ...(visible("sessions") ? chats.data?.sessions ?? [] : []).map((s) => ({
       route: "sessions/" + encodeURIComponent(s.session_id), title: s.title || tr("无标题对话"),
-      search: chatTitle(s.session_id, s.title || tr("无标题对话")),
+      search: getSessionTitle(s.session_id, s.title || tr("无标题对话")),
       date: s.last_at, type: tr("聊天"), session: s.session_id,
     })),
     ...(visible("live") ? calls.data?.calls ?? [] : []).map((c) => ({

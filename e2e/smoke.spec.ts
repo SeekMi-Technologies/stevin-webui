@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 const PAGES = [
-  "new", "activity", "activity/1286", "live", "sessions", "people", "permissions", "audit",
+  "new", "activity", "live", "sessions", "people", "permissions", "audit",
   "automations", "automations?tab=runs", "automations/41", "automations/37", "automations/40/edit", "automations/new",
   "library", "library/1", "library/5",
   "integrations", "integrations/feishu", "integrations/github", "integrations/langfuse", "integrations/lark",
@@ -74,16 +74,21 @@ test("legacy Library searches open Artifacts, but new Recents searches stay in R
   await expect(page.getByRole("tab", { name: "Recents" })).toHaveAttribute("aria-selected", "true")
 })
 
-test("a demo task decision from Recents survives closing and reopening the task", async ({ page }) => {
-  await open(page, "library", "en")
-  const task = page.getByRole("button", { name: "Delete expired Q2 test events", exact: true })
-  await task.click()
-  await page.getByRole("button", { name: "Decline", exact: true }).click()
-  await expect(page).toHaveURL(/\/library$/)
-  await task.click()
-  await expect(page).toHaveURL(/\/activity\/1283$/)
-  await expect(page.getByRole("dialog")).toBeVisible()
-  await expect(page.getByRole("button", { name: "Decline", exact: true })).toHaveCount(0)
+test("an approval decided on Activity leaves the list", async ({ page }) => {
+  const problems = await open(page, "activity", "en")
+  const card = page.getByRole("region", { name: "Delete expired Q2 test events" })
+  await card.getByRole("button", { name: "Decline", exact: true }).click()
+  await expect(card).toHaveCount(0)
+  expect(problems).toEqual([])
+})
+
+test("the Library's search filters Activity's runs and keeps the focus", async ({ page }) => {
+  await open(page, "activity", "en")
+  const search = page.getByRole("textbox", { name: "Search", exact: true })
+  await search.click()
+  await page.keyboard.type("stand-up")
+  await expect(search).toHaveValue("stand-up")
+  await expect(search).toBeFocused()
 })
 
 test("a demo file downloads from the list", async ({ page }) => {

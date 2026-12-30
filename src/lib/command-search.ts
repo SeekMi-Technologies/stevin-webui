@@ -3,7 +3,6 @@
 // (GET /api/search, core console/routers/search.py) lead.
 
 export type SearchGroups = {
-  tasks?: { id: string; title: string; status: string }[]
   sessions?: { session_id: string; message_id: number; role: string; snippet: string; created?: string | null }[]
   automations?: { id: string; title: string }[]
   library?: { id: string; kind: string; title: string; filename: string; person_name: string }[]
@@ -17,7 +16,7 @@ export type SearchKind = keyof SearchGroups
 // One result row: `route` (+ `search`) is where Enter goes.
 export type Found = { key: string; kind: SearchKind; label: string; hint?: string; route: string; search?: string }
 
-export const SEARCH_KINDS: SearchKind[] = ["tasks", "sessions", "automations", "library", "people", "skills", "mcps"]
+export const SEARCH_KINDS: SearchKind[] = ["sessions", "automations", "library", "people", "skills", "mcps"]
 
 type Keys = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }
 
@@ -38,7 +37,6 @@ export function matches(query: string, ...fields: (string | null | undefined)[])
 
 export function foundRows(groups: SearchGroups): Found[] {
   const rows: Found[] = []
-  for (const t of groups.tasks ?? []) rows.push({ key: `tasks:${t.id}`, kind: "tasks", label: t.title, hint: `#${t.id}`, route: `activity/${encodeURIComponent(t.id)}` })
   for (const s of groups.sessions ?? []) rows.push({ key: `sessions:${s.session_id}:${s.message_id}`, kind: "sessions", label: s.snippet, route: `sessions/${encodeURIComponent(s.session_id)}`, search: `?msg=${s.message_id}` })
   for (const a of groups.automations ?? []) rows.push({ key: `automations:${a.id}`, kind: "automations", label: a.title, route: `automations/${encodeURIComponent(a.id)}` })
   for (const l of groups.library ?? []) rows.push({ key: `library:${l.id}`, kind: "library", label: l.title || l.filename || l.id, hint: l.person_name || undefined, route: `library/${encodeURIComponent(l.id)}` })
