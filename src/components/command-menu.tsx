@@ -93,7 +93,7 @@ function useListedRows(live: boolean, userId: string, tab: TabId, searching: boo
   const queries = useQueryClient()
   const on = (kind: Row["kind"], id: TabId) => live && tab === id && shown(kind)
   const { can } = useSession()
-  const review = useQuery({ ...approvalsQuery, enabled: live && tab === "all" && shown("approvals") && can("tasks:approve") })
+  const review = useQuery({ ...approvalsQuery, enabled: tab === "all" && shown("approvals") && can("tasks:approve") })
   const automationList = useQuery({ ...automationsListQuery, enabled: on("automations", "automations") })
   const libraryList = useQuery({ ...libraryListQuery, enabled: on("library", "library") })
   const pluginList = useQuery({ ...integrationsListQuery(lang), enabled: on("integrations", "plugins") || (live && searching && tab === "all" && shown("integrations")) })
