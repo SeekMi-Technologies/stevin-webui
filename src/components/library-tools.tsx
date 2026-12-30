@@ -1,6 +1,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { Check, ChevronDown, ListTodo, Mic, Search, X } from "lucide-react"
+import { Check, ChevronDown, Mic, Search, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -78,7 +78,6 @@ export function LibrarySearch({ value, onChange }: { value: string; onChange: (v
 export function LibraryNew() {
   const { visible } = useSession()
   const items = [
-    ...(visible("new") ? [{ label: tr("新建任务"), icon: ListTodo, run: () => navigate("new") }] : []),
     ...(visible("live") ? [{ label: tr("开始通话"), icon: Mic, run: () => navigate("live") }] : []),
   ]
   if (!items.length) return null

@@ -24,7 +24,7 @@ export type CallState = "idle" | "connecting" | "live" | "ending"
 export type { Line } from "@/lib/live-lines"
 export type Job = {
   id: string; title: string; request?: string; state: string; effect?: string; mode?: string
-  approval_id?: string; task_id?: string; parent?: string; result?: string; steps: { key: string; text: string; state?: string }[]
+  approval_id?: string; parent?: string; result?: string; steps: { key: string; text: string; state?: string }[]
   // When it began here, so the record keeps it in order among the lines.
   at: number
   deciding?: "yes" | "no" | ""; error?: string
@@ -73,8 +73,7 @@ export function useLiveCall({ hifi }: { hifi: boolean }) {
     setStartedAt(null)
     setUnstable(false)
     // Only this call's screen could decide these, and core drops them when the call ends.
-    // An approval behind a board task stays: the tasks board can still decide it.
-    setJobs((all) => all.map((j) => j.state === "confirm" || (j.state === "approval" && !j.task_id)
+    setJobs((all) => all.map((j) => j.state === "confirm" || j.state === "approval"
       ? { ...j, state: "cancelled", approval_id: "", deciding: "", error: "" } : j))
   }, [release])
 

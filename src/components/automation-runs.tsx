@@ -57,6 +57,7 @@ export function AutomationRunsBoard({
   persistUrl?: boolean
 }) {
   const queries = useQueryClient()
+  const canOpen = useSession().visible("sessions")
   const [urlAutoParam, setUrlAutoParam] = useUrlState("automation", "")
   const [urlOutcomeParam, setUrlOutcomeParam] = useUrlState("outcome", "")
   const [urlWindow, setUrlWindow] = useUrlState("window", "all", ["all", "24h", "7d"] as const)
@@ -75,8 +76,8 @@ export function AutomationRunsBoard({
     persistUrl ? setUrlOutcomeParam(serializeUrlList(values, [...OUTCOME_ORDER])) : setLocalOutcomes(values)
 
   const retryRun = useMutation({
-    mutationFn: ({ automationId, taskId }: { automationId: string; taskId: string }) =>
-      api(`${path(automationId)}/runs/${encodeURIComponent(taskId)}/retry`, { method: "POST" }),
+    mutationFn: ({ automationId, sessionId }: { automationId: string; sessionId: string }) =>
+      api(`${path(automationId)}/runs/${encodeURIComponent(sessionId)}/retry`, { method: "POST" }),
     onSuccess: () => toast.success(tr("已提交重试请求")),
     onError: (e) => toast.error(errorText(e)),
     onSettled: () => queries.invalidateQueries({ queryKey: ["automations"] }),
@@ -295,8 +296,8 @@ export function AutomationRunsBoard({
               const r = item.row
               const o = OUTCOME[r.outcome] ?? { tone: "idle" as const, label: r.outcome }
               const what = plain(r.what)
-              const openTarget = r.task_id
-                ? () => navigate(`activity/${r.task_id}`)
+              const openTarget = r.session_id && canOpen
+                ? () => navigate(`sessions/${encodeURIComponent(r.session_id)}`)
                 : showAutomation
                   ? () => openDetail("automations", item.automationId)
                   : undefined
@@ -341,11 +342,11 @@ export function AutomationRunsBoard({
                               label: tr("重试"),
                               icon: RotateCw,
                               disabled: retryRun.isPending,
-                              onSelect: () => retryRun.mutate({ automationId: item.automationId, taskId: r.task_id }),
+                              onSelect: () => retryRun.mutate({ automationId: item.automationId, sessionId: r.session_id }),
                             }]
                           : []),
-                        ...(r.task_id
-                          ? [{ label: tr("查看任务"), icon: MessageCircle, href: `/activity/${r.task_id}` }]
+                        ...(r.session_id && canOpen
+                          ? [{ label: tr("查看运行"), icon: MessageCircle, href: `/sessions/${encodeURIComponent(r.session_id)}` }]
                           : []),
                         ...(showAutomation
                           ? [{ label: tr("查看自动化"), icon: Eye, onSelect: () => openDetail("automations", item.automationId) }]
@@ -399,7 +400,7 @@ export function LiveAutomationRuns() {
       rows.forEach((row, rIdx) => {
         const parsed = Date.parse(row.at)
         out.push({
-          key: `${a.id}-${row.task_id || rIdx}-${row.at}`,
+          key: `${a.id}-${row.session_id || rIdx}-${row.at}`,
           automationId: a.id,
           automationTitle: a.title,
           row,

@@ -3,14 +3,13 @@
 // Typing also finds pages, settings sections, themes and languages. Records come two ways: the
 // lists the browser already holds match as you type, and core's GET /api/search answers a moment
 // later with everything this person may read. "/" lists the filters, ⌥↵ the selected record's
-// actions, and Tab switches to writing a new session.
+// actions.
 // A chunk of its own (App loads it on the first open), so the first paint does not pay for it.
 import * as React from "react"
 import { keepPreviousData, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query"
-import { ArrowLeft, ArrowRight, Briefcase, Clock, CornerDownLeft, Ellipsis, ExternalLink, Keyboard, Link2, Shapes, X, CreditCard, FileText, Folder, Gauge, Inbox, Languages, Lightbulb, MessageCircle, MessageSquare, Mic, Monitor, Moon, Plug, Plus, Sparkle, Sun, User, Users, Wrench, Zap, type LucideIcon } from "lucide-react"
+import { ArrowLeft, ArrowRight, Briefcase, Clock, CornerDownLeft, Ellipsis, ExternalLink, Keyboard, Link2, Shapes, X, CreditCard, FileText, Folder, Gauge, Inbox, Languages, Lightbulb, MessageCircle, MessageSquare, Mic, Monitor, Moon, Plug, Sparkle, Sun, User, Users, Wrench, Zap, type LucideIcon } from "lucide-react"
 
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command"
-import { CommandCompose } from "@/components/command-compose"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DialogClose } from "@/components/ui/dialog"
@@ -19,10 +18,11 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useTheme } from "@/components/theme-provider"
-import { automations as demoAutomations, integrations as demoIntegrations, library as demoLibrary, mcpInstalled as demoMcps, people as demoPeople, skills as demoSkills, tasks as demoTasks } from "@/demo"
+import { automations as demoAutomations, integrations as demoIntegrations, library as demoLibrary, mcpInstalled as demoMcps, people as demoPeople, skills as demoSkills } from "@/demo"
 import { STATUS_LABEL } from "@/lib/domain-labels"
 import { lang, setLang, tr } from "@/i18n"
 import { api } from "@/lib/api"
+import { approvalsQuery } from "@/lib/approvals"
 import type { CoreAutomation } from "@/lib/automations"
 import { foundRows, matches, mergeFound, SEARCH_KINDS, type Found, type SearchKind, type SearchResponse } from "@/lib/command-search"
 import { integrationsListQuery, mcpsInstalledQuery, skillsListQuery } from "@/lib/customize-queries"
@@ -34,7 +34,6 @@ import { navigate, urlOf } from "@/lib/router"
 import { demoListSessions, fetchSessions, getSessionTitle, type SessionListResponse } from "@/lib/sessions"
 import { openSettings, type SectionId } from "@/lib/settings-route"
 import { skillPath, type SkillsView } from "@/lib/skills"
-import type { TaskPage } from "@/lib/tasks"
 import { toast } from "@/lib/toast"
 import { useSession } from "@/session"
 
@@ -52,8 +51,9 @@ const SETTINGS: { id: SectionId; label: string; icon: LucideIcon }[] = [
   { id: "billing", label: tr("用量与限额"), icon: Gauge },
 ]
 
-const KIND: Record<SearchKind | "integrations", { heading: string; icon: LucideIcon }> = {
-  tasks: { heading: tr("活动"), icon: Inbox },
+type Kind = SearchKind | "integrations" | "approvals"
+const KIND: Record<Kind, { heading: string; icon: LucideIcon }> = {
+  approvals: { heading: tr("活动"), icon: Inbox },
   sessions: { heading: tr("最近对话"), icon: MessageSquare },
   automations: { heading: tr("自动化"), icon: Zap },
   library: { heading: tr("资料库"), icon: Folder },
@@ -63,18 +63,17 @@ const KIND: Record<SearchKind | "integrations", { heading: string; icon: LucideI
   mcps: { heading: "MCP", icon: Wrench },
 }
 // The page a record kind lives on: its rows show only while that page is visible.
-const KIND_PAGE: Record<SearchKind | "integrations", string> = {
-  tasks: "activity", sessions: "sessions", automations: "automations", library: "library",
+const KIND_PAGE: Record<Kind, string> = {
+  approvals: "activity", sessions: "sessions", automations: "automations", library: "library",
   people: "people", integrations: "integrations", skills: "skills", mcps: "mcps",
 }
-const RECORD_KINDS = [...SEARCH_KINDS.slice(0, 5), "integrations", ...SEARCH_KINDS.slice(5)] as (SearchKind | "integrations")[]
-type Row = Omit<Found, "kind"> & { kind: SearchKind | "integrations" }
+const RECORD_KINDS = [...SEARCH_KINDS.slice(0, 4), "integrations", ...SEARCH_KINDS.slice(4)] as Kind[]
+type Row = Omit<Found, "kind"> & { kind: Kind }
 
-type TabId = "all" | "sessions" | "tasks" | "automations" | "library" | "plugins" | "people"
+type TabId = "all" | "sessions" | "automations" | "library" | "plugins" | "people"
 const TABS: { id: TabId; label: string; kinds: Row["kind"][] }[] = [
   { id: "all", label: tr("全部"), kinds: RECORD_KINDS },
   { id: "sessions", label: tr("对话|分类"), kinds: ["sessions"] },
-  { id: "tasks", label: tr("活动"), kinds: ["tasks"] },
   { id: "automations", label: tr("自动化"), kinds: ["automations"] },
   { id: "library", label: tr("资料库"), kinds: ["library"] },
   { id: "plugins", label: tr("插件"), kinds: ["integrations", "skills", "mcps"] },
@@ -87,19 +86,14 @@ const RECENT_ROWS = 5
 const ATTENTION_ROWS = 3
 const TAB_ROWS = 20
 
-const taskPage = (filter: string, limit: number) => ({
-  queryKey: ["tasks", "palette", filter, limit] as const,
-  queryFn: () => api<TaskPage>(`/api/tasks/page?filter=${filter}&limit=${limit}&sort=newest`),
-})
-
 // The records shown and matched without a search: what the query cache holds, or the demo's own
 // data. A tab reads its own list when it opens; the first tab reads only what waits for approval,
 // and the plugins once something is typed: core's search does not cover them.
 function useListedRows(live: boolean, userId: string, tab: TabId, searching: boolean, shown: (kind: Row["kind"]) => boolean): { rows: Row[]; attention: Row[]; loading: boolean; failed: boolean } {
   const queries = useQueryClient()
   const on = (kind: Row["kind"], id: TabId) => live && tab === id && shown(kind)
-  const review = useQuery({ ...taskPage("review", ATTENTION_ROWS), enabled: live && shown("tasks") && (tab === "all" || tab === "tasks") })
-  const taskList = useQuery({ ...taskPage("all", TAB_ROWS), enabled: on("tasks", "tasks") })
+  const { can } = useSession()
+  const review = useQuery({ ...approvalsQuery, enabled: live && tab === "all" && shown("approvals") && can("tasks:approve") })
   const automationList = useQuery({ ...automationsListQuery, enabled: on("automations", "automations") })
   const libraryList = useQuery({ ...libraryListQuery, enabled: on("library", "library") })
   const pluginList = useQuery({ ...integrationsListQuery(lang), enabled: on("integrations", "plugins") || (live && searching && tab === "all" && shown("integrations")) })
@@ -130,14 +124,8 @@ function useListedRows(live: boolean, userId: string, tab: TabId, searching: boo
   const mcps = live
     ? ((mcpList.data as { resources: InstalledMcp[] } | undefined)?.resources ?? []).map((m) => ({ id: m.resource_id, title: m.title }))
     : demoMcps.map((m) => ({ id: String(m.id), title: m.name }))
-  const waiting = live
-    ? (review.data?.tasks ?? []).map((t) => ({ id: t.id, title: t.title }))
-    : demoTasks.filter((t) => t.status === "review").map((t) => ({ id: String(t.id), title: t.title }))
-  const tasks = live
-    ? (taskList.data?.tasks ?? []).map((t) => ({ id: t.id, title: t.title }))
-    : demoTasks.map((t) => ({ id: String(t.id), title: t.title }))
+  const waiting = review.data?.approvals ?? []
 
-  const taskRow = (t: { id: string; title: string }, hint?: string): Row => ({ key: `tasks:${t.id}`, kind: "tasks", label: t.title, hint: hint ?? `#${t.id}`, route: `activity/${encodeURIComponent(t.id)}` })
   const rows: Row[] = []
   const seen = new Set<string>()
   for (const s of sessions) {
@@ -145,7 +133,6 @@ function useListedRows(live: boolean, userId: string, tab: TabId, searching: boo
     seen.add(s.session_id)
     rows.push({ key: `sessions:${s.session_id}`, kind: "sessions", label: getSessionTitle(s.session_id, s.title), route: `sessions/${encodeURIComponent(s.session_id)}` })
   }
-  for (const t of tasks) rows.push(taskRow(t))
   for (const a of automations) rows.push({ key: `automations:${a.id}`, kind: "automations", label: a.title, route: `automations/${encodeURIComponent(a.id)}` })
   if (live) {
     rows.push(...foundRows({
@@ -159,10 +146,10 @@ function useListedRows(live: boolean, userId: string, tab: TabId, searching: boo
   for (const p of plugins) rows.push({ key: `integrations:${p.id}`, kind: "integrations", label: p.title, hint: p.hint, route: `integrations/${p.id}` })
   for (const s of skills) rows.push({ key: `skills:${s.path}`, kind: "skills", label: s.title, hint: s.hint, route: `skills/${s.path}` })
   for (const m of mcps) rows.push({ key: `mcps:${m.id}`, kind: "mcps", label: m.title || m.id, route: `mcps/${m.id}` })
-  const asked = tab === "all" ? [] : [taskList, automationList, libraryList, pluginList, skillList, mcpList, peopleList]
+  const asked = tab === "all" ? [] : [automationList, libraryList, pluginList, skillList, mcpList, peopleList]
   return {
     rows,
-    attention: waiting.slice(0, ATTENTION_ROWS).map((t) => taskRow(t, STATUS_LABEL.review)),
+    attention: waiting.slice(0, ATTENTION_ROWS).map((a): Row => ({ key: `approvals:${a.approval_id}`, kind: "approvals", label: a.title || a.query, hint: STATUS_LABEL.review, route: "activity" })),
     loading: asked.some((query) => query.isLoading),
     failed: asked.some((query) => query.isError),
   }
@@ -178,32 +165,24 @@ const SINCE: Since[] = [
   { days: 7, label: tr("近 7 天") },
   { days: 30, label: tr("近 30 天") },
 ]
-const DATED: Row["kind"][] = ["sessions", "tasks", "library"]
+const DATED: Row["kind"][] = ["sessions", "library"]
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform)
 
 const sinceStart = (days: number) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - days + 1); return d.getTime() }
 const inRange = (at: string | null | undefined, since?: Since) => !since || (!!at && Date.parse(at) >= sinceStart(since.days))
-// The demo's tasks carry a written day, not a time.
-const demoInRange = (day: string, since?: Since) => !since || day.startsWith(tr("今天")) || (since.days > 1 && day.startsWith(tr("昨天"))) || since.days >= 30
 
 // The newest records an owner or a date leaves. Core narrows by owner and text; its lists are
 // newest first, so the date only cuts their tail. Only library records have an owner to filter by.
 function useFilteredRows(live: boolean, q: string, owner: Owner | undefined, since: Since | undefined, shown: (kind: Row["kind"]) => boolean, hits: SearchResponse | undefined) {
   const on = live && !!(owner || since)
   const library = useQuery({ ...libraryPageQuery({ page: 1, limit: TAB_ROWS, q, sort: "newest", kind: "", owner: owner?.id ?? "" }), enabled: on && shown("library") })
-  const tasks = useQuery({
-    queryKey: ["tasks", "palette", "dated", q],
-    queryFn: () => api<TaskPage>(`/api/tasks/page?filter=all&limit=${TAB_ROWS}&sort=newest&q=${encodeURIComponent(q)}`),
-    enabled: on && !owner && shown("tasks"),
-  })
   const sessions = useQuery({ queryKey: ["sessions", "palette"], queryFn: () => fetchSessions(null, TAB_ROWS), enabled: on && !owner && shown("sessions") })
   const sessionRow = (s: { session_id: string; title: string }): Row => ({ key: `sessions:${s.session_id}`, kind: "sessions", label: getSessionTitle(s.session_id, s.title), route: `sessions/${encodeURIComponent(s.session_id)}` })
-  const asked = [library, tasks, sessions]
+  const asked = [library, sessions]
   let rows: Row[] = []
   if (live) {
     rows = foundRows({
       library: (library.data?.artifacts ?? []).filter((l) => inRange(l.created, since)),
-      tasks: owner ? [] : (tasks.data?.tasks ?? []).filter((t) => inRange(t.created, since)),
       sessions: owner || !q ? [] : (hits?.groups.sessions ?? []).filter((s) => inRange(s.created, since)),
     })
     // Message hits do not cover titles, so the recent sessions are matched by title here.
@@ -211,7 +190,6 @@ function useFilteredRows(live: boolean, q: string, owner: Owner | undefined, sin
   } else {
     for (const l of demoLibrary) if ((!owner || l.owner === owner.id) && (!since || l.created[0] < since.days)) rows.push({ key: `library:${l.id}`, kind: "library", label: l.name, hint: l.owner, route: `library/${l.id}` })
     if (!owner) {
-      for (const t of demoTasks) if (demoInRange(t.day, since)) rows.push({ key: `tasks:${t.id}`, kind: "tasks", label: t.title, hint: `#${t.id}`, route: `activity/${t.id}` })
       rows.push(...demoListSessions(null, 50).sessions.filter((s) => inRange(s.last_at, since)).map(sessionRow))
     }
     rows = rows.filter((row) => matches(q, row.label, row.hint))
@@ -229,14 +207,7 @@ function useDebounced(value: string, ms: number): string {
 }
 
 function Palette({ pages, close }: { pages: PalettePage[]; close: () => void }) {
-  const [composing, setComposing] = React.useState(false)
-  const [draft, setDraft] = React.useState("")
   const [text, setText] = React.useState("")
-  if (composing) return <CommandCompose text={draft} onTextChange={setDraft} onSearch={() => setComposing(false)} close={close} />
-  return <PaletteSearch pages={pages} close={close} text={text} setText={setText} compose={(q) => { setDraft((d) => d || q); setComposing(true) }} />
-}
-
-function PaletteSearch({ pages, close, text, setText, compose }: { pages: PalettePage[]; close: () => void; text: string; setText: (text: string) => void; compose: (q: string) => void }) {
   const { setTheme } = useTheme()
   const { live, me, visible, can } = useSession()
   const input = React.useRef<HTMLInputElement>(null)
@@ -284,7 +255,6 @@ function PaletteSearch({ pages, close, text, setText, compose }: { pages: Palett
   const settingShown = (id: SectionId) => id === "voice-prompts" ? live && can("models:write") : id !== "models" || !live || can("models:write")
   const settingRows = !plain || !q ? [] : SETTINGS.filter((s) => settingShown(s.id) && show(s.label, tr("设置")))
   const actions = !plain && !onlyActions ? [] : [
-    visible("new") && { key: "new-chat", label: tr("新建对话"), icon: Plus, more: "new chat", go: () => navigate("new") },
     visible("automations") && can("tasks:write") && { key: "new-automation", label: tr("新建自动化"), icon: Zap, more: "new automation", go: () => navigate("automations/new") },
     { key: "light", label: tr("浅色"), icon: Sun, more: `${tr("外观")} ${tr("主题")} theme light`, go: () => setTheme("light") },
     { key: "dark", label: tr("深色"), icon: Moon, more: `${tr("外观")} ${tr("主题")} theme dark`, go: () => setTheme("dark") },
@@ -300,7 +270,7 @@ function PaletteSearch({ pages, close, text, setText, compose }: { pages: Palett
   const fromCore = q && live && current ? foundRows(remote.data!.groups).filter((row) => kinds.includes(row.kind) && kindShown(row.kind)) : []
   const narrowed = useFilteredRows(live, asked, owner, since, kindShown, current ? remote.data : undefined)
   const special = filtered || onlyActions
-  const attention = !special && !q && (all || tab === "tasks") && kindShown("tasks") ? listed.attention : []
+  const attention = !special && !q && all && kindShown("approvals") ? listed.attention : []
   const recent = q || special ? [] : all
     ? local.filter((row) => row.kind === "sessions").slice(0, RECENT_ROWS)
     : kinds.length === 1 ? local.filter((row) => !attention.some((a) => a.key === row.key)).slice(0, TAB_ROWS) : []
@@ -356,7 +326,6 @@ function PaletteSearch({ pages, close, text, setText, compose }: { pages: Palett
   const value = values.includes(selected) ? selected : values[0] ?? ""
 
   const selectedRow = choosing ? undefined : [...attention, ...recent, ...records.flatMap((g) => g.rows)].find((row) => row.key === value)
-  const mayCompose = visible("new") && can("tasks:write")
 
   const choose = (id: TabId) => {
     if (choosing) { setPicking(undefined); setText("") }
@@ -368,7 +337,6 @@ function PaletteSearch({ pages, close, text, setText, compose }: { pages: Palett
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return
     if (e.key === "Enter" && e.altKey) { e.preventDefault(); if (selectedRow) setMenuFor(selectedRow.key); return }
-    if (e.key === "Tab" && !e.shiftKey && mayCompose) { e.preventDefault(); compose(q); return }
     if (e.key === "Backspace" && !text && chips.length) { chips[chips.length - 1].clear(); return }
     // ← and → change the tab when the caret has nowhere left to go in that direction.
     if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
@@ -461,7 +429,6 @@ function PaletteSearch({ pages, close, text, setText, compose }: { pages: Palett
         <span className="flex items-center gap-1.5">{tr("切换类型")}<KbdGroup><Kbd><ArrowLeft /></Kbd><Kbd><ArrowRight /></Kbd></KbdGroup></span>
         <span className="flex items-center gap-1.5">{tr("筛选")}<Kbd>/</Kbd></span>
         {selectedRow && <span className="flex items-center gap-1.5">{tr("操作")}<KbdGroup><Kbd>{IS_MAC ? "⌥" : "Alt"}</Kbd><Kbd><CornerDownLeft /></Kbd></KbdGroup></span>}
-        {mayCompose && <span className="ml-auto flex items-center gap-1.5">{tr("写消息")}<Kbd>Tab</Kbd></span>}
       </div>
     </Command>
   )

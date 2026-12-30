@@ -43,7 +43,7 @@ const history = new Map<string, EventRow[]>(automations.map((a) => {
   if (!a.last) return [String(a.id), []]
   const [since, time] = a.last
   const rows: EventRow[] = tasks.filter((t) => t.automation === a.id).map((t) => ({
-    at: at(since, t.time), outcome: t.status === "failed" ? "failed" : "delivered", what: t.title, n: 1, seconds: 240, credits: 12, billable: true, task_id: String(t.id), retryable: t.status === "failed",
+    at: at(since, t.time), outcome: t.status === "failed" ? "failed" : "delivered", what: t.title, n: 1, seconds: 240, credits: 12, billable: true, session_id: "", retryable: t.status === "failed",
   }))
   const every = a.when?.freq === "weekly" ? 7 : a.when?.freq === "monthly" ? 30 : 1
   for (let day = since + (rows.length ? every : 0); day < WINDOW; day += every) {
@@ -52,7 +52,7 @@ const history = new Map<string, EventRow[]>(automations.map((a) => {
     const runs = a.when ? 1 : 1 + (day * 7 + a.id) % 3
     for (let i = 0; i < runs; i++) {
       const outcome = (day * 5 + a.id + i) % 23 === 0 ? "failed" : (day * 3 + a.id + i) % 29 === 0 ? "skipped" : "delivered"
-      rows.push({ at: at(day, i ? `${String(9 + i * 3).padStart(2, "0")}:${time.slice(3)}` : time), outcome, what: a.name, n: 1, seconds: outcome === "skipped" ? null : 60 + (day * 37 + a.id) % 240, credits: outcome === "skipped" ? null : 6, billable: outcome !== "skipped", task_id: "", retryable: false })
+      rows.push({ at: at(day, i ? `${String(9 + i * 3).padStart(2, "0")}:${time.slice(3)}` : time), outcome, what: a.name, n: 1, seconds: outcome === "skipped" ? null : 60 + (day * 37 + a.id) % 240, credits: outcome === "skipped" ? null : 6, billable: outcome !== "skipped", session_id: "", retryable: false })
     }
   }
   return [String(a.id), rows]
@@ -120,7 +120,7 @@ export const automationsApi: Handler = (method, [area, id, verb, , last], _query
   if (verb === "cancel") { kept.splice(kept.indexOf(a), 1); return {} }
   if (verb === "run" || (verb === "runs" && last === "retry")) {
     a.last_run_at = new Date().toISOString()
-    history.set(id, [{ at: a.last_run_at, outcome: "delivered", what: a.title, n: 1, seconds: 42, credits: 6, billable: true, task_id: "", retryable: false }, ...rowsOf(id)])
+    history.set(id, [{ at: a.last_run_at, outcome: "delivered", what: a.title, n: 1, seconds: 42, credits: 6, billable: true, session_id: "", retryable: false }, ...rowsOf(id)])
     return {}
   }
   return detailOf(a)

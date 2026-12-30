@@ -260,7 +260,7 @@ function LiveAutomation({ id }: { id: string }) {
       .map((row, rIdx) => {
         const parsed = Date.parse(row.at)
         return {
-          key: `${a.id}-${row.task_id || rIdx}-${row.at}`,
+          key: `${a.id}-${row.session_id || rIdx}-${row.at}`,
           automationId: a.id,
           automationTitle: a.title,
           row,

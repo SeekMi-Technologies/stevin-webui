@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useEffect, useRef, useState } from "react"
 import type React from "react"
-import { ArrowBigUp, ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Command, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Plus, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
+import { ArrowBigUp, ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleArrowUp, CircleHelp, Command, Copy, Folder, Globe, History, Inbox, LayoutGrid, Lightbulb, Lock, LogOut, Mail, MessageSquare, Mic, Monitor, Moon, PanelLeft, Plug, Search, Settings, Sun, Users, Wrench, Zap } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -18,7 +18,7 @@ import { StevinWordmark } from "@/components/brand"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { canonicalUrl, interceptLinks, navigate, pathOf, returnPath, routeOf, urlOf } from "@/lib/router"
-import { byModel, daily, tasks } from "@/demo"
+import { byModel, daily } from "@/demo"
 import { isLiveAuth } from "@/lib/auth-api"
 import { planLabel, useUsage } from "@/lib/billing"
 import { billingReturnRoute, readPendingBilling } from "@/lib/billing-return"
@@ -38,7 +38,7 @@ import { CUSTOMIZE_IDS, EXPLORE_LABEL } from "@/components/customize"
 import { SidebarSessions } from "@/components/sidebar-sessions"
 import { lang, setLang, tr, type Lang } from "@/i18n"
 
-import { useHasDetailHead, ConversationSkeleton, DetailTabs, NewChatSkeleton } from "@/components/detail"
+import { useHasDetailHead, ConversationSkeleton, DetailTabs } from "@/components/detail"
 import { useNavigationGuard } from "@/components/draft-guard"
 import { shouldHandleMuteKey } from "@/lib/live-call-media"
 import { lazyPage, preloadPages } from "@/lib/lazy-page"
@@ -58,7 +58,6 @@ const IntegrationsPage = lazyPage(() => import("@/pages/integrations-live").then
 const LibraryPage = lazyPage(() => import("@/pages/library-live").then((m) => m.LiveLibraryPage))
 const LivePage = lazyPage(() => import("@/pages/live").then((m) => m.LivePage))
 const McpsPage = lazyPage(() => import("@/pages/mcps-live").then((m) => m.LiveMcpsPage))
-const NewChatPage = lazyPage(() => import("@/pages/new-chat").then((m) => m.NewChatPage), { preload: "idle" })
 const PluginsListPage = lazyPage(() => import("@/pages/plugins-list").then((m) => m.PluginsListPage))
 const PeoplePage = lazyPage(() => import("@/pages/people").then((m) => m.PeoplePage))
 const PermissionsPage = lazyPage(() => import("@/pages/permissions").then((m) => m.PermissionsPage))
@@ -77,7 +76,6 @@ const loadCommandMenu = async () => {
 }
 const openSearch = () => window.dispatchEvent(new CustomEvent("hl:search"))
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform)
-const NEW_KEYS = MAC ? ["⇧", "⌘", "O"] : ["Ctrl+Shift+O"]
 const SEARCH_KEYS = MAC ? ["⌘", "K"] : ["Ctrl+K"]
 
 // A sidebar shortcut shows while the pointer or focus is on its row.
@@ -104,7 +102,6 @@ const NAV = [
   {
     id: "workspace", label: tr("工作区"), icon: LayoutGrid,
     items: [
-      { id: "new", label: tr("新建|对话"), icon: Plus, page: NewChatPage },
       { id: "activity", label: tr("活动"), icon: Inbox, page: ActivityPage },
       { id: "live", label: tr("实时对话"), icon: Mic, page: LivePage },
       ...TEAM_TABS,
@@ -125,8 +122,7 @@ const NAV = [
   },
 ]
 const ALL = [...NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))]
-// The palette's pages: every page but 新建对话, which it lists as an action.
-const PALETTE_PAGES = ALL.filter(({ id }) => id !== "new").map(({ id, label, icon }) => ({ id, label, icon }))
+const PALETTE_PAGES = ALL.map(({ id, label, icon }) => ({ id, label, icon }))
 // The sidebar groups 插件 / 技能 / MCP under 插件 (Plugins) and 成员 / 权限 under 团队.
 // The sidebar's icons: plain outlines, a little larger and lighter than the 16px ones elsewhere.
 // Collapsed to icons, the 32px button keeps them centred.
@@ -143,7 +139,6 @@ const SIDEBAR = NAV.flatMap((g) => g.items as SidebarItem[])
 
 // The name a second-level page's breadcrumb ends with (undefined: no such entity, show the list).
 const DETAIL_TITLE: Record<string, (id: string) => string | undefined> = {
-  activity: (id) => tasks.find((task) => String(task.id) === id)?.title,
   automations: (id) => (id === "new" ? tr("新建自动化") : undefined),
   library: () => undefined,
   sessions: (id) => {
@@ -182,11 +177,6 @@ function useShortcuts() {
       if (e.shiftKey && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "," || e.code === "Comma")) {
         e.preventDefault()
         openSettings()
-        return
-      }
-      if (e.shiftKey && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === "o" || e.code === "KeyO")) {
-        e.preventDefault()
-        navigate("new")
         return
       }
       if (typingTarget(e.target)) return
@@ -365,7 +355,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
           <SidebarGroup className="px-2 pt-1">
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {ready && sidebar[0]?.id !== "new" && search}
+                {search}
                 {ready ? sidebar.map((i) => {
                   const active = i.id === "customize" ? CUSTOMIZE_IDS.includes(route)
                     : i.id === "team" ? TEAM_TABS.some(({ id }) => id === route)
@@ -375,13 +365,12 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
                     <Fragment key={i.id}>
                     <SidebarMenuItem>
                       <SidebarMenuButton asChild isActive={active} tooltip={i.label} className={`rounded-lg px-2.5 text-text-secondary data-active:text-foreground ${NAV_ICON}`}>
-                        <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span>{i.id === "new" && <NavKeys keys={NEW_KEYS} />}</a>
+                        <a href={pathOf(i.href ?? i.id)} {...intent(() => { warmPage(i.href ?? i.id); warmList(i.id) })}><i.icon strokeWidth={1.75} /><span>{i.label}</span></a>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
-                    {i.id === "new" && search}
                     </Fragment>
                   )
-                }) : Array.from({ length: 6 }, (_, i) => i === 1 ? <Fragment key={i}>{search}</Fragment> : (
+                }) : Array.from({ length: 5 }, (_, i) => (
                   <SidebarMenuItem key={i}>
                     <div className="flex h-8 items-center gap-2.5 px-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
                       <Skeleton className="size-4 shrink-0 rounded-md" />
@@ -531,12 +520,7 @@ function AppSidebar({ route, activeSessionId }: { route: string; activeSessionId
 function PageGate({ id, label, fallback, children }: { id: string; label: string; fallback?: React.ReactNode; children: React.ReactNode }) {
   const { ready, visible, can } = useSession()
   const allowed = visible(id)
-  const activityHome = ready && id === "new" && !allowed && visible("activity")
-  useEffect(() => {
-    if (activityHome) navigate("activity", { replace: true })
-  }, [activityHome])
   if (!ready) return <>{fallback ?? null}</>
-  if (activityHome) return null
   return allowed ? children : <AccessDeniedPage page={label} canReadPeople={can("people:read")} />
 }
 
@@ -547,6 +531,16 @@ function CustomizeRedirect() {
   const first = CUSTOMIZE_IDS.find(visible) ?? CUSTOMIZE_IDS[0]
   useEffect(() => {
     if (ready) navigate(first, { replace: true, search: location.search })
+  }, [ready, first])
+  return null
+}
+
+// "/": the first page this person can reach, the Library when it is one of them.
+function HomeRedirect() {
+  const { ready, visible } = useSession()
+  const first = ["library", ...ALL.map(({ id }) => id)].find(visible)
+  useEffect(() => {
+    if (ready && first) navigate(first, { replace: true })
   }, [ready, first])
   return null
 }
@@ -633,9 +627,9 @@ export default function App() {
     if (section) label = tr("设置")
     else if (base === "login") label = tr("登录")
     else if (base === "plugins") label = EXPLORE_LABEL
+    else if (base === "new") label = LIBRARY_LABEL
     else if (base === "offline") label = STATUS.offline.label
     else if (base === "error") label = STATUS.error.label
-    else if (base === "new") label = tr("新建对话")
     else {
       const page = ALL.find((item) => item.id === base)
       label = !page ? STATUS.notfound.label
@@ -649,22 +643,22 @@ export default function App() {
   if (base === "login") return <><Suspense fallback={null}><LoginPage /></Suspense><Toaster position="bottom-right" /></>
   // An address that is no page, no network, a page that failed (#offline, #error show the
   // last two on demand): one of the status pages in the shell, under its own title.
-  const found = ALL.find((p) => p.id === (base === "plugins" ? CUSTOMIZE_IDS[0] : base))
+  const found = ALL.find((p) => p.id === (base === "plugins" ? CUSTOMIZE_IDS[0] : base === "new" ? "library" : base))
   const status = base === "offline" ? STATUS.offline : base === "error" ? STATUS.error : found ? undefined : STATUS.notfound
   const cur = found ?? { ...ALL[0], id: base, label: status!.label, page: status!.page }
   const Page = cur.page as React.ComponentType<{ sub?: string }>
   // The page reads its own record (and says when it is missing), so any id on a page that has
-  // records passes through under the page's name. The demo's activity knows its tasks' titles.
-  const own = isLiveAuth || !["activity", "sessions", "live"].includes(cur.id)
+  // records passes through under the page's name.
+  const own = isLiveAuth || !["sessions", "live"].includes(cur.id)
   // A new skill is written in a dialog over the list, so the list keeps its own bar.
   const newSkill = cur.id === "skills" && sub === "new"
   const detail = sub && !newSkill ? DETAIL_TITLE[cur.id]?.(sub) ?? (own && cur.id in DETAIL_TITLE ? cur.label : undefined) : undefined
   const isSessionDetail = (cur.id === "sessions" || cur.id === "live") && !!detail
   const isLiveFullHeight = cur.id === "live" && isLiveAuth && !detail
-  const isNewChat = cur.id === "new" && !status
   return (
     <SessionGate>
     {base === "plugins" && <CustomizeRedirect />}
+    {base === "new" && <HomeRedirect />}
     <PreloadPages />
     <TooltipProvider>
       <SidebarProvider defaultOpen={window.innerWidth >= 1024} style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
@@ -687,19 +681,7 @@ export default function App() {
             thin bar that floats over the page, shown while you scroll). The top bar has no line
             until the page scrolls under it; then it stays at the top with a hairline. */}
         <SidebarInset id="main" tabIndex={-1} className="h-svh overflow-hidden outline-none">
-          {isNewChat ? (
-            <ScrollArea type="scroll" className="h-full [&_[data-slot=scroll-area-viewport]>div]:block! [&>[data-slot=scroll-area-scrollbar]]:z-20">
-              <header className="sticky top-0 z-10 bg-background/95 backdrop-blur md:hidden">
-                <div className="flex h-14 w-full items-center gap-2 px-6">
-                  <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
-                </div>
-              </header>
-              <div className="flex min-h-full flex-col">
-                {!online && <div className="mx-auto w-full max-w-[640px] px-6 pt-3"><OfflineBanner /></div>}
-                <PageGate id={cur.id} label={cur.label} fallback={<NewChatSkeleton />}><ErrorBoundary at={route}><Suspense fallback={<NewChatSkeleton />}><Page key={cur.id} /></Suspense></ErrorBoundary></PageGate>
-              </div>
-            </ScrollArea>
-          ) : isSessionDetail || isLiveFullHeight ? (
+          {isSessionDetail || isLiveFullHeight ? (
             <div className="flex h-full min-h-0 flex-col">
               <header className={cn("shrink-0 border-b bg-background/95 backdrop-blur", isSessionDetail ? "border-border" : "border-transparent")}>
                 <div className={cn("flex h-14 w-full items-center gap-2 px-6", !isSessionDetail && "mx-auto max-w-[970px]")}>
@@ -734,7 +716,7 @@ export default function App() {
                 <div className="mx-auto flex h-14 w-full max-w-[970px] items-center gap-2 px-6">
                   {/* On a phone the sidebar is a drawer: this opens it. */}
                   <SidebarTrigger aria-label={tr("展开侧栏")} className="-ml-2 text-muted-foreground md:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.75]" />
-                  {detail && cur.id !== "activity" ? (
+                  {detail ? (
                     // A second-level page: ← and the list it belongs to as a breadcrumb for
                     // plugin and connector pages. The record's name is the h1, in the page's own
                     // head right under it; until that head is drawn the bar holds a hidden one.

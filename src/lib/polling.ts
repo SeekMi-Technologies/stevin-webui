@@ -1,7 +1,7 @@
 // Adaptive polling intervals so active flows stay responsive while idle tabs stop hammering core.
 
 const ACTIVE_INTEGRATION_SESSION = new Set(["starting", "pending", "committing"])
-const ACTIVE_TASK_STATUS = new Set(["queued", "in_progress", "ready_for_review"])
+const ACTIVE_RUN_STATUS = new Set(["queued", "in_progress", "awaiting_approval"])
 
 export const INTEGRATION_ACTIVE_POLL_MS = 2_500
 export const SESSION_RECENT_WINDOW_MS = 5 * 60_000
@@ -30,12 +30,9 @@ export function integrationPollInterval(providers: readonly (PollProvider | null
   return providers.some(isIntegrationInProgress) ? INTEGRATION_ACTIVE_POLL_MS : false
 }
 
-export function tasksPollInterval(
-  tasks: readonly { status?: string | null }[] | undefined,
-  { activeMs = 3_000, idleMs = 30_000 }: { activeMs?: number; idleMs?: number } = {},
-): number {
-  if (tasks?.some((t) => !!t.status && ACTIVE_TASK_STATUS.has(t.status))) return activeMs
-  return idleMs
+// A run's session: soon while it works or waits for an approval, not once it is over.
+export function runPollInterval(status: string | null | undefined): number | false {
+  return status && ACTIVE_RUN_STATUS.has(status) ? 5_000 : false
 }
 
 export function automationEventsPollInterval(

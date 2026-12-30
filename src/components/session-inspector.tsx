@@ -1,26 +1,15 @@
 // The panel beside a conversation: progress, files, links and tools.
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
 import { ArrowUpRight, BookOpen, Globe, Lock, Paperclip, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { When } from "@/components/when"
-import { STATUS_LABEL } from "@/lib/domain-labels"
 import { tr } from "@/i18n"
-import { api } from "@/lib/api"
-import { pathOf } from "@/lib/router"
-import { toTask, type CoreTaskDetail } from "@/lib/tasks"
 import { buildSessionInspector, sessionChannelLabel, sessionKindLabel, type SessionChannel, type SessionKind, type SessionMessage } from "@/lib/sessions"
 import { dayTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { SessionChannelIcon } from "@/components/session-elements"
 
 const INSPECTOR_URL_RE = /https?:\/\/[^\s<>()[\]"'`]+/g
-
-function extractTaskIdFromSession(sessionId: string, kind: SessionKind): string | null {
-  if (kind !== "task") return null
-  const match = sessionId.match(/(?:^|:)task:([^:]+)$/)
-  return match?.[1] ?? null
-}
 
 function extractSessionLinks(messages: SessionMessage[]): Array<{ url: string; host: string; label: string }> {
   const seen = new Set<string>()
@@ -68,7 +57,6 @@ export function SessionInspectorPanel({
   sessionId,
   kind,
   channel,
-  live = true,
   messageCount,
   firstAt,
   lastAt,
@@ -80,7 +68,6 @@ export function SessionInspectorPanel({
   sessionId: string
   kind: SessionKind
   channel: SessionChannel
-  live?: boolean
   messageCount: number
   firstAt?: string | null
   lastAt?: string | null
@@ -95,20 +82,6 @@ export function SessionInspectorPanel({
     () => buildSessionInspector(sessionId, messages),
     [sessionId, messages]
   )
-
-  const taskId = React.useMemo(
-    () => extractTaskIdFromSession(sessionId, kind),
-    [sessionId, kind]
-  )
-
-  const taskDetailQuery = useQuery({
-    queryKey: ["tasks", "detail", taskId],
-    queryFn: () => api<CoreTaskDetail>(`/api/tasks/${encodeURIComponent(taskId!)}`),
-    enabled: live && !!taskId,
-    retry: false,
-    staleTime: 30_000,
-  })
-  const linkedTask = taskDetailQuery.data ? toTask(taskDetailQuery.data) : null
 
   const outlineItems = React.useMemo(() => {
     const list: Array<{ id: number; index: number; prompt: string; time: string }> = []
@@ -213,26 +186,11 @@ export function SessionInspectorPanel({
             {tr("可见范围")}
           </span>
           <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-foreground">
-            <Lock className="size-3 shrink-0 text-muted-foreground" />
-            <span>{tr("仅本人可见")}</span>
+            {kind === "automation"
+              ? <span>{tr("自动化创建者和管理员")}</span>
+              : <><Lock className="size-3 shrink-0 text-muted-foreground" /><span>{tr("仅本人可见")}</span></>}
           </span>
 
-          {taskId && (
-            <>
-              <span className="shrink-0 whitespace-nowrap text-muted-foreground">
-                {tr("关联任务")}
-              </span>
-              <a
-                href={pathOf(`activity/${encodeURIComponent(taskId)}`)}
-                className="inline-flex items-center justify-end gap-1 text-right text-foreground underline-offset-4 hover:underline"
-              >
-                <span>
-                  {linkedTask ? STATUS_LABEL[linkedTask.status] : tr("查看任务")}
-                </span>
-                <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
-              </a>
-            </>
-          )}
         </div>
       </div>
 

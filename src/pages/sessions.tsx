@@ -8,7 +8,7 @@
 import { copyText } from "@/lib/copy-text"
 import * as React from "react"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
-import { CheckSquare, Eye, Link2, Lock, MessageSquare, Plus, Search, Users } from "lucide-react"
+import { CheckSquare, Eye, Link2, Lock, MessageSquare, Search, Users } from "lucide-react"
 import { DetailTabs, useListed } from "@/components/detail"
 import { MenuSelect } from "@/components/menu-select"
 import { FilterMenu, LibraryNew, LibraryTools } from "@/components/library-tools"
@@ -19,12 +19,11 @@ import { LogoTile } from "@/components/logo-tile"
 import { TopBar } from "@/components/top-bar"
 import { SessionChannelIcon } from "@/components/session-elements"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { When } from "@/components/when"
 import { tr } from "@/i18n"
 import { navigate, pathOf } from "@/lib/router"
-import { demoListSessions, demoSearchSessions, fetchSessionMessages, fetchSessions, getDemoSessionsVersion, useSessionTitle, parseSessionChannel, searchSessions, sessionChannelLabel, sessionKindLabel, subscribeDemoSessions, type SessionKind, type SessionListResponse, type SessionSearchHit, type SessionSummary } from "@/lib/sessions"
+import { demoListSessions, demoSearchSessions, fetchSessionMessages, fetchSessions, getDemoSessionsVersion, getSessionTitle, parseSessionChannel, searchSessions, sessionChannelLabel, sessionKindLabel, subscribeDemoSessions, type SessionKind, type SessionListResponse, type SessionSearchHit, type SessionSummary } from "@/lib/sessions"
 import { useUrlState } from "@/lib/url-state"
 import { useSession, warm } from "@/session"
 import { sessionsListPollInterval } from "@/lib/polling"
@@ -37,7 +36,7 @@ type KindFilter = "all" | "dm" | "group" | "task"
 type SinceRange = "all" | "7d" | "30d" | "90d"
 
 function SessionTitle({ id, raw }: { id: string; raw: string }) {
-  return <>{useSessionTitle(id, raw)}</>
+  return <>{getSessionTitle(id, raw)}</>
 }
 
 function safeDecode(value: string): string {
@@ -282,10 +281,6 @@ export function SessionsList({ library = false }: { library?: boolean }) {
           <ListIcons>
             <ListSearch value={q} onChange={setQ} label={tr("搜索对话内容")} />
           </ListIcons>
-          <Button aria-label={tr("新建对话")} onClick={() => navigate("new")}>
-            <Plus data-icon="inline-start" className="max-sm:m-0" />
-            <span className="max-sm:hidden">{tr("新建对话")}</span>
-          </Button>
         </TopBar>
       )}
 

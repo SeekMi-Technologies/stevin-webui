@@ -18,6 +18,7 @@ import { TopBar } from "@/components/top-bar"
 import { ArtifactCard, FollowUpSuggestions, LinkifiedText, ReasoningTrace, SourcesSection, StepsTrace } from "@/components/session-message-parts"
 import { AssistantActions, UserMessageActions } from "@/components/session-message-actions"
 import { isAppChannel, SessionChannelIcon, SessionFindBar, SessionMessageRail, UserMessageFold, type SessionRailItem } from "@/components/session-elements"
+import { ApprovalCard } from "@/components/pending-approvals"
 import { SessionInspectorPanel } from "@/components/session-inspector"
 import { SessionReplyComposer } from "@/components/session-composer"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -51,11 +52,11 @@ import {
 } from "@/components/ui/tooltip"
 import { lang, tr } from "@/i18n"
 import { ApiError } from "@/lib/api"
-import { appendDemoMessage, demoSessionMessages, demoSessionSummary, fetchSessionMessages, getDemoSessionsVersion, getSessionTitle, useSessionTitle, isSessionPinned, parseSessionChannel, renameDemoSession, subscribeDemoSessions, type SessionKind, type SessionMessage, type SessionSummary } from "@/lib/sessions"
+import { appendDemoMessage, demoSessionMessages, demoSessionSummary, fetchSessionMessages, getDemoSessionsVersion, getSessionTitle, isSessionPinned, parseSessionChannel, renameDemoSession, subscribeDemoSessions, type SessionKind, type SessionMessage, type SessionSummary } from "@/lib/sessions"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/session"
-import { sessionMessagesPollInterval } from "@/lib/polling"
+import { runPollInterval, sessionMessagesPollInterval } from "@/lib/polling"
 import { copyText } from "@/lib/copy-text"
 
 export const MSG_LIMIT = 50
@@ -295,7 +296,7 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
     refetchInterval: (q) =>
       highlightId != null || (q.state.error && !q.state.data)
         ? false
-        : sessionMessagesPollInterval(q.state.data?.messages),
+        : runPollInterval(q.state.data?.run_status) || sessionMessagesPollInterval(q.state.data?.messages),
   })
   const [liveLaterCursor, setLiveLaterCursor] = React.useState<
     number | null | undefined
@@ -310,7 +311,7 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
     queryFn: () => fetchSessionMessages(sessionId, null, MSG_LIMIT),
     enabled: followLinked,
     refetchOnWindowFocus: true,
-    refetchInterval: followLinked ? (q) => sessionMessagesPollInterval(q.state.data?.messages) || 30_000 : false,
+    refetchInterval: followLinked ? (q) => runPollInterval(q.state.data?.run_status) || sessionMessagesPollInterval(q.state.data?.messages) || 30_000 : false,
   })
   const latestLivePage = (followLinked ? liveLinkedLatest.data : undefined) ?? liveInitial.data
   const [liveWindowState, setLiveWindowState] = React.useState<{
@@ -592,7 +593,7 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
     return fromSidebar?.sessions.find((s) => s.session_id === sessionId)
   }, [live, me.user.id, qc, sessionId])
 
-  const taskTitle = useSessionTitle(sessionId, cachedSummary?.title || liveInitial.data?.messages.find((m) => m.role === "user")?.text.slice(0, 120) || "")
+  const liveTitle = getSessionTitle(sessionId, liveInitial.data?.title || cachedSummary?.title || liveInitial.data?.messages.find((m) => m.role === "user")?.text.slice(0, 120) || "")
   if (live && liveInitial.error && !liveInitial.data) {
     return (
       <div className="mx-auto w-full max-w-[740px] px-6 py-8">
@@ -631,7 +632,9 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
 
   const kind: SessionKind =
     cachedSummary?.kind ??
-    (sessionId.startsWith("grp:")
+    (sessionId.startsWith("auto:")
+      ? "automation"
+      : sessionId.startsWith("grp:")
       ? "group"
       : sessionId.includes(":task:")
         ? "task"
@@ -644,7 +647,7 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
   const pinned = isSessionPinned(sessionId)
   const rawTitle =
     cachedSummary?.title || firstUserMsg?.text.slice(0, 120) || tr("无标题对话")
-  const title = taskTitle || getSessionTitle(sessionId, rawTitle)
+  const title = liveTitle || getSessionTitle(sessionId, rawTitle)
   const firstAt = cachedSummary?.first_at ?? messages[0]?.created ?? null
   const lastAt =
     cachedSummary?.last_at ?? messages[messages.length - 1]?.created ?? null
@@ -1046,7 +1049,13 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
           </MessageScroller>
         </MessageScrollerProvider>
 
-        <SessionReplyComposer live={live} />
+        {(latestLivePage?.error || !!latestLivePage?.pending_approvals?.length) && (
+          <div className="mx-auto flex max-h-[45svh] w-full max-w-[740px] shrink-0 flex-col gap-3 overflow-y-auto px-6 pb-3">
+            {latestLivePage.error && <p className="text-sm [overflow-wrap:anywhere] text-destructive">{latestLivePage.error}</p>}
+            {latestLivePage.pending_approvals?.map((a) => <ApprovalCard key={a.approval_id} approval={a} />)}
+          </div>
+        )}
+        {kind !== "automation" && <SessionReplyComposer live={live} />}
       </div>
 
       {inspectorOpen && (
@@ -1054,7 +1063,6 @@ export function SessionDetail({ sessionId, msg }: { sessionId: string; msg: stri
           sessionId={sessionId}
           kind={kind}
           channel={channel}
-          live={live}
           messageCount={messageCount}
           firstAt={firstAt}
           lastAt={lastAt}

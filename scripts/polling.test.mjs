@@ -5,9 +5,9 @@ import {
   automationEventsPollInterval,
   INTEGRATION_ACTIVE_POLL_MS,
   integrationPollInterval,
+  runPollInterval,
   sessionMessagesPollInterval,
   sessionsListPollInterval,
-  tasksPollInterval,
 } from "../src/lib/polling.ts"
 
 test("integrationPollInterval polls only while a connect, publish, or SSO flow is in progress", () => {
@@ -26,12 +26,9 @@ test("integrationPollInterval keeps polling a connected channel until its bot ru
   assert.equal(integrationPollInterval([{ ...channel, kind: "toolkit" }]), false)
 })
 
-test("tasksPollInterval speeds up for active/review tasks and slows down when idle", () => {
-  assert.equal(tasksPollInterval([{ status: "done" }, { status: "failed" }]), 30_000)
-  assert.equal(tasksPollInterval([{ status: "done" }, { status: "in_progress" }]), 3_000)
-  assert.equal(tasksPollInterval([{ status: "queued" }], { activeMs: 5_000, idleMs: 60_000 }), 5_000)
-  assert.equal(tasksPollInterval([{ status: "ready_for_review" }], { activeMs: 5_000, idleMs: 60_000 }), 5_000)
-  assert.equal(tasksPollInterval([], { activeMs: 5_000, idleMs: 60_000 }), 60_000)
+test("runPollInterval polls only while a run works or waits", () => {
+  for (const status of ["queued", "in_progress", "awaiting_approval"]) assert.equal(runPollInterval(status), 5_000)
+  for (const status of ["done", "failed", "cancelled", null, undefined]) assert.equal(runPollInterval(status), false)
 })
 
 test("automationEventsPollInterval polls faster only when a run is in progress", () => {

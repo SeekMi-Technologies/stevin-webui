@@ -4,12 +4,12 @@
 //   GET /api/sessions/{session_id}/messages?before_id&limit
 //   GET /api/sessions/search?q&since&limit
 
-import { useQuery } from "@tanstack/react-query"
 import { DEMO_PROGRESS, buildDemoSessions, demoReply, type DemoSessionRecord } from "@/demo"
 import { api } from "@/lib/api"
+import type { PendingApproval } from "@/lib/approvals"
 import { tr } from "@/i18n"
 
-export type SessionKind = "dm" | "group" | "task" | "other"
+export type SessionKind = "dm" | "group" | "task" | "automation" | "other"
 
 export type SessionSummary = {
   session_id: string
@@ -87,6 +87,12 @@ export type SessionMessagesResponse = {
   later_after_id?: number | null
   /** Present on an `around_id` read: false means the page is the newest one instead. */
   around_found?: boolean
+  pending_approvals?: PendingApproval[]
+  /** An automation run's session says which automation it ran, and how it went. */
+  automation_id?: string | null
+  run_status?: "queued" | "in_progress" | "awaiting_approval" | "done" | "failed" | "cancelled" | null
+  title?: string
+  error?: string
 }
 
 export type SessionMessagesCursor =
@@ -152,6 +158,8 @@ export function sessionKindLabel(kind: SessionKind): string {
       return tr("群聊|对话")
     case "task":
       return tr("任务|对话")
+    case "automation":
+      return tr("自动化")
     default:
       return tr("其他")
   }
@@ -183,6 +191,11 @@ export function fetchSessions(beforeId?: number | null, limit = 20): Promise<Ses
   params.set("limit", String(limit))
   if (beforeId != null) params.set("before_id", String(beforeId))
   return api<SessionListResponse>(`/api/sessions?${params.toString()}`)
+}
+
+/** Automation runs this person may read, newest first. */
+export function fetchAutomationSessions(limit = 20): Promise<SessionListResponse> {
+  return api<SessionListResponse>(`/api/sessions?kind=automation&limit=${limit}`)
 }
 
 export function fetchSessionMessages(
@@ -263,19 +276,6 @@ export function readableSessionTitle(raw: string): string {
 
 export function getSessionTitle(sessionId: string, fallback: string): string {
   return titleOverrides.get(sessionId) ?? readableSessionTitle(fallback)
-}
-
-// Core cuts a session title short, so a background task's full name comes from the task itself.
-export function useSessionTitle(sessionId: string, fallback: string): string {
-  const taskId = /^\[Background task execution\]/i.test(fallback.trim()) ? sessionId.match(/:task:([\w-]+)$/)?.[1] : undefined
-  const task = useQuery({
-    queryKey: ["tasks", "detail", taskId],
-    queryFn: () => api<{ title?: string }>(`/api/tasks/${encodeURIComponent(taskId!)}`),
-    enabled: !!taskId,
-    staleTime: 5 * 60_000,
-    retry: false,
-  })
-  return getSessionTitle(sessionId, task.data?.title?.trim() || fallback)
 }
 
 export function togglePinSession(sessionId: string): boolean {
